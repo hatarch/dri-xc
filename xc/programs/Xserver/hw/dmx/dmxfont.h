@@ -42,6 +42,7 @@ typedef struct _dmxFontPriv {
     XFontStruct *font[MAXSCREENS];
 } dmxFontPrivRec, *dmxFontPrivPtr;
 
+extern void dmxInitFonts(void);
 extern Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont);
 extern Bool dmxUnrealizeFont(ScreenPtr pScreen, FontPtr pFont);
 

@@ -34,14 +34,164 @@
 
 #include "dmx.h"
 #include "dmxfont.h"
+#include "dmxlog.h"
 
 #include "fontstruct.h"
+#include "dixfont.h"
+#include "dixstruct.h"
+
+#define DMX_FONTPATH_DEBUG 0
+
+static int  dmxFontLastError;
+
+static int dmxFontErrorHandler(Display *dpy, XErrorEvent *ev)
+{
+    dmxFontLastError = ev->error_code;
+
+    return 0;
+}
+
+static int dmxSetFontPath(DMXScreenInfo *dmxScreen)
+{
+    int           (*oldErrorHandler)(Display *, XErrorEvent *);
+    char          **fp;
+    unsigned char  *c, *paths;
+    char           *newfp;
+    int             len, l, i;
+    int             result = Success;
+    int             npaths;
+
+    paths = GetFontPath(&npaths, &len);
+
+    c = newfp = xalloc(npaths + len);
+    fp = xalloc(npaths * sizeof(*fp));
+
+    memmove(newfp, paths+1, npaths + len - 1);
+    l = *paths;
+    for (i = 0; i < npaths; i++) {
+	fp[i] = c;
+	c += l;
+	l = *c;
+	*c++ = '\0';
+    }
+#if DMX_FONTPATH_DEBUG
+    for (i = 0; i < npaths; i++)
+	dmxLog(dmxDebug, "FontPath[%d] = %s\n", i, fp[i]);
+#endif
+
+    dmxFontLastError = 0;
+    oldErrorHandler = XSetErrorHandler(dmxFontErrorHandler);
+    XSetFontPath(dmxScreen->display, fp, npaths);
+    XSync(dmxScreen->display, False);
+    XSetErrorHandler(oldErrorHandler);
+
+    if (dmxFontLastError) {
+	result = dmxFontLastError;
+	/* We should set *error here to the offending path, but it is
+	 * ignored, so we don't bother figuring out which path is bad.
+	 * If we do add this support in the future, we'll need to add
+	 * error to the function's argument list.
+	 */
+    }
+
+    xfree(fp);
+    xfree(newfp);
+
+    return result;
+}
+
+static int dmxCheckFontPath(DMXScreenInfo *dmxScreen, int *error)
+{
+    char          **oldFontPath;
+    int             nOldPaths;
+    int             result = Success;
+
+    /* Save old font path */
+    oldFontPath = XGetFontPath(dmxScreen->display, &nOldPaths);
+
+    result = dmxSetFontPath(dmxScreen);
+
+    /* Restore old font path */
+    XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
+    XFreeFontPath(oldFontPath);
+    XSync(dmxScreen->display, False);
+
+    return result;
+}
+
+static int dmxProcSetFontPath(ClientPtr client)
+{
+    unsigned char *ptr;
+    unsigned long  nbytes, total;
+    long           nfonts;
+    int            i, n, result;
+    int            error;
+    unsigned char *oldFontPath, *tmpFontPath;
+    int            nOldPaths;
+    int            lenOldPaths;
+    REQUEST(xSetFontPathReq);
+    
+    REQUEST_AT_LEAST_SIZE(xSetFontPathReq);
+    
+    nbytes = (client->req_len << 2) - sizeof(xSetFontPathReq);
+    total = nbytes;
+    ptr = (unsigned char *)&stuff[1];
+    nfonts = stuff->nFonts;
+
+    while (--nfonts >= 0) {
+	if ((total == 0) || (total < (n = (*ptr + 1))))
+	    return BadLength;
+	total -= n;
+	ptr += n;
+    }
+    if (total >= 4)
+        return BadLength;
+
+    tmpFontPath = GetFontPath(&nOldPaths, &lenOldPaths);
+    oldFontPath = xalloc(nOldPaths + lenOldPaths);
+    memmove(oldFontPath, tmpFontPath, nOldPaths + lenOldPaths);
+
+    result = SetFontPath(client, stuff->nFonts, (unsigned char *)&stuff[1],
+			 &error);
+    if (!result) {
+	for (i = 0; i < dmxNumScreens; i++)
+	    if ((result = dmxCheckFontPath(&dmxScreens[i], &error)))
+		break;
+
+	if (result) {
+	    int  ignoreresult, ignoreerror;
+
+	    /* Restore old fontpath in the DMX server */
+	    ignoreresult = SetFontPath(client, nOldPaths, oldFontPath,
+				       &ignoreerror);
+	} else {
+	    result = client->noClientException;
+	    client->errorValue = error;
+	}
+    }
+
+    xfree(oldFontPath);
+    return result;
+}
+
+void dmxInitFonts(void)
+{
+    /* FIXME: Currently we simply substitute our routine in the proc
+     * vector; however, in the extension we will need to save it at
+     * extension init and restore it at extension reset.
+     */
+    ProcVector[X_SetFontPath] = dmxProcSetFontPath;
+}
 
 Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
 {
     DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
     dmxFontPrivPtr  pFontPriv;
     char           *name;
+    char          **oldFontPath;
+    int             nOldPaths;
+    Atom            name_atom, value_atom;
+    int             i;
 
     if (!(pFontPriv = FontGetPrivate(pFont, dmxFontPrivateIndex))) {
 	FontSetPrivate(pFont, dmxFontPrivateIndex, NULL);
@@ -52,19 +202,41 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
 
     FontSetPrivate(pFont, dmxFontPrivateIndex, (pointer)pFontPriv);
 
+    /* Save old font path */
+    oldFontPath = XGetFontPath(dmxScreen->display, &nOldPaths);
+
     /* Set the font path for the font about to be loaded on the back-end */
-    name = xalloc(pFont->fpe->name_length+1);
-    memmove(name, pFont->fpe->name, pFont->fpe->name_length);
-    name[pFont->fpe->name_length] = '\0';
-    XSetFontPath(dmxScreen->display, &name, 1);
-    xfree(name);
+    if (dmxSetFontPath(dmxScreen)) {
+	/* This could fail only when first starting the X server and
+	 * loading the default font.  If it fails here, then the default
+	 * font path is invalid.
+	 */
+	dmxLog(dmxError, "Invalid font path\n");
+	XFreeFontPath(oldFontPath);
+	return FALSE;
+    }
 
     /* Find requested font on back-end server */
-    name = xalloc(pFont->origFontNameLen+1);
-    memmove(name, pFont->origFontName, pFont->origFontNameLen);
-    name[pFont->origFontNameLen] = '\0';
+    name_atom = MakeAtom("FONT", 4, True);
+    value_atom = 0L;
+
+    for (i = 0; i < pFont->info.nprops; i++) {
+	if (pFont->info.props[i].name == name_atom) {
+	    value_atom = pFont->info.props[i].value;
+	    break;
+	}
+    }
+    if (!value_atom) return FALSE;
+
+    name = (char *)NameForAtom(value_atom);
+    if (!name) return FALSE;
+
     pFontPriv->font[pScreen->myNum] = XLoadQueryFont(dmxScreen->display, name);
-    xfree(name);
+
+    /* Restore old font path */
+    XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
+    XFreeFontPath(oldFontPath);
+    XSync(dmxScreen->display, False);
 
     if (!pFontPriv->font[pScreen->myNum]) return FALSE;
 

@@ -43,6 +43,7 @@
 #include "dmxinput.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
+#include "dmxfont.h"
 #include "config/dmxconfig.h"
 #include "dmxcb.h"
 #include "dmxprop.h"
@@ -61,6 +62,8 @@ int             dmxShadowFB = FALSE;
 
 XErrorEvent     dmxLastErrorEvent;
 Bool            dmxErrorOccurred = FALSE;
+
+char           *dmxFontPath = NULL;
 
 /* dmxErrorHandler catches errors that occur when calling one of the
  * back-end servers. */
@@ -401,8 +404,30 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     /* Make sure there is a global width/height available */
     dmxComputeWidthHeight();
 
+    /* FIXME: The following is temporarily placed here.  When the DMX
+     * extension is available, it will be move there.
+     */
+    dmxInitFonts();
+
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");
+}
+
+static void dmxSetDefaultFontPath(char *fp)
+{
+    if (dmxFontPath) {
+	int len;
+
+	len = strlen(dmxFontPath);
+	dmxFontPath = xrealloc(dmxFontPath, len+strlen(fp)+2);
+	dmxFontPath[len] = ',';
+	strcpy(&dmxFontPath[len+1], fp);
+    } else {
+	dmxFontPath = xalloc(strlen(fp)+1);
+	strcpy(dmxFontPath, fp);
+    }
+
+    defaultFontPath = dmxFontPath;
 }
 
 void AbortDDX(void)
@@ -459,6 +484,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-config")) {
         if (++i < argc) dmxConfigStoreConfig(argv[i]);
         return 2;
+    } else if (!strcmp(argv[i], "-fontpath")) {
+        if (++i < argc) dmxSetDefaultFontPath(argv[i]);
+        return 2;
     }
     return 0;
 }
@@ -472,6 +500,7 @@ void ddxUseMsg(void)
     ErrorF("-configfile file     Read from a configuration file\n");
     ErrorF("-config config       Select a specific configuration\n");
     ErrorF("-nomulticursor       Turn of multiple cursor support\n");
+    ErrorF("-fontpath            Sets the default font path\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");
