@@ -689,9 +689,17 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 
 #if BuildXF86DRI
 
-#ifndef BuildGLXLibrary
-#define BuildGLXLibrary	YES
-#endif
+#  ifndef BuildGLXLibrary
+#  define BuildGLXLibrary	YES
+#  endif
+
+/*
+ * This controls whether XMesa (Xlib protocol Mesa) is built into libGL.
+ * This allows libGL to render to displays that lack the GLX extension.
+ */
+#  ifndef GlxBuiltInXMesa
+#    define GlxBuiltInXMesa         YES
+#  endif
 
 /*
  * One and ONLY one of the GlxBuiltIn* drivers can be defined to be YES.
@@ -700,9 +708,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  */
 #  ifndef GlxBuiltInGamma
 #    define GlxBuiltInGamma        NO
-#  endif
-#  ifndef GlxBuiltInMesa
-#    define GlxBuiltInMesa         NO
 #  endif
 #  ifndef GlxBuiltInTdfx
 #    define GlxBuiltInTdfx         NO
@@ -730,7 +735,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxDriverUsesMesa      YES
 #  endif
 
-#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInRadeon || GlxBuiltInFfb || GlxBuiltInSIS || GlxBuiltInMesa
+#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInRadeon || GlxBuiltInFfb || GlxBuiltInSIS
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
