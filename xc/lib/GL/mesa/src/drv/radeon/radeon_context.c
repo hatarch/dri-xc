@@ -163,7 +163,7 @@ static void radeonInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
 
 /*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
-/*     _mesa_enable_extension( ctx, "GL_EXT_secondary_color" ); */
+   _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
    _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
 }
 
