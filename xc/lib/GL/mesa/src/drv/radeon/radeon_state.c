@@ -1590,7 +1590,7 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 radeonClipPlane( ctx, cap, NULL );
       }
       else {
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= (RADEON_UCP_ENABLE_0<<p);
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~(RADEON_UCP_ENABLE_0<<p);
       }
       break;
 
