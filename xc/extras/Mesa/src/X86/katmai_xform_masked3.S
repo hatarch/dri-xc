@@ -3,9 +3,9 @@
   * - insert PREFETCH instructions to avoid cache-misses !
   * - some more optimizations are possible...
   * - for 40-50% more performance in the SSE-functions, the
-  *   data (trans-matrix, src_vert, dst_vert) needs to be 16byte aligned !	
+  *   data (trans-matrix, src_vert, dst_vert) needs to be 16byte aligned !
   */
-	
+
    SEG_TEXT
 
 
@@ -31,9 +31,9 @@
 /*
  *	Offsets for transform_func arguments
  *
- *	typedef void (*transform_func)( GLvector4f *to_vec, 
- *	                                const GLfloat m[16], 
- *	                                const GLvector4f *from_vec, 
+ *	typedef void (*transform_func)( GLvector4f *to_vec,
+ *	                                const GLfloat m[16],
+ *	                                const GLvector4f *from_vec,
  *	                                const GLubyte *clipmask,
  *	                                const GLubyte flag );
  */
@@ -85,10 +85,10 @@ GLNAME( gl_katmai_transform_points3_general_masked ):
 
 
 ALIGNTEXT32
-    MOVUPS    ( REGOFF(0, EDX), XMM0 )	/* m0  | m1  | m2  | m3 */
-    MOVUPS    ( REGOFF(16, EDX), XMM1 )	/* m4  | m5  | m6  | m7 */
-    MOVUPS    ( REGOFF(32, EDX), XMM2 )	/* m8  | m9  | m10 | m11 */
-    MOVUPS    ( REGOFF(48, EDX), XMM3 )	/* m12 | m13 | m14 | m15 */
+    MOVAPS    ( REGOFF(0, EDX), XMM0 )	/* m0  | m1  | m2  | m3 */
+    MOVAPS    ( REGOFF(16, EDX), XMM1 )	/* m4  | m5  | m6  | m7 */
+    MOVAPS    ( REGOFF(32, EDX), XMM2 )	/* m8  | m9  | m10 | m11 */
+    MOVAPS    ( REGOFF(48, EDX), XMM3 )	/* m12 | m13 | m14 | m15 */
 
 
 ALIGNTEXT32
@@ -111,7 +111,7 @@ LLBL(K_GTPGM_top):
     ADDPS     ( XMM6, XMM4 )
     ADDPS     ( XMM3, XMM4 )
 
-    MOVUPS    ( XMM4, REGOFF(0, EDI) )
+    MOVAPS    ( XMM4, REGOFF(0, EDI) )
 
 LLBL(K_GTPGM_skip):
     INC_L     ( EBP )
@@ -235,7 +235,7 @@ ALIGNTEXT32
     MOVLPS   ( M(12), XMM2 )			/* - | - | m13 | m12 */
     MOVSS    ( M(10), XMM3 )			/* - | - |  -  | m10 */
     MOVSS    ( M(14), XMM4 )			/* - | - |  -  | m14 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP3DNRM_top):
     TEST_B( BL, REGIND(EBP) )
@@ -250,7 +250,7 @@ LLBL(K_GTP3DNRM_top):
     MULSS    ( XMM3, XMM0 )			/* sz*m10 */
     ADDSS    ( XMM4, XMM0 )			/* +m14 */
     MOVSS    ( XMM0, D(2) )			/* -> D(2) */
-	
+
 LLBL(K_GTP3DNRM_skip):
     INC_L( EBP )
     ADD_L( CONST(16), EDI )
@@ -310,7 +310,7 @@ ALIGNTEXT32
     MOVSS    ( M(10), XMM3 )			/* m10 */
     MOVSS    ( M(14), XMM4 )			/* m14 */
     XORPS    ( XMM6, XMM6 )			/* 0 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP3PM_top):
     TEST_B   ( BL, REGIND(EBP) )
@@ -405,7 +405,7 @@ LLBL(K_GTP3P2DM_top):
     ADDPS    ( XMM4, XMM3 )
     ADDPS    ( XMM2, XMM3 )
     MOVLPS   ( XMM3, D(0) )
-	
+
     MOVSS    ( S(2), XMM3 )
     MOVSS    ( XMM3, D(2) )
 
@@ -465,7 +465,7 @@ ALIGNTEXT32
 	MOVSS    ( M(5), XMM2 )			/* m5 */
 	UNPCKLPS ( XMM2, XMM1 )			/* m5 | m0 */
 	MOVLPS   ( M(12), XMM2 )		/* m13 | m12 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP3P2DNRM_top):
 	TEST_B( BL, REGIND(EBP) )
@@ -478,7 +478,7 @@ LLBL(K_GTP3P2DNRM_top):
 
 	MOVSS( S(2), XMM0 )
 	MOVSS( XMM0, D(2) )
-	
+
 LLBL(K_GTP3P2DNRM_skip):
 	INC_L( EBP )
 	ADD_L( CONST(16), EDI )
@@ -532,16 +532,16 @@ GLNAME(gl_katmai_transform_points3_3d_masked):
 
 
 ALIGNTEXT32
-	MOVUPS( M(0), XMM0 )			/* m2  | m1  | m0 */
-	MOVUPS( M(4), XMM1 )			/* m6  | m5  | m4 */
-	MOVUPS( M(8), XMM2 )			/* m10 | m9  | m8 */
-	MOVUPS( M(12), XMM3 )			/* m14 | m13 | m12 */
+	MOVAPS( M(0), XMM0 )			/* m2  | m1  | m0 */
+	MOVAPS( M(4), XMM1 )			/* m6  | m5  | m4 */
+	MOVAPS( M(8), XMM2 )			/* m10 | m9  | m8 */
+	MOVAPS( M(12), XMM3 )			/* m14 | m13 | m12 */
 
 ALIGNTEXT32
 LLBL(K_GTP3P3DM_top):
 	TEST_B( BL, REGIND(EBP) )
 	JNZ( LLBL(K_GTP3P3DM_skip) )
-	
+
 	MOVSS( S(0), XMM4 )
 	SHUFPS( CONST(0x0), XMM4, XMM4 )	/* ox | ox | ox */
 	MULPS( XMM0, XMM4 )			/* ox*m2 | ox*m1 | ox*m0 */
