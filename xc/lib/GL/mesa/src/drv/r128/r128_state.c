@@ -924,8 +924,7 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
 			R128_UPLOAD_SETUP |
 			R128_UPLOAD_MASKS |
 			R128_UPLOAD_WINDOW |
-			R128_UPLOAD_CORE |
-			R128_UPLOAD_TEX0) ) {
+			R128_UPLOAD_CORE) ) {
       memcpy( &sarea->ContextState, regs, sizeof(sarea->ContextState) );
    }
 
@@ -1016,7 +1015,6 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       if ( rmesa->NewGLState & _NEW_TEXTURE ) {
 	 r128UpdateTextureState( ctx );
-	 rmesa->NewGLState &= ~_NEW_TEXTURE;
       }
    }
 }
