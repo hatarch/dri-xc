@@ -300,14 +300,16 @@ static void R128LeaveServer(ScreenPtr pScreen)
     unsigned char *R128MMIO = info->MMIO;
 
     if (!info->directRenderingEnabled) {
-	if (!info->CCEInUse) {
-	    /* Save all hardware scissors */
-	    info->sc_left     = INREG(R128_SC_LEFT);
-	    info->sc_right    = INREG(R128_SC_RIGHT);
-	    info->sc_top      = INREG(R128_SC_TOP);
-	    info->sc_bottom   = INREG(R128_SC_BOTTOM);
-	    info->aux_sc_cntl = INREG(R128_SC_BOTTOM);
-	}
+	/* Save all hardware scissors */
+	info->sc_left     = INREG(R128_SC_LEFT);
+	info->sc_right    = INREG(R128_SC_RIGHT);
+	info->sc_top      = INREG(R128_SC_TOP);
+	info->sc_bottom   = INREG(R128_SC_BOTTOM);
+	info->aux_sc_cntl = INREG(R128_SC_BOTTOM);
+    } else if (info->CCEInUse) {
+	R128CCEReleaseIndirect(pScrn);
+
+	info->CCEInUse = FALSE;
     }
 }
 

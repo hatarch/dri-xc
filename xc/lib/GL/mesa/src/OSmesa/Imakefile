@@ -12,6 +12,9 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/OSmesa/Imakefile,v 1.11 2001/06/04 20:43:30 d
 #ifdef i386Architecture
 #include "../X86/Imakefile.inc"
 #endif
+#ifdef SparcArchitecture
+#include "../SPARC/Imakefile.inc"
+#endif
 
 LinkSourceFile(osmesa.c, $(MESASRCDIR)/src/OSmesa)
 
@@ -20,10 +23,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 MESA_INCLUDES = -I$(MESASRCDIR)/src/OSmesa -I$(MESASRCDIR)/src \
-		-I$(MESASRCDIR)/include
+		-I$(MESASRCDIR)/include 
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
-     INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
+     INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC) $(MESA_INCLUDES) \
+     	 	$(DRI_INCLUDES) -I$(GLXLIBSRC)/include
 
      MESAOBJS = $(COREMESAOBJS) $(MESA_ASM_OBJS)
     MESAUOBJS = $(COREMESAUOBJS) $(MESA_ASM_UOBJS)
@@ -56,7 +60,7 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 LIBNAME = OSMesa
-SOREV = 3.3
+SOREV = 4.0
 
 
 #if DoNormalLib

@@ -32,10 +32,8 @@
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include "dri_tmm.h"
-#include "dri_mesaint.h"
-#include "dri_mesa.h"
-#include "types.h"
+#include "dri_util.h"
+#include "mtypes.h"
 #include "mgaregs.h"
 
 typedef struct mga_screen_private_s {
