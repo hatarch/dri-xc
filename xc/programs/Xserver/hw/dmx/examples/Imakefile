@@ -2,8 +2,8 @@ XCOMM $XFree86$
 
 #include <Server.tmpl>
 
-SRCS = xdmx.c dmx.c
-OBJS = xdmx.o dmx.o
+SRCS = xdmx.c dmx.c xkbd.c
+OBJS = xdmx.o dmx.o xkbd.o
 INCLUDES  = -I$(EXTINCSRC)
 
 all:: $(OBJS)
@@ -11,4 +11,7 @@ all:: $(OBJS)
 LinkSourceFile(dmx.c,$(LIBSRC)/dmx)
 NormalProgramTarget(xdmx,xdmx.o dmx.o,NullParameter,$(XLIB),NullParameter)
 AllTarget(ProgramTargetName(xdmx))
+
+NormalProgramTarget(xkbd,xkbd.o,NullParameter,$(XLIB),NullParameter)
+AllTarget(ProgramTargetName(xkbd))
 
