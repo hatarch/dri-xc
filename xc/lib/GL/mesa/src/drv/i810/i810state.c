@@ -32,6 +32,10 @@ static __inline__ GLuint i810PackColor(GLuint format,
 				       GLubyte r, GLubyte g,
 				       GLubyte b, GLubyte a)
 {
+
+   if (I810_DEBUG&DEBUG_DRI)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    switch (format) {
    case DV_PF_555:
       return PACK_COLOR_1555( a, r, g, b );

@@ -368,6 +368,9 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
    drmI810Vertex vertex;
    int i;
 	  
+   if (I810_DEBUG & DEBUG_STATE)
+      i810PrintDirty( __FUNCTION__, imesa->dirty );
+   
    if (imesa->dirty)
       emit_state( imesa );
 
