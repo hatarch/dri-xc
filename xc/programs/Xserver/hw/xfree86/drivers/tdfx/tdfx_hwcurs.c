@@ -22,20 +22,6 @@ static void TDFXSetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 static void TDFXSetCursorColors(ScrnInfoPtr pScrn, int bg, int fg);
 static Bool TDFXUseHWCursor(ScreenPtr pScreen, CursorPtr pCurs);
 
-void
-TDFXCursorGrabMemory(ScreenPtr pScreen)
-{
-  ScrnInfoPtr pScrn;
-  TDFXPtr pTDFX;
-
-  pScrn = xf86Screens[pScreen->myNum];
-  pTDFX = TDFXPTR(pScrn);
-
-  /* Grab a whole page to help with alignment */
-  pTDFX->cursorOffset=pTDFX->lowMemLoc;
-  pTDFX->lowMemLoc+=1024;
-}
-
 Bool
 TDFXCursorInit(ScreenPtr pScreen)
 {

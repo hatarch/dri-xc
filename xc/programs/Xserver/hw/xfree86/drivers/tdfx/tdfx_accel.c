@@ -407,10 +407,11 @@ TDFXSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, int srcY,
     srcX += w-1;
     dstX += w-1;
   }
-  if (srcY>=pTDFX->prevBlitDest.y1-32 && srcY<=pTDFX->prevBlitDest.y1) {
-    /* ErrorF("Sending NOP\n"); */
+  if ((srcY>=dstY-32 && srcY<=dstY)||
+      (srcY>=pTDFX->prevBlitDest.y1-32 && srcY<=pTDFX->prevBlitDest.y1)) {
     TDFXSendNOP(pTDFX);
   }
+  pTDFX->sync(pScrn);
 
   TDFXMakeRoom(pTDFX, 4);
   DECLARE(SSTCP_DSTSIZE|SSTCP_DSTXY|SSTCP_SRCXY|SSTCP_COMMAND);

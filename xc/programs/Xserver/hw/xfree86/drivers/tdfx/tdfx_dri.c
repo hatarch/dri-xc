@@ -252,10 +252,8 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   TDFXDRIPtr pTDFXDRI;
-  int size;
 
   pTDFX->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
-  /* pTDFX->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
 
   pTDFXDRI=(TDFXDRIPtr)pTDFX->pDRIInfo->devPrivate;
   pTDFXDRI->deviceID=pTDFX->PciInfo->chipType;
@@ -264,9 +262,8 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFXDRI->mem=pScrn->videoRam*1024;
   pTDFXDRI->cpp=pTDFX->cpp;
   pTDFXDRI->stride=pTDFX->stride;
-#ifdef PROP_3DFX
-  TDFXFillPrivateDRI(pTDFX, pTDFXDRI);
-#endif
+  pTDFXDRI->fifoOffset=pTDFX->fifoOffset;
+  pTDFXDRI->fifoSize=pTDFX->fifoSize;
   pTDFXDRI->textureOffset=pTDFX->texOffset;
   pTDFXDRI->textureSize=pTDFX->texSize;
   pTDFXDRI->fbOffset=pTDFX->fbOffset;

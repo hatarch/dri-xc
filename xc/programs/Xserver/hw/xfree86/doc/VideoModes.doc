@@ -1125,6 +1125,7 @@ Here is a copy of modeplot:
      #
      # ($Id$)
 
+
      # Monitor description. Bandwidth in MHz, horizontal frequencies in kHz
      # and vertical frequencies in Hz.
      TITLE="Viewsonic 21PS"
