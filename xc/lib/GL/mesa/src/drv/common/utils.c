@@ -117,8 +117,8 @@ driGetRendererString( char * buffer, const char * hardware_name,
 
 
 
-void driInitExtensions( GLcontext * ctx, 
-			const char * const card_extensions[],
+void driInitExtensions( GLcontext * ctx,
+			const char * const extensions_to_enable[],
 			GLboolean  enable_imaging )
 {
    unsigned   i;
@@ -127,8 +127,8 @@ void driInitExtensions( GLcontext * ctx,
       _mesa_enable_imaging_extensions( ctx );
    }
 
-   for ( i = 0 ; card_extensions[i] != NULL ; i++ ) {
-      _mesa_enable_extension( ctx, card_extensions[i] );
+   for ( i = 0 ; extensions_to_enable[i] != NULL ; i++ ) {
+      _mesa_enable_extension( ctx, extensions_to_enable[i] );
    }
 }
 
