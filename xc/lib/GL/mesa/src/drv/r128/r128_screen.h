@@ -60,6 +60,8 @@ typedef struct {
     r128RegionRec       vbRgn;
     unsigned char      *vb;
     int                 vbOffset;
+    int                 vbBufSize;
+    drmBufMapPtr        vbBufs;
 
     /* CCE indirect buffer data */
     r128RegionRec       indRgn;
@@ -92,6 +94,7 @@ typedef struct {
     int                 height;		/* Height in scanlines of display */
     int                 depth;		/* Depth of display (8, 15, 16, 24) */
     int                 bpp;		/* Bit depth of disp (8, 16, 24, 32) */
+    int                 pixel_code;	/* 8, 15, 16, 24, 32 */
 
     int                 fbX;		/* Start of frame buffer */
     int                 fbY;

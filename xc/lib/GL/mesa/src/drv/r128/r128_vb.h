@@ -71,19 +71,19 @@ typedef struct {
 
 /* Send a single vertex to the ring buffer */
 #define R128CCE_SEND_VERTEX(v)                                              \
-do {                                                                        \
-    R128CCEF((v)->x);                                                       \
-    R128CCEF((v)->y);                                                       \
-    R128CCEF((v)->z);                                                       \
-    R128CCEF((v)->rhw);                                                     \
-    R128CCE(*(int *)&(v)->dif_argb);                                        \
-    R128CCE(*(int *)&(v)->spec_frgb);                                       \
-    R128CCEF((v)->tu0);                                                     \
-    R128CCEF((v)->tv0);                                                     \
-    R128CCEF((v)->tu1);                                                     \
-    R128CCEF((v)->tv1);                                                     \
-    R128CCEF((v)->rhw2);                                                    \
-} while (0)
+    do {                                                                    \
+	R128CCEF((v)->x);                                                   \
+	R128CCEF((v)->y);                                                   \
+	R128CCEF((v)->z);                                                   \
+	R128CCEF((v)->rhw);                                                 \
+	R128CCE(*(int *)&(v)->dif_argb);                                    \
+	R128CCE(*(int *)&(v)->spec_frgb);                                   \
+	R128CCEF((v)->tu0);                                                 \
+	R128CCEF((v)->tv0);                                                 \
+	R128CCEF((v)->tu1);                                                 \
+	R128CCEF((v)->tv1);                                                 \
+	R128CCEF((v)->rhw2);                                                \
+    } while (0)
 
 #else /* !USE_RHW2 */
 
@@ -97,18 +97,18 @@ do {                                                                        \
 
 /* Send a single vertex to the ring buffer */
 #define R128CCE_SEND_VERTEX(v)                                              \
-do {                                                                        \
-    R128CCEF((v)->x);                                                       \
-    R128CCEF((v)->y);                                                       \
-    R128CCEF((v)->z);                                                       \
-    R128CCEF((v)->rhw);                                                     \
-    R128CCE(*(int *)&(v)->dif_argb);                                        \
-    R128CCE(*(int *)&(v)->spec_frgb);                                       \
-    R128CCEF((v)->tu0);                                                     \
-    R128CCEF((v)->tv0);                                                     \
-    R128CCEF((v)->tu1);                                                     \
-    R128CCEF((v)->tv1);                                                     \
-} while (0)
+    do {                                                                    \
+	R128CCEF((v)->x);                                                   \
+	R128CCEF((v)->y);                                                   \
+	R128CCEF((v)->z);                                                   \
+	R128CCEF((v)->rhw);                                                 \
+	R128CCE(*(int *)&(v)->dif_argb);                                    \
+	R128CCE(*(int *)&(v)->spec_frgb);                                   \
+	R128CCEF((v)->tu0);                                                 \
+	R128CCEF((v)->tv0);                                                 \
+	R128CCEF((v)->tu1);                                                 \
+	R128CCEF((v)->tv1);                                                 \
+    } while (0)
 #endif
 
 /* FIXME: We currently only have assembly for 16-stride vertices */
@@ -128,11 +128,6 @@ typedef struct {
 
 #define R128_DRIVER_DATA(vb) ((r128VertexBufferPtr)((vb)->driver_data))
 
-#define R128_FLUSH_VB(CC)                                                  \
-do {                                                                       \
-    if ((CC)->vb) r128CCEFlushVB(CC);                                      \
-} while (0)
-
 #define R128_SPEC_BIT       0x01
 #define R128_FOG_BIT        0x02
 #define R128_ALPHA_BIT      0x04 /* GL_BLEND, not used */
@@ -150,9 +145,6 @@ extern void         r128DoRasterSetup(struct vertex_buffer *VB);
 extern void         r128ResizeVB(struct vertex_buffer *VB, GLuint size);
 extern void         r128DDRegisterVB(struct vertex_buffer *VB);
 extern void         r128DDUnregisterVB(struct vertex_buffer *VB);
-
-extern r128_vertex *r128CCEAllocVBSpace(r128ContextPtr r128ctx, int verts);
-extern void         r128CCEFlushVB(r128ContextPtr r128ctx);
 
 #endif
 #endif /* _R128_VB_H_ */

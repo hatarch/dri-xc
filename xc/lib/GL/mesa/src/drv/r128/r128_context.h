@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -59,12 +59,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_CTX_TEX1STATE          0x0008
 #define R128_CTX_TEXENVSTATE        0x0010
 #define R128_CTX_FOGSTATE           0x0020
-#define R128_CTX_ZSTENSTATE         0x0040
-#define R128_CTX_SCISSORS           0x0080
-#define R128_CTX_ALPHASTATE         0x0100
-#define R128_CTX_SETUPSTATE         0x0200
-#define R128_CTX_WIN_Z_POS          0x0400
-#define R128_CTX_FLUSH_PIX_CACHE    0x0800
+#define R128_CTX_FOGTABLE           0x0040
+#define R128_CTX_ZSTENSTATE         0x0080
+#define R128_CTX_SCISSORS           0x0100
+#define R128_CTX_ALPHASTATE         0x0200
+#define R128_CTX_SETUPSTATE         0x0400
+#define R128_CTX_WIN_Z_POS          0x0800
+#define R128_CTX_FLUSH_PIX_CACHE    0x1000
 #define R128_CTX_ALL_DIRTY          0xffff
 
 /* Flags for software fallback cases */
@@ -78,6 +79,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
    memcpy can be used to transfer data to the ring buffer */
 typedef struct {
     CARD32  scale_3d_cntl;                        /* 0x1a00 */
+
+    CARD32  aux_sc_cntl;                          /* 0x1660 */
+    CARD32  aux1_sc_left;
+    CARD32  aux1_sc_right;
+    CARD32  aux1_sc_top;
+    CARD32  aux1_sc_bottom;
+    CARD32  aux2_sc_left;
+    CARD32  aux2_sc_right;
+    CARD32  aux2_sc_top;
+    CARD32  aux2_sc_bottom;
+    CARD32  aux3_sc_left;
+    CARD32  aux3_sc_right;
+    CARD32  aux3_sc_top;
+    CARD32  aux3_sc_bottom;                       /* 0x1690 */
 
     CARD32  dst_pitch_offset_c;                   /* 0x1c80 */
     CARD32  dp_gui_master_cntl;
@@ -126,12 +141,8 @@ typedef struct {
     int                   dirty;	/* Hardware state to be updated */
     int                   dirty_context; /* Context state to be updated */
 
-    int                   needClip;	/* Primitives need to be clipped
-					   to the window */
-
     int                   SWonly;	/* Force software-only rendering */
     int                   SWfallbackDisable; /* Disable software fallbacks */
-
 
     r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
 					       object associated with
@@ -143,13 +154,21 @@ typedef struct {
 					/* Last known global tex heap ages */
     int                   lastTexAge[R128_NR_TEX_HEAPS];
 
+    int                   lastSwapAge;  /* Last known swap age */
+
+    GLenum                FogMode;      /* Current fog equation */
+
+    int                   Scissor;
+    XF86DRIClipRectRec    ScissorRect;  /* Current software scissor */
+
     int                   useFastPath;	/* Currently using Fast Path code */
     int                   SetupIndex;	/* Raster setup function index */
     int                   SetupDone;	/* Partial raster setup done? */
     int                   RenderIndex;	/* Render state function index */
     r128InterpFunc        interp;	/* Current vert interp function */
 
-    r128CCEVertBufPtr     vb;		/* VB currently being filled */
+    r128CCEVertBuf        vb;		/* VB currently being filled */
+    int                   disableVB;    /* Disable the use of vertex buffers */
 
     points_func           PointsFunc;	/* Current Points, Line, Triangle */
     line_func             LineFunc;	/* and Quad rendering functions */
@@ -187,7 +206,7 @@ typedef struct {
 #define R128_DRIDRAWABLE(r128ctx) ((r128ctx)->driDrawable)
 #define R128_DRISCREEN(r128ctx)   ((r128ctx)->r128Screen->driScreen)
 
-extern r128ContextPtr r128CreateContext(GLvisual *glVisual, 
+extern r128ContextPtr r128CreateContext(GLvisual *glVisual,
 					XMesaContext c,
 					XMesaContext share_list);
 extern void           r128DestroyContext(r128ContextPtr r128ctx);

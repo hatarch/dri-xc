@@ -37,11 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-/* 
- * You can turn this on to find locking conflicts.
-#define DEBUG_LOCKING 
-*/
-#ifdef DEBUG_LOCKING
+/* Turn DEBUG_LOCKING on to find locking conflicts (see r128_init.h) */
+#if DEBUG_LOCKING
 extern char *prevLockFile;
 extern int   prevLockLine;
 
@@ -65,7 +62,7 @@ extern int   prevLockLine;
 		    prevLockFile, prevLockLine, __FILE__, __LINE__);    \
 	    exit(1);                                                    \
 	}                                                               \
-  } while (0)
+    } while (0)
 
 #else
 
@@ -115,30 +112,22 @@ extern int   prevLockLine;
  * is not self contained and does not have the nice single statement
  * semantics of most macros.
  */
-/* FIXME: The Rage128 has multiple clip rects -- optimize! */
 #define BEGIN_CLIP_LOOP(CC)                                             \
     do {                                                                \
 	__DRIdrawablePrivate *_dPriv = CC->driDrawable;                 \
-	int                   _nc;                                      \
+	XF86DRIClipRectPtr    _pc = _dPriv->pClipRects;                 \
+	int                   _nc, _sc;                                 \
                                                                         \
-	LOCK_HARDWARE(CC);                                              \
-	_nc = _dPriv->numClipRects;                                     \
-	while (_nc--) {                                                 \
-	    if (CC->needClip) {                                         \
-		r128SetClipRect(CC, &_dPriv->pClipRects[_nc]);          \
-	    }
+	for (_nc = _dPriv->numClipRects; _nc > 0; _nc -= 3, _pc += 3) { \
+	    _sc = (_nc <= 3) ? _nc : 3;                                 \
+	    r128SetClipRects(CC, _pc, _sc)
 
-/* FIXME: Have the X server save/restore its own clip rect */
+/* FIXME: This should be a function call to turn off aux clipping */
 #define END_CLIP_LOOP(CC)                                               \
-	    if (CC->needClip) {                                         \
-		/* FIXME: Move this to r128_state.c ?? */               \
-		R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);      \
-		R128CCE(0x00000000);                                    \
-		R128CCE(0x1fff1fff);                                    \
-		R128CCE_SUBMIT_PACKETS();                               \
-	    }                                                           \
+	    R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);            \
+	    R128CCE(0x00000000);                                        \
+	    R128CCE_SUBMIT_PACKETS();                                   \
 	}                                                               \
-	UNLOCK_HARDWARE(CC);                                            \
     } while (0)
 
 #endif

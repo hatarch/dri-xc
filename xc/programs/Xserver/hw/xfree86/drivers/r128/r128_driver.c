@@ -192,30 +192,34 @@ typedef enum {
 #ifdef XF86DRI
   OPTION_CCE_PIO,
   OPTION_NO_SECURITY,
+  OPTION_USEC_TIMEOUT,
   OPTION_AGP_MODE,
   OPTION_AGP_SIZE,
   OPTION_RING_SIZE,
   OPTION_VERT_SIZE,
+  OPTION_VBUF_SIZE,
 #endif
   OPTION_FBDEV
 } R128Opts;
 
 static OptionInfoRec R128Options[] = {
-  { OPTION_NOACCEL,     "NoAccel",          OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_SW_CURSOR,   "SWcursor",         OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_HW_CURSOR,   "HWcursor",         OPTV_BOOLEAN, {0}, TRUE  },
-  { OPTION_DAC_6BIT,    "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_DAC_8BIT,    "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
+  { OPTION_NOACCEL,      "NoAccel",          OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_SW_CURSOR,    "SWcursor",         OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_HW_CURSOR,    "HWcursor",         OPTV_BOOLEAN, {0}, TRUE  },
+  { OPTION_DAC_6BIT,     "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_DAC_8BIT,     "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
 #ifdef XF86DRI
-  { OPTION_CCE_PIO,     "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_NO_SECURITY, "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_AGP_MODE,    "AGPMode",          OPTV_INTEGER, {0}, FALSE },
-  { OPTION_AGP_SIZE,    "AGPSize",          OPTV_INTEGER, {0}, FALSE },
-  { OPTION_RING_SIZE,   "RingSize",         OPTV_INTEGER, {0}, FALSE },
-  { OPTION_VERT_SIZE,   "VertexBufferSize", OPTV_INTEGER, {0}, FALSE },
+  { OPTION_CCE_PIO,      "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_NO_SECURITY,  "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_USEC_TIMEOUT, "CCEusecTimeout",   OPTV_INTEGER, {0}, FALSE },
+  { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
+  { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
+  { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
+  { OPTION_VERT_SIZE,    "VBListSize",       OPTV_INTEGER, {0}, FALSE },
+  { OPTION_VBUF_SIZE,    "VBSize",           OPTV_INTEGER, {0}, FALSE },
 #endif
-  { OPTION_FBDEV,       "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
-  { -1,                 NULL,               OPTV_NONE,    {0}, FALSE }
+  { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
+  { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
 
 R128RAMRec R128RAM[] = {	/* Memory Specifications
@@ -1141,12 +1145,16 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCESecure = TRUE;
     }
 
-    info->agpMode    = R128_DEFAULT_AGP_MODE;
-    info->agpSize    = R128_DEFAULT_AGP_SIZE;
-    info->ringSize   = R128_DEFAULT_RING_SIZE;
-    info->vbSize     = R128_DEFAULT_VB_SIZE;
-    info->indSize    = R128_DEFAULT_IND_SIZE;
-    info->agpTexSize = R128_DEFAULT_AGP_TEX_SIZE;
+    info->agpMode        = R128_DEFAULT_AGP_MODE;
+    info->agpSize        = R128_DEFAULT_AGP_SIZE;
+    info->ringSize       = R128_DEFAULT_RING_SIZE;
+    info->vbSize         = R128_DEFAULT_VB_SIZE;
+    info->indSize        = R128_DEFAULT_IND_SIZE;
+    info->agpTexSize     = R128_DEFAULT_AGP_TEX_SIZE;
+
+    info->vbBufSize      = R128_DEFAULT_VB_BUF_SIZE;
+
+    info->CCEusecTimeout = R128_DEFAULT_CCE_TIMEOUT;
 
     if (xf86GetOptValInteger(R128Options,
 			     OPTION_AGP_MODE, &(info->agpMode))) {
@@ -1190,7 +1198,19 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 			     OPTION_VERT_SIZE, &(info->vbSize))) {
 	if (info->vbSize < 1 || info->vbSize >= info->agpSize) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal vertex buffers size: %d MB\n", info->vbSize);
+		       "Illegal vertex buffers list size: %d MB\n",
+		       info->vbSize);
+	    return FALSE;
+	}
+    }
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_VBUF_SIZE, &(info->vbBufSize))) {
+	int numBufs = info->vbSize*1024*1024/info->vbBufSize;
+	if (numBufs < 2 || numBufs > 512) { /* FIXME: 512 is arbitrary */
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Illegal individual vertex buffer size: %d bytes\n",
+		       info->vbBufSize);
 	    return FALSE;
 	}
     }
@@ -1198,8 +1218,13 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
     if (info->ringSize + info->vbSize + info->indSize + info->agpTexSize >
 	info->agpSize) {
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Illegal vertex buffers size: %d MB\n", info->vbSize);
+		   "Buffers are too big for requested AGP space\n");
 	return FALSE;
+    }
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_USEC_TIMEOUT, &(info->CCEusecTimeout))) {
+	/* This option checked by the R128 DRM kernel module */
     }
 
     info->agpTexSize = info->agpSize - (info->ringSize +
@@ -1216,6 +1241,8 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	       "Using %d MB for indirect buffers\n", info->indSize);
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 	       "Using %d MB for AGP textures\n", info->agpTexSize);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d byte vertex buffers\n", info->vbBufSize);
 
     return TRUE;
 }

@@ -42,7 +42,19 @@ typedef struct _drmR128Init {
     int cce_fifo_size;
     int cce_secure;
     int ring_size;
+    int usec_timeout;
 } drmR128Init;
+
+typedef enum {
+    DRM_R128_PRIM_NONE		= 0x0001,
+    DRM_R128_PRIM_POINT		= 0x0002,
+    DRM_R128_PRIM_LINE		= 0x0004,
+    DRM_R128_PRIM_POLY_LINE	= 0x0008,
+    DRM_R128_PRIM_TRI_LIST	= 0x0010,
+    DRM_R128_PRIM_TRI_FAN	= 0x0020,
+    DRM_R128_PRIM_TRI_STRIP	= 0x0040,
+    DRM_R128_PRIM_TRI_TYPE2	= 0x0080
+} drmR128PrimType;
 
 
 extern int drmR128InitCCE(int fd, drmR128Init *info);
@@ -50,5 +62,9 @@ extern int drmR128CleanupCCE(int fd);
 extern int drmR128EngineReset(int fd);
 extern int drmR128WaitForIdle(int fd);
 extern int drmR128SubmitPackets(int fd, CARD32 *buffer, int count, int flags);
+extern int drmR128GetVertexBuffers(int fd, int count, int *indices,
+				   int *sizes);
+extern int drmR128FlushVertexBuffers(int fd, int count, int *indices,
+				     int *sizes, drmR128PrimType prim);
 
 #endif

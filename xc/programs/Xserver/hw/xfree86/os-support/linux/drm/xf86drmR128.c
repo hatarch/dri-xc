@@ -88,6 +88,7 @@ int drmR128InitCCE(int fd, drmR128Init *info)
     init.cce_fifo_size      = info->cce_fifo_size;
     init.cce_secure         = info->cce_secure;
     init.ring_size          = info->ring_size;
+    init.usec_timeout       = info->usec_timeout;
 
     if (ioctl(fd, DRM_IOCTL_R128_INIT, &init)) return -errno;
 
@@ -109,14 +110,14 @@ int drmR128CleanupCCE(int fd)
 
 int drmR128EngineReset(int fd)
 {
-    if (ioctl(fd, DRM_IOCTL_R128_ENGINE_RESET, NULL)) return -errno;
+    if (ioctl(fd, DRM_IOCTL_R128_RESET, NULL)) return -errno;
 
     return 0;
 }
 
 int drmR128WaitForIdle(int fd)
 {
-    if (ioctl(fd, DRM_IOCTL_R128_WAIT_FOR_IDLE, NULL)) return -errno;
+    if (ioctl(fd, DRM_IOCTL_R128_W4IDLE, NULL)) return -errno;
 
     return 0;
 }
@@ -132,9 +133,46 @@ int drmR128SubmitPackets(int fd, CARD32 *buffer, int count, int flags)
 	packet.count  = count;
 	packet.flags  = flags;
 
-	if ((count = ioctl(fd, DRM_IOCTL_R128_SUBMIT_PACKETS, &packet)) < 0)
+	if ((count = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet)) < 0)
 	    return -errno;
     }
+
+    return 0;
+}
+
+int drmR128GetVertexBuffers(int fd, int count, int *indices, int *sizes)
+{
+    drm_r128_vertex_t v;
+
+    v.send_count      = 0;
+    v.send_indices    = NULL;
+    v.send_sizes      = NULL;
+    v.prim            = DRM_R128_PRIM_NONE;
+    v.request_count   = count;
+    v.request_indices = indices;
+    v.request_sizes   = sizes;
+    v.granted_count   = 0;
+
+    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v)) return -errno;
+
+    return v.granted_count;
+}
+
+int drmR128FlushVertexBuffers(int fd, int count, int *indices,
+			      int *sizes, drmR128PrimType prim)
+{
+    drm_r128_vertex_t v;
+
+    v.send_count      = count;
+    v.send_indices    = indices;
+    v.send_sizes      = sizes;
+    v.prim            = prim;
+    v.request_count   = 0;
+    v.request_indices = NULL;
+    v.request_sizes   = NULL;
+    v.granted_count   = 0;
+
+    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v)) return -errno;
 
     return 0;
 }

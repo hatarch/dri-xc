@@ -43,6 +43,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_fastpath.h"
 
+#include <sys/mman.h>
+
 /* Create the device specific screen private data struct */
 r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 {
@@ -101,6 +103,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	return NULL;
     }
     r128Screen->vbOffset     = r128DRIPriv->vbOffset;
+    r128Screen->vbBufSize    = r128DRIPriv->vbBufSize;
 
     r128Screen->indRgn.handle = r128DRIPriv->indHandle;
     r128Screen->indRgn.size   = r128DRIPriv->indMapSize;
@@ -134,12 +137,27 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     }
     r128Screen->agpTexOffset   = r128DRIPriv->agpTexOffset;
 
+    if (!(r128Screen->vbBufs = drmMapBufs(sPriv->fd))) {
+	drmUnmap((drmAddress)r128Screen->agpTex, r128Screen->agpTexRgn.size);
+	drmUnmap((drmAddress)r128Screen->ind,  r128Screen->indRgn.size);
+	drmUnmap((drmAddress)r128Screen->vb,   r128Screen->vbRgn.size);
+	drmUnmap((drmAddress)r128Screen->ringReadPtr,
+		 r128Screen->ringReadRgn.size);
+	drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
+	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
+	Xfree(r128Screen);
+	return NULL;
+    }
+
     r128Screen->deviceID       = r128DRIPriv->deviceID;
 
     r128Screen->width          = r128DRIPriv->width;
     r128Screen->height         = r128DRIPriv->height;
     r128Screen->depth          = r128DRIPriv->depth;
     r128Screen->bpp            = r128DRIPriv->bpp;
+    r128Screen->pixel_code     = (r128Screen->bpp != 16 ?
+				  r128Screen->bpp :
+				  r128Screen->depth);
 
     r128Screen->fb             = sPriv->pFB;
     r128Screen->fbOffset       = sPriv->fbOrigin;
@@ -203,6 +221,8 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 void r128DestroyScreen(__DRIscreenPrivate *sPriv)
 {
     r128ScreenPtr r128Screen = (r128ScreenPtr)sPriv->private;
+
+    drmUnmapBufs(r128Screen->vbBufs);
 
     drmUnmap((drmAddress)r128Screen->agpTex, r128Screen->agpTexRgn.size);
     drmUnmap((drmAddress)r128Screen->ind,    r128Screen->indRgn.size);

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -46,7 +46,25 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "simple_list.h"
 
-#ifdef DEBUG_LOCKING
+#ifndef R128_DEBUG_FLAGS
+int R128_DEBUG_FLAGS = (0
+#if 0
+			| DEBUG_ALWAYS_SYNC
+			| DEBUG_VERBOSE_CCE
+			| DEBUG_VERBOSE_OUTREG
+			| DEBUG_VERBOSE_MSG
+			| DEBUG_NO_OUTRING
+			| DEBUG_NO_OUTREG
+			| DEBUG_VERBOSE_API
+			| DEBUG_VERBOSE_2D
+			| DEBUG_VERBOSE_DRI
+			| DEBUG_VALIDATE_RING
+			| DEBUG_VERBOSE_IOCTL
+#endif
+    );
+#endif
+
+#if DEBUG_LOCKING
 char *prevLockFile = NULL;
 int   prevLockLine = 0;
 #endif
@@ -69,7 +87,10 @@ static int count_bits(unsigned int n)
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
     sPriv->private = (void *)r128CreateScreen(sPriv);
-    if (!sPriv->private) return GL_FALSE;
+    if (!sPriv->private) {
+	r128DestroyScreen(sPriv);
+	return GL_FALSE;
+    }
 
     return GL_TRUE;
 }
@@ -110,7 +131,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
     v->display = display;
     v->level = level;
-  
+
     v->gl_visual = (GLvisual *)Xmalloc(sizeof(*v->gl_visual));
     if (!v->gl_visual) {
 	Xfree(v->visinfo);

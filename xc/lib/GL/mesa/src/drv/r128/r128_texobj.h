@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -29,6 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@precisioninsight.com>
  *
  */
 
@@ -48,9 +49,10 @@ typedef struct {
 
 /* Individual texture image information */
 typedef struct {
-    int offset;   /* Offset into locally shared texture space (i.e.,
-		     relative to bufAddr (below) */
-    int width;    /* Width of texture image */
+    int offset;		/* Offset into locally shared texture space (i.e.,
+			   relative to bufAddr (below) */
+    int width;		/* Width of texture image */
+    int height;		/* Height of texture image */
 } r128TexImage;
 
 typedef struct r128_tex_obj r128TexObj, *r128TexObjPtr;
@@ -74,8 +76,11 @@ struct r128_tex_obj {
 						   mipmap levels */
     int              totalSize;		/* Total size of the texture
 					   including all mipmap levels */
-    int              internFormat;	/* Internal format used to store
+    int              internFormat;	/* Internal GL format used to store
 					   texture on card */
+    int              textureFormat;	/* Actual hardware format */
+    int              texelBytes;	/* Number of bytes per texel */
+
     r128TextureRegs  regs;		/* Setup regs for texture */
 };
 

@@ -219,7 +219,6 @@ typedef struct {
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long     agpOffset;
-    drmHandle         agpHandle;        /* Handle from drmAddMap   */
     unsigned char     *AGP;	        /* Map */
     int               agpMode;
 
@@ -227,6 +226,7 @@ typedef struct {
     int               CCEMode;		/* CCE mode that server/clients use */
     int               CCEFifoSize;	/* Size of the CCE command FIFO */
     Bool              CCESecure;	/* CCE security enabled */
+    int               CCEusecTimeout;	/* CCE timeout in usecs */
 
 				/* CCE ring buffer data */
     unsigned long     ringStart;	/* Offset into AGP space */
@@ -247,6 +247,9 @@ typedef struct {
     drmSize           vbMapSize;	/* Size of map */
     int               vbSize;		/* Size of vert bufs (in MB) */
     unsigned char     *vb;		/* Map */
+    int               vbBufSize;	/* Size of individual vert buf */
+    int               vbNumBufs;	/* Number of vert bufs */
+    drmBufMapPtr      vbBufs;		/* Buffer map */
 
 				/* CCE indirect buffer data */
     unsigned long     indStart;		/* Offset into AGP space */

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -29,6 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@precisioninsight.com>
  *
  */
 
@@ -57,9 +58,8 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
 {
     r128TexObjPtr            t;
     struct gl_texture_image *image;
-    CARD32                   texFormat;
     int                      log2Pitch, log2Height, log2Size, log2MinSize;
-    int                      pitch, totalSize, width;
+    int                      totalSize;
     int                      i;
 
     image = tObj->Image[0];
@@ -68,74 +68,83 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
     t = (r128TexObjPtr)calloc(1,sizeof(*t));
     if (!t) return NULL;     /* ERROR!!! */
 
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API)
+	fprintf(stderr, "r128CreateTexObj(%p)\n", tObj);
+
+    switch (image->Format) {
+    case GL_RGBA:
+    case GL_ALPHA:
+    case GL_LUMINANCE_ALPHA:
+    case GL_INTENSITY:
+	if (r128ctx->r128Screen->bpp == 32) {
+	    t->texelBytes    = 4;
+	    t->textureFormat = R128_DATATYPE_ARGB8888;
+	} else {
+	    t->texelBytes    = 2;
+	    t->textureFormat = R128_DATATYPE_ARGB4444;
+	}
+	break;
+
+    case GL_RGB:
+	if (r128ctx->r128Screen->bpp == 32) {
+	    t->texelBytes    = 4;
+	    t->textureFormat = R128_DATATYPE_ARGB8888;
+	} else {
+	    t->texelBytes    = 2;
+	    t->textureFormat = R128_DATATYPE_RGB565;
+	}
+	break;
+
+    case GL_LUMINANCE:
+	if (r128ctx->r128Screen->bpp == 32) {
+	    t->texelBytes    = 4;
+	    t->textureFormat = R128_DATATYPE_ARGB8888;
+	} else {
+	    t->texelBytes    = 2;
+					/* Use this to get true greys */
+	    t->textureFormat = R128_DATATYPE_ARGB1555;
+	}
+	break;
+
+    case GL_COLOR_INDEX:
+	t->texelBytes    = 1;
+	t->textureFormat = R128_DATATYPE_CI8;
+	break;
+
+    default:
+	/* ERROR!!! */
+	fprintf(stderr, "r128CreateTexObj: bad image->Format\n");
+	free(t);
+	return NULL;
+    }
+
+    /* Calculate dimensions in log domain */
     for (i = 1, log2Height = 0; i < image->Height; i *= 2) log2Height++;
     for (i = 1, log2Pitch = 0;  i < image->Width;  i *= 2) log2Pitch++;
     if (image->Width > image->Height) log2Size = log2Pitch;
     else                              log2Size = log2Height;
 
-    pitch           = image->Width;
+    t->dirty_images = 0;
+
+    /* Calculate mipmap offsets and dimensions */
+    totalSize = 0;
+    for (i = 0; i <= log2Size && tObj->Image[i]; i++) {
+	t->image[i].offset  = totalSize;
+	t->image[i].width   = tObj->Image[i]->Width;
+	t->image[i].height  = tObj->Image[i]->Height;
+	t->dirty_images    |= 1 << i;
+	totalSize          += (tObj->Image[i]->Height *
+			       tObj->Image[i]->Width *
+			       t->texelBytes);
+
+	/* Offsets must be 32-byte aligned for host data blits */
+	totalSize           = (totalSize + 31) & ~31;
+    }
+    log2MinSize = log2Size - i + 1;
+
+    t->totalSize    = totalSize;
     t->internFormat = image->IntFormat;
 
-    switch (image->Format) {
-    case GL_LUMINANCE:
-    case GL_ALPHA:
-    case GL_RGB:
-	if (r128ctx->r128Screen->bpp == 16 &&
-	    (t->internFormat == GL_RGB || t->internFormat == 3))
-	    t->internFormat = GL_RGB5;
-
-	switch (t->internFormat) {
-	case GL_RGB5: pitch *= 2; texFormat = R128_DATATYPE_RGB565;   break;
-	case 3:
-	case GL_RGB:
-#if USE_RGB8_TEXTURES
-	case GL_RGB8: pitch *= 3; texFormat = R128_DATATYPE_RGB888;   break;
-#else
-	case GL_RGB8: pitch *= 4; texFormat = R128_DATATYPE_ARGB8888; break;
-#endif
-	default:
-	    /* Format not supported */
-	    free(t);
-	    return NULL;
-	}
-	break;
-    case GL_LUMINANCE_ALPHA:
-    case GL_INTENSITY:
-    case GL_RGBA:
-	if (r128ctx->r128Screen->bpp == 16 &&
-	    (t->internFormat == GL_RGBA || t->internFormat == 4))
-	    t->internFormat = GL_RGBA4;
-
-	switch (t->internFormat) {
-	case GL_RGB5_A1: pitch *= 2; texFormat = R128_DATATYPE_ARGB1555; break;
-	case GL_RGBA4:   pitch *= 2; texFormat = R128_DATATYPE_ARGB4444; break;
-	case 4:
-	case GL_RGBA:
-	case GL_RGBA8:   pitch *= 4; texFormat = R128_DATATYPE_ARGB8888; break;
-	default:
-	    /* Format not supported */
-	    free(t);
-	    return NULL;
-	}
-	break;
-    case GL_COLOR_INDEX:
-	switch (t->internFormat) {
-	case 1:
-	case GL_COLOR_INDEX:
-	case GL_COLOR_INDEX8_EXT: texFormat = R128_DATATYPE_CI8; break;
-	default:
-	    /* Format not supported */
-	    free(t);
-	    return NULL;
-	}
-	break;
-    default:
-	/* ERROR!!! */
-	free(t);
-	return NULL;
-    }
-
-    t->dirty_images = 0;
     t->bound        = 0;
     t->heap         = 0; /* This is set in r128UploadTexImages */
     t->tObj         = tObj;
@@ -143,21 +152,7 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
     t->memBlock     = NULL;
     t->bufAddr      = NULL;
 
-    totalSize = 0;
-    width     = image->Width;
-    for (i = 0; i <= log2Size && tObj->Image[i]; i++) {
-	t->image[i].offset  = totalSize;
-	t->image[i].width   = width;
-	t->dirty_images    |= 1 << i;
-	totalSize          += tObj->Image[i]->Height * pitch;
-	pitch              /= 2;
-	width              /= 2;
-    }
-    log2MinSize = log2Size - i + 1;
-
-    t->totalSize    = totalSize;
-
-    t->regs.tex_cntl         = texFormat;
+    t->regs.tex_cntl         = t->textureFormat;
     t->regs.size_pitch       = ((log2Pitch   << R128_TEX_PITCH_SHIFT)  |
 				(log2Size    << R128_TEX_SIZE_SHIFT)   |
 				(log2Height  << R128_TEX_HEIGHT_SHIFT) |
@@ -173,7 +168,6 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
     r128SetTexBorderColor(t, tObj->BorderColor);
 
     tObj->DriverData = t;
-    /* r128ctx->dirty |= R128_UPDATE_CONTEXT; */
 
     make_empty_list(t);
 
@@ -212,6 +206,44 @@ static void r128SwapOutTexObj(r128ContextPtr r128ctx, r128TexObjPtr t)
     move_to_tail(&r128ctx->SwappedOut, t);
 }
 
+/* Print out debugging information about texture LRU */
+void r128PrintLocalLRU(r128ContextPtr r128ctx, int heap)
+{
+    r128TexObjPtr t;
+    int           sz = 1 << (r128ctx->r128Screen->log2TexGran[heap]);
+
+    foreach(t, &r128ctx->TexObjList[heap]) {
+	if (!t->tObj) {
+	    fprintf(stderr, "Placeholder %d at 0x%x sz 0x%x\n",
+		    t->memBlock->ofs / sz,
+		    t->memBlock->ofs,
+		    t->memBlock->size);
+	} else {
+	    fprintf(stderr, "Texture (bound %d) at 0x%x sz 0x%x\n",
+		    t->bound,
+		    t->memBlock->ofs,
+		    t->memBlock->size);
+	}
+    }
+}
+
+void r128PrintGlobalLRU(r128ContextPtr r128ctx, int heap)
+{
+    R128TexRegion *list = r128ctx->r128Screen->SAREA->texList[heap];
+    int            i, j;
+
+    for (i = 0, j = R128_NR_TEX_REGIONS ; i < R128_NR_TEX_REGIONS ; i++) {
+	fprintf(stderr, "list[%d] age %d next %d prev %d\n",
+		j, list[j].age, list[j].next, list[j].prev);
+	j = list[j].next;
+	if (j == R128_NR_TEX_REGIONS) break;
+    }
+
+    if (j != R128_NR_TEX_REGIONS) {
+	fprintf(stderr, "Loop detected in global LRU\n");
+    }
+}
+
 /* Reset the global texture LRU */
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
@@ -246,13 +278,13 @@ static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
 {
-    int   heap   = t->heap;
+    int            heap   = t->heap;
     R128TexRegion *list = r128ctx->r128Screen->SAREA->texList[heap];
-    int   log2sz = r128ctx->r128Screen->log2TexGran[heap];
+    int            log2sz = r128ctx->r128Screen->log2TexGran[heap];
 
-    int   start  = t->memBlock->ofs >> log2sz;
-    int   end    = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
-    int   i;
+    int            start  = t->memBlock->ofs >> log2sz;
+    int            end    = (t->memBlock->ofs + t->memBlock->size-1) >> log2sz;
+    int            i;
 
     r128ctx->lastTexAge[heap] = ++r128ctx->r128Screen->SAREA->texAge[heap];
 
@@ -349,131 +381,407 @@ void r128AgeTextures(r128ContextPtr r128ctx, int heap)
     }
 }
 
+/* Convert a block of Mesa-formatted texture to an 8bpp hardware format */
+static void r128ConvertTexture8bpp(r128ContextPtr r128ctx,
+				   struct gl_texture_image *image,
+				   int x, int y, int width, int height,
+				   int pitch)
+{
+    CARD8  *src;
+    CARD32  pix;
+    int     i, j;
+
+    switch (image->Format) {
+    case GL_RGB:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	    for (j = width >> 2; j; j--) {
+		pix = ((R128PACKCOLOR332( src[0], src[1],  src[2])       ) |
+		       (R128PACKCOLOR332( src[3], src[4],  src[5])  <<  8) |
+		       (R128PACKCOLOR332( src[6], src[7],  src[8])  << 16) |
+		       (R128PACKCOLOR332( src[9], src[10], src[11]) << 24));
+		R128CCE(pix);
+		src += 12;
+	    }
+	}
+	break;
+
+    case GL_ALPHA:
+    case GL_LUMINANCE:
+    case GL_INTENSITY:
+    case GL_COLOR_INDEX:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width >> 2; j; j--) {
+		pix = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
+		R128CCE(pix);
+		src += 4;
+	    }
+	}
+	break;
+
+    default:
+	fprintf(stderr, "r128ConvertTexture8bpp: unsupported format 0x%x\n",
+		image->Format);
+    }
+}
+
+/* Convert a block of Mesa-formatted texture to a 16bpp hardware format */
+static void r128ConvertTexture16bpp(r128ContextPtr r128ctx,
+				    struct gl_texture_image *image,
+				    int x, int y, int width, int height,
+				    int pitch)
+{
+    CARD8  *src;
+    CARD32  pix;
+    int     i, j;
+
+    switch (image->Format) {
+    case GL_RGB:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	    for (j = width >> 1; j; j--) {
+		pix = ((R128PACKCOLOR565(src[0], src[1], src[2])      ) |
+		       (R128PACKCOLOR565(src[3], src[4], src[5]) << 16));
+		R128CCE(pix);
+		src += 6;
+	    }
+	}
+	break;
+
+    case GL_RGBA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	    for (j = width >> 1; j; j--) {
+		pix =
+		    ((R128PACKCOLOR4444(src[0], src[1], src[2], src[3])    ) |
+		     (R128PACKCOLOR4444(src[4], src[5], src[6], src[7])<<16));
+		R128CCE(pix);
+		src += 8;
+	    }
+	}
+	break;
+
+    case GL_ALPHA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width >> 1; j; j--) {
+		pix = ((R128PACKCOLOR4444(0xff, 0xff, 0xff, src[0])      ) |
+		       (R128PACKCOLOR4444(0xff, 0xff, 0xff, src[1]) << 16));
+		R128CCE(pix);
+		src += 2;
+	    }
+	}
+	break;
+
+    case GL_LUMINANCE:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width >> 1; j; j--) {
+		pix = ((R128PACKCOLOR1555(src[0], src[0], src[0], 0xff)    ) |
+		       (R128PACKCOLOR1555(src[1], src[1], src[1], 0xff)<<16));
+		R128CCE(pix);
+		src += 2;
+	    }
+	}
+	break;
+
+    case GL_LUMINANCE_ALPHA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
+	    for (j = width >> 1; j; j--) {
+		pix =
+		    ((R128PACKCOLOR4444(src[0], src[0], src[0], src[1])    ) |
+		     (R128PACKCOLOR4444(src[2], src[2], src[2], src[3])<<16));
+		R128CCE(pix);
+		src += 4;
+	    }
+	}
+	break;
+
+    case GL_INTENSITY:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width >> 1; j; j--) {
+		pix =
+		    ((R128PACKCOLOR4444(src[0], src[0], src[0], src[0])    ) |
+		     (R128PACKCOLOR4444(src[1], src[1], src[1], src[1])<<16));
+		R128CCE(pix);
+		src += 2;
+	    }
+	}
+	break;
+
+    default:
+	fprintf(stderr, "r128ConvertTexture16bpp: unsupported format 0x%x\n",
+		image->Format);
+    }
+}
+
+/* Convert a block of Mesa-formatted texture to a 32bpp hardware format */
+static void r128ConvertTexture32bpp(r128ContextPtr r128ctx,
+				    struct gl_texture_image *image,
+				    int x, int y, int width, int height,
+				    int pitch)
+{
+    CARD8  *src;
+    CARD32  pix;
+    int     i, j;
+
+    switch (image->Format) {
+    case GL_RGB:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	    for (j = width; j; j--) {
+		pix = R128PACKCOLOR8888(src[0], src[1], src[2], 0xff);
+		R128CCE(pix);
+		src += 3;
+	    }
+	}
+	break;
+
+    case GL_RGBA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	    for (j = width; j; j--) {
+		pix = R128PACKCOLOR8888(src[0], src[1], src[2], src[3]);
+		R128CCE(pix);
+		src += 4;
+	    }
+	}
+	break;
+
+    case GL_ALPHA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width; j; j--) {
+		pix = R128PACKCOLOR8888(0xff, 0xff, 0xff, src[0]);
+		R128CCE(pix);
+		src += 1;
+	    }
+	}
+	break;
+
+    case GL_LUMINANCE:
+	for (i = 0 ; i < height ; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width; j; j--) {
+		pix = R128PACKCOLOR8888(src[0], src[0], src[0], 0xff);
+		R128CCE(pix);
+		src += 1;
+	    }
+	}
+	break;
+
+    case GL_LUMINANCE_ALPHA:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
+	    for (j = width; j; j-- ) {
+		pix = R128PACKCOLOR8888(src[0], src[0], src[0], src[1]);
+		R128CCE(pix);
+		src += 2;
+	    }
+	}
+	break;
+
+    case GL_INTENSITY:
+	for (i = 0; i < height; i++) {
+	    src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	    for (j = width; j; j--) {
+		pix = R128PACKCOLOR8888(src[0], src[0], src[0], src[0]);
+		R128CCE(pix);
+		src += 1;
+	    }
+	}
+	break;
+
+    default:
+	fprintf(stderr, "r128ConvertTexture32bpp: unsupported format 0x%x\n",
+		image->Format);
+    }
+}
+
 /* Upload the texture image associated with texture `t' at level `level'
    at the address relative to `start'. */
 /* NOTE: This function is only called while holding the hardware lock */
-static void r128UploadTexLevel(r128ContextPtr r128ctx,
-			       r128TexObjPtr t, int level)
+static void r128UploadSubImage(r128ContextPtr r128ctx,
+			       r128TexObjPtr t, int level,
+			       int x, int y, int width, int height)
 {
     struct gl_texture_image *image;
-    int                      start, i, j, width;
+    int                      texelsPerDword = 0;
+    int                      imageWidth, imageHeight;
+    int                      remaining, rows;
+    int                      format, pitch, dwords;
+    CARD32                   offset;
 
+    /* Ensure we have a valid texture to upload */
     if (level < 0 || level > R128_TEX_MAXLEVELS) return;
     if (!(image = t->tObj->Image[level]))        return;
 
-    if (t->heap == R128_AGP_TEX_HEAP) start = (int)r128ctx->r128Screen->agpTex;
-    else                              start = (int)r128ctx->r128Screen->fb;
-
-    width = t->image[level].width;
-
-    /* FIXME: Use HOSTDATA_BLT (type 3 packet) for texture uploads */
-    /* FIXME: Add the other texture formats that we support here */
-    switch (t->internFormat) {
-    case GL_RGB5:
-    {
-	CARD16 *dst = (CARD16 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8  *src = (CARD8  *)image->Data;
-
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		dst[i] = (((src[0] & 0xf8) << 8) |
-			  ((src[1] & 0xfc) << 3) |
-			  ((src[2] & 0xf8) >> 3));
-		src += 3;
-	    }
-	    dst += width;
-	}
-	break;
+    /* FIXME: support RGB888 (i.e., 24bpp) textures? */
+    switch (t->texelBytes) {
+    case 1: texelsPerDword = 4; break;
+    case 2: texelsPerDword = 2; break;
+    case 4: texelsPerDword = 1; break;
     }
-    case 3:
-    case GL_RGB:
-    case GL_RGB8:
-    {
-#if USE_RGB8_TEXTURES
-	CARD8 *dst = (CARD8 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8 *src = (CARD8 *)image->Data;
 
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		*dst++ = src[0];
-		*dst++ = src[1];
-		*dst++ = src[2];
-		src += 3;
-	    }
-	}
-#else
-	CARD32 *dst = (CARD32 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8  *src = (CARD8  *)image->Data;
+    imageWidth  = image->Width;
+    imageHeight = image->Height;
 
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		dst[i] = ((src[0] << 16) |
-			  (src[1] <<  8) |
-			  (src[2] <<  0) |
-			  (0xff   << 24));
-		src += 3;
-	    }
-	    dst += width;
-	}
-#endif
-	break;
-    }
-    case GL_RGB5_A1:
-    {
-	CARD16 *dst = (CARD16 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8  *src = (CARD8  *)image->Data;
+    format = t->textureFormat >> 16;
 
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		dst[i] = (((src[0] & 0xf8) << 7) |
-			  ((src[1] & 0xf8) << 2) |
-			  ((src[2] & 0xf8) >> 3) |
-			  ((src[3] & 0x80) << 8));
-		src += 4;
-	    }
-	    dst += width;
-	}
-	break;
-    }
-    case GL_RGBA4:
-    {
-	CARD16 *dst = (CARD16 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8  *src = (CARD8  *)image->Data;
+    /* The texel upload routines have a minimum width, so force the size
+       if needed */
+    if (imageWidth < texelsPerDword) {
+	int factor;
 
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		dst[i] = (((src[0] & 0xf0) << 4) |
-			  ((src[1] & 0xf0) << 0) |
-			  ((src[2] & 0xf0) >> 4) |
-			  ((src[3] & 0xf0) << 8));
-		src += 4;
-	    }
-	    dst += width;
+	factor        = texelsPerDword / imageWidth;
+	imageWidth    = texelsPerDword;
+	imageHeight /= factor;
+	if (imageHeight == 0) {
+	    /* In this case, the texel converter will actually walk a
+	       texel or two off the end of the image, but normal malloc
+	       alignment should prevent it from ever causing a fault. */
+	    imageHeight = 1;
 	}
-	break;
     }
-    case 4:
-    case GL_RGBA:
-    case GL_RGBA8:
-    {
-	CARD32 *dst = (CARD32 *)(t->image[level].offset + t->bufAddr + start);
-	CARD8  *src = (CARD8  *)image->Data;
 
-	for (j = 0; j < image->Height; j++) {
-	    for (i = 0; i < width; i++) {
-		dst[i] = ((src[0] << 16) |
-			  (src[1] <<  8) |
-			  (src[2] <<  0) |
-			  (src[3] << 24));
-		src += 4;
-	    }
-	    dst += width;
+    /* We can't upload to a pitch less than 8 texels so we will need to
+       linearly upload all modified rows for textures smaller than this.
+       This makes the x/y/width/height different for the blitter and the
+       texture walker. */
+    if (imageWidth >= 8) {
+	/* The texture walker and the blitter look identical */
+	pitch      = imageWidth >> 3;
+    } else {
+	int factor;
+	int y2;
+	int start, end;
+
+	start = (y * imageWidth) & ~7;
+	end   = (y + height) * imageWidth;
+
+	if (end - start < 8) {
+	    /* Handle the case where the total number of texels uploaded
+               is < 8 */
+	    x       = 0;
+	    y       = start / 8;
+	    width   = end - start;
+	    height  = 1;
+	} else {
+	    /* Upload some number of full 8 texel blit rows */
+	    factor  = 8 / imageWidth;
+
+	    y2      = y + height - 1;
+	    y      /= factor;
+	    y2     /= factor;
+
+	    x       = 0;
+	    width   = 8;
+	    height  = y2 - y + 1;
 	}
-	break;
+
+	/* Fixed pitch of 8 */
+	pitch = 1;
     }
-    default:
-	return;
+
+    dwords = width * height / texelsPerDword;
+    offset = (CARD32)(t->bufAddr + t->image[level].offset);
+
+    /* Fix offset for AGP textures */
+    if (t->heap == R128_AGP_TEX_HEAP)
+	offset += R128_AGP_TEX_OFFSET + r128ctx->r128Screen->agpTexOffset;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	fprintf(stderr, "r128UploadSubImage: %d,%d of %d,%d at %d,%d\n",
+		width, height, image->Width, image->Height, x, y);
+	fprintf(stderr, "          blit ofs: 0x%08x pitch: 0x%x dwords: %d "
+				  "level: %d format: %x\n",
+		(int)offset, pitch, dwords, level, format);
     }
+
+#define R128_MAX_BLIT_DWORDS 8192
+    /* Subdivide the texture if required */
+    if (dwords < R128_MAX_BLIT_DWORDS) {
+	rows = height;
+    } else {
+	rows = (R128_MAX_BLIT_DWORDS * texelsPerDword) / (2 * width);
+    }
+
+    /* Flush the pixel cache, and mark the contents as Read Invalid */
+    R128CCE0(R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0);
+    R128CCE(r128ctx->regs.pc_gui_ctlstat |
+	    R128_PC_RI_GUI               |
+	    R128_PC_FLUSH_GUI);
+    R128CCE_SUBMIT_PACKETS();
+
+    /* Build the CCE host data blit header */
+    R128CCE3(R128_CCE_PACKET3_CNTL_HOSTDATA_BLT, 0);
+
+    /* DP_GUI_MASTER_CNTL */
+    R128CCE(R128_GMC_DST_PITCH_OFFSET_CNTL |
+	    R128_GMC_BRUSH_NONE            |
+	    (format << 8)                  |
+	    R128_GMC_SRC_DATATYPE_COLOR    |
+	    R128_ROP3_S                    |
+	    R128_DP_SRC_SOURCE_HOST_DATA   |
+	    R128_GMC_CLR_CMP_CNTL_DIS      |
+	    R128_AUX_CLIP_DIS              |
+	    R128_GMC_WR_MSK_DIS           );
+
+    /* DST_OFFSET_PITCH - fixed at the moment until we get better ring
+       control */
+    R128CCE((pitch << 21) | (offset>>5));
+
+    /* FRGD_COLOR, BKGD_COLOR */
+    R128CCE(0xffffffff);
+    R128CCE(0xffffffff);
+
+    for (remaining = height; remaining > 0; remaining -= rows, y += rows) {
+	height = (remaining >= rows) ? rows : remaining;
+	dwords = width * height / texelsPerDword;
+
+	if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	    fprintf(stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
+		    width, height, x, y, dwords);
+	}
+
+	r128ctx->CCEbuf[0] &= ~R128_CCE_PACKET_COUNT_MASK;
+	r128ctx->CCEbuf[0] |= (dwords + 6) << 16;
+
+	/* Blit coords, size */
+	R128CCE((y      << 16) | x);
+	R128CCE((height << 16) | width);
+	R128CCE(dwords);
+
+	/* Actually do the texture conversion */
+	switch (t->texelBytes) {
+	case 1:
+	    r128ConvertTexture8bpp(r128ctx, image,
+				   x, y, width, height, width);
+	    break;
+	case 2:
+	    r128ConvertTexture16bpp(r128ctx, image,
+				    x, y, width, height, width);
+	    break;
+	case 4:
+	    r128ConvertTexture32bpp(r128ctx,
+				    image, x, y, width, height, width);
+	    break;
+	}
+
+	/* Flush the pixel cache */
+	R128CCE0(R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0 );
+	R128CCE(r128ctx->regs.pc_gui_ctlstat | R128_PC_FLUSH_GUI);
+
+	/* Save the partial blit header */
+	R128CCE_SUBMIT_PACKETS();
+	r128ctx->CCEcount = 5;
+    }
+    
+    /* Clean up CCE ring buffer */
+    r128ctx->CCEcount = 0;
 }
 
 /* Upload the texture images associated with texture `t'.  This might
@@ -489,12 +797,10 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
     if (!t) return 0;
 
-    /* FIXME: Choose the heap appropriately */
-#if 1
+    /* Choose the heap appropriately */
     heap = t->heap = R128_LOCAL_TEX_HEAP;
-#else
-    heap = t->heap = R128_AGP_TEX_HEAP;
-#endif
+    if (t->totalSize > r128ctx->r128Screen->texSize[heap])
+	heap = t->heap = R128_AGP_TEX_HEAP;
 
     /* Do we need to eject LRU texture objects? */
     if (!t->memBlock) {
@@ -511,15 +817,22 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	    }
 	    if (r128ctx->TexObjList[heap].prev ==
 		&(r128ctx->TexObjList[heap])) {
-		fprintf(stderr,
-			"r128UploadTexImages: upload texture failure, sz=%d\n",
-			t->totalSize);
-		return -1;
+		if (heap == R128_LOCAL_TEX_HEAP) {
+		    heap = t->heap = R128_AGP_TEX_HEAP;
+		    continue;
+		} else {
+		    fprintf(stderr, "r128UploadTexImages: upload texture "
+			    "failure on both local and AGP texture heaps, "
+			    "sz=%d\n",
+			    t->totalSize);
+		    return -1;
+		}
 	    }
 
 	    r128DestroyTexObj(r128ctx, r128ctx->TexObjList[heap].prev);
 	}
 
+	/* Set the base offset of the texture image */
 	t->bufAddr = (unsigned char *)r128ctx->r128Screen->texOffset[heap];
 	t->bufAddr += t->memBlock->ofs;
 
@@ -531,6 +844,7 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	/* Update the hardware's texture image addresses */
 	switch (t->bound) {
 	case 1:
+	    /* Set texture offsets */
 	    if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 		    r128ctx->regs.prim_tex_offset[i] = (CARD32)t->bufAddr;
@@ -539,15 +853,19 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 		    r128ctx->regs.prim_tex_offset[i] =
 			t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
 	    }
+	    /* Fix AGP texture offsets */
 	    if (heap == R128_AGP_TEX_HEAP)
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 		    r128ctx->regs.prim_tex_offset[i] +=
 			R128_AGP_TEX_OFFSET +
 			r128ctx->r128Screen->agpTexOffset;
+	    /* Force loading the new state into the hardware */
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX0STATE;
 	    break;
+
 	case 2:
+	    /* Set texture offsets */
 	    if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 		    r128ctx->regs.sec_tex_offset[i] = (CARD32)t->bufAddr;
@@ -556,14 +874,17 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 		    r128ctx->regs.sec_tex_offset[i] = 
 			t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
 	    }
+	    /* Fix AGP texture offsets */
 	    if (heap == R128_AGP_TEX_HEAP)
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 		    r128ctx->regs.sec_tex_offset[i] +=
 			R128_AGP_TEX_OFFSET +
 			r128ctx->r128Screen->agpTexOffset;
+	    /* Force loading the new state into the hardware */
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX1STATE;
 	    break;
+
 	default:
 	    return -1;
 	}
@@ -572,10 +893,6 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
     /* Let the world know we've used this memory recently */
     r128UpdateTexLRU(r128ctx, t);
 
-    /* Wait for texturing to complete */
-    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	R128CCE_WAIT_FOR_IDLE(r128ctx);
-
     /* Upload any images that are new */
     if (t->dirty_images) {
 	int num_levels = (((t->regs.size_pitch & R128_TEX_SIZE_MASK) >>
@@ -583,18 +900,17 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 			  ((t->regs.size_pitch & R128_TEX_MIN_SIZE_MASK) >>
 			   R128_TEX_MIN_SIZE_SHIFT));
 
-	for (i = 0; i <= num_levels; i++)
+	for (i = 0; i <= num_levels; i++) {
 	    if (t->dirty_images & (1<<i)) {
-		r128UploadTexLevel(r128ctx, t, i);
+		r128UploadSubImage(r128ctx, t, i, 0, 0,
+				   t->image[i].width, t->image[i].height);
 	    }
+	}
 
 	r128ctx->regs.tex_cntl_c |= R128_TEX_CACHE_FLUSH;
 
 	r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	r128ctx->dirty_context |= R128_CTX_ENGINESTATE;
-
-	/* FIXME: r128ctx->regs.pc_gui_ctlstat = R128_PC_FLUSH_GUI; */
-	/* FIXME: r128ctx->dirty_context |= R128_CTX_FLUSH_PIX_CACHE; */
     }
 
     t->dirty_images = 0;
@@ -613,15 +929,16 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 
     /* Only update the hardware texture state if the texture is current,
        complete and enabled. */
-    if (!(tObj = ctx->Texture.Unit[0].Current))   return;
-    if (tObj != ctx->Texture.Unit[0].CurrentD[2]) return;
-    if (!tObj->Complete)                          return;
+    if (!(tObj = ctx->Texture.Unit[0].Current))       return;
+    if ((tObj != ctx->Texture.Unit[0].CurrentD[2]) &&
+	(tObj != ctx->Texture.Unit[0].CurrentD[1]))   return;
+    if (!tObj->Complete)                              return;
 
     /* If neither tex0 nor tex1 is enabled, then disable tex0.  However,
        if tex1 is enabled but tex0 is disabled, then we need to enable
        tex0 and have it to copy the input (see how tex_combine_cntl is
        setup below). */
-    if (!(ctx->Texture.Enabled & 0xff)) {
+    if (!(ctx->Texture.Enabled & (ENABLE_TEX0 | ENABLE_TEX1))) {
 	r128ctx->regs.tex_cntl_c &= ~R128_TEXMAP_ENABLE;
 	return;
     }
@@ -631,6 +948,10 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     t = tObj->DriverData;
     if (!t) t = r128CreateTexObj(r128ctx, tObj);
     if (!t) return;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API)
+	fprintf(stderr, "r128UpdateTex0State(%p, 0x%08x)\n",
+		tObj, (int)t->dirty_images);
 
     /* Force any texture images to be loaded into the hardware */
     if (t->dirty_images) r128ctx->dirty |= R128_UPDATE_TEX0IMAGES;
@@ -642,20 +963,12 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     if (t->memBlock) r128UpdateTexLRU(r128ctx, t);
 
     /* Set the texture environment state */
-    /* FIXME: This only works for GL_RGB and GL_RGBA right now */
-    /* FIXME: Handle GL_ALPHA, GL_LIMINANCE{_ALPHA} and GL_INTENSITY */
     switch (ctx->Texture.Unit[0].EnvMode) {
     case GL_REPLACE:
 	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_DIS                |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_INT_COLOR  |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_INT_ALPHA);
-	    break;
 	case GL_RGBA:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
 	    tex_combine_cntl = (R128_COMB_DIS                |
 				R128_COLOR_FACTOR_TEX        |
 				R128_INPUT_FACTOR_INT_COLOR  |
@@ -663,45 +976,8 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 				R128_ALPHA_FACTOR_TEX_ALPHA  |
 				R128_INP_FACTOR_A_INT_ALPHA);
 	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
-	case GL_COLOR_INDEX:
-	default:
-	    return;
-	}
-	break;
-    case GL_MODULATE:
-	switch (tObj->Image[0]->Format) {
 	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_MODULATE           |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_INT_COLOR  |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_INT_ALPHA);
-	    break;
-	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_MODULATE           |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_INT_COLOR  |
-				R128_COMB_ALPHA_MODULATE     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_INT_ALPHA);
-	    break;
 	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
-	case GL_COLOR_INDEX:
-	default:
-	    return;
-	}
-	break;
-    case GL_DECAL:
-	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
 	    tex_combine_cntl = (R128_COMB_DIS                |
 				R128_COLOR_FACTOR_TEX        |
 				R128_INPUT_FACTOR_INT_COLOR  |
@@ -709,6 +985,144 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 				R128_ALPHA_FACTOR_TEX_ALPHA  |
 				R128_INP_FACTOR_A_INT_ALPHA);
 	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_DIS          |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_BLEND:
+	switch (tObj->Image[0]->Format) {
+	case GL_RGBA:
+	case GL_LUMINANCE_ALPHA:
+	    switch (r128ctx->regs.constant_color_c &
+		    R128_CONSTANT_COLOR_MASK) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_NTEX       |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_MODULATE     |
+				    R128_ALPHA_FACTOR_TEX_ALPHA  |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_TEX        |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_MODULATE     |
+				    R128_ALPHA_FACTOR_TEX_ALPHA  |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    switch (r128ctx->regs.constant_color_c &
+		    R128_CONSTANT_COLOR_MASK) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_NTEX       |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_COPY_INP     |
+				    R128_ALPHA_FACTOR_TEX_ALPHA  |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_TEX        |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_COPY_INP     |
+				    R128_ALPHA_FACTOR_TEX_ALPHA  |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_MODULATE     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_INTENSITY:
+	    switch (r128ctx->regs.constant_color_c &
+		    R128_CONSTANT_COLOR_MASK) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_NTEX       |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_MODULATE     |
+				    R128_ALPHA_FACTOR_NTEX_ALPHA |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE           |
+				    R128_COLOR_FACTOR_TEX        |
+				    R128_INPUT_FACTOR_INT_COLOR  |
+				    R128_COMB_ALPHA_MODULATE     |
+				    R128_ALPHA_FACTOR_TEX_ALPHA  |
+				    R128_INP_FACTOR_A_INT_ALPHA);
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_MODULATE:
+	switch (tObj->Image[0]->Format) {
+	case GL_RGBA:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_MODULATE           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_MODULATE     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    tex_combine_cntl = (R128_COMB_MODULATE           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_COPY_INP     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_MODULATE     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_DECAL:
+	switch (tObj->Image[0]->Format) {
 	case GL_RGBA:
 	    tex_combine_cntl = (R128_COMB_BLEND_TEXTURE      |
 				R128_COLOR_FACTOR_TEX        |
@@ -717,48 +1131,73 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 				R128_ALPHA_FACTOR_TEX_ALPHA  |
 				R128_INP_FACTOR_A_INT_ALPHA);
 	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
-	case GL_COLOR_INDEX:
-	default:
-	    return;
-	}
-	break;
-    case GL_BLEND:
-	switch (tObj->Image[0]->Format) {
 	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_BLEND_PREV         |
+	    tex_combine_cntl = (R128_COMB_DIS                |
 				R128_COLOR_FACTOR_TEX        |
 				R128_INPUT_FACTOR_INT_COLOR  |
 				R128_COMB_ALPHA_COPY_INP     |
 				R128_ALPHA_FACTOR_TEX_ALPHA  |
 				R128_INP_FACTOR_A_INT_ALPHA);
 	    break;
+	case GL_ALPHA:
+	case GL_LUMINANCE:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    /* Undefined behaviour - just copy the input */
+	    tex_combine_cntl = (R128_COMB_COPY_INP           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_COPY_INP     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_ADD:
+	switch (tObj->Image[0]->Format) {
 	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_BLEND_PREV         |
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_ADD                |
 				R128_COLOR_FACTOR_TEX        |
 				R128_INPUT_FACTOR_INT_COLOR  |
 				R128_COMB_ALPHA_MODULATE     |
 				R128_ALPHA_FACTOR_TEX_ALPHA  |
 				R128_INP_FACTOR_A_INT_ALPHA);
 	    break;
+	case GL_RGB:
 	case GL_LUMINANCE:
+	    tex_combine_cntl = (R128_COMB_ADD                |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_COPY_INP     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
 	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_COPY_INP           |
+				R128_COLOR_FACTOR_TEX        |
+				R128_INPUT_FACTOR_INT_COLOR  |
+				R128_COMB_ALPHA_MODULATE     |
+				R128_ALPHA_FACTOR_TEX_ALPHA  |
+				R128_INP_FACTOR_A_INT_ALPHA);
+	    break;
 	case GL_COLOR_INDEX:
 	default:
 	    return;
 	}
 	break;
+
     default:
 	return;
     }
 
     /* If tex0 is disabled, then make sure it just copies the input */
-    if (!(ctx->Texture.Enabled & 0x0f))
+    if (!(ctx->Texture.Enabled & ENABLE_TEX0))
 	tex_combine_cntl = (R128_COMB_COPY_INP           |
 			    R128_COLOR_FACTOR_TEX        |
 			    R128_INPUT_FACTOR_INT_COLOR  |
@@ -779,6 +1218,7 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     r128ctx->regs.tex_size_pitch_c            = tex_size_pitch;
     r128ctx->regs.prim_texture_border_color_c = t->regs.border_color;
 
+    /* Set texture offsets */
     if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.prim_tex_offset[i] = (CARD32)t->bufAddr;
@@ -791,6 +1231,7 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 	    r128ctx->regs.prim_tex_offset[i] = 
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
+    /* Fix AGP texture offsets */
     if (t->heap == R128_AGP_TEX_HEAP)
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.prim_tex_offset[i] +=
@@ -813,12 +1254,13 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 
     /* Only update the hardware texture state if the texture is current,
        complete and enabled. */
-    if (!(tObj = ctx->Texture.Unit[1].Current))   return;
-    if (tObj != ctx->Texture.Unit[1].CurrentD[2]) return;
-    if (!tObj->Complete)                          return;
+    if (!(tObj = ctx->Texture.Unit[1].Current))       return;
+    if ((tObj != ctx->Texture.Unit[1].CurrentD[2]) &&
+	(tObj != ctx->Texture.Unit[1].CurrentD[1]))   return;
+    if (!tObj->Complete)                              return;
 
     /* If tex1 is not enabled, then disable it */
-    if (!(ctx->Texture.Enabled & 0xf0)) {
+    if (!(ctx->Texture.Enabled & ENABLE_TEX1)) {
 	r128ctx->regs.tex_cntl_c &= ~R128_SEC_TEXMAP_ENABLE;
 	return;
     }
@@ -828,6 +1270,10 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     t = tObj->DriverData;
     if (!t) t = r128CreateTexObj(r128ctx, tObj);
     if (!t) return;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API)
+	fprintf(stderr, "r128UpdateTex1State(%p, 0x%08x)\n",
+		tObj, (int)t->dirty_images);
 
     /* Force any texture images to be loaded into the hardware */
     if (t->dirty_images) r128ctx->dirty |= R128_UPDATE_TEX1IMAGES;
@@ -839,117 +1285,234 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     if (t->memBlock) r128UpdateTexLRU(r128ctx, t);
 
     /* Set the texture environment state */
-    /* FIXME: This only works for GL_RGB and GL_RGBA right now */
-    /* FIXME: Handle GL_ALPHA, GL_LIMINANCE{_ALPHA} and GL_INTENSITY */
     switch (ctx->Texture.Unit[1].EnvMode) {
     case GL_REPLACE:
 	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_DIS                |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
 	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_DIS                |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_DIS          |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
 	case GL_LUMINANCE_ALPHA:
 	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_DIS                 |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_DIS           |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    tex_combine_cntl = (R128_COMB_DIS                 |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_DIS           |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
 	case GL_COLOR_INDEX:
 	default:
 	    return;
 	}
 	break;
-    case GL_MODULATE:
-	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_MODULATE           |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
-	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_MODULATE           |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_MODULATE     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
-	case GL_COLOR_INDEX:
-	default:
-	    return;
-	}
-	break;
-    case GL_DECAL:
-	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_DIS                |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
-	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_BLEND_TEXTURE      |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
-	case GL_INTENSITY:
-	case GL_COLOR_INDEX:
-	default:
-	    return;
-	}
-	break;
+
     case GL_BLEND:
 	switch (tObj->Image[0]->Format) {
-	case GL_RGB:
-	    tex_combine_cntl = (R128_COMB_BLEND_PREV         |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_COPY_INP     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
-				R128_INP_FACTOR_A_PREV_ALPHA);
-	    break;
 	case GL_RGBA:
-	    tex_combine_cntl = (R128_COMB_BLEND_PREV         |
-				R128_COLOR_FACTOR_TEX        |
-				R128_INPUT_FACTOR_PREV_COLOR |
-				R128_COMB_ALPHA_MODULATE     |
-				R128_ALPHA_FACTOR_TEX_ALPHA  |
+	case GL_LUMINANCE_ALPHA:
+	    switch ( r128ctx->regs.constant_color_c & R128_CONSTANT_COLOR_MASK ) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_NTEX        |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_MODULATE      |
+				    R128_ALPHA_FACTOR_TEX_ALPHA   |
+				    R128_INP_FACTOR_A_PREV_ALPHA);
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_TEX         |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_MODULATE      |
+				    R128_ALPHA_FACTOR_TEX_ALPHA   |
+				    R128_INP_FACTOR_A_PREV_ALPHA);
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    switch (r128ctx->regs.constant_color_c &
+		    R128_CONSTANT_COLOR_MASK) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_NTEX        |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_COPY_INP      |
+				    R128_ALPHA_FACTOR_TEX_ALPHA   |
+				    R128_INP_FACTOR_A_PREV_ALPHA );
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_TEX         |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_COPY_INP      |
+				    R128_ALPHA_FACTOR_TEX_ALPHA   |
+				    R128_INP_FACTOR_A_PREV_ALPHA );
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_MODULATE      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
 				R128_INP_FACTOR_A_PREV_ALPHA);
 	    break;
-	case GL_LUMINANCE:
-	case GL_ALPHA:
-	case GL_LUMINANCE_ALPHA:
 	case GL_INTENSITY:
+	    switch (r128ctx->regs.constant_color_c &
+		    R128_CONSTANT_COLOR_MASK) {
+	    case R128_CONSTANT_COLOR_ZERO:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_NTEX        |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_MODULATE      |
+				    R128_ALPHA_FACTOR_NTEX_ALPHA  |
+				    R128_INP_FACTOR_A_PREV_ALPHA);
+		break;
+	    case R128_CONSTANT_COLOR_ONE:
+	    default:
+		tex_combine_cntl = (R128_COMB_MODULATE            |
+				    R128_COLOR_FACTOR_TEX         |
+				    R128_INPUT_FACTOR_PREV_COLOR  |
+				    R128_COMB_ALPHA_MODULATE      |
+				    R128_ALPHA_FACTOR_TEX_ALPHA   |
+				    R128_INP_FACTOR_A_PREV_ALPHA);
+		r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+		break;
+	    }
+	    break;
 	case GL_COLOR_INDEX:
 	default:
 	    return;
 	}
 	break;
+
+    case GL_MODULATE:
+	switch (tObj->Image[0]->Format) {
+	case GL_RGBA:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_MODULATE            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_MODULATE      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    tex_combine_cntl = (R128_COMB_MODULATE            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_MODULATE      |
+				 R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_DECAL:
+	switch (tObj->Image[0]->Format) {
+	case GL_RGBA:
+	    tex_combine_cntl = (R128_COMB_BLEND_TEXTURE       |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_RGB:
+	    tex_combine_cntl = (R128_COMB_DIS                 |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_ALPHA:
+	case GL_LUMINANCE:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    /* Undefined behaviour - just copy the input */
+	    tex_combine_cntl = (R128_COMB_COPY_INP            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
+    case GL_ADD:
+	switch (tObj->Image[0]->Format) {
+	case GL_RGBA:
+	case GL_LUMINANCE_ALPHA:
+	case GL_INTENSITY:
+	    tex_combine_cntl = (R128_COMB_ADD                 |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_MODULATE      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_RGB:
+	case GL_LUMINANCE:
+	    tex_combine_cntl = (R128_COMB_ADD                 |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_COPY_INP      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_ALPHA:
+	    tex_combine_cntl = (R128_COMB_COPY_INP            |
+				R128_COLOR_FACTOR_TEX         |
+				R128_INPUT_FACTOR_PREV_COLOR  |
+				R128_COMB_ALPHA_MODULATE      |
+				R128_ALPHA_FACTOR_TEX_ALPHA   |
+				R128_INP_FACTOR_A_PREV_ALPHA);
+	    break;
+	case GL_COLOR_INDEX:
+	default:
+	    return;
+	}
+	break;
+
     default:
 	return;
     }
@@ -969,6 +1532,7 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     r128ctx->regs.tex_size_pitch_c            = tex_size_pitch;
     r128ctx->regs.sec_texture_border_color_c  = t->regs.border_color;
 
+    /* Set texture offsets */
     if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.sec_tex_offset[i] = (CARD32)t->bufAddr;
@@ -981,6 +1545,7 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 	    r128ctx->regs.sec_tex_offset[i] = 
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
+    /* Fix AGP texture offsets */
     if (t->heap == R128_AGP_TEX_HEAP)
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.sec_tex_offset[i] +=
@@ -995,11 +1560,8 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 /* NOTE: This function is only called while holding the hardware lock */
 void r128UpdateTextureState(r128ContextPtr r128ctx)
 {
-    /* Unbind any currently bound textures */
-    if (r128ctx->CurrentTexObj[0]) r128ctx->CurrentTexObj[0]->bound = 0;
-    if (r128ctx->CurrentTexObj[1]) r128ctx->CurrentTexObj[1]->bound = 0;
-    r128ctx->CurrentTexObj[0] = NULL;
-    r128ctx->CurrentTexObj[1] = NULL;
+    /* Clear the GL_BLEND texturing fallback */
+    r128ctx->Fallback &= ~R128_FALLBACK_TEXTURE;
 
     /* Update the texture unit 0/1 state */
     r128UpdateTex0State(r128ctx);
@@ -1075,10 +1637,12 @@ static void r128DDTexEnv(GLcontext *ctx, GLenum pname, const GLfloat *param)
     GLubyte                 c[4];
     CARD32                  col;
     
+    /* FIXME: Add texture LOD bias extension */
+
     switch (pname) {
     case GL_TEXTURE_ENV_MODE:
 	/* TexEnv modes are handled in UpdateTextureState */
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
 	break;
     case GL_TEXTURE_ENV_COLOR:
@@ -1086,7 +1650,7 @@ static void r128DDTexEnv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 	FLOAT_RGBA_TO_UBYTE_RGBA(texUnit->EnvColor, c);
 	col = r128PackColor(32, c[0], c[1], c[2], c[3]);
 	if (r128ctx->regs.constant_color_c != col) {
-	    R128_FLUSH_VB(r128ctx);
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.constant_color_c = col;
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEXENVSTATE;
@@ -1106,15 +1670,18 @@ static void r128DDTexImage(GLcontext *ctx, GLenum target,
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     r128TexObjPtr  t;
 
-    if (target != GL_TEXTURE_2D) return;
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API)
+	fprintf(stderr, "r128DDTexImage(%p, level %d)\n", tObj, level);
+
+    if ((target != GL_TEXTURE_2D) && (target != GL_TEXTURE_1D)) return;
     if (level >= R128_TEX_MAXLEVELS) return;
 
     t = (r128TexObjPtr)tObj->DriverData;
     if (t) {
-	if (t->bound) R128_FLUSH_VB(r128ctx);
+	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
 
 	/* Destroy the old texture, and upload a new one.  The actual
-           uploading of the texture image occurs in the UploadTexLevel
+           uploading of the texture image occurs in the UploadSubImage
            function. */
 	r128DestroyTexObj(r128ctx, t);
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
@@ -1132,20 +1699,35 @@ static void r128DDTexSubImage(GLcontext *ctx, GLenum target,
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     r128TexObjPtr  t;
 
-    if (target != GL_TEXTURE_2D) return;
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API)
+	fprintf(stderr, "r128DDTexSubImage(%p, level %d) "
+		"size: %d,%d of %d,%d\n",
+		tObj, level, width, height, image->Width, image->Height);
+
+    if ((target != GL_TEXTURE_2D) && (target != GL_TEXTURE_1D)) return;
     if (level >= R128_TEX_MAXLEVELS) return;
 
     t = (r128TexObjPtr)tObj->DriverData;
     if (t) {
-	if (t->bound) R128_FLUSH_VB(r128ctx);
+	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
 
-	/* Destroy the old texture, and upload a new one.  The actual
-           uploading of the texture image occurs in the UploadTexLevel
-           function. */
-	r128DestroyTexObj(r128ctx, t);
-	tObj->DriverData = NULL;
-	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
+	LOCK_HARDWARE(r128ctx);
+	r128UploadSubImage(r128ctx, t, level,
+			   xoffset, yoffset, width, height);
+	UNLOCK_HARDWARE(r128ctx);
+
+	/* Update the context state */
+	r128ctx->regs.tex_cntl_c |= R128_TEX_CACHE_FLUSH;
+
+	r128ctx->dirty           |= (R128_UPDATE_CONTEXT |
+				     R128_UPDATE_TEXSTATE);
+	r128ctx->dirty_context   |= (R128_CTX_ENGINESTATE |
+				     R128_CTX_TEX0STATE   |
+				     R128_CTX_TEX1STATE);
     }
+
+    /* Make the new texture current */
+    r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit] = t;
 }
 
 /* Set the texture parameter state */
@@ -1157,26 +1739,23 @@ static void r128DDTexParameter(GLcontext *ctx, GLenum target,
     r128TexObjPtr  t       = (r128TexObjPtr)tObj->DriverData;
 
     if (!t) return;
-    if (target != GL_TEXTURE_2D) return;
+    if ((target != GL_TEXTURE_2D) && (target != GL_TEXTURE_1D)) return;
 
     switch (pname) {
     case GL_TEXTURE_MIN_FILTER:
     case GL_TEXTURE_MAG_FILTER:
-	if (t->bound) R128_FLUSH_VB(r128ctx);
-
+	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128SetTexFilter(t, tObj->MinFilter, tObj->MagFilter);
 	break;
 
     case GL_TEXTURE_WRAP_S:
     case GL_TEXTURE_WRAP_T:
-	if (t->bound) R128_FLUSH_VB(r128ctx);
-
+	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128SetTexWrap(t, tObj->WrapS, tObj->WrapT);
 	break;
   
     case GL_TEXTURE_BORDER_COLOR:
-	if (t->bound) R128_FLUSH_VB(r128ctx);
-
+	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128SetTexBorderColor(t, tObj->BorderColor);
 	break;
 
@@ -1193,7 +1772,7 @@ static void r128DDBindTexture(GLcontext *ctx, GLenum target,
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    R128_FLUSH_VB(r128ctx);
+    R128CCE_FLUSH_VB_LOCK(r128ctx);
 
     /* Unbind the old texture */
     if (r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit]) {
@@ -1214,7 +1793,7 @@ static void r128DDDeleteTexture(GLcontext *ctx,
 
     if (t) {
 	if (t->bound) {
-	    R128_FLUSH_VB(r128ctx);
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 
 	    r128ctx->CurrentTexObj[t->bound-1] = 0;
 	    r128ctx->dirty |= R128_UPDATE_TEXSTATE;

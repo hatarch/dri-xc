@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -54,7 +54,14 @@ void r128DrawTriangleVB(r128ContextPtr r128ctx,
 			r128_vertex *v1,
 			r128_vertex *v2)
 {
-    r128_vertex *vbptr = r128CCEAllocVBSpace(r128ctx, 3);
+    r128_vertex *vbptr;
+
+    if (r128ctx->disableVB) {
+	r128DrawTriangle(r128ctx, v0, v1, v2);
+	return;
+    }
+
+    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
 
     *vbptr++ = *v0;
     *vbptr++ = *v1;
@@ -67,6 +74,7 @@ void r128DrawTriangle(r128ContextPtr r128ctx,
 		      r128_vertex *v1,
 		      r128_vertex *v2)
 {
+    LOCK_HARDWARE(r128ctx);
     BEGIN_CLIP_LOOP(r128ctx);
 
 #if USE_RHW2
@@ -86,6 +94,7 @@ void r128DrawTriangle(r128ContextPtr r128ctx,
     R128CCE_SUBMIT_PACKETS();
 
     END_CLIP_LOOP(r128ctx);
+    UNLOCK_HARDWARE(r128ctx);
 }
 
 /* Draw a line from the vertices in the vertex buffer */
@@ -93,9 +102,16 @@ void r128DrawLineVB(r128ContextPtr r128ctx,
 		    r128_vertex *v0, r128_vertex *v1,
 		    float width)
 {
-    /* FIXME: Use r128's line primitive for width 1 lines */
-    r128_vertex *vbptr = r128CCEAllocVBSpace(r128ctx, 6);
     float        dx, dy, ix, iy;
+    r128_vertex *vbptr;
+
+    /* FIXME: Use r128's line primitive for width 1 lines */
+    if (r128ctx->disableVB) {
+	r128DrawLine(r128ctx, v0, v1, width);
+	return;
+    }
+
+    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
 
     dx = v0->x - v1->x;
     dy = v0->y - v1->y;
@@ -118,6 +134,7 @@ void r128DrawLine(r128ContextPtr r128ctx,
 		  r128_vertex *v0, r128_vertex *v1,
 		  float width)
 {
+    LOCK_HARDWARE(r128ctx);
     if (width != 1) {
 	float dx, dy, ix, iy;
 
@@ -128,7 +145,6 @@ void r128DrawLine(r128ContextPtr r128ctx,
 	if (dx*dx > dy*dy) {
 	    iy = ix; ix = 0;
 	}
-
 
 	BEGIN_CLIP_LOOP(r128ctx);
 
@@ -249,14 +265,22 @@ void r128DrawLine(r128ContextPtr r128ctx,
 
 	END_CLIP_LOOP(r128ctx);
     }
+    UNLOCK_HARDWARE(r128ctx);
 }
 
 /* Draw a point from the vertices in the vertex buffer */
 void r128DrawPointVB(r128ContextPtr r128ctx,
 		     r128_vertex *v0, float size)
 {
+    r128_vertex *vbptr;
+
     /* FIXME: Use r128's point primitive for diameter 1 points */
-    r128_vertex *vbptr = r128CCEAllocVBSpace(r128ctx, 6);
+    if (r128ctx->disableVB) {
+	r128DrawPoint(r128ctx, v0, size);
+	return;
+    }
+
+    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
 
     *vbptr   = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y - size;
     *++vbptr = *v0; vbptr->x = v0->x + size; vbptr->y = v0->y - size;
@@ -270,6 +294,7 @@ void r128DrawPointVB(r128ContextPtr r128ctx,
 void r128DrawPoint(r128ContextPtr r128ctx,
 		   r128_vertex *v0, float size)
 {
+    LOCK_HARDWARE(r128ctx);
     if (size != 0.5) {
 	BEGIN_CLIP_LOOP(r128ctx);
 
@@ -389,6 +414,7 @@ void r128DrawPoint(r128ContextPtr r128ctx,
 
 	END_CLIP_LOOP(r128ctx);
     }
+    UNLOCK_HARDWARE(r128ctx);
 }
 
 #define R128_COLOR(to, from)                                                \
@@ -451,6 +477,8 @@ void r128ChooseRenderState(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     GLuint         flags   = ctx->TriangleCaps;
+
+    if (r128ctx->Fallback) return;
 
     if (r128ctx->SWonly) {
 	r128ctx->IndirectTriangles = DD_SW_RASTERIZE;

@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_lock.h"
 #include "r128_cce.h"
 #include "r128_clear.h"
+#include "r128_state.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
 #include "r128_dd.h"
@@ -111,7 +112,9 @@ static const GLubyte *r128DDGetString(GLcontext *ctx, GLenum name)
    already considered `flushed'. */
 static void r128DDFlush(GLcontext *ctx)
 {
-    R128_FLUSH_VB(R128_CONTEXT(ctx));
+    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+    R128CCE_FLUSH_VB_LOCK(r128ctx);
 }
 
 /* Make sure all commands have been sent to the hardware and have

@@ -102,6 +102,7 @@ static void TAG(triangle)(GLcontext *ctx,
     }
 #endif  
 
+    LOCK_HARDWARE(r128ctx);
     if (r128ctx->regs.tex_cntl_c & (R128_TEXMAP_ENABLE |
 				    R128_SEC_TEXMAP_ENABLE)) {
 	BEGIN_CLIP_LOOP(r128ctx);
@@ -246,6 +247,7 @@ static void TAG(triangle)(GLcontext *ctx,
 
 	END_CLIP_LOOP(r128ctx);
     }
+    UNLOCK_HARDWARE(r128ctx);
 }
 
 static void TAG(quad)(GLcontext *ctx,

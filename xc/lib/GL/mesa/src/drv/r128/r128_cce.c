@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -40,27 +40,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_reg.h"
 #include "r128_cce.h"
 
-/* Flush the CPU's write-combining cache */
-void r128FlushWCMemory(void)
-{
-    int xchangeDummy;
-
-    /* FIXME: This should be in standard XFree86 assembly format */
-    __asm__ volatile("push %%eax ;"
-		     "xchg %%eax, %0 ;"
-		     "pop %%eax" : : "m" (xchangeDummy));
-    __asm__ volatile("push %%eax ;"
-		     "push %%ebx ;"
-		     "push %%ecx ;"
-		     "push %%edx ;"
-		     "movl $0,%%eax ;"
-		     "cpuid ;"
-		     "pop %%edx ;"
-		     "pop %%ecx ;"
-		     "pop %%ebx ;"
-		     "pop %%eax" : /* no outputs */ : /* no inputs */);
-}
-
 #if USE_USER_SPACE_RING
 
 #define USE_IOCTLS          0
@@ -88,7 +67,7 @@ static void r128RingStatus(r128ScreenPtr pScrn)
 static int INPLL(r128ScreenPtr pScrn, int addr)
 {
     unsigned char *R128MMIO = pScrn->mmio;
-    
+
     OUTREG8(R128_CLOCK_CNTL_INDEX, addr & 0x1f);
     return INREG(R128_CLOCK_CNTL_DATA);
 }
@@ -125,7 +104,7 @@ static void r128EngineReset(r128ScreenPtr pScrn)
 #endif
 
     r128EngineFlush(pScrn);
-    
+
     clock_cntl_index = INREG(R128_CLOCK_CNTL_INDEX);
     mclk_cntl        = INPLL(pScrn, R128_MCLK_CNTL);
 
@@ -232,7 +211,7 @@ void r128CCEWaitForIdle(r128ScreenPtr pScrn)
 static void r128CCESubmitPacketPIO(r128ContextPtr r128ctx,
 				   CARD32 *buf, int count)
 {
-    unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
+    unsigned char *R128MMIO     = r128ctx->r128Screen->mmio;
 #if DO_SECURITY_CHECK
     CARD32         tmp          = 0;
     int            psize        = 0;

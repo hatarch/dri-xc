@@ -39,16 +39,19 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_lock.h"
 #include "r128_reg.h"
 #include "r128_cce.h"
+#include "r128_state.h"
 #include "r128_vb.h"
 #include "r128_swap.h"
 
 /* Copy the back color buffer to the front color buffer */
 void r128SwapBuffers(r128ContextPtr r128ctx)
 {
+    unsigned char *R128MMIO        = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
     int                   nc;
     XF86DRIClipRectPtr    c;
     int                   dst_bpp;
+    int                   swapAge;
 
     if (r128ctx->SWonly) {
 	/* FIXME: Provide software fallback for this case?? */
@@ -71,10 +74,14 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
 	break;
     }
 
-    /* Flush any outstanding vertex buffers */
-    R128_FLUSH_VB(r128ctx);
-
     LOCK_HARDWARE(r128ctx);
+
+    /* Flush any outstanding vertex buffers */
+    R128CCE_FLUSH_VB(r128ctx);
+
+    /* Throttle the frame rate -- only allow one pending swap buffers
+       request at a time */
+    while (r128ctx->lastSwapAge > (swapAge = INREG(R128_SWAP_AGE_REG)));
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
@@ -103,6 +110,11 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
 	R128CCE((fx << 16) | fy);
 	R128CCE((fw << 16) | fh);
     }
+
+    if (++swapAge < 0) swapAge = 0;
+    R128CCE0(R128_CCE_PACKET0, R128_SWAP_AGE_REG, 0);
+    R128CCE(swapAge);
+    r128ctx->lastSwapAge = swapAge;
 
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
     r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;

@@ -48,6 +48,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_DEFAULT_IND_SIZE     1 /* MB (must be page aligned) */
 #define R128_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
 
+#define R128_DEFAULT_VB_BUF_SIZE  16384  /* bytes */
+#define R128_DEFAULT_CCE_TIMEOUT  10000  /* usecs */
+
 #define R128_AGP_MAX_MODE         2
 
 #define R128CCE_USE_RING_BUFFER(m)                                        \
@@ -74,6 +77,7 @@ typedef struct {
     drmHandle     vbHandle;
     drmSize       vbMapSize;
     int           vbOffset;
+    int           vbBufSize;
 
     /* CCE indirect buffer data */
     drmHandle     indHandle;

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -43,9 +43,8 @@ extern void   r128DDInitStateFuncs(GLcontext *ctx);
 extern void   r128UpdateState(r128ContextPtr r128ctx, int winMoved);
 extern void   r128UpdateHWState(r128ContextPtr r128ctx);
 
-extern void   r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc);
-extern CARD32 r128PackColor(GLuint d,
-			    GLubyte r, GLubyte g, GLubyte b, GLubyte a);
+extern void   r128SetClipRects(r128ContextPtr r128ctx,
+			       XF86DRIClipRectPtr pc, int nc);
 
 #endif
 #endif /* _R128_STATE_H_ */

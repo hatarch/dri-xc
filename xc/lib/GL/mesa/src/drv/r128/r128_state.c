@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -44,39 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_tex.h"
 
-CARD32 r128PackColor(GLuint d,
-		     GLubyte r, GLubyte g, GLubyte b, GLubyte a)
-{
-    switch (d) {
-    case  8:
-	return (((r & 0xe0) >>  0) |
-		((g & 0xe0) >>  3) |
-		((b & 0xc0) >>  6) |
-		((a & 0x00) >>  0));
-    case 15:
-	return (((r & 0xf8) <<  7) |
-		((g & 0xf8) <<  2) |
-		((b & 0xf8) >>  3) |
-		((a & 0x80) <<  8));
-    case 16:
-	return (((r & 0xf8) <<  8) |
-		((g & 0xfc) <<  3) |
-		((b & 0xf8) >>  3) |
-		((a & 0x00) <<  0));
-    case 24:
-	return (((r & 0xff) << 16) |
-		((g & 0xff) <<  8) |
-		((b & 0xff) >>  0) |
-		((a & 0x00) <<  0));
-    case 32:
-	return (((r & 0xff) << 16) |
-		((g & 0xff) <<  8) |
-		((b & 0xff) >>  0) |
-		((a & 0xff) << 24));
-    }
-
-    return 0;
-}
+#include "mmath.h"
 
 #define INTERESTED (~(NEW_MODELVIEW      | \
 		      NEW_PROJECTION     | \
@@ -89,11 +57,15 @@ static void r128DDUpdateState(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	fprintf(stderr, "r128DDUpdateState(%p)\n", ctx);
+    }
+
     if (ctx->NewState & INTERESTED) {
-	r128ChooseRenderState(ctx);  
+	r128ChooseRenderState(ctx);
 	r128ChooseRasterSetupFunc(ctx);
     }
-   
+
     if (!r128ctx->Fallback) {
 	ctx->IndirectTriangles   &= ~DD_SW_RASTERIZE;
 	ctx->IndirectTriangles   |= r128ctx->IndirectTriangles;
@@ -121,7 +93,7 @@ static void r128DDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 
     /* FIXME: Also need to flush between tris and tristrips/fans when we
        support them directly */
-    R128_FLUSH_VB(r128ctx);
+    R128CCE_FLUSH_VB_LOCK(r128ctx);
 }
 
 static void r128DDClearColor(GLcontext *ctx, 
@@ -133,7 +105,7 @@ static void r128DDClearColor(GLcontext *ctx,
 					r, g, b, a);
 }
 
-static void r128DDColor(GLcontext *ctx, 
+static void r128DDColor(GLcontext *ctx,
 			GLubyte r, GLubyte g, GLubyte b, GLubyte a)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
@@ -170,7 +142,7 @@ static GLboolean r128DDSetDrawBuffer(GLcontext *ctx, GLenum mode)
     x += r128ctx->drawX;
     y += r128ctx->drawY;
 
-    R128_FLUSH_VB(r128ctx);
+    R128CCE_FLUSH_VB_LOCK(r128ctx);
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
 
@@ -212,14 +184,32 @@ static void r128DDSetReadBuffer(GLcontext *ctx,
     }
 }
 
-static GLboolean r128DDColorMask(GLcontext *ctx, 
+static GLboolean r128DDColorMask(GLcontext *ctx,
 				 GLboolean r, GLboolean g,
 				 GLboolean b, GLboolean a)
 {
-    /* FIXME: Implement this function.  Make sure the fallbacks are
-       covered if they do not properly handle individual color channel
-       masking. */
+    r128ContextPtr r128ctx  = R128_CONTEXT(ctx);
+
+    GLuint mask = r128PackColor(r128ctx->r128Screen->pixel_code,
+				ctx->Color.ColorMask[RCOMP],
+				ctx->Color.ColorMask[GCOMP],
+				ctx->Color.ColorMask[BCOMP],
+				ctx->Color.ColorMask[ACOMP]);
+
+    if (r128ctx->regs.plane_3d_mask_c != mask) {
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
+	r128ctx->regs.plane_3d_mask_c = mask;
+
+	/* FIXME: Load into hardware now??? */
+	r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	r128ctx->dirty_context |= R128_CTX_MISC;
+    }
+
     return GL_TRUE;
+}
+
+static void r128DDDither(GLcontext *ctx, GLboolean enable)
+{
 }
 
 static void r128DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
@@ -246,7 +236,7 @@ static void r128DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
     }
 
     if (r128ctx->regs.misc_3d_state_cntl_reg != a) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.misc_3d_state_cntl_reg = a;
 
 	/* FIXME: Load into hardware now??? */
@@ -335,7 +325,7 @@ static void r128DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
     }
 
     if (r128ctx->regs.misc_3d_state_cntl_reg != b) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.misc_3d_state_cntl_reg = b;
 
 	/* FIXME: Load into hardware now??? */
@@ -385,7 +375,7 @@ static void r128DDCullFace(GLcontext *ctx, GLenum mode)
     }
 
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -408,7 +398,7 @@ static void r128DDFrontFace(GLcontext *ctx, GLenum mode)
     }
 
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -424,9 +414,9 @@ static void r128DDDepthFunc(GLcontext *ctx, GLenum func)
 
     z &= ~R128_Z_TEST_MASK;
 
-    switch(func)  { 
+    switch (func) {
     case GL_NEVER:    z |= R128_Z_TEST_NEVER;        break;
-    case GL_LESS:     z |= R128_Z_TEST_LESS;         break; 
+    case GL_LESS:     z |= R128_Z_TEST_LESS;         break;
     case GL_LEQUAL:   z |= R128_Z_TEST_LESSEQUAL;    break;
     case GL_EQUAL:    z |= R128_Z_TEST_EQUAL;        break;
     case GL_GEQUAL:   z |= R128_Z_TEST_GREATEREQUAL; break;
@@ -437,7 +427,7 @@ static void r128DDDepthFunc(GLcontext *ctx, GLenum func)
     }
 
     if (r128ctx->regs.z_sten_cntl_c != z) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.z_sten_cntl_c = z;
 
 	/* FIXME: Load into hardware now??? */
@@ -455,7 +445,7 @@ static void r128DDDepthMask(GLcontext *ctx, GLboolean flag)
     else      t &= ~R128_Z_WRITE_ENABLE;
 
     if (r128ctx->regs.tex_cntl_c != t) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.tex_cntl_c = t;
 
 	/* FIXME: Load into hardware now??? */
@@ -469,6 +459,11 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     CARD32         t       = r128ctx->regs.tex_cntl_c;
     CARD32         f       = r128ctx->regs.pm4_vc_fpu_setup;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	fprintf(stderr, "r128DDEnable( %p, 0x%x = %s )\n",
+		ctx, cap, state ? "GL_TRUE" : "GL_FALSE");
+    }
 
     switch (cap) {
     case GL_ALPHA_TEST:
@@ -510,16 +505,15 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	else       t &= ~R128_Z_ENABLE;
 	break;
 
-#if 0
-	/* FIXME */
-    case GL_DITHER: return;
+    case GL_DITHER:
+	if (state) t |=  R128_DITHER_ENABLE;
+	else       t &= ~R128_DITHER_ENABLE;
+	break;
 
-	/* FIXME */
     case GL_FOG:
 	if (state) t |=  R128_FOG_ENABLE;
 	else       t &= ~R128_FOG_ENABLE;
 	break;
-#endif
 
     case GL_LIGHT0:
     case GL_LIGHT1:
@@ -546,7 +540,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     case GL_MAP2_COLOR_4:
     case GL_MAP2_INDEX:
     case GL_MAP2_NORMAL:
-    case GL_MAP2_TEXTURE_COORD_1: 
+    case GL_MAP2_TEXTURE_COORD_1:
     case GL_MAP2_TEXTURE_COORD_2:
     case GL_MAP2_TEXTURE_COORD_3:
     case GL_MAP2_TEXTURE_COORD_4:
@@ -559,12 +553,19 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     case GL_POLYGON_OFFSET_POINT:
     case GL_POLYGON_OFFSET_LINE:
     case GL_POLYGON_OFFSET_FILL:
-    case GL_RESCALE_NORMAL_EXT:
-    case GL_SCISSOR_TEST:
-    case GL_SHARED_TEXTURE_PALETTE_EXT:
-    case GL_STENCIL_TEST:
-    case GL_TEXTURE_1D: return;
+    case GL_RESCALE_NORMAL_EXT: return;
 
+    case GL_SCISSOR_TEST:
+	/* FIXME: Hook up the software scissor */
+#if 0
+	r128ctx->Scissor = state;
+#endif
+	break;
+
+    case GL_SHARED_TEXTURE_PALETTE_EXT:
+    case GL_STENCIL_TEST: return;
+
+    case GL_TEXTURE_1D:
     case GL_TEXTURE_2D:
 	/* This is handled in r128UpdateTex[01]State() */
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
@@ -588,7 +589,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     }
 
     if (r128ctx->regs.tex_cntl_c != t) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.tex_cntl_c = t;
 
 	/* FIXME: Load into hardware now??? */
@@ -596,7 +597,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	r128ctx->dirty_context |= R128_CTX_ENGINESTATE;
     }
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-	R128_FLUSH_VB(r128ctx);
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -606,10 +607,94 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 }
 
+static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+{
+    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+    GLubyte        c[4];
+    CARD32         col;
+    floatTOint     fog;
+    GLenum         mode;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	fprintf(stderr, "r128DDFogfv(%p, 0x%x)\n", ctx, pname);
+    }
+
+    switch (pname) {
+    case GL_FOG_MODE:
+	mode = (GLenum)(GLint)*param;
+	if (r128ctx->FogMode != mode) {
+	    r128ctx->FogMode = mode;
+
+	    /* FIXME: Load into hardware now??? */
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	    r128ctx->dirty_context |= R128_CTX_FOGTABLE;
+	}
+	break;
+
+    case GL_FOG_DENSITY:
+	fog.f = *param;
+	if (r128ctx->regs.fog_3d_table_density != fog.i) {
+	    r128ctx->regs.fog_3d_table_density = fog.i;
+
+	    /* FIXME: Load into hardware now??? */
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
+	}
+	break;
+
+    case GL_FOG_START:
+	fog.f = *param;
+	if (r128ctx->regs.fog_3d_table_start != fog.i) {
+	    r128ctx->regs.fog_3d_table_start = fog.i;
+
+	    /* FIXME: Load into hardware now??? */
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
+	}
+	break;
+
+    case GL_FOG_END:
+	fog.f = *param;
+	if (r128ctx->regs.fog_3d_table_end != fog.i) {
+	    r128ctx->regs.fog_3d_table_end = fog.i;
+
+	    /* FIXME: Load into hardware now??? */
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
+	}
+	break;
+
+    case GL_FOG_COLOR:
+	FLOAT_RGBA_TO_UBYTE_RGBA(c, ctx->Fog.Color);
+	col = r128PackColor(32, c[0], c[1], c[2], c[3]);
+	if (r128ctx->regs.fog_color_c != col) {
+	    r128ctx->regs.fog_color_c = col;
+
+	    /* FIXME: Load into hardware now??? */
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
+	}
+	break;
+
+    default:
+	return;
+    }
+}
+
 static void r128DDScissor(GLcontext *ctx,
 			  GLint x, GLint y, GLsizei w, GLsizei h)
 {
-    /* FIXME */
+    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+    r128ctx->ScissorRect.x1 = x;
+    r128ctx->ScissorRect.y1 = r128ctx->driDrawable->h - (y + h);
+    r128ctx->ScissorRect.x2 = x + w;
+    r128ctx->ScissorRect.y2 = r128ctx->driDrawable->h - y;
 }
 
 /* Initialize the driver's state functions */
@@ -627,7 +712,7 @@ void r128DDInitStateFuncs(GLcontext *ctx)
     ctx->Driver.IndexMask              = NULL;
     ctx->Driver.ColorMask              = r128DDColorMask;
     ctx->Driver.LogicOp                = NULL;
-    ctx->Driver.Dither                 = NULL;
+    ctx->Driver.Dither                 = r128DDDither;
 
     ctx->Driver.NearFar                = NULL;
 
@@ -653,7 +738,7 @@ void r128DDInitStateFuncs(GLcontext *ctx)
     ctx->Driver.DepthMask              = r128DDDepthMask;
     ctx->Driver.DepthRange             = NULL;
     ctx->Driver.Enable                 = r128DDEnable;
-    ctx->Driver.Fogfv                  = NULL;
+    ctx->Driver.Fogfv                  = r128DDFogfv;
     ctx->Driver.Hint                   = NULL;
     ctx->Driver.Lightfv                = NULL;
     ctx->Driver.LightModelfv           = NULL;
@@ -675,21 +760,16 @@ void r128DDInitState(r128ContextPtr r128ctx)
 
     pitch = r128ctx->r128Screen->fbStride / r128ctx->r128Screen->bpp;
 
-    switch (r128ctx->r128Screen->bpp) {
-    case 8:
-	dst_bpp = R128_GMC_DST_8BPP_CI;
-	break;
-    case 16:
-	if (r128ctx->r128Screen->depth == 15) dst_bpp = R128_GMC_DST_15BPP;
-	else                                  dst_bpp = R128_GMC_DST_16BPP;
-	break;
-    case 24:
-	dst_bpp = R128_GMC_DST_24BPP;
-	break;
-    case 32:
+    switch (r128ctx->r128Screen->pixel_code) {
+    case  8: dst_bpp = R128_GMC_DST_8BPP_CI; break;
+    case 15: dst_bpp = R128_GMC_DST_15BPP;   break;
+    case 16: dst_bpp = R128_GMC_DST_16BPP;   break;
+    case 24: dst_bpp = R128_GMC_DST_24BPP;   break;
+    case 32: dst_bpp = R128_GMC_DST_32BPP;   break;
     default:
-	dst_bpp = R128_GMC_DST_32BPP;
-	break;
+	fprintf(stderr, "Error: Unsupported pixel depth %d... exiting\n",
+		r128ctx->r128Screen->pixel_code);
+	exit(-1);
     }
 
     switch (
@@ -700,27 +780,17 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	r128ctx->r128Screen->bpp
 #endif
 	) {
-    case 16:
-	depthClear = 0x0000ffff;
-	depth_bpp  = R128_Z_PIX_WIDTH_16;
-	break;
-    case 24:
-	depthClear = 0x00ffffff;
-	depth_bpp  = R128_Z_PIX_WIDTH_24;
-	break;
-    case 32:
-	depthClear = 0xffffffff;
-	depth_bpp  = R128_Z_PIX_WIDTH_32;
-	break;
+    case 16: depthClear = 0x0000ffff; depth_bpp  = R128_Z_PIX_WIDTH_16; break;
+    case 24: depthClear = 0x00ffffff; depth_bpp  = R128_Z_PIX_WIDTH_24; break;
+    case 32: depthClear = 0xffffffff; depth_bpp  = R128_Z_PIX_WIDTH_32; break;
     default:
-	/* FIXME: This is an error */
-	depthClear = 0x00000000;
-	depth_bpp  = R128_Z_PIX_WIDTH_16;
+	fprintf(stderr, "Error: Unsupported depth %d... exiting\n",
+		r128ctx->r128Screen->bpp);
+	exit(-1);
 	break;
     }
 
     r128ctx->dirty             = R128_CLEAN;
-    r128ctx->needClip          = GL_FALSE;
 
     r128ctx->RenderIndex       = R128_FALLBACK_BIT;
     r128ctx->PointsFunc        = NULL;
@@ -746,8 +816,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
     r128ctx->ClearColor = 0x00000000;
     r128ctx->ClearDepth = depthClear;
 
-    r128ctx->regs.scale_3d_cntl = 
-	R128_SCALE_DITHER_ERR_DIFF      |
+    r128ctx->regs.scale_3d_cntl =
+	R128_SCALE_DITHER_TABLE         |
 	R128_TEX_CACHE_SIZE_FULL        |
 	R128_DITHER_INIT_RESET          |
 	R128_SCALE_3D_TEXMAP_SHADE      |
@@ -764,7 +834,7 @@ void r128DDInitState(r128ContextPtr r128ctx)
 
     r128ctx->regs.dst_pitch_offset_c = pitch << R128_PITCH_SHIFT;
 
-    r128ctx->regs.dp_gui_master_cntl = 
+    r128ctx->regs.dp_gui_master_cntl =
 	R128_GMC_DST_PITCH_OFFSET_CNTL |
 	R128_GMC_DST_CLIPPING          |
 	R128_GMC_BRUSH_SOLID_COLOR     |
@@ -781,13 +851,31 @@ void r128DDInitState(r128ContextPtr r128ctx)
 
     r128ctx->regs.sc_top_left_c     = 0x00000000;
     r128ctx->regs.sc_bottom_right_c = 0x1fff1fff;
+
+    r128ctx->regs.aux_sc_cntl       = 0x00000000;
+
+    r128ctx->regs.aux1_sc_left      = 0x00000000;
+    r128ctx->regs.aux1_sc_right     = 0x00001fff;
+    r128ctx->regs.aux1_sc_top       = 0x00000000;
+    r128ctx->regs.aux1_sc_bottom    = 0x00001fff;
+
+    r128ctx->regs.aux2_sc_left      = 0x00000000;
+    r128ctx->regs.aux2_sc_right     = 0x00001fff;
+    r128ctx->regs.aux2_sc_top       = 0x00000000;
+    r128ctx->regs.aux2_sc_bottom    = 0x00001fff;
+
+    r128ctx->regs.aux3_sc_left      = 0x00000000;
+    r128ctx->regs.aux3_sc_right     = 0x00001fff;
+    r128ctx->regs.aux3_sc_top       = 0x00000000;
+    r128ctx->regs.aux3_sc_bottom    = 0x00001fff;
+
     r128ctx->regs.z_offset_c        = (r128ctx->r128Screen->depthX *
 				       (r128ctx->r128Screen->bpp/8) +
 				       r128ctx->r128Screen->depthY *
 				       r128ctx->r128Screen->fbStride);
     r128ctx->regs.z_pitch_c         = pitch;
 
-    r128ctx->regs.z_sten_cntl_c = 
+    r128ctx->regs.z_sten_cntl_c =
 	depth_bpp                |
 	R128_Z_TEST_LESS         |
 	R128_STENCIL_TEST_ALWAYS |
@@ -795,16 +883,17 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	R128_STENCIL_ZPASS_KEEP  |
 	R128_STENCIL_ZFAIL_KEEP;
 
-    r128ctx->regs.tex_cntl_c = 
+    r128ctx->regs.tex_cntl_c =
 	R128_Z_WRITE_ENABLE          |
 	R128_SHADE_ENABLE            |
+	R128_DITHER_ENABLE           |
 	R128_ALPHA_IN_TEX_COMPLETE_A |
 	R128_LIGHT_DIS               |
 	R128_ALPHA_LIGHT_DIS         |
 	R128_TEX_CACHE_FLUSH         |
 	(0x0f << R128_LOD_BIAS_SHIFT);
 
-    r128ctx->regs.misc_3d_state_cntl_reg = 
+    r128ctx->regs.misc_3d_state_cntl_reg =
 	R128_MISC_SCALE_3D_TEXMAP_SHADE |
 	R128_MISC_SCALE_PIX_REPLICATE   |
 	R128_ALPHA_COMB_ADD_CLAMP       |
@@ -815,7 +904,6 @@ void r128DDInitState(r128ContextPtr r128ctx)
 
     r128ctx->regs.texture_clr_cmp_clr_c = 0x00000000;
     r128ctx->regs.texture_clr_cmp_msk_c = 0xffffffff;
-    r128ctx->regs.fog_color_c           = 0x00808080;
 
     r128ctx->regs.prim_tex_cntl_c =
 	R128_MIN_BLEND_NEAREST |
@@ -894,6 +982,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	R128_FPU_ROUND_TRUNCATE    |
 	R128_WM_SEL_8DW;
 
+    r128ctx->FogMode                   = GL_EXP;
+    r128ctx->regs.fog_color_c          = 0x00808080;
     r128ctx->regs.fog_3d_table_start   = 0x00000000;
     r128ctx->regs.fog_3d_table_end     = 0xffffffff;
     r128ctx->regs.fog_3d_table_density = 0x00000000;
@@ -908,12 +998,45 @@ void r128DDInitState(r128ContextPtr r128ctx)
     r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
 }
 
+/* Upload the fog table for the current fog mode */
+static void r128UploadFogTable(r128ContextPtr r128ctx)
+{
+    int i;
+
+    R128CCE0(R128_CCE_PACKET0, R128_FOG_TABLE_INDEX, 0);
+    R128CCE(0x00000000);
+
+    R128CCE0(R128_CCE_PACKET0_ONE_REG_WR, R128_FOG_TABLE_DATA, 255);
+
+    switch (r128ctx->FogMode) {
+    case GL_LINEAR:
+	for (i = 0; i < 256; i++) {
+	    R128CCE(255 - i);
+	}
+	break;
+    case GL_EXP:
+	for (i = 0; i < 256; i++) {
+	    R128CCE(255 - FLOAT_TO_UBYTE(exp(i - 255)));
+	}
+	break;
+    case GL_EXP2:
+	for (i = 0; i < 256; i++) {
+	    R128CCE(255 - FLOAT_TO_UBYTE(exp((i - 255) * (i - 255))));
+	}
+	break;
+    }
+}
+
 /* Load the current context's state into the hardware */
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128LoadContext(r128ContextPtr r128ctx)
 {
     int i;
     int tex_size_pitch_done = GL_FALSE;
+
+    if (R128_DEBUG_FLAGS & DEBUG_VERBOSE_API) {
+	fprintf(stderr, "r128LoadContext(%p)\n", r128ctx->glCtx);
+    }
 
 #if 0
     r128ctx->dirty_context = R128_ALL_DIRTY;
@@ -928,7 +1051,7 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 
 #if 1
     /* FIXME: Is this _really_ needed? */
-    if (r128ctx->dirty_context) 
+    if (r128ctx->dirty_context)
 	if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
 	    R128CCE_WAIT_FOR_IDLE(r128ctx);
 #endif
@@ -984,7 +1107,6 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 
 	R128CCE0(R128_CCE_PACKET0, R128_SEC_TEXTURE_BORDER_COLOR_C, 0);
 	R128CCE(r128ctx->regs.sec_texture_border_color_c);
-
     }
 
     if (r128ctx->dirty_context & R128_CTX_TEXENVSTATE) {
@@ -1001,6 +1123,10 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 		 R128_FOG_COLOR_C, R128_FOG_3D_TABLE_DENSITY);
 	R128CCE(r128ctx->regs.fog_color_c);
 	R128CCE(r128ctx->regs.fog_3d_table_density);
+    }
+
+    if (r128ctx->dirty_context & R128_CTX_FOGTABLE) {
+	r128UploadFogTable(r128ctx);
     }
 
     if (r128ctx->dirty_context & R128_CTX_ZSTENSTATE) {
@@ -1051,14 +1177,52 @@ static void r128LoadContext(r128ContextPtr r128ctx)
     r128ctx->dirty_context = R128_CTX_CLEAN;
 }
 
-/* Set a hardware clip rect for drawing to the current color buffer */
+/* Set the hardware clip rects for drawing to the current color buffer */
 /* NOTE: This function is only called while holding the hardware lock */
-void r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc)
+void r128SetClipRects(r128ContextPtr r128ctx,
+		      XF86DRIClipRectPtr pc, int nc)
 {
-    /* FIXME: Use the Rage 128's multiple clip rects */
-    R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);
-    R128CCE(((pc->y1   + r128ctx->drawY) << 16)|(pc->x1   + r128ctx->drawX));
-    R128CCE(((pc->y2-1 + r128ctx->drawY) << 16)|(pc->x2-1 + r128ctx->drawX));
+    if (!pc) return;
+
+    /* Clear any previous auxiliary scissors */
+    r128ctx->regs.aux_sc_cntl = 0x00000000;
+
+    switch (nc) {
+    case 3:
+	R128CCE0(R128_CCE_PACKET0, R128_AUX3_SC_LEFT, 3);
+	R128CCE(pc[2].x1   + r128ctx->drawX);
+	R128CCE(pc[2].x2-1 + r128ctx->drawX);
+	R128CCE(pc[2].y1   + r128ctx->drawY);
+	R128CCE(pc[2].y2-1 + r128ctx->drawY);
+
+	r128ctx->regs.aux_sc_cntl |= R128_AUX3_SC_EN | R128_AUX3_SC_MODE_OR;
+
+    case 2:
+	R128CCE0(R128_CCE_PACKET0, R128_AUX2_SC_LEFT, 3);
+	R128CCE(pc[1].x1   + r128ctx->drawX);
+	R128CCE(pc[1].x2-1 + r128ctx->drawX);
+	R128CCE(pc[1].y1   + r128ctx->drawY);
+	R128CCE(pc[1].y2-1 + r128ctx->drawY);
+
+	r128ctx->regs.aux_sc_cntl |= R128_AUX2_SC_EN | R128_AUX2_SC_MODE_OR;
+
+    case 1:
+	R128CCE0(R128_CCE_PACKET0, R128_AUX1_SC_LEFT, 3);
+	R128CCE(pc[0].x1   + r128ctx->drawX);
+	R128CCE(pc[0].x2-1 + r128ctx->drawX);
+	R128CCE(pc[0].y1   + r128ctx->drawY);
+	R128CCE(pc[0].y2-1 + r128ctx->drawY);
+
+	r128ctx->regs.aux_sc_cntl |= R128_AUX1_SC_EN | R128_AUX1_SC_MODE_OR;
+	break;
+
+    default:
+	return;
+    }
+
+    R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);
+    R128CCE(r128ctx->regs.aux_sc_cntl);
+
     R128CCE_SUBMIT_PACKETS();
 }
 
@@ -1069,9 +1233,9 @@ static void r128UpdateWindowPosition(r128ContextPtr r128ctx)
     int x = r128ctx->driDrawable->x + r128ctx->drawX;
     int y = r128ctx->driDrawable->y + r128ctx->drawY;
 
-#if 0
+#if 1
     /* FIXME: This happens during a lock, but is it _really_ needed? */
-    R128_FLUSH_VB(r128ctx);
+    R128CCE_FLUSH_VB(r128ctx);
 #endif
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
@@ -1088,8 +1252,6 @@ static void r128UpdateWindowPosition(r128ContextPtr r128ctx)
 
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
     r128ctx->dirty_context |= R128_CTX_WIN_Z_POS;
-
-    r128ctx->needClip = (r128ctx->driDrawable->numClipRects > 1);
 }
 
 /* Update the hardware state */

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -54,15 +54,39 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
    recommended that you do not use it. */
 
 #define DEBUG                       1
+#define DEBUG_LOCKING               1
 #define USE_FAST_PATH               1
-#define USE_VERTEX_BUFFERS          1
-#define USE_RGB8_TEXTURES           0
 #define USE_USER_SPACE_RING         0
 
 
 #if DEBUG
+
 #include <stdio.h>
-#define R128_DEBUG(p) printf p
+#define R128_DEBUG(p)                                                       \
+    do {                                                                    \
+	printf p ;                                                          \
+	fflush(stdout);                                                     \
+    } while (0)
+
+extern int R128_DEBUG_FLAGS;
+
+#define DEBUG_VERBOSE_2D            0x0001
+#define DEBUG_VERBOSE_CCE           0x0008
+#define DEBUG_VERBOSE_OUTREG        0x0010
+#define DEBUG_ALWAYS_SYNC           0x0040
+#define DEBUG_VERBOSE_MSG           0x0080
+#define DEBUG_NO_OUTRING            0x0100
+#define DEBUG_NO_OUTREG             0x0200
+#define DEBUG_VERBOSE_API           0x0400
+#define DEBUG_VALIDATE_RING         0x0800
+#define DEBUG_VERBOSE_LRU           0x1000
+#define DEBUG_VERBOSE_DRI           0x2000
+#define DEBUG_VERBOSE_IOCTL         0x4000
+
+#else
+
+#define R128_DEBUG_FLAGS            0
+
 #endif
 
 #endif

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -115,8 +115,6 @@ typedef union {
 #define R128CCE2(p)       R128CCE((p))
 #define R128CCE3(p,n)     R128CCE((p) | ((n) << 16))
 
-
-extern void r128FlushWCMemory(void);
 
 #if USE_USER_SPACE_RING
 extern void r128CCEWaitForIdle(r128ScreenPtr pScrn);

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -48,7 +48,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 
 /* Create the device specific context */
-r128ContextPtr r128CreateContext(GLvisual *glVisual, 
+r128ContextPtr r128CreateContext(GLvisual *glVisual,
 				 XMesaContext c,
 				 XMesaContext share_list)
 {
@@ -76,7 +76,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ctx->driDrawable   = NULL; /* Set by XMesaMakeCurrent */
     r128ctx->dirty         = R128_ALL_DIRTY;
     r128ctx->dirty_context = R128_CTX_ALL_DIRTY;
-    r128ctx->needClip      = GL_TRUE;
+
     if (getenv("LIBGL_SOFTWARE_RENDERING"))
 	r128ctx->SWonly    = GL_TRUE;
     else
@@ -97,9 +97,21 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 	r128ctx->lastTexAge[i] = -1;
     }
 
+    r128ctx->lastSwapAge      = -1;
+
     r128ctx->useFastPath      = GL_FALSE;
 
-    r128ctx->vb               = NULL;
+    r128ctx->vb.start         = 0;
+    r128ctx->vb.count         = 0;
+    r128ctx->vb.size          = 0;
+    r128ctx->vb.index         = 0;
+    r128ctx->vb.buf           = NULL;
+    r128ctx->vb.done          = GL_TRUE;
+
+    if (getenv("LIBGL_DISABLE_VERTEX_BUFFERS"))
+	r128ctx->disableVB    = GL_TRUE;
+    else
+	r128ctx->disableVB    = GL_FALSE;
 
     r128ctx->CCEbuf           = (CARD32 *)malloc(sizeof(*r128ctx->CCEbuf) *
 						 r128scrn->ringEntries);
@@ -113,7 +125,9 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128DDInitDriverFuncs(glCtx);
     r128DDInitStateFuncs(glCtx);
     r128DDInitSpanFuncs(glCtx);
+#if 0
     r128DDInitDepthFuncs(glCtx);
+#endif
     r128DDInitTextureFuncs(glCtx);
 
     glCtx->Driver.TriangleCaps = (DD_TRI_CULL

@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_lock.h"
 #include "r128_reg.h"
 #include "r128_cce.h"
+#include "r128_state.h"
 #include "r128_vb.h"
 #include "r128_clear.h"
 
@@ -73,10 +74,10 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     cx += dPriv->x;
     cy  = dPriv->y + dPriv->h - cy - ch;
 
-    /* Flush any outstanding vertex buffers */
-    R128_FLUSH_VB(r128ctx);
-
     LOCK_HARDWARE(r128ctx);
+
+    /* Flush any outstanding vertex buffers */
+    R128CCE_FLUSH_VB(r128ctx);
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
@@ -178,10 +179,10 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     cx += dPriv->x;
     cy  = dPriv->y + dPriv->h - cy - ch;
 
-    /* Flush any outstanding vertex buffers */
-    R128_FLUSH_VB(r128ctx);
-
     LOCK_HARDWARE(r128ctx);
+
+    /* Flush any outstanding vertex buffers */
+    R128CCE_FLUSH_VB(r128ctx);
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
