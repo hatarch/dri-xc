@@ -8,7 +8,7 @@
 //
 /*
  * Copyright (c) 2001 Andreas Monitzer. All Rights Reserved.
- * Copyright (c) 2002 Torrey T. Lyons. All Rights Reserved.
+ * Copyright (c) 2002-2003 Torrey T. Lyons. All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the
@@ -34,7 +34,7 @@
  * sale, use or other dealings in this Software without prior written
  * authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.m,v 1.4 2002/10/12 00:32:45 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.m,v 1.8 2003/01/23 00:34:26 torrey Exp $ */
 
 #include "quartzCommon.h"
 
@@ -56,6 +56,13 @@
 #include <pwd.h>
 #include <signal.h>
 #include <fcntl.h>
+
+// For power management notifications
+#import <mach/mach_port.h>
+#import <mach/mach_interface.h>
+#import <mach/mach_init.h>
+#import <IOKit/pwr_mgt/IOPMLib.h>
+#import <IOKit/IOMessage.h>
 
 #define ENQUEUE(xe)                                                         \
 {                                                                           \
@@ -92,7 +99,10 @@ extern char **envpGlobal;
 extern int main(int argc, char *argv[], char *envp[]);
 extern void HideMenuBar(void);
 extern void ShowMenuBar(void);
+extern void QuartzReallySetCursor();
 static void childDone(int sig);
+static void powerDidChange(void *x, io_service_t y, natural_t messageType,
+                           void *messageArgument);
 
 static NSPort *signalPort;
 static NSPort *returnPort;
@@ -100,6 +110,7 @@ static NSPortMessage *signalMessage;
 static pid_t clientPID;
 static XServer *oneXServer;
 static NSRect aquaMenuBarBox;
+static io_connect_t root_port;
 
 
 @implementation XServer
@@ -109,12 +120,14 @@ static NSRect aquaMenuBarBox;
     self = [super init];
     oneXServer = self;
 
+    serverState = server_NotStarted;
     serverLock = [[NSRecursiveLock alloc] init];
     clientPID = 0;
     sendServerEvents = NO;
     serverVisible = NO;
     rootlessMenuBarVisible = YES;
-    appQuitting = NO;
+    queueShowServer = YES;
+    quartzServerQuitting = NO;
     mouseState = 0;
     eventWriteFD = quartzEventWriteFD;
     windowClass = [NSWindow class];
@@ -140,18 +153,19 @@ static NSRect aquaMenuBarBox;
 {
     // Quit if the X server is not running
     if ([serverLock tryLock]) {
-        appQuitting = YES;
+        quartzServerQuitting = YES;
+        serverState = server_Done;
         if (clientPID != 0)
             kill(clientPID, SIGINT);
         return NSTerminateNow;
     }
 
+    // Hide the X server and stop sending it events
+    [self showServer:NO];
+    sendServerEvents = NO;
+
     if (clientPID != 0 || !quartzStartClients) {
         int but;
-
-        // Hide the X server and stop sending it events
-        [self hide];
-        sendServerEvents = NO;
 
         but = NSRunAlertPanel(NSLocalizedString(@"Quit X server?",@""),
                               NSLocalizedString(@"Quitting the X server will terminate any running X Window System programs.",@""),
@@ -163,15 +177,24 @@ static NSRect aquaMenuBarBox;
             case NSAlertDefaultReturn:		// quit
                 break;
             case NSAlertAlternateReturn:	// cancel
-                sendServerEvents = YES;
+                if (serverState == server_Running)
+                    sendServerEvents = YES;
                 return NSTerminateCancel;
         }
     }
 
-    appQuitting = YES;
+    quartzServerQuitting = YES;
     if (clientPID != 0)
         kill(clientPID, SIGINT);
-    [self killServer];
+
+    // At this point the X server is either running or starting.
+    if (serverState == server_Starting) {
+        // Quit will be queued later when server is running
+        return NSTerminateLater;
+    } else if (serverState == server_Running) {
+        [self quitServer];
+    }
+
     return NSTerminateNow;
 }
 
@@ -201,7 +224,6 @@ static NSRect aquaMenuBarBox;
 {
     xEvent xe;
     static BOOL mouse1Pressed = NO;
-    BOOL onScreen;
     NSEventType type;
     unsigned int flags;
 
@@ -235,12 +257,9 @@ static NSRect aquaMenuBarBox;
 
     memset(&xe, 0, sizeof(xe));
 
-    // If the mouse is not on the valid X display area,
-    // we don't send the X server key events.
-    onScreen = [self getMousePosition:&xe];
-
     switch (type) {
         case NSLeftMouseUp:
+            [self getMousePosition:&xe fromEvent:anEvent];
             if (quartzRootless && !mouse1Pressed) {
                 // MouseUp after MouseDown in menu - ignore
                 return NO;
@@ -250,6 +269,7 @@ static NSRect aquaMenuBarBox;
             xe.u.u.detail = 1;
             break;
         case NSLeftMouseDown:
+            [self getMousePosition:&xe fromEvent:anEvent];
             if (quartzRootless &&
                 ! ([anEvent window] &&
                    [[anEvent window] isKindOfClass:windowClass])) {
@@ -264,6 +284,7 @@ static NSRect aquaMenuBarBox;
         case NSLeftMouseDragged:
         case NSRightMouseDragged:
         case NSOtherMouseDragged:
+            [self getMousePosition:&xe fromEvent:anEvent];
             xe.u.u.type = MotionNotify;
             break;
         case NSSystemDefined:
@@ -276,18 +297,22 @@ static NSRect aquaMenuBarBox;
                 return NO; // ignore double events
             mouseState = hwButtons;
 
+            [self getMousePosition:&xe fromEvent:anEvent];
             xe.u.u.type = kXDarwinUpdateButtons;
             xe.u.clientMessage.u.l.longs0 = [anEvent data1];
             xe.u.clientMessage.u.l.longs1 =[anEvent data2];
             break;
         }
         case NSScrollWheel:
+            [self getMousePosition:&xe fromEvent:anEvent];
             xe.u.u.type = kXDarwinScrollWheel;
             xe.u.clientMessage.u.s.shorts0 = [anEvent deltaY];
             break;
         case NSKeyDown:
         case NSKeyUp:
-            if (!onScreen)
+            // If the mouse is not on the valid X display area,
+            // we don't send the X server key events.
+            if (![self getMousePosition:&xe fromEvent:nil])
                 return NO;
             if (type == NSKeyDown)
                 xe.u.u.type = KeyPress;
@@ -296,6 +321,7 @@ static NSRect aquaMenuBarBox;
             xe.u.u.detail = [anEvent keyCode];
             break;
         case NSFlagsChanged:
+            [self getMousePosition:&xe fromEvent:nil];
             xe.u.u.type = kXDarwinUpdateModifiers;
             xe.u.clientMessage.u.l.longs0 = flags;
             break;
@@ -325,12 +351,27 @@ static NSRect aquaMenuBarBox;
 }
 
 // Return mouse coordinates, inverting y coordinate.
+// The coordinates are extracted from an event or the current mouse position.
 // For rootless mode, the menu bar is treated as not part of the usable
 // X display area and the cursor position is adjusted accordingly.
 // Returns YES if the cursor is not in the menu bar.
-- (BOOL)getMousePosition:(xEvent *)xe
+- (BOOL)getMousePosition:(xEvent *)xe fromEvent:(NSEvent *)anEvent
 {
-    NSPoint pt = [NSEvent mouseLocation];
+    NSPoint pt;
+
+    if (anEvent) {
+        NSWindow *eventWindow = [anEvent window];
+
+        if (eventWindow) {
+            pt = [anEvent locationInWindow];
+            pt.x += [eventWindow frame].origin.x;
+            pt.y += [eventWindow frame].origin.y;
+        } else {
+            pt = [NSEvent mouseLocation];
+        }
+    } else {
+        pt = [NSEvent mouseLocation];
+    }
 
     xe->u.keyButtonPointer.rootX = (int)(pt.x);
 
@@ -415,9 +456,9 @@ static NSRect aquaMenuBarBox;
         NSLog(@"No version");
 
     // Start the X server thread
+    serverState = server_Starting;
     [NSThread detachNewThreadSelector:@selector(run) toTarget:self
               withObject:nil];
-    sendServerEvents = YES;
 
     // Start the X clients if started from GUI
     if (quartzStartClients) {
@@ -428,24 +469,54 @@ static NSRect aquaMenuBarBox;
         // There is no help window for rootless; just start
         [helpWindow close];
         helpWindow = nil;
-        if ([NSApp isActive])
-            [self sendShowHide:YES];
-        else
-            [self sendShowHide:NO];
     } else {
+        IONotificationPortRef notify;
+        io_object_t anIterator;
+
+        // Register for system power notifications
+        root_port = IORegisterForSystemPower(0, &notify, powerDidChange,
+                                             &anIterator);
+        if (root_port) {
+            CFRunLoopAddSource([[NSRunLoop currentRunLoop] getCFRunLoop],
+                               IONotificationPortGetRunLoopSource(notify),
+                               kCFRunLoopDefaultMode);
+        } else {
+            NSLog(@"Failed to register for system power notifications.");
+        }
+        
         // Show the X switch window if not using dock icon switching
         if (![Preferences dockSwitch])
             [switchWindow orderFront:nil];
 
         if ([Preferences startupHelp]) {
             // display the full screen mode help
-            [self sendShowHide:NO];
             [helpWindow makeKeyAndOrderFront:nil];
+            queueShowServer = NO;
         } else {
             // start running full screen and make sure X is visible
             ShowMenuBar();
             [self closeHelpAndShow:nil];
         }
+    }
+}
+
+// Finish starting the X server thread
+// This includes anything that must be done after the X server is
+// ready to process events.
+- (void)finishStartX
+{
+    sendServerEvents = YES;
+    serverState = server_Running;
+
+    if (quartzRootless) {
+        [self forceShowServer:[NSApp isActive]];
+    } else {
+        [self forceShowServer:queueShowServer];
+    }
+
+    if (quartzServerQuitting) {
+        [self quitServer];
+        [NSApp replyToApplicationShouldTerminate:YES];
     }
 }
 
@@ -637,16 +708,14 @@ static NSRect aquaMenuBarBox;
     [helpWindow close];
     helpWindow = nil;
 
-    serverVisible = YES;
-    [self sendShowHide:YES];
+    [self forceShowServer:YES];
     [NSApp activateIgnoringOtherApps:YES];
 }
 
 // Show the X server when sent message from GUI
 - (IBAction)showAction:(id)sender
 {
-    if (sendServerEvents)
-        [self sendShowHide:YES];
+    [self forceShowServer:YES];
 }
 
 // Show or hide the X server or menu bar in rootless mode
@@ -662,39 +731,29 @@ static NSRect aquaMenuBarBox;
         rootlessMenuBarVisible = !rootlessMenuBarVisible;
 #endif
     } else {
-        if (serverVisible)
-            [self hide];
-        else
-            [self show];
+        [self showServer:!serverVisible];
     }
 }
 
-// Show the X server on screen
-- (void)show
+// Show or hide the X server on screen
+- (void)showServer:(BOOL)show
 {
-    if (!serverVisible && sendServerEvents) {
-        [self sendShowHide:YES];
+    // Do not show or hide multiple times in a row
+    if (serverVisible == show)
+        return;
+
+    if (sendServerEvents) {
+        [self sendShowHide:show];
+    } else if (serverState == server_Starting) {
+        queueShowServer = show;
     }
 }
 
-// Hide the X server from the screen
-- (void)hide
+// Show or hide the X server irregardless of the current state
+- (void)forceShowServer:(BOOL)show
 {
-    if (serverVisible && sendServerEvents) {
-        [self sendShowHide:NO];
-    }
-}
-
-// Kill the X server thread
-- (void)killServer
-{
-    xEvent xe;
-
-    if (serverVisible)
-        [self hide];
-
-    xe.u.u.type = kXDarwinQuit;
-    [self sendXEvent:&xe];
+    serverVisible = !show;
+    [self showServer:show];
 }
 
 // Tell the X server to show or hide itself.
@@ -724,7 +783,7 @@ static NSRect aquaMenuBarBox;
 {
     xEvent xe;
 
-    [self getMousePosition:&xe];
+    [self getMousePosition:&xe fromEvent:nil];
 
     if (show) {
         if (!quartzRootless) {
@@ -756,6 +815,16 @@ static NSRect aquaMenuBarBox;
     serverVisible = show;
 }
 
+// Enable or disable rendering to the X screen
+- (void)setRootClip:(BOOL)enable
+{
+    xEvent xe;
+
+    xe.u.u.type = kXDarwinSetRootClip;
+    xe.u.clientMessage.u.l.longs0 = enable;
+    [self sendXEvent:&xe];
+}
+
 // Tell the X server to read from the pasteboard into the X cut buffer
 - (void)readPasteboard
 {
@@ -772,6 +841,20 @@ static NSRect aquaMenuBarBox;
 
     xe.u.u.type = kXDarwinWritePasteboard;
     [self sendXEvent:&xe];
+}
+
+- (void)quitServer
+{
+    xEvent xe;
+
+    xe.u.u.type = kXDarwinQuit;
+    [self sendXEvent:&xe];
+
+    // Revert to the Mac OS X arrow cursor. The main thread sets the cursor
+    // and it won't be responding to future requests to change it.
+    [[NSCursor arrowCursor] set];
+
+    serverState = server_Quitting;
 }
 
 - (void)sendXEvent:(xEvent *)xe
@@ -810,17 +893,22 @@ static NSRect aquaMenuBarBox;
                 QuartzFSRelease();
                 ShowMenuBar();
             }
+            break;
 
-            // FIXME: This hack is necessary (but not completely effective)
-            // since Mac OS X 10.0.2
-            [NSCursor unhide];
+        case kQuartzServerStarted:
+            [self finishStartX];
             break;
 
         case kQuartzServerDied:
             sendServerEvents = NO;
-            if (!appQuitting) {
+            serverState = server_Done;
+            if (!quartzServerQuitting) {
                 [NSApp terminate:nil];	// quit if we aren't already
             }
+            break;
+
+        case kQuartzCursorUpdate:
+            QuartzReallySetCursor();
             break;
 
         case kQuartzPostEvent:
@@ -846,7 +934,7 @@ static NSRect aquaMenuBarBox;
         NSLog(@"X client process terminated abnormally.");
     }
 
-    if (!appQuitting) {
+    if (!quartzServerQuitting) {
         [NSApp terminate:nil];	// quit if we aren't already
     }
 }
@@ -858,20 +946,20 @@ static NSRect aquaMenuBarBox;
             hasVisibleWindows:(BOOL)flag
 {
     if ([Preferences dockSwitch] && !quartzRootless) {
-        [self show];
+        [self showServer:YES];
     }
     return NO;
 }
 
 - (void)applicationWillResignActive:(NSNotification *)aNotification
 {
-    [self hide];
+    [self showServer:NO];
 }
 
 - (void)applicationWillBecomeActive:(NSNotification *)aNotification
 {
     if (quartzRootless)
-        [self show];
+        [self showServer:YES];
 }
 
 @end
@@ -913,4 +1001,29 @@ static void childDone(int sig)
         clientPID = 0;
         [oneXServer clientProcessDone:clientStatus];
     }
+}
+
+static void powerDidChange(
+    void *x,
+    io_service_t y,
+    natural_t messageType,
+    void *messageArgument)
+{
+    switch (messageType) {
+        case kIOMessageSystemWillSleep:
+            if (!quartzRootless) {
+                [oneXServer setRootClip:FALSE];
+            }
+            IOAllowPowerChange(root_port, (long)messageArgument);
+            break;
+        case kIOMessageCanSystemSleep:
+            IOAllowPowerChange(root_port, (long)messageArgument);
+            break;
+        case kIOMessageSystemHasPoweredOn:
+            if (!quartzRootless) {
+                [oneXServer setRootClip:TRUE];
+            }
+            break;
+    }
+    
 }

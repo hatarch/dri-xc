@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.26 2002/10/04 01:44:20 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.30 2002/11/13 16:37:39 keithp Exp $ */
 
 #include "kdrive.h"
 #include "inputstr.h"
@@ -80,7 +80,7 @@ typedef struct _kdInputFd {
     int	    type;
     int	    fd;
     void    (*read) (int fd, void *closure);
-    void    (*enable) (int fd, void *closure);
+    int	    (*enable) (int fd, void *closure);
     void    (*disable) (int fd, void *closure);
     void    *closure;
 } KdInputFd;
@@ -215,7 +215,7 @@ KdRegisterFd (int type, int fd, void (*read) (int fd, void *closure), void *clos
 
 void
 KdRegisterFdEnableDisable (int fd, 
-			   void (*enable) (int fd, void *closure),
+			   int (*enable) (int fd, void *closure),
 			   void (*disable) (int fd, void *closure))
 {
     int	i;
@@ -274,9 +274,9 @@ KdEnableInput (void)
     kdInputEnabled = TRUE;
     for (i = 0; i < kdNumInputFds; i++)
     {
-	KdAddFd (kdInputFds[i].fd);
 	if (kdInputFds[i].enable)
-	    (*kdInputFds[i].enable) (kdInputFds[i].fd, kdInputFds[i].closure);
+	    kdInputFds[i].fd = (*kdInputFds[i].enable) (kdInputFds[i].fd, kdInputFds[i].closure);
+	KdAddFd (kdInputFds[i].fd);
     }
     
     /* reset screen saver */
@@ -325,7 +325,7 @@ KdMouseProc(DeviceIntPtr pDevice, int onoff)
 	    if (kdMouseFuncs)
 		(*kdMouseFuncs->Fini) ();
 #ifdef TOUCHSCREEN
-	    if (kdTsFuncs >= 0)
+	    if (kdTsFuncs)
 		(*kdTsFuncs->Fini) ();
 #endif
 	}
@@ -400,9 +400,12 @@ KdComputeMouseMatrix (KdMouseMatrix *m, Rotation randr, int width, int height)
 	break;
     }
     for (i = 0; i < 2; i++)
+    {
+	m->matrix[i][2] = 0;
 	for (j = 0 ; j < 2; j++)
 	    if (m->matrix[i][j] < 0)
 		m->matrix[i][2] = size[j] - 1;
+    }
 }
 
 static void
@@ -1574,7 +1577,8 @@ KdCrossScreen(ScreenPtr pScreen, Bool entering)
 
 #ifdef TOUCHSCREEN
 /* HACK! */
-extern int TsScreen;
+int KdTsCurScreen;	/* current event screen */
+int KdTsPhyScreen = -1;	/* screen associated with touch screen */
 #endif
 
 static void
@@ -1582,7 +1586,7 @@ KdWarpCursor (ScreenPtr pScreen, int x, int y)
 {
     KdBlockSigio ();
 #ifdef TOUCHSCREEN
-    TsScreen = pScreen->myNum;
+    KdTsCurScreen = pScreen->myNum;
 #endif
     miPointerWarpCursor (pScreen, x, y);
     KdUnblockSigio ();

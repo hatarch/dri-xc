@@ -26,9 +26,9 @@
  *from the XFree86 Project.
  *
  * Authors:	Harold L Hunt II
- *		MATSUZAKI Kensuke
+ *		Kensuke Matsuzaki
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winwindow.c,v 1.3 2002/10/17 08:18:25 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winwindow.c,v 1.6 2003/02/12 15:01:38 alanh Exp $ */
 
 #include "win.h"
 
@@ -39,9 +39,15 @@
 static int
 winAddRgn (WindowPtr pWindow, pointer data);
 
-static void
+static
+void
 winUpdateRgn (WindowPtr pWindow);
 
+#ifdef SHAPE
+static
+void
+winReshape (WindowPtr pWin);
+#endif
 
 
 /* See Porting Layer Definition - p. 37 */
@@ -50,7 +56,7 @@ winUpdateRgn (WindowPtr pWindow);
 Bool
 winCreateWindowNativeGDI (WindowPtr pWin)
 {
-  ErrorF ("winCreateWindow()\n");
+  ErrorF ("winCreateWindowNativeGDI ()\n");
   return TRUE;
 }
 
@@ -61,7 +67,7 @@ winCreateWindowNativeGDI (WindowPtr pWin)
 Bool
 winDestroyWindowNativeGDI (WindowPtr pWin)
 {
-  ErrorF ("winDestroyWindow()\n");
+  ErrorF ("winDestroyWindowNativeGDI ()\n");
   return TRUE;
 }
 
@@ -72,7 +78,7 @@ winDestroyWindowNativeGDI (WindowPtr pWin)
 Bool
 winPositionWindowNativeGDI (WindowPtr pWin, int x, int y)
 {
-  ErrorF ("winPositionWindow()\n");
+  ErrorF ("winPositionWindowNativeGDI ()\n");
   return TRUE;
 }
 
@@ -85,7 +91,7 @@ winCopyWindowNativeGDI (WindowPtr pWin,
 			DDXPointRec ptOldOrg,
 			RegionPtr prgnSrc)
 {
-  ErrorF ("winCopyWindow()\n");
+  ErrorF ("winCopyWindowNativeGDI ()\n");
 }
 
 
@@ -95,7 +101,7 @@ winCopyWindowNativeGDI (WindowPtr pWin,
 Bool
 winChangeWindowAttributesNativeGDI (WindowPtr pWin, unsigned long mask)
 {
-  ErrorF ("winChangeWindowAttributes()\n");
+  ErrorF ("winChangeWindowAttributesNativeGDI ()\n");
   return TRUE;
 }
 
@@ -107,7 +113,7 @@ winChangeWindowAttributesNativeGDI (WindowPtr pWin, unsigned long mask)
 Bool
 winUnmapWindowNativeGDI (WindowPtr pWindow)
 {
-  ErrorF ("winUnmapWindow()\n");
+  ErrorF ("winUnmapWindowNativeGDI ()\n");
   /* This functions is empty in the CFB,
    * we probably won't need to do anything
    */
@@ -122,7 +128,7 @@ winUnmapWindowNativeGDI (WindowPtr pWindow)
 Bool
 winMapWindowNativeGDI (WindowPtr pWindow)
 {
-  ErrorF ("winMapWindow()\n");
+  ErrorF ("winMapWindowNativeGDI ()\n");
   /* This function is empty in the CFB,
    * we probably won't need to do anything
    */
@@ -138,13 +144,15 @@ Bool
 winCreateWindowPRootless (WindowPtr pWin)
 {
   Bool			fResult = FALSE;
+  winWindowPriv(pWin);
 
 #if CYGDEBUG
-  ErrorF ("winCreateWindowPRootless()\n");
+  ErrorF ("winCreateWindowPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->CreateWindow(pWin);
   
+  pWinPriv->hRgn = NULL;
   /*winUpdateRgn (pWin);*/
   
   return fResult;
@@ -158,12 +166,19 @@ Bool
 winDestroyWindowPRootless (WindowPtr pWin)
 {
   Bool			fResult = FALSE;
+  winWindowPriv(pWin);
 
 #if CYGDEBUG
-  ErrorF ("winDestroyWindowPRootless()\n");
+  ErrorF ("winDestroyWindowPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->DestroyWindow(pWin);
+  
+  if (pWinPriv->hRgn != NULL)
+    {
+      DeleteObject(pWinPriv->hRgn);
+      pWinPriv->hRgn = NULL;
+    }
   
   winUpdateRgn (pWin);
   
@@ -180,7 +195,7 @@ winPositionWindowPRootless (WindowPtr pWin, int x, int y)
   Bool			fResult = FALSE;
 
 #if CYGDEBUG
-  ErrorF ("winPositionWindowPRootless()\n");
+  ErrorF ("winPositionWindowPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->PositionWindow(pWin, x, y);
@@ -200,7 +215,7 @@ winChangeWindowAttributesPRootless (WindowPtr pWin, unsigned long mask)
   Bool			fResult = FALSE;
 
 #if CYGDEBUG
-  ErrorF ("winChangeWindowAttributesPRootless()\n");
+  ErrorF ("winChangeWindowAttributesPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->ChangeWindowAttributes(pWin, mask);
@@ -219,12 +234,19 @@ Bool
 winUnmapWindowPRootless (WindowPtr pWin)
 {
   Bool			fResult = FALSE;
+  winWindowPriv(pWin);
 
 #if CYGDEBUG
-  ErrorF ("winUnmapWindowPRootless()\n");
+  ErrorF ("winUnmapWindowPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->UnrealizeWindow(pWin);
+  
+  if (pWinPriv->hRgn != NULL)
+    {
+      DeleteObject(pWinPriv->hRgn);
+      pWinPriv->hRgn = NULL;
+    }
   
   winUpdateRgn (pWin);
   
@@ -242,15 +264,35 @@ winMapWindowPRootless (WindowPtr pWin)
   Bool			fResult = FALSE;
 
 #if CYGDEBUG
-  ErrorF ("winMapWindowPRootless()\n");
+  ErrorF ("winMapWindowPRootless ()\n");
 #endif
 
   fResult = winGetScreenPriv(pWin->drawable.pScreen)->RealizeWindow(pWin);
+  
+  winReshape (pWin);
   
   winUpdateRgn (pWin);
   
   return fResult;
 }
+
+
+#ifdef SHAPE
+void
+winSetShapePRootless (WindowPtr pWin)
+{
+#if CYGDEBUG
+  ErrorF ("winSetShapePRootless ()\n");
+#endif
+
+  winGetScreenPriv(pWin->drawable.pScreen)->SetShape(pWin);
+  
+  winReshape (pWin);
+  winUpdateRgn (pWin);
+  
+  return;
+}
+#endif
 
 
 /*
@@ -259,40 +301,55 @@ winMapWindowPRootless (WindowPtr pWin)
 
 static
 int
-winAddRgn (WindowPtr pWindow, pointer data)
+winAddRgn (WindowPtr pWin, pointer data)
 {
   int		iX, iY, iWidth, iHeight, iBorder;
   HRGN		hRgn = *(HRGN*)data;
   HRGN		hRgnWin;
+  winWindowPriv(pWin);
   
-  /* If pWindow is not Root */
-  if (pWindow->parent != NULL) 
+  /* If pWin is not Root */
+  if (pWin->parent != NULL) 
     {
-      ErrorF("winAddRgn()\n");
-      if (pWindow->mapped)
+#if CYGDEBUG
+      ErrorF ("winAddRgn ()\n");
+#endif
+      if (pWin->mapped)
 	{
-	  iBorder = wBorderWidth (pWindow);
+	  iBorder = wBorderWidth (pWin);
 	  
-	  iX = pWindow->drawable.x - iBorder;
-	  iY = pWindow->drawable.y - iBorder;
+	  iX = pWin->drawable.x - iBorder;
+	  iY = pWin->drawable.y - iBorder;
 	  
-	  iWidth = pWindow->drawable.width + iBorder * 2;
-	  iHeight = pWindow->drawable.height + iBorder * 2;
+	  iWidth = pWin->drawable.width + iBorder * 2;
+	  iHeight = pWin->drawable.height + iBorder * 2;
 	  
-	  hRgnWin = CreateRectRgn (iX, iY, iX + iWidth, iY + iHeight);
+	  hRgnWin = CreateRectRgn (0, 0, iWidth, iHeight);
+	  
 	  if (hRgnWin == NULL)
 	    {
-	      ErrorF ("winAddRgn - CreateRectRgn() failed\n");
+	      ErrorF ("winAddRgn - CreateRectRgn () failed\n");
 	      ErrorF ("  Rect %d %d %d %d\n",
-		     iX, iY, iX + iWidth, iY + iHeight);
+		      iX, iY, iX + iWidth, iY + iHeight);
 	    }
+	  
+	  if (pWinPriv->hRgn)
+	    {
+	      if (CombineRgn (hRgnWin, hRgnWin, pWinPriv->hRgn, RGN_AND)
+		  == ERROR)
+		{
+		  ErrorF ("winAddRgn - CombineRgn () failed\n");
+		}
+	    }
+	  
+	  OffsetRgn (hRgnWin, iX, iY);
 
 	  if (CombineRgn (hRgn, hRgn, hRgnWin, RGN_OR) == ERROR)
 	    {
-	      ErrorF("winAddRgn - CombineRgn() failed\n");
+	      ErrorF ("winAddRgn - CombineRgn () failed\n");
 	    }
 	  
-	  DeleteObject(hRgnWin);
+	  DeleteObject (hRgnWin);
 	}
       return WT_DONTWALKCHILDREN;
     }
@@ -309,18 +366,98 @@ winAddRgn (WindowPtr pWindow, pointer data)
 
 static
 void
-winUpdateRgn (WindowPtr pWindow)
+winUpdateRgn (WindowPtr pWin)
 {
   HRGN		hRgn = CreateRectRgn (0, 0, 0, 0);
   
   if (hRgn != NULL)
     {
-      WalkTree (pWindow->drawable.pScreen, winAddRgn, &hRgn);
-      SetWindowRgn (winGetScreenPriv(pWindow->drawable.pScreen)->hwndScreen,
+      WalkTree (pWin->drawable.pScreen, winAddRgn, &hRgn);
+      SetWindowRgn (winGetScreenPriv(pWin->drawable.pScreen)->hwndScreen,
 		    hRgn, TRUE);
     }
   else
     {
-      ErrorF ("winUpdateRgn fail to CreateRectRgn\n");
+      ErrorF ("winUpdateRgn - CreateRectRgn failed.\n");
     }
 }
+
+
+#ifdef SHAPE
+static
+void
+winReshape (WindowPtr pWin)
+{
+  int		nRects;
+  ScreenPtr	pScreen = pWin->drawable.pScreen;
+  RegionRec	rrNewShape;
+  BoxPtr	pShape, pRects, pEnd;
+  HRGN		hRgn, hRgnRect;
+  winWindowPriv(pWin);
+
+#if CYGDEBUG
+  ErrorF ("winReshape ()\n");
+#endif
+
+  /* Bail if the window is the root window */
+  if (pWin->parent == NULL)
+    return;
+
+  /* Bail if the window is not top level */
+  if (pWin->parent->parent != NULL)
+    return;
+
+  /* Free any existing window region stored in the window privates */
+  if (pWinPriv->hRgn != NULL)
+    {
+      DeleteObject (pWinPriv->hRgn);
+      pWinPriv->hRgn = NULL;
+    }
+  
+  /* Bail if the window has no bounding region defined */
+  if (!wBoundingShape (pWin))
+    return;
+
+  REGION_INIT(pScreen, &rrNewShape, NullBox, 0);
+  REGION_COPY(pScreen, &rrNewShape, wBoundingShape(pWin));
+  REGION_TRANSLATE(pScreen, &rrNewShape, pWin->borderWidth,
+                   pWin->borderWidth);
+  
+  nRects = REGION_NUM_RECTS(&rrNewShape);
+  pShape = REGION_RECTS(&rrNewShape);
+  
+  if (nRects > 0)
+    {
+      /* Create initial empty Windows region */
+      hRgn = CreateRectRgn (0, 0, 0, 0);
+
+      /* Loop through all rectangles in the X region */
+      for (pRects = pShape, pEnd = pShape + nRects; pRects < pEnd; pRects++)
+        {
+	  /* Create a Windows region for the X rectangle */
+	  hRgnRect = CreateRectRgn (pRects->x1, pRects->y1,
+				    pRects->x2, pRects->y2);
+	  if (hRgnRect == NULL)
+	    {
+	      ErrorF("winReshape - CreateRectRgn() failed\n");
+	    }
+
+	  /* Merge the Windows region with the accumulated region */
+	  if (CombineRgn (hRgn, hRgn, hRgnRect, RGN_OR) == ERROR)
+	    {
+	      ErrorF("winReshape - CombineRgn() failed\n");
+	    }
+
+	  /* Delete the temporary Windows region */
+	  DeleteObject (hRgnRect);
+        }
+      
+      /* Save a handle to the composite region in the window privates */
+      pWinPriv->hRgn = hRgn;
+    }
+
+  REGION_UNINIT(pScreen, &rrNewShape);
+  
+  return;
+}
+#endif

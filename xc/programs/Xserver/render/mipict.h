@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mipict.h,v 1.11 2002/08/23 05:48:27 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/mipict.h,v 1.13 2002/11/06 22:45:36 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -192,12 +192,6 @@ miCreateAlphaPicture (ScreenPtr	    pScreen,
 		      PictFormatPtr pPictFormat,
 		      CARD16	    width,
 		      CARD16	    height);
-
-Bool
-miBuildRenderColormap (ColormapPtr  pColormap,
-		       int	    num,
-		       Pixel	    *first,
-		       Pixel	    *last);
 
 Bool
 miInitIndexed (ScreenPtr	pScreen,

@@ -1,10 +1,11 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.59 2002/10/21 19:38:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.69 2003/02/11 03:33:06 dawes Exp $ */
 /*
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  * Copyright 1993 by David Dawes <dawes@xfree86.org>
  * Copyright 2002 by SuSE Linux AG, Author: Egbert Eich
  * Copyright 1994-2002 by The XFree86 Project, Inc.
+ * Copyright 2002 by Paul Elliott
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -37,6 +38,12 @@
  * [TVO-97/03/05] Added microsoft IntelliMouse support
  */
 
+/*
+ * [PME-02/08/11] Added suport for drag lock buttons
+ * for use with 4 button trackballs for convenience
+ * and to help limited dexterity persons
+ */
+
 #define NEED_EVENTS
 #include "X.h"
 #include "Xproto.h"
@@ -63,6 +70,49 @@
 #include "mouse.h"
 #include "mousePriv.h"
 #include "mipointer.h"
+
+enum {
+    /* number of bits in mapped nibble */
+    NIB_BITS=4,
+    /* size of map of nibbles to bitmask */
+    NIB_SIZE= (1 << NIB_BITS),
+    /* mask for map */
+    NIB_MASK= (NIB_SIZE -1),
+    /* number of maps to map all the buttons */
+    NIB_COUNT = ((MSE_MAXBUTTONS+NIB_BITS-1)/NIB_BITS)
+};
+
+/*data to be used in implementing trackball drag locks.*/
+typedef struct _DragLockRec {
+
+    /* Fields used to implement trackball drag locks. */
+    /* mask for those buttons that are ordinary drag lock buttons */
+    int lockButtonsM;
+
+    /* mask for the master drag lock button if any */
+    int masterLockM;
+
+    /* button state up/down from last time adjusted for drag locks */
+    int lockLastButtons;
+
+    /*
+     * true if master lock state i.e. master drag lock
+     * button has just been pressed
+     */
+    int masterTS;
+
+    /* simulate these buttons being down although they are not */
+    int simulatedDown;
+
+    /*
+     * data to map bits for drag lock buttons to corresponding
+     * bits for the target buttons
+     */
+    int nib_table[NIB_COUNT][NIB_SIZE];
+
+} DragLockRec, *DragLockPtr;
+
+
 
 #ifdef XFree86LOADER
 static const OptionInfoRec *MouseAvailableOptions(void *unused);
@@ -129,6 +179,7 @@ typedef enum {
     OPTION_FLIP_XY,
     OPTION_INV_X,
     OPTION_INV_Y,
+    OPTION_ANGLE_OFFSET,
     OPTION_Z_AXIS_MAPPING,
     OPTION_SAMPLE_RATE,
     OPTION_RESOLUTION,
@@ -146,7 +197,8 @@ typedef enum {
     OPTION_PARITY,
     OPTION_FLOW_CONTROL,
     OPTION_VTIME,
-    OPTION_VMIN
+    OPTION_VMIN,
+    OPTION_DRAGLOCKBUTTONS
 } MouseOpts;
 
 static const OptionInfoRec mouseOptions[] = {
@@ -164,6 +216,7 @@ static const OptionInfoRec mouseOptions[] = {
     { OPTION_FLIP_XY,		"FlipXY",	  OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_INV_X,		"InvX",		  OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_INV_Y,		"InvY",		  OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_ANGLE_OFFSET,	"AngleOffset",	  OPTV_INTEGER,	{0}, FALSE },
     { OPTION_Z_AXIS_MAPPING,	"ZAxisMapping",	  OPTV_STRING,	{0}, FALSE },
     { OPTION_SAMPLE_RATE,	"SampleRate",	  OPTV_INTEGER,	{0}, FALSE },
     { OPTION_RESOLUTION,	"Resolution",	  OPTV_INTEGER,	{0}, FALSE },
@@ -183,6 +236,7 @@ static const OptionInfoRec mouseOptions[] = {
     { OPTION_FLOW_CONTROL,	"FlowControl",	  OPTV_STRING,	{0}, FALSE },
     { OPTION_VTIME,		"VTime",	  OPTV_INTEGER,	{0}, FALSE },
     { OPTION_VMIN,		"VMin",		  OPTV_INTEGER,	{0}, FALSE },
+    { OPTION_DRAGLOCKBUTTONS,	"DragLockButtons",OPTV_STRING,	{0}, FALSE },
     /* end serial options */
     { -1,			NULL,		  OPTV_NONE,	{0}, FALSE }
 };
@@ -355,7 +409,116 @@ MouseCommonOptions(InputInfoPtr pInfo)
 	xf86Msg(X_CONFIG, "%s: InvY\n", pInfo->name);
     } else
 	pMse->invY = 1;
+    pMse->angleOffset = xf86SetIntOption(pInfo->options, "AngleOffset", 0);
     
+
+    if (pMse->pDragLock)
+	xfree(pMse->pDragLock);
+    pMse->pDragLock = NULL;
+      
+    s = xf86SetStrOption(pInfo->options, "DragLockButtons", NULL);
+
+    if (s) {
+	int lock;             /* lock button */
+	int target;           /* target button */
+	int lockM,targetM;    /* bitmasks for drag lock, target */
+	int i, j;             /* indexes */
+	char *s1;             /* parse input string */
+	DragLockPtr pLock;
+      
+	pLock = pMse->pDragLock = xcalloc(1, sizeof(DragLockRec));
+	/* init code */
+
+	/* initial string to be taken apart */
+	s1 = s;
+      
+	/* keep getting numbers which are buttons */
+	while ((s1 != NULL) && (lock = strtol(s1, &s1, 10)) != 0) {
+
+	    /* check sanity for a button */
+	    if ((lock < 0) || (lock > MSE_MAXBUTTONS)) {
+		xf86Msg(X_WARNING, "DragLock: Invalid button number = %d\n",
+			lock);
+		break;
+	    };
+	    /* turn into a button mask */
+	    lockM = 1 << (lock - 1);
+
+	    /* try to get drag lock button */
+	    if ((s1 == NULL) || ((target=strtol(s1, &s1, 10)) == 0)) {
+		/*if no target, must be a master drag lock button */
+		/* save master drag lock mask */
+		pLock->masterLockM = lockM;
+		xf86Msg(X_CONFIG, 
+			"DragLock button %d is master drag lock", 
+			lock);
+	    } else {
+		/* have target button number*/
+		/* check target button number for sanity */
+		if ((target < 0) || (target > MSE_MAXBUTTONS)) {
+		    xf86Msg(X_WARNING, 
+			    "DragLock: Invalid button number for target=%d\n",
+			    target);
+		    break;
+		}
+
+		/* target button mask */
+		targetM = 1 << (target - 1);
+
+		xf86Msg(X_CONFIG, 
+			"DragLock: button %d is drag lock for button %d\n", 
+			lock,target);
+		lock--;
+
+		/* initialize table that maps drag lock mask to target mask */
+		pLock->nib_table[lock / NIB_SIZE][1 << (lock % NIB_BITS)] = 
+			targetM;
+
+		/* add new drag lock to mask of drag locks */
+		pLock->lockButtonsM |= lockM;
+	    }
+
+	} 
+
+	/*
+	 * fill out rest of map that maps sets of drag lock buttons
+	 * to sets of target buttons, in the form of masks
+	 */
+
+	/* for each nibble */
+	for (i = 0; i < NIB_COUNT; i++) {
+	    /* for each possible set of bits for that nibble */
+	    for (j = 0; j < NIB_SIZE; j++) {
+		int ff, fM, otherbits;
+
+		/* get first bit set in j*/
+		ff = ffs(j) - 1;
+		/* if 0 bits set nothing to do */
+		if (ff >= 0) {
+		    /* form mask for fist bit set */
+		    fM = 1 << ff;
+		    /* mask off first bit set to get remaining bits set*/
+		    otherbits = j & ~fM;
+		    /*
+		     * if otherbits =0 then only 1 bit set
+		     * so j=fM
+		     * nib_table[i][fM] already calculated if fM has
+		     * only 1 bit set.
+		     * nib_table[i][j] has already been filled in
+		     * by previous loop. otherwise
+		     * otherbits < j so nibtable[i][otherbits]
+		     * has already been calculated.
+		     */
+		    if (otherbits)
+			pLock->nib_table[i][j] = 
+				     pLock->nib_table[i][fM] |
+				     pLock->nib_table[i][otherbits];
+
+		}
+	    }
+	}
+    }
+
     s = xf86SetStrOption(pInfo->options, "ZAxisMapping", NULL);
     if (s) {
 	int b1 = 0, b2 = 0, b3 = 0, b4 = 0;
@@ -494,6 +657,34 @@ MouseCommonOptions(InputInfoPtr pInfo)
 	from = X_CONFIG;
     xf86Msg(from, "%s: Buttons: %d\n", pInfo->name, pMse->buttons);
     
+}
+/*
+ * map bits corresponding to lock buttons.
+ * for each bit for a lock button,
+ * turn on bit corresponding to button button that the lock
+ * button services.
+ */
+
+static int
+lock2targetMap(DragLockPtr pLock, int lockMask)
+{
+    int result,i;
+    result = 0;
+
+    /*
+     * for each nibble group of bits, use
+     * map for that group to get corresponding
+     * bits, turn them on.
+     * if 4 or less buttons only first map will
+     * need to be used.
+     */
+    for (i = 0; (i < NIB_COUNT) && lockMask; i++) {
+	result |= pLock->nib_table[i][lockMask& NIB_MASK];
+
+	lockMask &= ~NIB_MASK;
+	lockMask >>= NIB_BITS;
+    }
+    return result;
 }
 
 static void
@@ -871,14 +1062,12 @@ MouseReadInput(InputInfoPtr pInfo)
 	}
 #endif
 	if (pBufP >= pMse->protoPara[4]) {
-	    
 	    /*
 	     * Buffer contains a full packet, which has already been processed:
 	     * Empty the buffer and check for optional 4th byte, which will be
 	     * processed directly, without being put into the buffer first.
 	     */
 	    pBufP = 0;
-
 	    if ((u & pMse->protoPara[0]) != pMse->protoPara[1] &&
 		(u & pMse->protoPara[5]) == pMse->protoPara[6]) {
 		/*
@@ -915,7 +1104,6 @@ MouseReadInput(InputInfoPtr pInfo)
 		 * mistakingly received a byte even if we didn't see anything
 		 * preceeding the byte.
 		 */
-
 #ifdef EXTMOUSEDEBUG
 		ErrorF("mouse 4th byte %02x\n",u);
 #endif
@@ -1270,7 +1458,7 @@ MouseReadInput(InputInfoPtr pInfo)
 	    if (pMse->protoPara[4] >= 8) {
 		dz = ((signed char)(pBuf[5] << 1) +
 		      (signed char)(pBuf[6] << 1)) >> 1;
-		buttons |= (int)(~pBuf[7] & 0x07) << 3;
+		buttons |= (int)(~pBuf[7] & 0x7f) << 3;
 	    }
 	    break;
 
@@ -1829,6 +2017,71 @@ MouseDoPostEvent(InputInfoPtr pInfo, int buttons, int dx, int dy)
 	else
 	    change = buttons ^ reverseBits(reverseMap, pMse->lastButtons);
 
+	/*
+	 * adjust buttons state for drag locks!
+	 * if there is drag locks
+	 */
+        if (pMse->pDragLock) {      
+	    DragLockPtr   pLock;
+	    int tarOfGoingDown, tarOfDown;
+	    int realbuttons;
+
+	    /* get drag lock block */
+	    pLock = pMse->pDragLock;
+	    /* save real buttons */
+	    realbuttons = buttons;
+
+	    /* if drag lock used */
+
+	    /* state of drag lock buttons not seen always up */
+
+	    buttons &= ~pLock->lockButtonsM;
+
+	    /*
+	     * if lock buttons being depressed changes state of
+	     * targets simulatedDown.
+	     */
+	    tarOfGoingDown = lock2targetMap(pLock,
+				realbuttons & change & pLock->lockButtonsM);
+	    pLock->simulatedDown ^= tarOfGoingDown;
+
+	    /* targets of drag locks down */
+	    tarOfDown = lock2targetMap(pLock,
+				realbuttons & pLock->lockButtonsM);
+
+	    /*
+	     * when simulatedDown set and target pressed, 
+	     * simulatedDown goes false 
+	     */
+	    pLock->simulatedDown &= ~(realbuttons & change);
+
+	    /*
+	     * if master drag lock released  
+	     * then master drag lock state on
+	     */
+	    pLock->masterTS |= (~realbuttons & change) & pLock->masterLockM;
+
+	    /* if master state, buttons going down are simulatedDown */
+	    if (pLock->masterTS) 
+		pLock->simulatedDown |= (realbuttons & change);
+
+	    /* if any button pressed, no longer in master drag lock state */
+	    if (realbuttons & change)
+		pLock->masterTS = 0;
+
+	    /* if simulatedDown or drag lock down, simulate down */
+	    buttons |= (pLock->simulatedDown | tarOfDown);
+
+	    /* master button not seen */
+	    buttons &= ~(pLock->masterLockM);
+
+	    /* buttons changed since last time */
+	    change = buttons ^ pLock->lockLastButtons;
+
+	    /* save this time for next last time. */
+	    pLock->lockLastButtons = buttons;
+	}
+
         if (pMse->emulate3Buttons
 	    && (!(buttons & 0x02) || Emulate3ButtonsSoft(pInfo))) {
 
@@ -1873,7 +2126,6 @@ MousePostEvent(InputInfoPtr pInfo, int buttons, int dx, int dy, int dz, int dw)
     MouseDevPtr pMse;
     int zbutton = 0;
 
-
     pMse = pInfo->private;
 
     /* Map the Z axis movement. */
@@ -1908,6 +2160,15 @@ MousePostEvent(InputInfoPtr pInfo, int buttons, int dx, int dy, int dz, int dw)
 	dz = 0;
 	break;
     }
+
+    /* Apply angle offset */
+    if (pMse->angleOffset != 0) {
+	double rad = 3.141592653 * pMse->angleOffset / 180.0;
+	int ndx = dx;
+	dx = (int)((dx * cos(rad)) + (dy * sin(rad)) + 0.5);
+	dy = (int)((dy * cos(rad)) - (ndx * sin(rad)) + 0.5);
+    }
+
     dx = pMse->invX * dx;
     dy = pMse->invY * dy;
     if (pMse->flipXY) {
@@ -1951,7 +2212,7 @@ static unsigned char proto[PROT_NUMPROTOS][8] = {
   {  0x80, 0x80, 0x80, 0x00,  3,   0x00, 0xff, MPF_NONE },  /* ACECAD */
 							    /* PS/2 variants */
   {  0xc0, 0x00, 0x00, 0x00,  3,   0x00, 0xff, MPF_NONE },  /* PS/2 mouse */
-  {  0xc8, 0x08, 0x00, 0x00,  3,   0x08, 0x00, MPF_NONE },  /* genericPS/2 mouse*/
+  {  0xc8, 0x08, 0x00, 0x00,  3,   0x00, 0x00, MPF_NONE },  /* genericPS/2 mouse*/
   {  0x08, 0x08, 0x00, 0x00,  4,   0x00, 0xff, MPF_NONE },  /* IntelliMouse */
   {  0x08, 0x08, 0x00, 0x00,  4,   0x00, 0xff, MPF_NONE },  /* Explorer */
   {  0x80, 0x80, 0x00, 0x00,  3,   0x00, 0xff, MPF_NONE },  /* ThinkingMouse */
@@ -2105,6 +2366,18 @@ SetupMouse(InputInfoPtr pInfo)
 **               [CHRIS-211092]
 */
 
+/*
+ * Do a reset wrap mode before reset.
+ */
+#define do_ps2Reset(x)  { \
+    int i = 10;\
+     while (i-- > 0) { \
+       xf86FlushInput(x->fd); \
+       if (ps2Reset(x)) break; \
+    } \
+  }
+
+		       
 static Bool
 initMouseHW(InputInfoPtr pInfo)
 {
@@ -2115,300 +2388,329 @@ initMouseHW(InputInfoPtr pInfo)
     pointer options;
     unsigned char *param = NULL;
     int paramlen = 0;
+    int count = 10;
+    Bool ps2Init = TRUE;
     
     switch (pMse->protocolID) {
-    case PROT_LOGI:		/* Logitech Mice */
-        /* 
-	 * The baud rate selection command must be sent at the current
-	 * baud rate; try all likely settings.
-	 */
-	speed = pMse->baudRate;
-	switch (speed) {
-	case 9600:
-	    s = "*q";
+	case PROT_LOGI:		/* Logitech Mice */
+	    /* 
+	     * The baud rate selection command must be sent at the current
+	     * baud rate; try all likely settings.
+	     */
+	    speed = pMse->baudRate;
+	    switch (speed) {
+		case 9600:
+		    s = "*q";
+		    break;
+		case 4800:
+		    s = "*p";
+		    break;
+		case 2400:
+		    s = "*o";
+		    break;
+		case 1200:
+		    s = "*n";
+		    break;
+		default:
+		    /* Fallback value */
+		    speed = 1200;
+		    s = "*n";
+	    }
+	    xf86SetSerialSpeed(pInfo->fd, 9600);
+	    xf86WriteSerial(pInfo->fd, s, 2);
+	    usleep(100000);
+	    xf86SetSerialSpeed(pInfo->fd, 4800);
+	    xf86WriteSerial(pInfo->fd, s, 2);
+	    usleep(100000);
+	    xf86SetSerialSpeed(pInfo->fd, 2400);
+	    xf86WriteSerial(pInfo->fd, s, 2);
+	    usleep(100000);
+	    xf86SetSerialSpeed(pInfo->fd, 1200);
+	    xf86WriteSerial(pInfo->fd, s, 2);
+	    usleep(100000);
+	    xf86SetSerialSpeed(pInfo->fd, speed);
+
+	    /* Select MM series data format. */
+	    xf86WriteSerial(pInfo->fd, "S", 1);
+	    usleep(100000);
+	    /* Set the parameters up for the MM series protocol. */
+	    options = pInfo->options;
+	    xf86CollectInputOptions(pInfo, mmDefaults, NULL);
+	    xf86SetSerial(pInfo->fd, pInfo->options);
+	    pInfo->options = options;
+
+	    /* Select report rate/frequency. */
+	    if      (pMse->sampleRate <=   0)  c = 'O';  /* 100 */
+	    else if (pMse->sampleRate <=  15)  c = 'J';  /*  10 */
+	    else if (pMse->sampleRate <=  27)  c = 'K';  /*  20 */
+	    else if (pMse->sampleRate <=  42)  c = 'L';  /*  35 */
+	    else if (pMse->sampleRate <=  60)  c = 'R';  /*  50 */
+	    else if (pMse->sampleRate <=  85)  c = 'M';  /*  67 */
+	    else if (pMse->sampleRate <= 125)  c = 'Q';  /* 100 */
+	    else                               c = 'N';  /* 150 */
+	    xf86WriteSerial(pInfo->fd, &c, 1);
 	    break;
-	case 4800:
-	    s = "*p";
+
+	case PROT_LOGIMAN:
+	    speed = pMse->baudRate;
+	    switch (speed) {
+		case 9600:
+		    s = "*q";
+		    break;
+		case 1200:
+		    s = "*n";
+		    break;
+		default:
+		    /* Fallback value */
+		    speed = 1200;
+		    s = "*n";
+	    }
+	    xf86SetSerialSpeed(pInfo->fd, 1200);
+	    xf86WriteSerial(pInfo->fd, "*n", 2);
+	    xf86WriteSerial(pInfo->fd, "*X", 2);
+	    xf86WriteSerial(pInfo->fd, s, 2);
+	    usleep(100000);
+	    xf86SetSerialSpeed(pInfo->fd, speed);
 	    break;
-	case 2400:
-	    s = "*o";
+
+	case PROT_MMHIT:		/* MM_HitTablet */
+	    /*
+	     * Initialize Hitachi PUMA Plus - Model 1212E to desired settings.
+	     * The tablet must be configured to be in MM mode, NO parity,
+	     * Binary Format.  pMse->sampleRate controls the sensitivity
+	     * of the tablet.  We only use this tablet for it's 4-button puck
+	     * so we don't run in "Absolute Mode".
+	     */
+	    xf86WriteSerial(pInfo->fd, "z8", 2);	/* Set Parity = "NONE" */
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "zb", 2);	/* Set Format = "Binary" */
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "@", 1);	/* Set Report Mode = "Stream" */
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "R", 1);	/* Set Output Rate = "45 rps" */
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "I\x20", 2);	/* Set Incrememtal Mode "20" */
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "E", 1);	/* Set Data Type = "Relative */
+	    usleep(50000);
+	    /*
+	     * These sample rates translate to 'lines per inch' on the Hitachi
+	     * tablet.
+	     */
+	    if      (pMse->sampleRate <=   40) c = 'g';
+	    else if (pMse->sampleRate <=  100) c = 'd';
+	    else if (pMse->sampleRate <=  200) c = 'e';
+	    else if (pMse->sampleRate <=  500) c = 'h';
+	    else if (pMse->sampleRate <= 1000) c = 'j';
+	    else                               c = 'd';
+	    xf86WriteSerial(pInfo->fd, &c, 1);
+	    usleep(50000);
+	    xf86WriteSerial(pInfo->fd, "\021", 1);	/* Resume DATA output */
 	    break;
-	case 1200:
-	    s = "*n";
+
+	case PROT_THINKING:		/* ThinkingMouse */
+	    /* This mouse may send a PnP ID string, ignore it. */
+	    usleep(200000);
+	    xf86FlushInput(pInfo->fd);
+	    /* Send the command to initialize the beast. */
+	    for (s = "E5E5"; *s; ++s) {
+		xf86WriteSerial(pInfo->fd, s, 1);
+		if ((xf86WaitForInput(pInfo->fd, 1000000) <= 0))
+		    break;
+		xf86ReadSerial(pInfo->fd, &c, 1);
+		if (c != *s)
+		    break;
+	    }
 	    break;
+
+	case PROT_MSC:		/* MouseSystems Corp */
+	    usleep(100000);
+	    xf86FlushInput(pInfo->fd);
+	    break;
+
+	case PROT_ACECAD:
+	    /* initialize */
+	    /* A nul character resets. */
+	    xf86WriteSerial(pInfo->fd, "", 1);
+	    usleep(50000);
+	    /* Stream out relative mode high resolution increments of 1. */
+	    xf86WriteSerial(pInfo->fd, "@EeI!", 5);
+	    break;
+
+	case PROT_BM:		/* bus/InPort mouse */
+	    if (osInfo->SetBMRes)
+		osInfo->SetBMRes(pInfo, pMse->protocol, pMse->sampleRate,
+				 pMse->resolution);
+	    break;
+
+	case PROT_GENPS2:
+	    ps2Init = FALSE;
+	    break;
+
+	case PROT_PS2:
+	case PROT_GLIDEPS2:
+	    break;
+	
+	case PROT_IMPS2:		/* IntelliMouse */
+	{
+	    static unsigned char seq[] = { 243, 200, 243, 100, 243, 80, 242 };
+	    param = seq;
+	    paramlen = sizeof(seq);
+	}
+	break;
+
+	case PROT_EXPPS2:		/* IntelliMouse Explorer */
+	{
+	    static unsigned char seq[] = { 243, 200, 243, 100, 243, 80,
+					   243, 200, 243, 200, 243, 80, 242 };
+	
+	    param = seq;
+	    paramlen = sizeof(seq);
+	}
+	break;
+    
+	case PROT_NETPS2:		/* NetMouse, NetMouse Pro, Mie Mouse */
+	case PROT_NETSCPS2:		/* NetScroll */
+	{
+	    static unsigned char seq[] = { 232, 3, 230, 230, 230, };
+	
+	    param = seq;
+	    paramlen = sizeof(seq);
+	}
+	break;
+    
+	case PROT_MMPS2:		/* MouseMan+, FirstMouse+ */
+	{
+	    static unsigned char seq[] = { 230, 232, 0, 232, 3, 232, 2, 232, 1,
+					   230, 232, 3, 232, 1, 232, 2, 232, 3, };
+	    param = seq;
+	    paramlen = sizeof(seq);
+	}
+	break;
+    
+	case PROT_THINKPS2:		/* ThinkingMouse */
+	{
+	    static unsigned char seq[] = { 243, 10, 232,  0, 243, 20, 243, 60,
+					   243, 40, 243, 20, 243, 20, 243, 60,
+					   243, 40, 243, 20, 243, 20, };
+	    param = seq;
+	    paramlen = sizeof(seq);
+	}
+	break;
+	case PROT_SYSMOUSE:
+	    if (osInfo->SetMiscRes)
+		osInfo->SetMiscRes(pInfo, pMse->protocol, pMse->sampleRate,
+				   pMse->resolution);
+	    break;
+
 	default:
-	    /* Fallback value */
-	    speed = 1200;
-	    s = "*n";
-	}
-	xf86SetSerialSpeed(pInfo->fd, 9600);
-	xf86WriteSerial(pInfo->fd, s, 2);
-	usleep(100000);
-	xf86SetSerialSpeed(pInfo->fd, 4800);
-	xf86WriteSerial(pInfo->fd, s, 2);
-	usleep(100000);
-	xf86SetSerialSpeed(pInfo->fd, 2400);
-	xf86WriteSerial(pInfo->fd, s, 2);
-	usleep(100000);
-	xf86SetSerialSpeed(pInfo->fd, 1200);
-	xf86WriteSerial(pInfo->fd, s, 2);
-	usleep(100000);
-	xf86SetSerialSpeed(pInfo->fd, speed);
-
-        /* Select MM series data format. */
-	xf86WriteSerial(pInfo->fd, "S", 1);
-	usleep(100000);
-	/* Set the parameters up for the MM series protocol. */
-	options = pInfo->options;
-	xf86CollectInputOptions(pInfo, mmDefaults, NULL);
-	xf86SetSerial(pInfo->fd, pInfo->options);
-	pInfo->options = options;
-
-        /* Select report rate/frequency. */
-	if      (pMse->sampleRate <=   0)  c = 'O';  /* 100 */
-	else if (pMse->sampleRate <=  15)  c = 'J';  /*  10 */
-	else if (pMse->sampleRate <=  27)  c = 'K';  /*  20 */
-	else if (pMse->sampleRate <=  42)  c = 'L';  /*  35 */
-	else if (pMse->sampleRate <=  60)  c = 'R';  /*  50 */
-	else if (pMse->sampleRate <=  85)  c = 'M';  /*  67 */
-	else if (pMse->sampleRate <= 125)  c = 'Q';  /* 100 */
-	else                               c = 'N';  /* 150 */
-	xf86WriteSerial(pInfo->fd, &c, 1);
-	break;
-
-    case PROT_LOGIMAN:
-	speed = pMse->baudRate;
-	switch (speed) {
-	case 9600:
-	    s = "*q";
+	    /* Nothing to do. */
 	    break;
-	case 1200:
-	    s = "*n";
-	    break;
-	default:
-	    /* Fallback value */
-	    speed = 1200;
-	    s = "*n";
-	}
-	xf86SetSerialSpeed(pInfo->fd, 1200);
-	xf86WriteSerial(pInfo->fd, "*n", 2);
-        xf86WriteSerial(pInfo->fd, "*X", 2);
-	xf86WriteSerial(pInfo->fd, s, 2);
-	usleep(100000);
-	xf86SetSerialSpeed(pInfo->fd, speed);
-        break;
-
-    case PROT_MMHIT:		/* MM_HitTablet */
-	/*
-	 * Initialize Hitachi PUMA Plus - Model 1212E to desired settings.
-	 * The tablet must be configured to be in MM mode, NO parity,
-	 * Binary Format.  pMse->sampleRate controls the sensitivity
-	 * of the tablet.  We only use this tablet for it's 4-button puck
-	 * so we don't run in "Absolute Mode".
-	 */
-	xf86WriteSerial(pInfo->fd, "z8", 2);	/* Set Parity = "NONE" */
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "zb", 2);	/* Set Format = "Binary" */
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "@", 1);	/* Set Report Mode = "Stream" */
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "R", 1);	/* Set Output Rate = "45 rps" */
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "I\x20", 2);	/* Set Incrememtal Mode "20" */
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "E", 1);	/* Set Data Type = "Relative */
-	usleep(50000);
-	/*
-	 * These sample rates translate to 'lines per inch' on the Hitachi
-	 * tablet.
-	 */
-	if      (pMse->sampleRate <=   40) c = 'g';
-	else if (pMse->sampleRate <=  100) c = 'd';
-	else if (pMse->sampleRate <=  200) c = 'e';
-	else if (pMse->sampleRate <=  500) c = 'h';
-	else if (pMse->sampleRate <= 1000) c = 'j';
-	else                               c = 'd';
-	xf86WriteSerial(pInfo->fd, &c, 1);
-	usleep(50000);
-	xf86WriteSerial(pInfo->fd, "\021", 1);	/* Resume DATA output */
-        break;
-
-    case PROT_THINKING:		/* ThinkingMouse */
-	/* This mouse may send a PnP ID string, ignore it. */
-	usleep(200000);
-	xf86FlushInput(pInfo->fd);
-	/* Send the command to initialize the beast. */
-	for (s = "E5E5"; *s; ++s) {
-	    xf86WriteSerial(pInfo->fd, s, 1);
-	    if ((xf86WaitForInput(pInfo->fd, 1000000) <= 0))
-		break;
-	    xf86ReadSerial(pInfo->fd, &c, 1);
-	    if (c != *s)
-		break;
-	}
-	break;
-
-    case PROT_MSC:		/* MouseSystems Corp */
-	usleep(100000);
-	xf86FlushInput(pInfo->fd);
-        break;
-
-    case PROT_ACECAD:
-	/* initialize */
-	/* A nul character resets. */
-	xf86WriteSerial(pInfo->fd, "", 1);
-	usleep(50000);
-	/* Stream out relative mode high resolution increments of 1. */
-	xf86WriteSerial(pInfo->fd, "@EeI!", 5);
-	break;
-
-    case PROT_BM:		/* bus/InPort mouse */
-	if (osInfo->SetBMRes)
-	    osInfo->SetBMRes(pInfo, pMse->protocol, pMse->sampleRate,
-			     pMse->resolution);
-	break;
-
-    case PROT_PS2:
-    case PROT_GENPS2:
-	ps2Reset(pInfo);
-
-    case PROT_GLIDEPS2:
-	break;
-	
-    case PROT_IMPS2:		/* IntelliMouse */
-    {
-	static unsigned char seq[] = { 243, 200, 243, 100, 243, 80, 242 };
-	
-	ps2Reset(pInfo);
-	param = seq;
-	paramlen = sizeof(seq);
-    }
-    break;
-
-    case PROT_EXPPS2:		/* IntelliMouse Explorer */
-    {
-	static unsigned char seq[] = { 243, 200, 243, 100, 243, 80,
-				       243, 200, 243, 200, 243, 80, 242 };
-	
-	ps2Reset(pInfo);
-	param = seq;
-	paramlen = sizeof(seq);
-    }
-    break;
-    
-    case PROT_NETPS2:		/* NetMouse, NetMouse Pro, Mie Mouse */
-    case PROT_NETSCPS2:		/* NetScroll */
-    {
-	static unsigned char seq[] = { 232, 3, 230, 230, 230, };
-	
-	ps2Reset(pInfo);
-	param = seq;
-	paramlen = sizeof(seq);
-    }
-    break;
-    
-    case PROT_MMPS2:		/* MouseMan+, FirstMouse+ */
-    {
-	static unsigned char seq[] = { 230, 232, 0, 232, 3, 232, 2, 232, 1,
-				       230, 232, 3, 232, 1, 232, 2, 232, 3, };
-	ps2Reset(pInfo);
-	param = seq;
-	paramlen = sizeof(seq);
-    }
-    break;
-    
-    case PROT_THINKPS2:		/* ThinkingMouse */
-    {
-	static unsigned char seq[] = { 243, 10, 232,  0, 243, 20, 243, 60,
-				       243, 40, 243, 20, 243, 20, 243, 60,
-				       243, 40, 243, 20, 243, 20, };
-	ps2Reset(pInfo);
-	param = seq;
-	paramlen = sizeof(seq);
-    }
-    break;
-    case PROT_SYSMOUSE:
-	if (osInfo->SetMiscRes)
-	    osInfo->SetMiscRes(pInfo, pMse->protocol, pMse->sampleRate,
-			       pMse->resolution);
-	break;
-
-    default:
-	/* Nothing to do. */
-	break;
-    }
-
-    if (paramlen > 0) {
-	int count = 10;
-	while (count--) {
-	    if (ps2SendPacket(pInfo,param,paramlen))
-		break;
-	    usleep(30000);
-	}
-	if (!count) 
-	    xf86Msg(X_ERROR, "%s: Mouse initialization failed\n", pInfo->name);
- 	usleep(30000);
- 	xf86FlushInput(pInfo->fd);
     }
 
     if (pMse->class & (MSE_PS2 | MSE_XPS2)) {
-	
-	if (osInfo->SetPS2Res) {
-	    osInfo->SetPS2Res(pInfo, pMse->protocol, pMse->sampleRate,
-			      pMse->resolution);
-	} else {
-	    int count = 10;
-	    unsigned char c2[2];
+	/*
+	 * If one part of the PS/2 mouse initialization fails
+	 * redo complete initialization. There are mice which
+	 * have occasional problems with initialization and
+	 * are in an unknown state.
+	 */
+	if (ps2Init) {
+	REDO:
+	    do_ps2Reset(pInfo);
+	    if (paramlen > 0) {
+		if (!ps2SendPacket(pInfo,param,paramlen)) {
+		    usleep(30000);
+		    xf86FlushInput(pInfo->fd);
+		    if (!count--)
+			return TRUE;
+		    goto REDO;
+		} 
+		usleep(30000);
+		xf86FlushInput(pInfo->fd);
+	    }
 	    
-	    c = 230;		/* 1:1 scaling */
-	    xf86WriteSerial(pInfo->fd, &c, 1);
-	    c = 244;		/* enable mouse */
-	    xf86WriteSerial(pInfo->fd, &c, 1);
-	    c2[0] = 243;	/* set sampling rate */
-	    if (pMse->sampleRate > 0) {
-		if (pMse->sampleRate >= 200)
-		    c2[1] = 200;
-		else if (pMse->sampleRate >= 100)
+	    if (osInfo->SetPS2Res) {
+		osInfo->SetPS2Res(pInfo, pMse->protocol, pMse->sampleRate,
+				  pMse->resolution);
+	    } else {
+		unsigned char c2[2];
+		
+		c = 0xE6;	/*230*/	/* 1:1 scaling */
+		if (!ps2SendPacket(pInfo,&c,1)) {
+		    if (!count--)
+			return TRUE;
+		    goto REDO;
+		}
+		c2[0] = 0xF3; /*243*/ /* set sampling rate */
+		if (pMse->sampleRate > 0) {
+		    if (pMse->sampleRate >= 200)
+			c2[1] = 200;
+		    else if (pMse->sampleRate >= 100)
+			c2[1] = 100;
+		    else if (pMse->sampleRate >= 80)
+			c2[1] = 80;
+		    else if (pMse->sampleRate >= 60)
+			c2[1] = 60;
+		    else if (pMse->sampleRate >= 40)
+			c2[1] = 40;
+		    else
+			c2[1] = 20;
+		} else {
 		    c2[1] = 100;
-		else if (pMse->sampleRate >= 80)
-		    c2[1] = 80;
-		else if (pMse->sampleRate >= 60)
-		    c2[1] = 60;
-		else if (pMse->sampleRate >= 40)
-		    c2[1] = 40;
-		else
-		    c2[1] = 20;
-	    } else {
-		c2[1] = 100;
-	    }
-	    xf86WriteSerial(pInfo->fd, c2, 2);
-	    c2[0] = 232;	/* set device resolution */
-	    if (pMse->resolution > 0) {
-		if (pMse->resolution >= 200)
-		    c2[1] = 3;
-		else if (pMse->resolution >= 100)
+		}
+		if (!ps2SendPacket(pInfo,c2,2)) {
+		    if (!count--)
+			return TRUE;
+		    goto REDO;
+		}
+		c2[0] = 0xE8; /*232*/	/* set device resolution */
+		if (pMse->resolution > 0) {
+		    if (pMse->resolution >= 200)
+			c2[1] = 3;
+		    else if (pMse->resolution >= 100)
+			c2[1] = 2;
+		    else if (pMse->resolution >= 50)
+			c2[1] = 1;
+		    else
+			c2[1] = 0;
+		} else {
 		    c2[1] = 2;
-		else if (pMse->resolution >= 50)
-		    c2[1] = 1;
-		else
-		    c2[1] = 0;
-	    } else {
-		c2[1] = 2;
+		}
+		if (!ps2SendPacket(pInfo,c2,2)) {
+		    if (!count--)
+			return TRUE;
+		    goto REDO;
+		}
+		usleep(30000);
+		xf86FlushInput(pInfo->fd);
+		if (!ps2EnableDataReporting(pInfo)) {
+		    xf86Msg(X_INFO, "%s: ps2EnableDataReporting: failed\n",
+			    pInfo->name);
+		    xf86FlushInput(pInfo->fd);
+		    if (!count--)
+			return TRUE;
+		    goto REDO;
+		} else {
+		    xf86Msg(X_INFO, "%s: ps2EnableDataReporting: succeeded\n",
+			    pInfo->name);
+		}
 	    }
-	    xf86WriteSerial(pInfo->fd, c2, 2);
+	    /*
+	     * The PS/2 reset handling needs to be rechecked.
+	     * We need to wait until after the 4.3 release.
+	     */
+	}
+    } else {
+	if (paramlen > 0) {
+	    if (xf86WriteSerial(pInfo->fd, param, paramlen) != paramlen)
+		xf86Msg(X_ERROR, "%s: Mouse initialization failed\n",
+			pInfo->name);
 	    usleep(30000);
 	    xf86FlushInput(pInfo->fd);
-	    do {
-	      if (!ps2EnableDataReporting(pInfo)) {
-                ErrorF("failed\n");
-		xf86FlushInput(pInfo->fd);
-	      } else {
-                ErrorF("succeeded\n");
-		break;
-              }
-	    } while (count --);
 	}
     }
+
     return TRUE;
 }
 

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/include/extensions/render.h,v 1.9 2002/09/29 23:39:43 keithp Exp $
+ * $XFree86: xc/include/extensions/render.h,v 1.11 2002/11/23 02:34:45 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -33,11 +33,11 @@ typedef unsigned long	PictFormat;
 
 #define RENDER_NAME	"RENDER"
 #define RENDER_MAJOR	0
-#define RENDER_MINOR	6
+#define RENDER_MINOR	8
 
 #define X_RenderQueryVersion		    0
 #define X_RenderQueryPictFormats	    1
-#define X_RenderQueryPictIndexValues	    2
+#define X_RenderQueryPictIndexValues	    2	/* 0.7 */
 #define X_RenderQueryDithers		    3
 #define X_RenderCreatePicture		    4
 #define X_RenderChangePicture		    5
@@ -68,7 +68,8 @@ typedef unsigned long	PictFormat;
 #define X_RenderSetPictureTransform	    28
 #define X_RenderQueryFilters		    29
 #define X_RenderSetPictureFilter	    30
-#define RenderNumberRequests		    (X_RenderSetPictureFilter+1)
+#define X_RenderCreateAnimCursor	    31
+#define RenderNumberRequests		    (X_RenderCreateAnimCursor+1)
 
 #define BadPictFormat			    0
 #define BadPicture			    1

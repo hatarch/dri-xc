@@ -1,4 +1,4 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/XF86Config.man,v 1.10 2002/10/12 16:06:43 herrb Exp $
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/XF86Config.man,v 1.14 2003/02/26 18:59:49 dawes Exp $
 .\" shorthand for double quote that works everywhere.
 .ds q \N'34'
 .TH XF86Config __filemansuffix__ __vendorversion__
@@ -86,8 +86,6 @@ the form:
 .PP
 .RS 4
 .nf
-.\" Some man macros don't handle quotes in .BI, etc very well
-.\" \fBSection "\fP\fISectionName\fP\fB"\fP
 .BI "Section  \*q" SectionName \*q
 .RI "    " SectionEntry
     ...
@@ -157,7 +155,7 @@ ignored.  Most strings (including
 names) are also case-insensitive, and insensitive to white space and
 "_" characters.
 .PP
-Each config file entry usually take up a single line in the file.
+Each config file entry usually takes up a single line in the file.
 They consist of a keyword, which is possibly followed by one or
 more arguments, with the number and types of the arguments depending
 on the keyword.  The argument types are:
@@ -394,9 +392,19 @@ command line option.
 This prevents the X server from trapping a range of unexpected
 fatal signals and exiting cleanly.  Instead, the X server will die
 and drop core where the fault occurred.  The default behaviour is
-for the X server exit cleanly, but still drop a core file.  In
+for the X server to exit cleanly, but still drop a core file.  In
 general you never want to use this option unless you are debugging
 an X server problem and know how to deal with the consequences.
+.TP 7
+.BI "Option \*qDontVTSwitch\*q  \*q" boolean \*q
+This disallows the use of the
+.BI Ctrl+Alt+F n
+sequence (where
+.RI F n
+refers to one of the numbered function keys).  That sequence is normally
+used to switch to another \(oqvirtual terminal\)cq on operating systems
+that have this feature.  When this option is enabled, that key sequence has
+no special meaning and is passed to clients.  Default: off.
 .TP 7
 .BI "Option \*qDontZap\*q  \*q" boolean \*q
 This disallows the use of the
@@ -560,6 +568,26 @@ and
 will allow users to remove the grab used by screen saver/locker programs.
 An API was written to such cases. If you enable this option, make sure your
 screen saver/locker is updated.
+.TP 7
+.BI "Option \*qHandleSpecialKeys\*q \*q" when \*q
+This option controls when the server uses the builtin handler
+to process special key combinations (such as
+.BR Ctrl+Alt+Backspace ).
+Normally the XKEYBOARD extension keymaps will provide mappings
+for each of the special key combinations, so the builtin handler
+is not needed unless the XKEYBOARD extension is disabled.
+The value of
+.I when
+can be
+.BR Always ,
+.BR Never ,
+or
+.BR WhenNeeded .
+Default: Use the builtin handler only if needed.  The server will
+scan the keymap for a mapping to the
+.B Terminate
+action and, if found, use XKEYBOARD for processing actions, otherwise
+the builtin handler will be used.
 .SH MODULE SECTION
 The
 .B Module
@@ -1265,6 +1293,12 @@ the driver.  There are many options to disable specific acclerated
 operations, listed below.  Note that disabling an operation will have no
 effect if the operation is not accelerated (whether due to lack of support
 in the hardware or in the driver).
+.TP 7
+.BI "Option \*qNoMTRR\*q"
+Disables MTRR (Memory Type Range Register) support, a feature of modern
+processors which can improve video performance by a factor of up to 2.5.
+Some hardware has buggy MTRR support, and some video drivers have been
+known to exhibit problems when MTRR's are used.
 .TP 7
 .BI "Option \*qXaaNoCPUToScreenColorExpandFill\*q"
 Disables accelerated rectangular expansion blits from source patterns

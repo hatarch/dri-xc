@@ -6,51 +6,61 @@
 	objectVersion = 38;
 	objects = {
 		01279092000747AA0A000002 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XServer.m;
 			refType = 4;
 		};
 		0127909600074AF60A000002 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XApplication.m;
 			refType = 4;
 		};
 		0127909800074B1A0A000002 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XApplication.h;
 			refType = 4;
 		};
 		014C68ED00ED6A9D7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XView.h;
 			refType = 4;
 		};
 		014C68EE00ED6A9D7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XView.m;
 			refType = 4;
 		};
 		014C68F200ED7AD67F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = fakeBoxRec.h;
 			refType = 4;
 		};
 		014C68F300EE5AB97F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessCommon.c;
 			refType = 4;
 		};
 		014C68F400EE5AB97F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessCommon.h;
 			refType = 4;
 		};
 		014C68F700EE678F7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessWindow.c;
 			refType = 4;
 		};
 		014C68F800EE678F7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessWindow.h;
 			refType = 4;
@@ -90,11 +100,13 @@
 			refType = 0;
 		};
 		017D6F4400E861FB7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessGC.c;
 			refType = 4;
 		};
 		017D6F4500E861FB7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessScreen.c;
 			refType = 4;
@@ -113,36 +125,43 @@
 			refType = 4;
 		};
 		018F40F3003E1916CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = darwin.c;
 			refType = 4;
 		};
 		018F40F6003E1974CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = darwinKeyboard.c;
 			refType = 4;
 		};
 		018F40F8003E1979CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartz.c;
 			refType = 4;
 		};
 		018F40FA003E197ECE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartz.h;
 			refType = 4;
 		};
 		018F40FC003E1983CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = xfIOKit.c;
 			refType = 4;
 		};
 		018F40FE003E1988CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = xfIOKit.h;
 			refType = 4;
 		};
 		018F4100003E19E4CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = xfIOKitCursor.c;
 			refType = 4;
@@ -158,16 +177,19 @@
 //023
 //024
 		021D6BA9003E1BACCE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = darwin.h;
 			refType = 4;
 		};
 		02A1FEA6006D34BE416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = xfIOKitStartup.c;
 			refType = 4;
 		};
 		02A1FEA8006D38F0416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzStartup.c;
 			refType = 4;
@@ -190,6 +212,7 @@
 			refType = 4;
 		};
 		02E03CA100348209CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/XDarwinHelp.html;
@@ -206,6 +229,7 @@
 //033
 //034
 		0338412F0083BFE57F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzCursor.h;
 			refType = 4;
@@ -221,11 +245,13 @@
 //043
 //044
 		04329610000763920A000002 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = Preferences.m;
 			refType = 4;
 		};
 		04329611000763920A000002 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = Preferences.h;
 			refType = 4;
@@ -241,6 +267,7 @@
 //063
 //064
 		06EB6C3B004099E7CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzShared.h;
 			refType = 4;
@@ -287,6 +314,7 @@
 			refType = 4;
 		};
 		089C165DFE840E0CC02AAC07 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/InfoPlist.strings;
@@ -326,6 +354,8 @@
 				WRAPPER_EXTENSION = app;
 			};
 			dependencies = (
+				6EF065C903D4F0CA006877C2,
+				6EF065C703D4EE19006877C2,
 			);
 			isa = PBXApplicationTarget;
 			name = XDarwin;
@@ -341,7 +371,7 @@
 	<key>CFBundleExecutable</key>
 	<string>XDarwin</string>
 	<key>CFBundleGetInfoString</key>
-	<string>XDarwin 1.2a2, ©2001-2002 XFree86 Project, Inc.</string>
+	<string>XDarwin 1.2b4, ©2001-2003 XFree86 Project, Inc.</string>
 	<key>CFBundleIconFile</key>
 	<string>XDarwin.icns</string>
 	<key>CFBundleIdentifier</key>
@@ -353,7 +383,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>XDarwin 1.2a2</string>
+	<string>XDarwin 1.2b4</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
@@ -367,7 +397,6 @@
 </dict>
 </plist>
 ";
-			shouldUseHeadermap = 0;
 		};
 		0A79E1A0004499A1CE6F79C2 = {
 			buildActionMask = 2147483647;
@@ -506,6 +535,7 @@
 			refType = 4;
 		};
 		1220774400712D2D416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/Localizable.strings;
@@ -518,6 +548,7 @@
 			};
 		};
 		1220774600712D75416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Japanese;
 			path = Japanese.lproj/Localizable.strings;
@@ -534,6 +565,7 @@
 //173
 //174
 		170DFAFF00729A35416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XDarwinStartup.c;
 			refType = 4;
@@ -563,6 +595,8 @@
 		19C28FACFE9D520D11CA2CBB = {
 			children = (
 				0A79E19E004499A1CE6F79C2,
+				6EF7C58703D3BC6D00000104,
+				6EF065C603D4EE19006877C2,
 			);
 			isa = PBXGroup;
 			name = Products;
@@ -596,6 +630,7 @@
 			refType = 4;
 		};
 		1BD8DE4300B8A3567F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/InfoPlist.strings.cpp;
@@ -619,18 +654,21 @@
 			refType = 4;
 		};
 		1BD8DE4500B8A38E7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		1BD8DE4700B8A3C77F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Japanese;
 			path = Japanese.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		1BD8DE4800B8A4167F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Japanese;
 			path = Japanese.lproj/XDarwinHelp.html.cpp;
@@ -653,6 +691,7 @@
 //1C3
 //1C4
 		1C4A3109004D8F24CE6F79C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = XServer.h;
 			refType = 4;
@@ -668,6 +707,7 @@
 //233
 //234
 		237A34C10076E37E7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzAudio.c;
 			refType = 4;
@@ -692,6 +732,7 @@
 			name = Deployment;
 		};
 		237A34C40076F4F07F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzAudio.h;
 			refType = 4;
@@ -711,6 +752,7 @@
 				237A34C20076E37E7F000001,
 				237A34C30076E37E7F000001,
 			);
+			hasScannedForEncodings = 1;
 			isa = PBXProject;
 			knownRegions = (
 				English,
@@ -727,6 +769,8 @@
 			projectDirPath = "";
 			targets = (
 				0A79E19F004499A1CE6F79C2,
+				6EF7C58603D3BC6D00000104,
+				6EF065C503D4EE19006877C2,
 			);
 		};
 		29B97314FDCFA39411CA2CEA = {
@@ -856,31 +900,37 @@
 			refType = 4;
 		};
 		32FEE13E00E07CBE7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootless.h;
 			refType = 4;
 		};
 		32FEE13F00E07CBE7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessAqua.h;
 			refType = 4;
 		};
 		32FEE14000E07CBE7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessAquaGlue.c;
 			refType = 4;
 		};
 		32FEE14100E07CBE7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessAquaImp.h;
 			refType = 4;
 		};
 		32FEE14200E07CBE7F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessAquaImp.m;
 			refType = 4;
 		};
 		32FEE14900E07D317F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = rootlessValTree.c;
 			refType = 4;
@@ -896,6 +946,7 @@
 //353
 //354
 		3576829A0077B8F17F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzCursor.c;
 			refType = 4;
@@ -911,6 +962,7 @@
 //3E3
 //3E4
 		3E74E03600863F047F000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = darwinClut8.h;
 			refType = 4;
@@ -946,16 +998,19 @@
 			refType = 4;
 		};
 		43B962CF00617089416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzCocoa.m;
 			refType = 4;
 		};
 		43B962D000617089416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzPasteboard.c;
 			refType = 4;
 		};
 		43B962D100617089416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzPasteboard.h;
 			refType = 4;
@@ -967,6 +1022,7 @@
 			refType = 4;
 		};
 		43B962E100617B49416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Japanese;
 			path = Japanese.lproj/InfoPlist.strings;
@@ -979,6 +1035,7 @@
 			refType = 4;
 		};
 		43B962E300617B93416877C2 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Japanese;
 			path = Japanese.lproj/XDarwinHelp.html;
@@ -989,6 +1046,211 @@
 //432
 //433
 //434
+//6E0
+//6E1
+//6E2
+//6E3
+//6E4
+		6EF065C003D4EE19006877C2 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXHeadersBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF065C103D4EE19006877C2 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXResourcesBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF065C203D4EE19006877C2 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXSourcesBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF065C303D4EE19006877C2 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXFrameworksBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF065C403D4EE19006877C2 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXRezBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF065C503D4EE19006877C2 = {
+			buildPhases = (
+				6EF065C003D4EE19006877C2,
+				6EF065C103D4EE19006877C2,
+				6EF065C203D4EE19006877C2,
+				6EF065C303D4EE19006877C2,
+				6EF065C403D4EE19006877C2,
+			);
+			buildSettings = {
+				OTHER_CFLAGS = "";
+				OTHER_LDFLAGS = "";
+				OTHER_REZFLAGS = "";
+				PRODUCT_NAME = glxMesa;
+				SECTORDER_FLAGS = "";
+				WARNING_CFLAGS = "-Wmost -Wno-four-char-constants -Wno-unknown-pragmas";
+				WRAPPER_EXTENSION = bundle;
+			};
+			dependencies = (
+			);
+			isa = PBXBundleTarget;
+			name = glxMesa;
+			productInstallPath = "$(USER_LIBRARY_DIR)/Bundles";
+			productName = glxMesa;
+			productReference = 6EF065C603D4EE19006877C2;
+			productSettingsXML = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple Computer//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>glxMesa</string>
+	<key>CFBundleGetInfoString</key>
+	<string></string>
+	<key>CFBundleIconFile</key>
+	<string></string>
+	<key>CFBundleIdentifier</key>
+	<string></string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>GLX bundle with Mesa</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>0.1</string>
+</dict>
+</plist>
+";
+		};
+		6EF065C603D4EE19006877C2 = {
+			isa = PBXBundleReference;
+			path = glxMesa.bundle;
+			refType = 3;
+		};
+		6EF065C703D4EE19006877C2 = {
+			isa = PBXTargetDependency;
+			target = 6EF065C503D4EE19006877C2;
+		};
+		6EF065C903D4F0CA006877C2 = {
+			isa = PBXTargetDependency;
+			target = 6EF7C58603D3BC6D00000104;
+		};
+		6EF7C58103D3BC6D00000104 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXHeadersBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF7C58203D3BC6D00000104 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXResourcesBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF7C58303D3BC6D00000104 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXSourcesBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF7C58403D3BC6D00000104 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXFrameworksBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF7C58503D3BC6D00000104 = {
+			buildActionMask = 2147483647;
+			files = (
+			);
+			isa = PBXRezBuildPhase;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EF7C58603D3BC6D00000104 = {
+			buildPhases = (
+				6EF7C58103D3BC6D00000104,
+				6EF7C58203D3BC6D00000104,
+				6EF7C58303D3BC6D00000104,
+				6EF7C58403D3BC6D00000104,
+				6EF7C58503D3BC6D00000104,
+			);
+			buildSettings = {
+				OTHER_CFLAGS = "";
+				OTHER_LDFLAGS = "";
+				OTHER_REZFLAGS = "";
+				PRODUCT_NAME = glxAGL;
+				SECTORDER_FLAGS = "";
+				WARNING_CFLAGS = "-Wmost -Wno-four-char-constants -Wno-unknown-pragmas";
+				WRAPPER_EXTENSION = bundle;
+			};
+			dependencies = (
+			);
+			isa = PBXBundleTarget;
+			name = glxAGL;
+			productName = glxAqua;
+			productReference = 6EF7C58703D3BC6D00000104;
+			productSettingsXML = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple Computer//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>glxAGL</string>
+	<key>CFBundleGetInfoString</key>
+	<string></string>
+	<key>CFBundleIconFile</key>
+	<string></string>
+	<key>CFBundleIdentifier</key>
+	<string></string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>GLX bundle with AGL</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>0.1</string>
+</dict>
+</plist>
+";
+		};
+		6EF7C58703D3BC6D00000104 = {
+			isa = PBXBundleReference;
+			path = glxAGL.bundle;
+			refType = 3;
+		};
+//6E0
+//6E1
+//6E2
+//6E3
+//6E4
 //F50
 //F51
 //F52
@@ -1001,18 +1263,21 @@
 			refType = 4;
 		};
 		F51BF62B02026DDA01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Portuguese;
 			path = Portuguese.lproj/InfoPlist.strings;
 			refType = 4;
 		};
 		F51BF62C02026E0601000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Portuguese;
 			path = Portuguese.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		F51BF62D02026E1C01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Portuguese;
 			path = Portuguese.lproj/Localizable.strings;
@@ -1025,23 +1290,27 @@
 			refType = 4;
 		};
 		F51BF62F02026E5C01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Portuguese;
 			path = Portuguese.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F51BF63002026E8D01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Portuguese;
 			path = Portuguese.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		F5269C2D01D5BC3501000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = pseudoramiX.c;
 			refType = 4;
 		};
 		F5269C2E01D5BC3501000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = pseudoramiX.h;
 			refType = 4;
@@ -1053,18 +1322,21 @@
 			refType = 4;
 		};
 		F533213A0193CBA201000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = German;
 			path = German.lproj/InfoPlist.strings;
 			refType = 4;
 		};
 		F533213B0193CBB401000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = German;
 			path = German.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		F533213C0193CBC901000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = German;
 			path = German.lproj/Localizable.strings;
@@ -1077,12 +1349,14 @@
 			refType = 4;
 		};
 		F533213E0193CBF401000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = German;
 			path = German.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F533213F0193CC2501000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = German;
 			path = German.lproj/XDarwinHelp.html.cpp;
@@ -1107,18 +1381,21 @@
 			refType = 4;
 		};
 		F533214301A4B3F001000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Dutch;
 			path = Dutch.lproj/InfoPlist.strings;
 			refType = 4;
 		};
 		F533214401A4B40F01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Dutch;
 			path = Dutch.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		F533214501A4B42501000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Dutch;
 			path = Dutch.lproj/Localizable.strings;
@@ -1131,18 +1408,21 @@
 			refType = 4;
 		};
 		F533214701A4B48301000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Dutch;
 			path = Dutch.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F533214801A4B4D701000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Dutch;
 			path = Dutch.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		F54BF6EA017D500901000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = startXClients.cpp;
 			refType = 4;
@@ -1159,16 +1439,19 @@
 			};
 		};
 		F5582948015DAD3B01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = quartzCommon.h;
 			refType = 4;
 		};
 		F5614B3B0251124C01000114 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = fullscreen.c;
 			refType = 4;
 		};
 		F5614B3C0251124C01000114 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = fullscreen.h;
 			refType = 4;
@@ -1184,16 +1467,19 @@
 			refType = 4;
 		};
 		F56CBD0D02EB84A801129B8A = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = aqua.h;
 			refType = 4;
 		};
 		F56CBD0E02EB84A801129B8A = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = aquaPicture.c;
 			refType = 4;
 		};
 		F56CBD0F02EBDCFC01129B8A = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = aquaWindow.c;
 			refType = 4;
@@ -1205,18 +1491,21 @@
 			refType = 4;
 		};
 		F587E16101924C2F01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Swedish;
 			path = Swedish.lproj/InfoPlist.strings;
 			refType = 4;
 		};
 		F587E16201924C5301000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Swedish;
 			path = Swedish.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		F587E16301924C5E01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Swedish;
 			path = Swedish.lproj/Localizable.strings;
@@ -1229,12 +1518,14 @@
 			refType = 4;
 		};
 		F587E16501924C7401000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Swedish;
 			path = Swedish.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F587E16601924C9D01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Swedish;
 			path = Swedish.lproj/XDarwinHelp.html.cpp;
@@ -1247,18 +1538,21 @@
 			refType = 4;
 		};
 		F58D65DC018F794D01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = French;
 			path = French.lproj/InfoPlist.strings.cpp;
 			refType = 4;
 		};
 		F58D65DD018F798F01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = French;
 			path = French.lproj/InfoPlist.strings;
 			refType = 4;
 		};
 		F58D65DE018F79A001000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = French;
 			path = French.lproj/Localizable.strings;
@@ -1271,18 +1565,21 @@
 			refType = 4;
 		};
 		F58D65E0018F79C001000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = French;
 			path = French.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F58D65E1018F79E001000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = French;
 			path = French.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		F5A94EF10314BAC70100011B = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			path = darwinEvents.c;
 			refType = 4;
@@ -1294,6 +1591,7 @@
 			refType = 4;
 		};
 		F5ACD25DC5B5E97701000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Spanish;
 			path = Spanish.lproj/InfoPlist.strings.cpp;
@@ -1306,24 +1604,28 @@
 			refType = 4;
 		};
 		F5ACD25FC5B5E9AA01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Spanish;
 			path = Spanish.lproj/Localizable.strings;
 			refType = 4;
 		};
 		F5ACD260C5B5E9DF01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Spanish;
 			path = Spanish.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		F5ACD261C5B5EA2001000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Spanish;
 			path = Spanish.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F5ACD262C5B5EA4D01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = Spanish;
 			path = Spanish.lproj/InfoPlist.strings;
@@ -1336,6 +1638,7 @@
 			refType = 4;
 		};
 		F5ACD264C5BE035B01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = ko;
 			path = ko.lproj/InfoPlist.strings.cpp;
@@ -1348,24 +1651,28 @@
 			refType = 4;
 		};
 		F5ACD266C5BE03C501000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = ko;
 			path = ko.lproj/Localizable.strings;
 			refType = 4;
 		};
 		F5ACD267C5BE03FC01000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = ko;
 			path = ko.lproj/XDarwinHelp.html.cpp;
 			refType = 4;
 		};
 		F5ACD268C5BE046401000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = ko;
 			path = ko.lproj/XDarwinHelp.html;
 			refType = 4;
 		};
 		F5ACD269C5BE049301000001 = {
+			fileEncoding = 30;
 			isa = PBXFileReference;
 			name = ko;
 			path = ko.lproj/InfoPlist.strings;
