@@ -1156,12 +1156,8 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
         return GL_FALSE;        /* can't do this */
     }
 
-    if (ctx->Fog.Enabled || ctx->Scissor.Enabled) {
-        return GL_FALSE;        /* can't do this */
-    }
-
-    if (ctx->Stencil.Enabled || ctx->Color.AlphaEnabled) {
-        return GL_FALSE;        /* can't do this */
+    if (ctx->RasterMask) {
+       return GL_FALSE;         /* can't do any raster ops */
     }
 
     {
@@ -1246,8 +1242,8 @@ drawpixels_R8G8B8A8_v2(GLcontext * ctx, GLint x, GLint y,
         return GL_FALSE;        /* can't do this */
     }
 
-    if (ctx->Fog.Enabled || ctx->Scissor.Enabled || ctx->Stencil.Enabled) {
-        return GL_FALSE;        /* can't do this (yet) */
+    if (ctx->RasterMask & (~BLEND_BIT)) {
+        return GL_FALSE;        /* can't do any raster ops, except blend */
     }
 
     {
