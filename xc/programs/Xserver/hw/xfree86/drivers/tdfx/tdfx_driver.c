@@ -1195,7 +1195,7 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
-  if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+  /* if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS; */
 
   tdfxReg->stride = pTDFX->stride;
 
@@ -1343,7 +1343,7 @@ TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
   vgaHWPtr hwp;
-  int i, index;
+  int i, j, index, max;
   unsigned char r, g, b;
 
   TDFXTRACE("TDFXLoadPalette16 start\n");
@@ -1354,10 +1354,14 @@ TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
     r=colors[index/2].red;
     g=colors[index].green;
     b=colors[index/2].blue;
-    hwp->writeDacWriteAddr(hwp, index<<2);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
+    if (index<255) max=indices[i+1]<<2;
+    else max=256;
+    for (j=index<<2; j<max; j++) {
+      hwp->writeDacWriteAddr(hwp, j);
+      hwp->writeDacData(hwp, r);
+      hwp->writeDacData(hwp, g);
+      hwp->writeDacData(hwp, b);
+    }
   }
 }
 
