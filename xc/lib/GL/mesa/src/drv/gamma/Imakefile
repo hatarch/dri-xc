@@ -81,8 +81,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_tris.o \
 		gamma_vb.o \
 		gamma_dd.o
-		gamma_texture.o \
-		gamma_dlist.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
