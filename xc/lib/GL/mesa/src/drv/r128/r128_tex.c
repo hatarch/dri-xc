@@ -503,6 +503,19 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
       r128SetTexBorderColor( t, tObj->BorderColor );
       break;
 
+   case GL_TEXTURE_BASE_LEVEL:
+   case GL_TEXTURE_MAX_LEVEL:
+   case GL_TEXTURE_MIN_LOD:
+   case GL_TEXTURE_MAX_LOD:
+      /* This isn't the most efficient solution but there doesn't appear to
+       * be a nice alternative for R128.  Since there's no LOD clamping,
+       * we just have to rely on loading the right subset of mipmap levels
+       * to simulate a clamped LOD.
+       */
+      if ( t->bound ) FLUSH_BATCH( rmesa );
+      r128SwapOutTexObj( rmesa, t );
+      break;
+
    default:
       return;
    }

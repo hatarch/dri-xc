@@ -417,7 +417,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
    }
 
    dwords = width * height / texelsPerDword;
-   offset = t->bufAddr + t->image[level].offset;
+   offset = t->bufAddr + t->image[level - t->firstLevel].offset;
 
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
@@ -478,10 +478,8 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
 /* NOTE: This function is only called while holding the hardware lock */
 void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 {
-   int i;
-   int minLevel;
-   int maxLevel;
-   int heap;
+   const GLint numLevels = t->lastLevel - t->firstLevel + 1;
+   GLint i, heap;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %p )\n",
@@ -545,21 +543,16 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       /* Set the base offset of the texture image */
       t->bufAddr = rmesa->r128Screen->texOffset[heap] + t->memBlock->ofs;
 
-      maxLevel = ((t->setup.tex_size_pitch & R128_TEX_SIZE_MASK) >>
-		  R128_TEX_SIZE_SHIFT);
-      minLevel = ((t->setup.tex_size_pitch & R128_TEX_MIN_SIZE_MASK) >>
-		  R128_TEX_MIN_SIZE_SHIFT);
-
-      /* Set texture offsets */
+      /* Set texture offsets for each mipmap level */
       if ( t->setup.tex_cntl & R128_MIP_MAP_DISABLE ) {
 	 for ( i = 0 ; i < R128_MAX_TEXTURE_LEVELS ; i++ ) {
 	    t->setup.tex_offset[i] = t->bufAddr;
 	 }
       } else {
-	 for ( i = maxLevel ; i >= minLevel ; i-- ) {
-	    t->setup.tex_offset[i] =
-	       (t->image[maxLevel-i].offset + t->bufAddr);
-	 }
+         for ( i = 0; i < numLevels; i++ ) {
+            const int j = numLevels - i - 1;
+            t->setup.tex_offset[j] = t->bufAddr + t->image[i].offset;
+         }
       }
 
       /* Force loading the new state into the hardware */
@@ -582,14 +575,10 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 
    /* Upload any images that are new */
    if ( t->dirty_images ) {
-      int num_levels = (((t->setup.tex_size_pitch & R128_TEX_SIZE_MASK) >>
-			 R128_TEX_SIZE_SHIFT) -
-			((t->setup.tex_size_pitch & R128_TEX_MIN_SIZE_MASK) >>
-			 R128_TEX_MIN_SIZE_SHIFT));
-
-      for ( i = 0 ; i <= num_levels ; i++ ) {
-	 if ( t->dirty_images & (1 << i) ) {
-	    r128UploadSubImage( rmesa, t, i, 0, 0,
+      for ( i = 0 ; i < numLevels; i++ ) {
+         const GLint j = t->firstLevel + i;  /* the texObj's level */
+	 if ( t->dirty_images & (1 << j) ) {
+	    r128UploadSubImage( rmesa, t, j, 0, 0,
 				t->image[i].width, t->image[i].height );
 	 }
       }

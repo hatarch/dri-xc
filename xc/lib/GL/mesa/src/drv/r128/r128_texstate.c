@@ -50,18 +50,19 @@ static void r128SetTexImages( r128ContextPtr rmesa,
                               const struct gl_texture_object *tObj )
 {
    r128TexObjPtr t = (r128TexObjPtr) tObj->DriverData;
-   struct gl_texture_image *image = tObj->Image[tObj->BaseLevel];
+   struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
    int log2Pitch, log2Height, log2Size, log2MinSize;
    int totalSize;
    int i;
+   GLint firstLevel, lastLevel;
 
    assert(t);
-   assert(image);
+   assert(baseImage);
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API )
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, tObj );
 
-   switch (image->TexFormat->MesaFormat) {
+   switch (baseImage->TexFormat->MesaFormat) {
    case MESA_FORMAT_ARGB8888:
       t->textureFormat = R128_DATATYPE_ARGB8888;
       break;
@@ -81,30 +82,40 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       _mesa_problem(rmesa->glCtx, "Bad texture format in r128SetTexImages");
    };
 
-   /* Calculate dimensions in log domain */
-   for ( i = 1, log2Height = 0 ; i < image->Height ; i *= 2 ) {
-      log2Height++;
-   }
-   for ( i = 1, log2Pitch = 0 ;  i < image->Width ;  i *= 2 ) {
-      log2Pitch++;
-   }
-   if ( image->Width > image->Height ) {
-      log2Size = log2Pitch;
-   } else {
-      log2Size = log2Height;
-   }
+   /* Compute which mipmap levels we really want to send to the hardware.
+    * This depends on the base image size, GL_TEXTURE_MIN_LOD,
+    * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
+    * Yes, this looks overly complicated, but it's all needed.
+    */
+   firstLevel = tObj->BaseLevel + (GLint) (tObj->MinLod + 0.5);
+   firstLevel = MAX2(firstLevel, tObj->BaseLevel);
+   lastLevel = tObj->BaseLevel + (GLint) (tObj->MaxLod + 0.5);
+   lastLevel = MAX2(lastLevel, tObj->BaseLevel);
+   lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
+   lastLevel = MIN2(lastLevel, tObj->MaxLevel);
+   lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
 
-   assert(log2Pitch == image->WidthLog2);
-   assert(log2Height == image->HeightLog2);
-   assert(log2Size == image->MaxLog2);
+   log2Pitch = tObj->Image[firstLevel]->WidthLog2;
+   log2Height = tObj->Image[firstLevel]->HeightLog2;
+   log2Size = MAX2(log2Pitch, log2Height);
+   log2MinSize = log2Size;
 
-   /* Calculate mipmap offsets and dimensions */
    t->dirty_images = 0;
    totalSize = 0;
-   for ( i = 0 ; i <= log2Size && tObj->Image[i] ; i++ ) {
-      t->image[i].offset = totalSize;
-      t->image[i].width  = tObj->Image[i]->Width;
-      t->image[i].height = tObj->Image[i]->Height;
+   for ( i = firstLevel; i <= lastLevel; i++ ) {
+      const struct gl_texture_image *texImage;
+
+      texImage = tObj->Image[i];
+      if ( !texImage ) {
+         lastLevel = i - 1;
+	 break;
+      }
+
+      log2MinSize = texImage->MaxLog2;
+
+      t->image[i - firstLevel].offset = totalSize;
+      t->image[i - firstLevel].width  = tObj->Image[i]->Width;
+      t->image[i - firstLevel].height = tObj->Image[i]->Height;
 
       t->dirty_images |= (1 << i);
 
@@ -115,9 +126,10 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       /* Offsets must be 32-byte aligned for host data blits and tiling */
       totalSize = (totalSize + 31) & ~31;
    }
-   log2MinSize = log2Size - i + 1;
 
    t->totalSize = totalSize;
+   t->firstLevel = firstLevel;
+   t->lastLevel = lastLevel;
 
    /* Set the texture format */
    t->setup.tex_cntl &= ~(0xf << 16);
@@ -134,9 +146,10 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       t->setup.tex_offset[i]  = 0x00000000;
    }
 
-   if ( ( log2MinSize == log2Size ) || ( log2MinSize != 0 ) ) {
+   if (firstLevel == lastLevel)
       t->setup.tex_cntl |= R128_MIP_MAP_DISABLE;
-   }
+   else
+      t->setup.tex_cntl &= ~R128_MIP_MAP_DISABLE;
 
    /* XXX this is done in r128EmitHwStateLocked():
    r128UploadTexImages( rmesa, t );
