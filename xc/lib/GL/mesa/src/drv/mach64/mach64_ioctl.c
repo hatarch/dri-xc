@@ -97,6 +97,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
    mach64ContextPtr mmesa;
    GLint nbox, i, ret;
+   XF86DRIClipRectPtr pbox;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -127,16 +128,17 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 #endif
 
+   /* use front buffer cliprects */
    nbox = dPriv->numClipRects;
-   
+   pbox = dPriv->pClipRects;
+
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS , nbox );
-      XF86DRIClipRectPtr box = mmesa->pClipRects;
       XF86DRIClipRectPtr b = mmesa->sarea->boxes;
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
-	 *b++ = *(XF86DRIClipRectRec *)&box[i];
+	 *b++ = pbox[i];
 	 n++;
       }
       mmesa->sarea->nbox = n;
@@ -202,8 +204,8 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    if ( flags ) {
    
       /* Flip top to bottom */
-      cx += dPriv->x;
-      cy  = dPriv->y + dPriv->h - cy - ch;
+      cx += mmesa->drawX;
+      cy  = mmesa->drawY + dPriv->h - cy - ch;
    
       LOCK_HARDWARE( mmesa );
    
@@ -220,31 +222,31 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
          GLint n = 0;
    
          if ( !all ) {
-   	 for ( ; i < nr ; i++ ) {
-   	    GLint x = box[i].x1;
-   	    GLint y = box[i].y1;
-   	    GLint w = box[i].x2 - x;
-   	    GLint h = box[i].y2 - y;
-   
-   	    if ( x < cx ) w -= cx - x, x = cx;
-   	    if ( y < cy ) h -= cy - y, y = cy;
-   	    if ( x + w > cx + cw ) w = cx + cw - x;
-   	    if ( y + h > cy + ch ) h = cy + ch - y;
-   	    if ( w <= 0 ) continue;
-   	    if ( h <= 0 ) continue;
-   
-   	    b->x1 = x;
-   	    b->y1 = y;
-   	    b->x2 = x + w;
-   	    b->y2 = y + h;
-   	    b++;
-   	    n++;
-   	 }
+	    for ( ; i < nr ; i++ ) {
+	       GLint x = box[i].x1;
+	       GLint y = box[i].y1;
+	       GLint w = box[i].x2 - x;
+	       GLint h = box[i].y2 - y;
+	       
+	       if ( x < cx ) w -= cx - x, x = cx;
+	       if ( y < cy ) h -= cy - y, y = cy;
+	       if ( x + w > cx + cw ) w = cx + cw - x;
+	       if ( y + h > cy + ch ) h = cy + ch - y;
+	       if ( w <= 0 ) continue;
+	       if ( h <= 0 ) continue;
+	       
+	       b->x1 = x;
+	       b->y1 = y;
+	       b->x2 = x + w;
+	       b->y2 = y + h;
+	       b++;
+	       n++;
+	    }
          } else {
-   	 for ( ; i < nr ; i++ ) {
-   	    *b++ = *(XF86DRIClipRectRec *)&box[i];
-   	    n++;
-   	 }
+	    for ( ; i < nr ; i++ ) {
+	       *b++ = box[i];
+	       n++;
+	    }
          }
    
          mmesa->sarea->nbox = n;

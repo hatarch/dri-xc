@@ -372,14 +372,14 @@ static void mach64DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 static void mach64UpdateClipping( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   mach64ScreenPtr mach64Screen = mmesa->mach64Screen;
 
-#if 0
    if ( mmesa->driDrawable ) {
       __DRIdrawablePrivate *drawable = mmesa->driDrawable;
       int x1 = 0;
       int y1 = 0;
-      int x2 = mmesa->driDrawable->w - 1;
-      int y2 = mmesa->driDrawable->h - 1;
+      int x2 = drawable->w - 1;
+      int y2 = drawable->h - 1;
 
       if ( ctx->Scissor.Enabled ) {
 	 if ( ctx->Scissor.X > x1 ) {
@@ -396,24 +396,24 @@ static void mach64UpdateClipping( GLcontext *ctx )
 	 }
       }
 
-      x1 += mmesa->driDrawable->x;
-      y1 += mmesa->driDrawable->y;
-      x2 += mmesa->driDrawable->x;
-      y2 += mmesa->driDrawable->y;
+      x1 += drawable->x;
+      y1 += drawable->y;
+      x2 += drawable->x;
+      y2 += drawable->y;
 
-      if ( 0 ) {
+      /* clamp to screen borders */
+      if (x1 < 0) x1 = 0;
+      if (y1 < 0) y1 = 0;
+      if (x2 > mach64Screen->width-1) x2 = mach64Screen->width-1;
+      if (y2 > mach64Screen->height-1) y2 = mach64Screen->height-1;
+
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
 	 fprintf( stderr, "%s: drawable %3d %3d %3d %3d\n",
 		  __FUNCTION__,
-		  mmesa->driDrawable->x,
-		  mmesa->driDrawable->y,
-		  mmesa->driDrawable->w,
-		  mmesa->driDrawable->h );
-	 fprintf( stderr, "%s: draw buf %3d %3d %3d %3d\n",
-		  __FUNCTION__,
-		  ctx->DrawBuffer->Xmin,
-		  ctx->DrawBuffer->Ymin,
-		  ctx->DrawBuffer->Xmax,
-		  ctx->DrawBuffer->Ymax );
+		  drawable->x,
+		  drawable->y,
+		  drawable->w,
+		  drawable->h );
 	 fprintf( stderr, "%s:  scissor %3d %3d %3d %3d\n",
 		  __FUNCTION__,
 		  ctx->Scissor.X,
@@ -425,14 +425,14 @@ static void mach64UpdateClipping( GLcontext *ctx )
 	 fprintf( stderr, "\n" );
       }
 
-      mmesa->setup.sc_top_left_c = ((x1 << 0) |
-				    (y1 << 16));
-      mmesa->setup.sc_bottom_right_c = ((x2 << 0) |
-					(y2 << 16));
+      mmesa->setup.sc_top_bottom = ((y1 << 0) |
+				    (y2 << 16));
+
+      mmesa->setup.sc_left_right = ((x1 << 0) |
+				    (x2 << 16));
 
       mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
    }
-#endif
 }
 
 static void mach64DDScissor( GLcontext *ctx,
@@ -513,8 +513,6 @@ static void mach64DDFrontFace( GLcontext *ctx, GLenum mode )
 
 static void mach64UpdateMasks( GLcontext *ctx )
 {
-   /* FIXME: is this the correct? Can we do color masking? */
-#if 0
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( !ctx->Color.BlendEnabled ) {
@@ -529,7 +527,6 @@ static void mach64UpdateMasks( GLcontext *ctx )
 	 mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
       }
    }
-#endif
 }
 
 static void mach64DDColorMask( GLcontext *ctx,
@@ -635,7 +632,7 @@ static void mach64DDShadeModel( GLcontext *ctx, GLenum mode )
  */
 
 
-static void mach64CalcViewport( GLcontext *ctx )
+void mach64CalcViewport( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    const GLfloat *v = ctx->Viewport._WindowMap.m;
@@ -644,11 +641,13 @@ static void mach64CalcViewport( GLcontext *ctx )
    /* See also mach64_translate_vertex.
     */
    m[MAT_SX] =   v[MAT_SX];
-   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
+   m[MAT_TX] =   v[MAT_TX] + mmesa->drawX + SUBPIXEL_X;
    m[MAT_SY] = - v[MAT_SY];
-   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + SUBPIXEL_Y;
+   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
    m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;
    m[MAT_TZ] =   v[MAT_TZ] * mmesa->depth_scale;
+
+   mmesa->SetupNewInputs = ~0;
 }
 
 static void mach64Viewport( GLcontext *ctx,
@@ -692,6 +691,50 @@ static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 #endif
 }
 
+void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode )
+{
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      if (dPriv->numClipRects == 0) {
+	 static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
+	 mmesa->numClipRects = 1;
+	 mmesa->pClipRects = &zeroareacliprect;
+      } else {
+	 mmesa->numClipRects = dPriv->numClipRects;
+	 mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
+      }
+      mmesa->drawX = dPriv->x;
+      mmesa->drawY = dPriv->y;
+      break;
+   case GL_BACK_LEFT:
+      if ( dPriv->numBackClipRects == 0 ) {
+	  if (dPriv->numClipRects == 0) {
+	     static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
+	     mmesa->numClipRects = 1;
+	     mmesa->pClipRects = &zeroareacliprect;
+	  } else {
+	     mmesa->numClipRects = dPriv->numClipRects;
+	     mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
+	     mmesa->drawX = dPriv->x;
+	     mmesa->drawY = dPriv->y;
+	  }
+      }
+      else {
+	 mmesa->numClipRects = dPriv->numBackClipRects;
+	 mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pBackClipRects;
+	 mmesa->drawX = dPriv->backX;
+	 mmesa->drawY = dPriv->backY;
+      }
+      break;
+   default:
+      return;
+   }
+
+   mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
+}
+
 static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
@@ -701,26 +744,31 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    if ( mmesa->DrawBuffer != mode ) {
       mmesa->DrawBuffer = mode;
-      /* mmesa->Fallback &= ~MACH64_FALLBACK_DRAW_BUFFER; */
-
+      
       switch ( mode ) {
       case GL_FRONT_LEFT:
+	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 mmesa->drawOffset = mmesa->mach64Screen->frontOffset;
 	 mmesa->drawPitch  = mmesa->mach64Screen->frontPitch;
+	 mach64SetCliprects( mmesa, GL_FRONT_LEFT );
 	 break;
       case GL_BACK_LEFT:
+	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 mmesa->drawOffset = mmesa->mach64Screen->backOffset;
 	 mmesa->drawPitch  = mmesa->mach64Screen->backPitch;
+	 mach64SetCliprects( mmesa, GL_BACK_LEFT );
 	 break;
       default:
-	 /* mmesa->Fallback |= MACH64_FALLBACK_DRAW_BUFFER; */
+	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );
 	 found = GL_FALSE;
 	 break;
       }
 
       mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
 				    (mmesa->drawOffset >> 3));
-      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH;
+
+      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH | MACH64_UPLOAD_CONTEXT;
+      
    }
 
    return found;
@@ -780,13 +828,13 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
          mmesa->Fallback &= ~MACH64_FALLBACK_LOGICOP;
       }
       break;
-
+#endif
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( mmesa );
       mmesa->scissor = state;
       mmesa->new_state |= MACH64_NEW_CLIP;
       break;
-#endif
+
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
@@ -872,7 +920,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    mmesa->setup.tex_cntl &= ~MACH64_TEX_CACHE_FLUSH;
 
    sarea->dirty |= mmesa->dirty;
-   mmesa->dirty &= 0 /*MACH64_UPLOAD_CLIPRECTS*/;
+   mmesa->dirty &= MACH64_UPLOAD_CLIPRECTS; /* was &= 0 */
 }
 
 static void mach64DDPrintState( const char *msg, GLuint flags )
@@ -924,6 +972,9 @@ void mach64DDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & MACH64_NEW_CLIP )
 	 mach64UpdateClipping( ctx );
+
+      if ( new_state & MACH64_NEW_WINDOW )
+	 mach64CalcViewport( ctx );
 
 #if 0
       if ( new_state & MACH64_NEW_CULL )

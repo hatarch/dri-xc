@@ -30,6 +30,7 @@
  */
 
 #include "mach64_context.h"
+#include "mach64_state.h"
 #include "mach64_lock.h"
 
 #if DEBUG_LOCKING
@@ -51,7 +52,6 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
    __DRIscreenPrivate *sPriv = mmesa->driScreen;
    ATISAREAPrivPtr sarea = mmesa->sarea;
-   int stamp = dPriv->lastStamp;
    int i;
 
    drmGetLock( mmesa->driFd, mmesa->hHWContext, flags );
@@ -66,15 +66,14 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
     */
    DRI_VALIDATE_DRAWABLE_INFO( mmesa->display, sPriv, dPriv ); 
 
-   if ( stamp != dPriv->lastStamp ) {
-      mmesa->new_state |= MACH64_NEW_WINDOW | MACH64_NEW_CLIP;
-      mmesa->SetupNewInputs = ~0;
+   if ( mmesa->lastStamp != dPriv->lastStamp ) {
+      mmesa->lastStamp = dPriv->lastStamp;
+      mach64SetCliprects( mmesa, mmesa->glCtx->Color.DriverDrawBuffer );
+      mach64CalcViewport( mmesa->glCtx );
+      mmesa->new_state |= MACH64_NEW_CLIP;
    }
 
    mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_CLIPRECTS;
-
-   mmesa->numClipRects = dPriv->numClipRects;
-   mmesa->pClipRects = dPriv->pClipRects;
 
    if ( sarea->ctxOwner != mmesa->hHWContext ) {
       sarea->ctxOwner = mmesa->hHWContext;

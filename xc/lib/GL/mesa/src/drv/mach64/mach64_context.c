@@ -62,6 +62,7 @@ int MACH64_DEBUG = (0
 		    | DEBUG_VERBOSE_DRI
 /*		    | DEBUG_VERBOSE_IOCTL */
 		    | DEBUG_VERBOSE_2D 
+		    | DEBUG_VERBOSE_PRIMS
    );
 #endif
 
@@ -235,14 +236,17 @@ mach64MakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 newMach64Ctx->dirty = MACH64_UPLOAD_ALL;
       }
 
-      newMach64Ctx->driDrawable = driDrawPriv;
+      if ( newMach64Ctx->driDrawable != driDrawPriv ) {
+	 newMach64Ctx->driDrawable = driDrawPriv;
+	 mach64CalcViewport( newMach64Ctx->glCtx );
+      }
 
       _mesa_make_current2( newMach64Ctx->glCtx,
                            (GLframebuffer *) driDrawPriv->driverPrivate,
                            (GLframebuffer *) driReadPriv->driverPrivate );
 
 
-      newMach64Ctx->new_state |= MACH64_NEW_WINDOW | MACH64_NEW_CLIP;
+      newMach64Ctx->new_state |=  MACH64_NEW_CLIP;
 
       if ( !newMach64Ctx->glCtx->Viewport.Width ) {
 	 _mesa_set_viewport(newMach64Ctx->glCtx, 0, 0,

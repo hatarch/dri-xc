@@ -127,7 +127,6 @@ struct mach64_texture_object {
 
    GLint hasAlpha;
    GLint textureFormat;
-   GLint texelBytes;
 
    /* Have to keep these separate due to how they are programmed.
     * FIXME: Why don't we just use the tObj values?
@@ -203,13 +202,13 @@ struct mach64_context {
     */
    GLenum DrawBuffer;
    GLint drawOffset, drawPitch;
-   GLenum ReadBuffer;
+   GLint drawX, drawY;                  /* origin of drawable in draw buffer */
    GLint readOffset, readPitch;
 
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
 
-   GLint Scissor;
+   GLint scissor;
    XF86DRIClipRectRec ScissorRect;	/* Current software scissor */
 
    /* Mirrors of some DRI state
@@ -219,6 +218,8 @@ struct mach64_context {
    __DRIcontextPrivate	*driContext;	/* DRI context */
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
+
+   int lastStamp;		        /* mirror driDrawable->lastStamp */
 
    drmContext hHWContext;
    drmLock *driHwLock;
@@ -279,6 +280,7 @@ extern int MACH64_DEBUG;
 #define DEBUG_VERBOSE_DRI	0x10
 #define DEBUG_VERBOSE_IOCTL	0x20
 #define DEBUG_VERBOSE_2D	0x40
+#define DEBUG_VERBOSE_PRIMS	0x80
 
 #endif
 #endif /* __MACH64_CONTEXT_H__ */

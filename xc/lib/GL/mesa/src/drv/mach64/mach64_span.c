@@ -99,10 +99,10 @@
       int _nc = dPriv->numClipRects;					\
 									\
       while ( _nc-- ) {							\
-	 int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
-	 int miny = dPriv->pClipRects[_nc].y1 - dPriv->y;		\
-	 int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;		\
-	 int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;
+	 int minx = dPriv->pClipRects[_nc].x1 - mmesa->drawX;		\
+	 int miny = dPriv->pClipRects[_nc].y1 - mmesa->drawY;		\
+	 int maxx = dPriv->pClipRects[_nc].x2 - mmesa->drawX;		\
+	 int maxy = dPriv->pClipRects[_nc].y2 - mmesa->drawY;
 
 #define HW_ENDCLIPLOOP()						\
       }									\

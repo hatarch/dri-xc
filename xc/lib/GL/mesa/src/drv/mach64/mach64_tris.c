@@ -128,7 +128,7 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
@@ -269,7 +269,7 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
@@ -388,7 +388,7 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    GLfloat x1 = v1->v.x;
    GLfloat y1 = v1->v.y;
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
@@ -526,7 +526,7 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);

@@ -338,7 +338,7 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    if ( !image )
       return;
 
-   switch ( t->texelBytes ) {
+   switch ( image->TexFormat->TexelBytes ) {
    case 1: dwordShift = 2; break;
    case 2: dwordShift = 1; break;
    case 4: dwordShift = 0; break;
