@@ -360,6 +360,16 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
+   
+  pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
+  /* Default to 1X agp mode */
+  pMGADRIServer->agpMode &= ~0x00000002;
+  if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
+    ErrorF("drmAgpEnable failed\n");
+    DRICloseScreen(pScreen);
+    return FALSE;
+  }
+  ErrorF("drmAgpEnabled succeeded\n");
 
   prim_size = 65536;
   init_offset = ((prim_size + pMGADRIServer->warp_ucode_size + 
@@ -369,7 +379,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
 
   pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
-  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agpBase,
+  if (drmAddMap(pMGA->drmSubFD, 0,
 		init_offset, DRM_AGP, 0, 
 		&pMGADRIServer->agp_private) < 0) {
     DRICloseScreen(pScreen);
@@ -404,7 +414,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    ErrorF("init_offset: %x\n", init_offset);
    ErrorF("pMGADRI->agpSize: %x\n", pMGADRI->agpSize);
 	  
-  if(drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agpBase + init_offset,
+  if(drmAddMap(pMGA->drmSubFD, (drmHandle)init_offset,
 	       pMGADRI->agpSize, DRM_AGP, 0, 
 	       &pMGADRI->agp) < 0) {
      ErrorF("Failed to map public agp area\n");
@@ -470,16 +480,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
 
   /* Here is where we need to do initialization of the dma engine */
-   
-  pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
-  /* Default to 1X agp mode */
-  pMGADRIServer->agpMode &= ~0x00000002;
-  if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
-    ErrorF("drmAgpEnable failed\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-   ErrorF("drmAgpEnabled succeeded\n");
      if((bufs = drmAddBufs(pMGA->drmSubFD,
 			MGA_DMA_BUF_NR,
 			MGA_DMA_BUF_SZ,
