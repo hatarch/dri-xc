@@ -54,7 +54,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void do_usleep( int nr, const char *caller )
 {
-   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   if (1) fprintf(stderr, "usleep %d in %s\n", nr, caller );
    if (1) usleep( nr );
 }
 
@@ -92,6 +92,13 @@ int r200FlushCmdBufLocked( r200ContextPtr rmesa, const char * caller )
       if (ret) {
 	 fprintf(stderr, "drmSanityCommandWrite: %d\n", ret);	 
 	 goto out;
+      }
+   }
+
+
+   if (R200_DEBUG & DEBUG_MEMORY) {
+      if (!r200ValidateTexObjs( rmesa )) {
+	 fprintf(stderr, " -- tex memory is inconsistent - expect mangled textures\n");
       }
    }
 
@@ -592,7 +599,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       /* Clear throttling needs more thought.
        */
-      if ( rmesa->sarea->last_clear - clear <= 8 ) {
+      if ( rmesa->sarea->last_clear - clear <= 25 ) {
 	 break;
       }
       

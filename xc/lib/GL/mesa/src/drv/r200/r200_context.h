@@ -938,6 +938,7 @@ extern int R200_DEBUG;
 #define DEBUG_SANITY    0x800
 #define DEBUG_SYNC      0x1000
 #define DEBUG_PIXEL     0x2000
+#define DEBUG_MEMORY    0x4000
 
 #endif
 #endif /* __R200_CONTEXT_H__ */

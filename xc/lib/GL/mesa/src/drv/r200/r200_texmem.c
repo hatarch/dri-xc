@@ -105,14 +105,20 @@ void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
       fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
    }
 
-   if ( t->memBlock ) {
+   if (t->memBlock) {
       mmFreeMem( t->memBlock );
       t->memBlock = NULL;
    }
 
-   for (face = 0; face < 6; face++)
-      t->dirty_images[face] = ~0;
-   move_to_tail( &rmesa->texture.swapped, t );
+   if (!t->tObj) {
+      remove_from_list( t );
+      FREE( t );
+   }
+   else {
+      for (face = 0; face < 6; face++)
+	 t->dirty_images[face] = ~0;
+      move_to_tail( &rmesa->texture.swapped, t );
+   }
 }
 
 /* Print out debugging information about texture LRU.
@@ -284,6 +290,8 @@ static void r200TexturesGone( r200ContextPtr rmesa, int heap,
 void r200AgeTextures( r200ContextPtr rmesa, int heap )
 {
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
+
+   fprintf(stderr, "%s %d\n", __FUNCTION__, heap);
 
    if ( sarea->texAge[heap] != rmesa->texture.age[heap] ) {
       int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];

@@ -82,6 +82,7 @@ void r200GetLock( r200ContextPtr rmesa, GLuint flags )
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
    __DRIscreenPrivate *sPriv = rmesa->dri.screen;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   int i;
 
    drmGetLock( rmesa->dri.fd, rmesa->dri.hwContext, flags );
 
@@ -107,5 +108,11 @@ void r200GetLock( r200ContextPtr rmesa, GLuint flags )
 
    if ( sarea->ctxOwner != rmesa->dri.hwContext ) {
       sarea->ctxOwner = rmesa->dri.hwContext;
+   }
+
+   for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
+      if ( sarea->texAge[i] != rmesa->texture.age[i] ) {
+	 r200AgeTextures( rmesa, i );
+      }
    }
 }

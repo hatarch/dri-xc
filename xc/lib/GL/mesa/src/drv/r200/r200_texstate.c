@@ -1530,7 +1530,11 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    if ( rmesa->state.texture.unit[unit].texobj != t ) {
       rmesa->state.texture.unit[unit].texobj = t;
       t->dirty_state |= 1<<unit;
-      r200UpdateTexLRU( rmesa, t ); /* XXX: should be locked! */
+
+      R200_FIREVERTICES( rmesa );
+      LOCK_HARDWARE( rmesa );
+      r200UpdateTexLRU( rmesa, t );
+      UNLOCK_HARDWARE( rmesa );
    }
 
 

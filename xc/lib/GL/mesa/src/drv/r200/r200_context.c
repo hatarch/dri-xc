@@ -286,6 +286,9 @@ static void add_debug_flags( const char *debug )
 
    if (strstr(debug, "pix")) 
       R200_DEBUG |= DEBUG_PIXEL;
+
+   if (strstr(debug, "mem")) 
+      R200_DEBUG |= DEBUG_MEMORY;
 }
 
 /* Create the device specific context.
