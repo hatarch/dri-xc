@@ -553,6 +553,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
 
   pTDFX = TDFXPTR(pScrn);
 
+  pTDFX->initDone=FALSE;
   pTDFX->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
 
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
@@ -1178,9 +1179,9 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
   TDFXRegPtr tdfxReg;
 
   TDFXTRACE("TDFXInitVGA start\n");
-  if (initDone) return TRUE;
-  initDone=TRUE;
   pTDFX=TDFXPTR(pScrn);
+  if (pTDFX->initDone) return TRUE;
+  pTDFX->initDone=TRUE;
   tdfxReg = &pTDFX->ModeReg;
   tdfxReg->vgainit0 = 0;
   tdfxReg->vgainit0 |= SST_VGA0_EXTENSIONS;
