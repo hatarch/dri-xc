@@ -163,8 +163,8 @@
 #define TRI_Y_OFFSET    ( 0.0F)
 #define LINE_X_OFFSET   ( 0.0F)
 #define LINE_Y_OFFSET   ( 0.125F)
-#define PNT_X_OFFSET    (-0.125F)
-#define PNT_Y_OFFSET    (-0.125F)
+#define PNT_X_OFFSET    ( 0.375F)
+#define PNT_Y_OFFSET    ( 0.375F)
 
 
 #define TDFX_DEPTH_BIAS_SCALE	128

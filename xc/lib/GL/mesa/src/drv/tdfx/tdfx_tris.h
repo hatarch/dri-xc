@@ -47,10 +47,10 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
       grDrawPoint( &vert );
    }
    else {
-      const GLfloat xLeft  = tmp->v.x - 0.5 * sz - TRI_X_OFFSET - PNT_X_OFFSET;
-      const GLfloat xRight = tmp->v.x + 0.5 * sz - TRI_X_OFFSET - PNT_X_OFFSET;
-      const GLfloat yBot   = tmp->v.y - 0.5 * sz - TRI_Y_OFFSET - PNT_Y_OFFSET;
-      const GLfloat yTop   = tmp->v.y + 0.5 * sz - TRI_Y_OFFSET - PNT_Y_OFFSET;
+      const GLfloat xLeft  = tmp->v.x - 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
+      const GLfloat xRight = tmp->v.x + 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
+      const GLfloat yBot   = tmp->v.y - 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
+      const GLfloat yTop   = tmp->v.y + 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
       tdfxVertex verts[4];
 
       verts[0] = *tmp;
