@@ -144,9 +144,9 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->ModelViewCount = 0;
     gmesa->ProjCount = 0;
     gmesa->TextureCount = 0;
-    gmesa->PointMode = 0;
-    gmesa->LineMode = 0;
-    gmesa->TriangleMode = 0;
+    gmesa->PointMode = PM_AntialiasQuality_8x8;
+    gmesa->LineMode = LM_AntialiasQuality_8x8;
+    gmesa->TriangleMode = TM_AntialiasQuality_8x8;
 
     for (i = 0; i < 16; i++)
 	if (i % 5 == 0)
@@ -320,14 +320,14 @@ void gammaInitHW( gammaContextPtr gmesa )
 
     /* Set Gamma to known state */
     CHECK_DMA_BUFFER(gmesa, 10);
-    WRITE(gmesa->buf, TriangleMode, 0);
+    WRITE(gmesa->buf, TriangleMode, gmesa->TriangleMode);
     WRITE(gmesa->buf, GeometryMode, 0);
     WRITE(gmesa->buf, NormalizeMode, 0);
     WRITE(gmesa->buf, LightingMode, 0);
     WRITE(gmesa->buf, ColorMaterialMode, 0);
     WRITE(gmesa->buf, MaterialMode, 0);
-    WRITE(gmesa->buf, PointMode, 0);
-    WRITE(gmesa->buf, LineMode, 0);
+    WRITE(gmesa->buf, PointMode, gmesa->PointMode);
+    WRITE(gmesa->buf, LineMode, gmesa->LineMode);
     WRITE(gmesa->buf, TransformMode, 0);
     WRITE(gmesa->buf, DeltaMode, 0);
 
@@ -517,21 +517,12 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITEF(gmesa->buf, FrontAlpha,              1.0);
     WRITEF(gmesa->buf, BackAlpha,               1.0);
 
-    CHECK_DMA_BUFFER(gmesa, 10);
-    WRITE(gmesa->buf, PointMode, (PM_AntialiasDisable |
-				PM_AntialiasQuality_4x4));
+    CHECK_DMA_BUFFER(gmesa, 7);
     WRITE(gmesa->buf, PointSize, 1);
     WRITEF(gmesa->buf, AApointSize, 1.0);
-    WRITE(gmesa->buf, LineMode, (LM_StippleDisable |
-			       LM_MirrorDisable |
-			       LM_AntialiasDisable |
-			       LM_AntialiasQuality_4x4));
     WRITE(gmesa->buf, LineWidth, 1);
     WRITEF(gmesa->buf, AAlineWidth, 1.0);
     WRITE(gmesa->buf, LineWidthOffset, 0);
-    WRITE(gmesa->buf, TriangleMode, (TM_AntialiasDisable |
-				   TM_AntialiasQuality_4x4 |
-				   TM_UseTriPacketInterface));
     WRITE(gmesa->buf, TransformMode, gmesa->TransformMode);
     WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode);
 
