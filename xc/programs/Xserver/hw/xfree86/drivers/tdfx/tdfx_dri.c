@@ -56,7 +56,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 32:
     break;
   case 16:
-    numConfigs = 2;
+    numConfigs = 8;
 
     if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
@@ -77,55 +77,60 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       pTDFXConfigPtrs[i] = &pTDFXConfigs[i];
 
     i=0;
-    accum=0;
-    stencil=0;
     depth=1;
-    for (db=0; db<=1; db++) {
-      pConfigs[i].vid = -1;
-      pConfigs[i].class = -1;
-      pConfigs[i].rgba = TRUE;
-      pConfigs[i].redSize = 5;
-      pConfigs[i].greenSize = 6;
-      pConfigs[i].blueSize = 5;
-      pConfigs[i].redMask = 0x0000F800;
-      pConfigs[i].greenMask = 0x000007E0;
-      pConfigs[i].blueMask = 0x0000001F;
-      pConfigs[i].alphaMask = 0;
-      if (accum) {
-	pConfigs[i].accumRedSize = 8;
-	pConfigs[i].accumGreenSize = 8;
-	pConfigs[i].accumBlueSize = 8;
-	pConfigs[i].accumAlphaSize = 8;
-      } else {
-	pConfigs[i].accumRedSize = 0;
-	pConfigs[i].accumGreenSize = 0;
-	pConfigs[i].accumBlueSize = 0;
-	pConfigs[i].accumAlphaSize = 0;
+    for (accum = 0; accum <= 1; accum++) {
+      for (stencil = 0; stencil <= 1; stencil++) {
+        for (db=0; db<=1; db++) {
+          pConfigs[i].vid = -1;
+          pConfigs[i].class = -1;
+          pConfigs[i].rgba = TRUE;
+          pConfigs[i].redSize = 5;
+          pConfigs[i].greenSize = 6;
+          pConfigs[i].blueSize = 5;
+          pConfigs[i].redMask = 0x0000F800;
+          pConfigs[i].greenMask = 0x000007E0;
+          pConfigs[i].blueMask = 0x0000001F;
+          pConfigs[i].alphaMask = 0;
+          if (accum) {
+            pConfigs[i].accumRedSize = 16;
+            pConfigs[i].accumGreenSize = 16;
+            pConfigs[i].accumBlueSize = 16;
+            pConfigs[i].accumAlphaSize = 0;
+          } else {
+            pConfigs[i].accumRedSize = 0;
+            pConfigs[i].accumGreenSize = 0;
+            pConfigs[i].accumBlueSize = 0;
+            pConfigs[i].accumAlphaSize = 0;
+          }
+          if (db)
+            pConfigs[i].doubleBuffer = TRUE;
+          else
+            pConfigs[i].doubleBuffer = FALSE;
+          pConfigs[i].stereo = FALSE;
+          pConfigs[i].bufferSize = 16;
+          if (depth)
+            pConfigs[i].depthSize = 16;
+          else 
+            pConfigs[i].depthSize = 0;
+          if (stencil)
+            pConfigs[i].stencilSize = 8;
+          else
+            pConfigs[i].stencilSize = 0;
+          pConfigs[i].auxBuffers = 0;
+          pConfigs[i].level = 0;
+          if (stencil)
+            pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
+          else
+            pConfigs[i].visualRating = GLX_NONE_EXT;
+          pConfigs[i].transparentPixel = 0;
+          pConfigs[i].transparentRed = 0;
+          pConfigs[i].transparentGreen = 0;
+          pConfigs[i].transparentBlue = 0;
+          pConfigs[i].transparentAlpha = 0;
+          pConfigs[i].transparentIndex = 0;
+          i++;
+        }
       }
-      if (db)
-	pConfigs[i].doubleBuffer = TRUE;
-      else
-	pConfigs[i].doubleBuffer = FALSE;
-      pConfigs[i].stereo = FALSE;
-      pConfigs[i].bufferSize = 16;
-      if (depth)
-	pConfigs[i].depthSize = 16;
-      else 
-	pConfigs[i].depthSize = 0;
-      if (stencil)
-	pConfigs[i].stencilSize = 8;
-      else
-	pConfigs[i].stencilSize = 0;
-      pConfigs[i].auxBuffers = 0;
-      pConfigs[i].level = 0;
-      pConfigs[i].visualRating = 0;
-      pConfigs[i].transparentPixel = 0;
-      pConfigs[i].transparentRed = 0;
-      pConfigs[i].transparentGreen = 0;
-      pConfigs[i].transparentBlue = 0;
-      pConfigs[i].transparentAlpha = 0;
-      pConfigs[i].transparentIndex = 0;
-      i++;
     }
     if (i!=numConfigs) {
       ErrorF("Incorrect initialization of visuals\n");
@@ -146,6 +151,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
+
+  if (pScrn->bitsPerPixel != 16) return FALSE;
 
 #if XFree86LOADER
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
@@ -264,9 +271,9 @@ TDFXCreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  TDFXPtr pTDFX = TDFXPTR(pScrn);
-  TDFXConfigPrivPtr pTDFXConfig = (TDFXConfigPrivPtr)pVisualConfigPriv;
+  /*ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];*/
+  /*TDFXPtr pTDFX = TDFXPTR(pScrn);*/
+  /*TDFXConfigPrivPtr pTDFXConfig = (TDFXConfigPrivPtr)pVisualConfigPriv;*/
   TDFXDRIContextPtr ctx;
 
   ctx=(TDFXDRIContextPtr)contextStore;
