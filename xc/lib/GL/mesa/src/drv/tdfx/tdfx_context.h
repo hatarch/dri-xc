@@ -53,10 +53,18 @@
 #include "mem.h"
 #include "mtypes.h"
 
-#include "tdfx_wrapper.h"
-#include "tdfx_screen.h"
+typedef struct tdfx_context *tdfxContextPtr;
+
+#include "tdfx_glide.h"
 #include "tdfx_lock.h"
-#include "tdfx_g3ext.h"
+#include "tdfx_screen.h"
+
+
+
+#define TDFX_ZDEPTH_MAX 0x100
+
+
+
 
 
 
@@ -242,11 +250,6 @@
       (((GLuint) (G) & 0xF8)     << 2)  | \
       (((GLuint) (R) & 0xF8)     >> 3))
 
-/* Used in calls to grColorMaskv()...
- */
-extern const GLboolean false4[4];
-extern const GLboolean true4[4];
-
 
 typedef struct {
    volatile int fifoPtr;
@@ -295,7 +298,6 @@ typedef struct {
 
    GLint minLevel, maxLevel;
    GrMipMapMode_t mmMode;
-   GrAspectRatio_t aspectRatio;
    FxBool LODblend;
    GrTextureFilterMode_t minFilt;
    GrTextureFilterMode_t magFilt;

@@ -65,7 +65,7 @@ GrProc __txErrorSetCallback = NULL;
 /* Initialize the Glide extensions not exported in the Glide headers.
  * This is just plain evil stuff...
  */
-void tdfxGlideExtensionsInit( void )
+void tdfxInitGlideExtensions( void )
 {
    void *handle;
 
@@ -151,28 +151,14 @@ FxI32 tdfxGlideGetInteger( FxU32 pname )
    return 0;
 }
 
-void tdfxGlideColorMask( GLcontext *ctx,
-			 GLboolean r, GLboolean g,
-			 GLboolean b, GLboolean a )
+void tdfxGlideColorMask( GLcontext *ctx, GLboolean enable )
 {
    if ( ctx->Visual.redBits == 8 ) {
       /* 32bpp mode */
-      ASSERT( __grColorMaskExt );
-      __grColorMaskExt( r, g, b, a );
+      assert( __grColorMaskExt );
+      __grColorMaskExt( enable, enable, enable, enable );
    } else {
       /* 16 bpp mode - never have an alpha buffer */
-      grColorMask( r || g || b, GL_FALSE );
-   }
-}
-
-void tdfxGlideColorMaskv( GLcontext *ctx, const GLboolean rgba[4] )
-{
-   if ( ctx->Visual.redBits == 8 ) {
-      /* 32bpp mode */
-      ASSERT( __grColorMaskExt );
-      __grColorMaskExt( rgba[RCOMP], rgba[GCOMP], rgba[BCOMP], rgba[ACOMP] );
-   } else {
-      /* 16 bpp mode - never have an alpha buffer */
-      grColorMask( rgba[RCOMP] || rgba[GCOMP] || rgba[BCOMP], GL_FALSE );
+      grColorMask( enable, GL_FALSE );
    }
 }

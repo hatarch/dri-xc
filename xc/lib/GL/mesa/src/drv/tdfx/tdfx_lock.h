@@ -74,7 +74,7 @@ do {									\
 #endif /* DEBUG_LOCKING */
 
 
-extern void tdfxGetLock( tdfxContextPtr fxMesa );
+extern void tdfxGetLock( tdfxContextPtr tmesa );
 
 
 /* !!! We may want to separate locks from locks with validation.
@@ -99,6 +99,9 @@ do {									\
    DEBUG_RESET();							\
 } while (0)
 
+/* Convenience macro to lock a code block.  NOTE: Assumes tmesa is
+ * defined in the usual manner.
+ */
 #define LOCK( code )							\
 do {									\
    LOCK_HARDWARE( tmesa );						\
@@ -106,8 +109,7 @@ do {									\
    UNLOCK_HARDWARE( tmesa );						\
 } while (0)
 
-/*
- * This pair of macros makes a loop over the drawing operations
+/* This pair of macros makes a loop over the drawing operations
  * so it is not self contained and doesn't have the nice single
  * statement semantics of most macros.
  */

@@ -32,16 +32,16 @@
  */
 
 #include "dri_glide.h"
+
 #include "tdfx_context.h"
-#include "tdfx_dd.h"
-#include "tdfx_state.h"
-#include "tdfx_vb.h"
-#include "tdfx_tris.h"
+#include "tdfx_pixels.h"
 #include "tdfx_render.h"
+#include "tdfx_state.h"
 #include "tdfx_span.h"
 #include "tdfx_tex.h"
 #include "tdfx_texman.h"
-#include "extensions.h"
+#include "tdfx_tris.h"
+#include "tdfx_vb.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -49,6 +49,11 @@
 
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
+
+#include "extensions.h"
+#if defined(USE_X86_ASM)
+#include "X86/common_x86_asm.h"
+#endif
 
 #define TDFX_DATE	"20010504"
 
@@ -368,7 +373,7 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    }
 
    /* Allocate tdfx context */
-   tmesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
+   tmesa = (tdfxContextPtr) CALLOC_STRUCT( tdfx_context );
    if ( !tmesa )
       return GL_FALSE;
 
@@ -575,6 +580,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr tmesa )
 static GLboolean
 tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
 {
+   GLcontext *ctx = tmesa->glCtx;
    FxI32 size;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
@@ -616,13 +622,13 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
 
    /* Perform the Glide-dependant part of the context initialization.
     */
-   tdfxGlideColorMaskv( tmesa->glCtx, true4 );
+   tdfxGlideColorMask( ctx, GL_TRUE );
 
    tdfxTMInit( tmesa );
 
    LOCK_HARDWARE( tmesa );
 
-   if ( tmesa->glCtx->Visual.depthBits > 0 ) {
+   if ( ctx->Visual.depthBits > 0 ) {
       grDepthBufferMode( GR_DEPTHBUFFER_ZBUFFER );
    } else {
       grDepthBufferMode( GR_DEPTHBUFFER_DISABLE );

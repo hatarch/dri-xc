@@ -33,14 +33,13 @@
  */
 
 #include "tdfx_context.h"
-#include "tdfx_dd.h"
-#include "tdfx_vb.h"
 #include "tdfx_pixels.h"
 #include "tdfx_render.h"
+#include "tdfx_vb.h"
+
+#include "image.h"
 
 #include "swrast/swrast.h"
-
-#include "../../image.h"
 
 
 #if 0

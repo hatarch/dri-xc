@@ -670,13 +670,12 @@ void tdfxUpdateCull( GLcontext *ctx )
 	 mode = GR_CULL_DISABLE;
 	 break;
       }
-   }
 
-   if ( tmesa->state.polygon.cullMode != mode ) {
-      tmesa->state.polygon.cullMode = mode;
-   else {
-      mode = GR_CULL_DISABLE;
-   }
+      if ( tmesa->state.polygon.cullMode != mode ) {
+	 tmesa->state.polygon.cullMode = mode;
+      } else {
+	 mode = GR_CULL_DISABLE;
+      }
 
       LOCK( grCullMode( tmesa->state.polygon.cullMode ); );
    }
@@ -1139,7 +1138,7 @@ static GLboolean tdfxSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    case GL_NONE:
       FALLBACK( tmesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      tdfxGlideColorMaskv( ctx, false4 );
+      tdfxGlideColorMask( ctx, GL_FALSE );
       break;
 
    default:

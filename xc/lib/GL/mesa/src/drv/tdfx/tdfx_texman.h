@@ -57,16 +57,12 @@ extern void tdfxTMFreeTextureLocked( tdfxContextPtr tmesa,
 
 #define tdfxTMMoveInTM( tmesa, texObj, unit )				\
 do {									\
-   LOCK_HARDWARE( tmesa );						\
-   tdfxTMMoveInTMLocked( tmesa, texObj, unit );				\
-   UNLOCK_HARDWARE( tmesa );						\
+   LOCK( tdfxTMMoveInTMLocked( tmesa, texObj, unit ); );		\
 } while (0)
 
 #define tdfxTMMoveOutTM( tmesa, texObj )				\
 do {									\
-   LOCK_HARDWARE( tmesa );						\
-   tdfxTMMoveOutTMLocked( tmesa, texObj );				\
-   UNLOCK_HARDWARE( tmesa );						\
+   LOCK( tdfxTMMoveOutTMLocked( tmesa, texObj ); );			\
 } while (0)
 
 #endif
