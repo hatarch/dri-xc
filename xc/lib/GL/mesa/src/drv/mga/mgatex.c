@@ -37,6 +37,7 @@
 #include "mgaregs.h"
 #include "mgaioctl.h"
 
+#include "context.h"
 #include "enums.h"
 #include "simple_list.h"
 #include "mem.h"
@@ -144,11 +145,131 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4])
 }
 
 
+/*
+ * Input:
+ *   baseFormat - base texture format
+ *   intFormat - user's prefered internal format
+ *   allow32bpt - allow 32-bit texels?
+ * Output:
+ *   texelBytes - bytes per texel
+ *   mgaFormat - mga hardware texture format
+ *   redBits - actual bits of red
+ *   greenBits - actual bits of green
+ *   blueBits - ...
+ *   ...
+ */
+static void mgaChooseTexelFormat(GLenum baseFormat, GLenum intFormat,
+                                 GLboolean allow32bpt,
+                                 GLint *texelBytes, GLint *mgaFormat,
+                                 GLubyte *redBits, GLubyte *greenBits,
+                                 GLubyte *blueBits, GLubyte *alphaBits,
+                                 GLubyte *luminanceBits,
+                                 GLubyte *intensityBits,
+                                 GLubyte *indexBits)
+{
+   *redBits = 0;
+   *greenBits = 0;
+   *blueBits = 0;
+   *alphaBits = 0;
+   *intensityBits = 0;
+   *luminanceBits = 0;
+   *indexBits = 0;
 
-
-
-
-
+   switch (baseFormat) {
+   case GL_RGB:
+      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *redBits = 8;
+         *greenBits = 8;
+         *blueBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw16;
+         *redBits = 5;
+         *greenBits = 6;
+         *blueBits = 5;
+      }
+      break;
+   case GL_LUMINANCE:
+      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *luminanceBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw16;
+         *luminanceBits = 5;
+      }
+      break;
+   case GL_ALPHA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_LUMINANCE_ALPHA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *luminanceBits = 8;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *luminanceBits = 4;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_INTENSITY:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *intensityBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *intensityBits = 4;
+      }
+      break;
+   case GL_RGBA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *redBits = 8;
+         *greenBits = 8;
+         *blueBits = 8;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *redBits = 4;
+         *greenBits = 4;
+         *blueBits = 4;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_COLOR_INDEX:
+      *mgaFormat = TMC_tformat_tw8;
+      *texelBytes = 1;
+      *indexBits = 8;
+      break;
+   default:
+      gl_problem(NULL, "bad format in mgaChooseTexelFormat()");
+      return;
+   }
+}
 
 
 /*
@@ -160,16 +281,17 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4])
 static void mgaCreateTexObj(mgaContextPtr mmesa,
 			    struct gl_texture_object *tObj)
 {
-   const struct gl_texture_image *image = tObj->Image[ 0 ];
+   const GLint baseLevel = tObj->BaseLevel;
+   const struct gl_texture_image *image = tObj->Image[baseLevel];
    mgaTextureObjectPtr t;
    int i, ofs;
    int LastLevel;
    int s, s2;
    int textureFormat;
-
+   GLubyte redBits, greenBits, blueBits, alphaBits;
+   GLubyte intensityBits, luminanceBits, indexBits;
 
    if (!image) return;
-
 
    tObj->DriverData = t = CALLOC( sizeof( *t ) );
    if (!t) {
@@ -177,43 +299,11 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
       return;
    }
 
-   switch( image->Format ) {
-   case GL_RGB:
-   case GL_LUMINANCE:
-      if ( image->IntFormat != GL_RGB5 && ( image->IntFormat == GL_RGB8 ||
-					    mmesa->default32BitTextures ) ) {
-	 t->texelBytes = 4;
-	 textureFormat = TMC_tformat_tw32;
-      } else {
-	 t->texelBytes = 2;
-	 textureFormat = TMC_tformat_tw16;
-      }
-      break;
-   case GL_ALPHA:
-   case GL_LUMINANCE_ALPHA:
-   case GL_INTENSITY:
-   case GL_RGBA:
-      if ( image->IntFormat != GL_RGBA4 && ( image->IntFormat == GL_RGBA8 ||
-					     mmesa->default32BitTextures ) ) {
-	 t->texelBytes = 4;
-	 textureFormat = TMC_tformat_tw32;
-      } else {
-	 t->texelBytes = 2;
-	 textureFormat = TMC_tformat_tw12;
-      }
-      break;
-   case GL_COLOR_INDEX:
-      textureFormat = TMC_tformat_tw8;
-      t->texelBytes = 1;
-      break;
-   default:
-      fprintf(stderr, "mgaCreateTexObj: bad image->Format %x/%s\n",
-	      image->Format,
-	      gl_lookup_enum_by_nr(image->Format));
-      FREE( t );
-      tObj->DriverData = 0;
-      return;
-   }
+   mgaChooseTexelFormat(image->Format, image->IntFormat,
+                        mmesa->default32BitTextures,
+                        &t->texelBytes, &textureFormat,
+                        &redBits, &greenBits, &blueBits, &alphaBits,
+                        &luminanceBits, &intensityBits, &indexBits);
 
    /* We are going to upload all levels that are present, even if
     * later levels wouldn't be used by the current filtering mode.  This
@@ -677,6 +767,9 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaTextureObjectPtr t;
+   int texelBytes, mgaFormat;
+   /* hack: cast-away const */
+   struct gl_texture_image *img = (struct gl_texture_image *) image;
 
    /* just free the mga texture if it exists, it will be recreated at
       mgaUpdateTextureState time. */
@@ -687,6 +780,12 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
       mgaDestroyTexObj( mmesa, t );
       mmesa->new_state |= MGA_NEW_TEXTURE;
    }
+
+   mgaChooseTexelFormat(image->Format, image->IntFormat, GL_FALSE,
+                        &texelBytes, &mgaFormat,
+                        &img->RedBits, &img->GreenBits, &img->BlueBits,
+                        &img->AlphaBits, &img->LuminanceBits,
+                        &img->IntensityBits, &img->IndexBits);
 
    if (0)
       fprintf(stderr, "mgaDDTexImage tObj %p, level %d, image %p\n",
