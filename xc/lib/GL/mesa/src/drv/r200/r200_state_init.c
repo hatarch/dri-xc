@@ -329,7 +329,7 @@ void r200InitState( r200ContextPtr rmesa )
 				     R200_RIGHT_HAND_CUBE_OGL);
 
    rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] = (R200_FOG_VERTEX |
-					  R200_FOG_USE_DEPTH);
+					  R200_FOG_USE_SPEC_ALPHA);
 
    rmesa->hw.ctx.cmd[CTX_RE_SOLID_COLOR] = 0x00000000;
 

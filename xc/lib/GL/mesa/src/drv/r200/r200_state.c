@@ -320,6 +320,7 @@ static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    union { int i; float f; } c, d;
    GLchan col[4];
+   GLuint i;
 
    c.i = rmesa->hw.fog.cmd[FOG_C];
    d.i = rmesa->hw.fog.cmd[FOG_D];
@@ -385,8 +386,9 @@ static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    case GL_FOG_COLOR: 
       R200_STATECHANGE( rmesa, ctx );
       UNCLAMPED_FLOAT_TO_RGB_CHAN( col, ctx->Fog.Color );
-      rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] =
-	 r200PackColor( 4, col[0], col[1], col[2], 0 );
+      i = r200PackColor( 4, col[0], col[1], col[2], 0 );
+      rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] &= ~R200_FOG_COLOR_MASK;
+      rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] |= i;
       break;
    case GL_FOG_COORDINATE_SOURCE_EXT: 
       /* What to do?
