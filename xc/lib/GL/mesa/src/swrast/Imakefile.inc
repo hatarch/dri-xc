@@ -20,6 +20,7 @@ MESASWRASTBUILDDIR = MesaSwrastBuildDir
 		     $(MESASWRASTBUILDDIR)s_drawpix.c \
 		     $(MESASWRASTBUILDDIR)s_feedback.c \
 		     $(MESASWRASTBUILDDIR)s_fog.c \
+		     $(MESASWRASTBUILDDIR)s_histogram.c \
 		     $(MESASWRASTBUILDDIR)s_imaging.c \
 		     $(MESASWRASTBUILDDIR)s_lines.c \
 		     $(MESASWRASTBUILDDIR)s_logic.c \
@@ -49,6 +50,7 @@ LinkSourceFile(s_depth.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_drawpix.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_feedback.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_fog.c, $(MESASRCDIR)/src/swrast)
+LinkSourceFile(s_histogram.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_imaging.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_lines.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_logic.c, $(MESASRCDIR)/src/swrast)
@@ -78,6 +80,7 @@ LinkSourceFile(s_zoom.c, $(MESASRCDIR)/src/swrast)
 		     $(MESASWRASTBUILDDIR)s_drawpix.o \
 		     $(MESASWRASTBUILDDIR)s_feedback.o \
 		     $(MESASWRASTBUILDDIR)s_fog.o \
+		     $(MESASWRASTBUILDDIR)s_histogram.o \
 		     $(MESASWRASTBUILDDIR)s_imaging.o \
 		     $(MESASWRASTBUILDDIR)s_lines.o \
 		     $(MESASWRASTBUILDDIR)s_logic.o \
@@ -107,6 +110,7 @@ LinkSourceFile(s_zoom.c, $(MESASRCDIR)/src/swrast)
 		     $(MESASWRASTBUILDDIR)unshared/s_drawpix.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_feedback.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_fog.o \
+		     $(MESASWRASTBUILDDIR)unshared/s_histogram.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_imaging.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_lines.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_logic.o \
@@ -138,6 +142,7 @@ LinkSourceFile(s_zoom.c, $(MESASRCDIR)/src/swrast)
 		     $(MESASWRASTBUILDDIR)debugger/s_drawpix.o \
 		     $(MESASWRASTBUILDDIR)debugger/s_feedback.o \
 		     $(MESASWRASTBUILDDIR)debugger/s_fog.o \
+		     $(MESASWRASTBUILDDIR)debugger/s_histogram.o \
 		     $(MESASWRASTBUILDDIR)debugger/s_imaging.o \
 		     $(MESASWRASTBUILDDIR)debugger/s_lines.o \
 		     $(MESASWRASTBUILDDIR)debugger/s_logic.o \
@@ -166,6 +171,7 @@ LinkSourceFile(s_zoom.c, $(MESASRCDIR)/src/swrast)
 		     $(MESASWRASTBUILDDIR)profiled/s_drawpix.o \
 		     $(MESASWRASTBUILDDIR)profiled/s_feedback.o \
 		     $(MESASWRASTBUILDDIR)profiled/s_fog.o \
+		     $(MESASWRASTBUILDDIR)profiled/s_histogram.o \
 		     $(MESASWRASTBUILDDIR)profiled/s_imaging.o \
 		     $(MESASWRASTBUILDDIR)profiled/s_lines.o \
 		     $(MESASWRASTBUILDDIR)profiled/s_logic.o \

@@ -55,6 +55,7 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)light.c \
 		$(MESABUILDDIR)lines.c \
 		$(MESABUILDDIR)matrix.c \
+		$(MESABUILDDIR)mmath.c \
 		$(MESABUILDDIR)pixel.c \
 		$(MESABUILDDIR)points.c \
 		$(MESABUILDDIR)polygon.c \
@@ -75,8 +76,7 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)vpparse.c  \
 		$(MESABUILDDIR)vpparse.h  \
 		$(MESABUILDDIR)vpstate.c  \
-		$(MESABUILDDIR)vpstate.h  \
-		$(MESABUILDDIR)vsnprintf.c
+		$(MESABUILDDIR)vpstate.h  
 
 
 COREMESASRCS = $(COREMESABASESRCS) \
@@ -106,6 +106,7 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)swrast/s_drawpix.c \
 		$(MESABUILDDIR)swrast/s_feedback.c \
 		$(MESABUILDDIR)swrast/s_fog.c \
+		$(MESABUILDDIR)swrast/s_histogram.c \
 		$(MESABUILDDIR)swrast/s_imaging.c \
 		$(MESABUILDDIR)swrast/s_lines.c \
 		$(MESABUILDDIR)swrast/s_logic.c \
@@ -139,6 +140,7 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)tnl/t_vb_light.c \
 		$(MESABUILDDIR)tnl/t_vb_normals.c \
 		$(MESABUILDDIR)tnl/t_vb_points.c \
+		$(MESABUILDDIR)tnl/t_vb_program.c \
 		$(MESABUILDDIR)tnl/t_vb_render.c \
 		$(MESABUILDDIR)tnl/t_vb_texgen.c \
 		$(MESABUILDDIR)tnl/t_vb_texmat.c \
@@ -184,6 +186,7 @@ LinkSourceFile(imports.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
+LinkSourceFile(mmath.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
@@ -205,7 +208,6 @@ LinkSourceFile(vpparse.c, $(MESASRCDIR)/src)
 LinkSourceFile(vpparse.h, $(MESASRCDIR)/src)
 LinkSourceFile(vpstate.c, $(MESASRCDIR)/src)
 LinkSourceFile(vpstate.h, $(MESASRCDIR)/src)
-LinkSourceFile(vsnprintf.c, $(MESASRCDIR)/src)
 
 #endif
 
@@ -252,6 +254,7 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)light.o \
 		$(MESABUILDDIR)lines.o \
 		$(MESABUILDDIR)matrix.o \
+		$(MESABUILDDIR)mmath.o \
 		$(MESABUILDDIR)pixel.o \
 		$(MESABUILDDIR)points.o \
 		$(MESABUILDDIR)polygon.o \
@@ -269,8 +272,7 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)vtxfmt.o \
 		$(MESABUILDDIR)vpexec.o  \
 		$(MESABUILDDIR)vpparse.o  \
-		$(MESABUILDDIR)vpstate.o  \
-		$(MESABUILDDIR)vsnprintf.o
+		$(MESABUILDDIR)vpstate.o  
 
 
 COREMESAOBJS = $(COREMESABASEOBJS) \
@@ -323,6 +325,7 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/light.o \
 		$(MESABUILDDIR)unshared/lines.o \
 		$(MESABUILDDIR)unshared/matrix.o \
+		$(MESABUILDDIR)unshared/mmath.o \
 		$(MESABUILDDIR)unshared/pixel.o \
 		$(MESABUILDDIR)unshared/points.o \
 		$(MESABUILDDIR)unshared/polygon.o \
@@ -340,8 +343,7 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/vtxfmt.o \
 		$(MESABUILDDIR)unshared/vpexec.o  \
 		$(MESABUILDDIR)unshared/vpparse.o  \
-		$(MESABUILDDIR)unshared/vpstate.o  \
-		$(MESABUILDDIR)unshared/vsnprintf.o
+		$(MESABUILDDIR)unshared/vpstate.o  
 #else
 COREMESABASEUOBJS = $(COREMESABASEOBJS)
 #endif
@@ -395,6 +397,7 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/light.o \
 		$(MESABUILDDIR)debugger/lines.o \
 		$(MESABUILDDIR)debugger/matrix.o \
+		$(MESABUILDDIR)debugger/mmath.o \
 		$(MESABUILDDIR)debugger/pixel.o \
 		$(MESABUILDDIR)debugger/points.o \
 		$(MESABUILDDIR)debugger/polygon.o \
@@ -412,8 +415,7 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/vtxfmt.o \
 		$(MESABUILDDIR)debugger/vpexec.o  \
 		$(MESABUILDDIR)debugger/vpparse.o  \
-		$(MESABUILDDIR)debugger/vpstate.o  \
-		$(MESABUILDDIR)debugger/vsnprintf.o
+		$(MESABUILDDIR)debugger/vpstate.o  
 
 COREMESADOBJS = $(COREMESABASEDOBJS) \
 		$(MESA_AC_DOBJS) \
@@ -464,6 +466,7 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/light.o \
 		$(MESABUILDDIR)profiled/lines.o \
 		$(MESABUILDDIR)profiled/matrix.o \
+		$(MESABUILDDIR)profiled/mmath.o \
 		$(MESABUILDDIR)profiled/pixel.o \
 		$(MESABUILDDIR)profiled/points.o \
 		$(MESABUILDDIR)profiled/polygon.o \
@@ -481,8 +484,7 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/vtxfmt.o \
 		$(MESABUILDDIR)profiled/vpexec.o  \
 		$(MESABUILDDIR)profiled/vpparse.o  \
-		$(MESABUILDDIR)profiled/vpstate.o  \
-		$(MESABUILDDIR)profiled/vsnprintf.o
+		$(MESABUILDDIR)profiled/vpstate.o  
 
 COREMESAPOBJS = $(COREMESABASEPOBJS) \
 		$(MESA_AC_POBJS) \
