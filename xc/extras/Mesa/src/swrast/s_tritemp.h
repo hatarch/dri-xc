@@ -126,6 +126,19 @@
    (void) fixedToDepthShift;
 #endif
 
+   /*
+   printf("%s()\n", __FUNCTION__);
+   printf("  %g, %g, %g\n", v0->win[0], v0->win[1], v0->win[2]);
+   printf("    %d, %d, %d, %d\n",
+          v0->color[0], v0->color[1], v0->color[2], v0->color[3]);
+   printf("  %g, %g, %g\n", v1->win[0], v1->win[1], v1->win[2]);
+   printf("    %d, %d, %d, %d\n",
+          v1->color[0], v1->color[1], v1->color[2], v1->color[3]);
+   printf("  %g, %g, %g\n", v2->win[0], v2->win[1], v2->win[2]);
+   printf("    %d, %d, %d, %d\n",
+          v2->color[0], v2->color[1], v2->color[2], v2->color[3]);
+   */
+
    /* Compute fixed point x,y coords w/ half-pixel offsets and snapping.
     * And find the order of the 3 vertices along the Y axis.
     */
