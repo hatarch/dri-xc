@@ -94,11 +94,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define Y_FLIP( _y )		(height - _y - 1)
 
 
-#define HW_LOCK()							\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   RADEON_FIREVERTICES( rmesa );					\
-   LOCK_HARDWARE( rmesa );						\
-   radeonWaitForIdleLocked( rmesa );
+#define HW_LOCK() 
 
 #define HW_CLIPLOOP()							\
    do {									\
@@ -115,8 +111,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       }									\
    } while (0)
 
-#define HW_UNLOCK()							\
-   UNLOCK_HARDWARE( rmesa )
+#define HW_UNLOCK()							
 
 
 
@@ -310,6 +305,25 @@ static void radeonSetReadBuffer( GLcontext *ctx,
    }
 }
 
+/* Move locking out to get reasonable span performance (10x better
+ * than doing this in HW_LOCK above).  WaitForIdle() is the main
+ * culprit.
+ */
+
+static void radeonSpanRenderStart( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   RADEON_FIREVERTICES( rmesa );
+   LOCK_HARDWARE( rmesa );
+   radeonWaitForIdleLocked( rmesa );
+}
+
+static void radeonSpanRenderFinish( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   _swrast_flush( ctx );
+   UNLOCK_HARDWARE( rmesa );
+}
 
 void radeonInitSpanFuncs( GLcontext *ctx )
 {
@@ -366,4 +380,7 @@ void radeonInitSpanFuncs( GLcontext *ctx )
    default:
       break;
    }
+
+   swdd->SpanRenderStart          = radeonSpanRenderStart;
+   swdd->SpanRenderFinish         = radeonSpanRenderFinish; 
 }
