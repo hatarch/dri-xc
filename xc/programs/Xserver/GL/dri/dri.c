@@ -111,13 +111,13 @@ DRIDrvMsg(int scrnIndex, MessageType type, const char *format, ...)
 Bool
 DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 {
-    DRIScreenPrivPtr 	pDRIPriv;
+    DRIScreenPrivPtr    pDRIPriv;
     drmContextPtr       reserved;
     int                 reserved_count;
-    int	                i, fd, drmWasAvailable;
+    int                 i, fd, drmWasAvailable;
     Bool                xineramaInCore = FALSE;
-    char *		busidArg = NULL;
-    int			err = 0;
+    char *              busidArg = NULL;
+    int                 err = 0;
 
     if (DRIGeneration != serverGeneration) {
 	if ((DRIScreenPrivIndex = AllocateScreenPrivateIndex()) < 0)
@@ -150,7 +150,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 
 tryagain:
     /* Note that drmOpen will try to load the kernel module, if needed. */
-    fd = drmOpen(pDRIInfo->drmDriverName, /*pDRIInfo->busIdString */ busidArg );
+    fd = drmOpen(pDRIInfo->drmDriverName, busidArg );
     if (fd < 0) {
         /* failed to open DRM */
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
