@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftname.c,v 1.1 2000/11/29 08:39:23 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftname.c,v 1.4 2000/12/03 00:45:44 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -72,41 +72,52 @@ XftNameGetType (const char *object)
 
 typedef struct _XftConstant {
     const char  *name;
+    const char	*object;
     int		value;
 } XftConstant;
 
 static XftConstant XftConstants[] = {
-    { "light",		XFT_WEIGHT_LIGHT, },
-    { "medium",		XFT_WEIGHT_MEDIUM, },
-    { "demibold",	XFT_WEIGHT_DEMIBOLD, },
-    { "bold",		XFT_WEIGHT_BOLD, },
-    { "black",		XFT_WEIGHT_BLACK, },
+    { "light",		"weight",   XFT_WEIGHT_LIGHT, },
+    { "medium",		"weight",   XFT_WEIGHT_MEDIUM, },
+    { "demibold",	"weight",   XFT_WEIGHT_DEMIBOLD, },
+    { "bold",		"weight",   XFT_WEIGHT_BOLD, },
+    { "black",		"weight",   XFT_WEIGHT_BLACK, },
 
-    { "roman",		XFT_SLANT_ROMAN, },
-    { "italic",		XFT_SLANT_ITALIC, },
-    { "oblique",	XFT_SLANT_OBLIQUE, },
+    { "roman",		"slant",    XFT_SLANT_ROMAN, },
+    { "italic",		"slant",    XFT_SLANT_ITALIC, },
+    { "oblique",	"slant",    XFT_SLANT_OBLIQUE, },
 
-    { "proportional",	XFT_PROPORTIONAL, },
-    { "mono",		XFT_MONO, },
-    { "charcell",	XFT_CHARCELL, },
+    { "proportional",	"spacing",  XFT_PROPORTIONAL, },
+    { "mono",		"spacing",  XFT_MONO, },
+    { "charcell",	"spacing",  XFT_CHARCELL, },
 
-    { "rgb",		XFT_RGBA_RGB, },
-    { "bgr",		XFT_RGBA_BGR, },
+    { "rgb",		"rgba",	    XFT_RGBA_RGB, },
+    { "bgr",		"rgba",	    XFT_RGBA_BGR, },
 };
 
 #define NUM_XFT_CONSTANTS   (sizeof XftConstants/sizeof XftConstants[0])
 
+static XftConstant *
+_XftNameConstantLookup (char *string)
+{
+    int	i;
+    
+    for (i = 0; i < NUM_XFT_CONSTANTS; i++)
+	if (!strcmp (string, XftConstants[i].name))
+	    return &XftConstants[i];
+    return 0;
+}
+
 Bool
 XftNameConstant (char *string, int *result)
 {
-    int	    i;
+    XftConstant	*c;
 
-    for (i = 0; i < NUM_XFT_CONSTANTS; i++)
-	if (!strcmp (string, XftConstants[i].name))
-	{
-	    *result = XftConstants[i].value;
-	    return True;
-	}
+    if ((c = _XftNameConstantLookup(string)))
+    {
+	*result = c->value;
+	return True;
+    }
     return False;
 }
 
@@ -136,6 +147,25 @@ _XftNameConvert (XftType type, char *string)
     return v;
 }
 
+static const char *
+_XftNameFindNext (const char *cur, const char *delim, char *save, char *last)
+{
+    char    c;
+    
+    while (*cur && !strchr (delim, *cur))
+    {
+	c = *cur++;
+	if (isupper (c))
+	    c = tolower (c);
+	*save++ = c;
+    }
+    *save = 0;
+    *last = *cur;
+    if (*cur)
+	cur++;
+    return cur;
+}
+
 XftPattern *
 XftNameParse (const char *name)
 {
@@ -143,8 +173,10 @@ XftNameParse (const char *name)
     XftPattern		*pat;
     double		d;
     char		*e;
+    char		delim;
     XftValue		v;
     const XftObjectType	*t;
+    XftConstant		*c;
 
     save = malloc (strlen (name) + 1);
     if (!save)
@@ -155,41 +187,58 @@ XftNameParse (const char *name)
 
     for (;;)
     {
-	name = _XftSplitValue (name, save);
-	if (!XftPatternAddString (pat, XFT_FAMILY, save))
-	    goto bail2;
-	if (*name != ',')
-	    break;
-    }
-    if (*name)
-    {
-	_XftSplitStr (name, save);
-	d = strtod (save, &e);
-	if (e != save)
+	name = _XftNameFindNext (name, "-,:", save, &delim);
+	if (save[0])
 	{
-	    if (!XftPatternAddDouble (pat, XFT_SIZE, d))
+	    if (!XftPatternAddString (pat, XFT_FAMILY, save))
 		goto bail2;
 	}
-	name = strchr (name, '-');
-	if (name)
-	    ++name;
-	while (name && *name)
+	if (delim != ',')
+	    break;
+    }
+    if (delim == '-')
+    {
+	for (;;)
 	{
-	    name = _XftSplitField (name, save);
-	    t = XftNameGetType (save);
-	    if (*name == '=')
+	    name = _XftNameFindNext (name, "-,:", save, &delim);
+	    d = strtod (save, &e);
+	    if (e != save)
 	    {
-		do
+		if (!XftPatternAddDouble (pat, XFT_SIZE, d))
+		    goto bail2;
+	    }
+	    if (delim != ',')
+		break;
+	}
+    }
+    while (delim == ':')
+    {
+	name = _XftNameFindNext (name, "=-:", save, &delim);
+	if (save[0])
+	{
+	    if (delim == '=' || delim == '-')
+	    {
+		t = XftNameGetType (save);
+		for (;;)
 		{
-		    name++;
-		    name = _XftSplitValue (name, save);
-		    if (t)
+		    name = _XftNameFindNext (name, ":,", save, &delim);
+		    if (save[0] && t)
 		    {
 			v = _XftNameConvert (t->type, save);
-			XftPatternAdd (pat, t->object, v, True);
+			if (!XftPatternAdd (pat, t->object, v, True))
+			    goto bail2;
 		    }
+		    if (delim != ',')
+			break;
 		}
-		while (*name == ',');
+	    }
+	    else
+	    {
+		if ((c = _XftNameConstantLookup (save)))
+		{
+		    if (!XftPatternAddInteger (pat, c->object, c->value))
+			goto bail2;
+		}
 	    }
 	}
     }

@@ -26,7 +26,7 @@ Silicon Motion shall not be used in advertising or otherwise to promote the
 sale, use or other dealings in this Software without prior written
 authorization from The XFree86 Project or Silicon Motion.
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_driver.c,v 1.1 2000/11/28 20:59:19 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_driver.c,v 1.4 2000/12/02 15:30:50 tsi Exp $ */
 
 #include "xf86Resources.h"
 #include "xf86RAC.h"
@@ -84,7 +84,7 @@ static void SMI_FreeScreen(int ScrnIndex, int flags);
 static void SMI_ProbeDDC(ScrnInfoPtr pScrn, int index);
 
 
-#define SILICONMOTION_NAME			"Silicon Motion"
+#define SILICONMOTION_NAME		"Silicon Motion"
 #define SILICONMOTION_DRIVER_NAME	"siliconmotion"
 #define SILICONMOTION_VERSION_NAME	"1.1.8"
 #define SILICONMOTION_VERSION_MAJOR	1
@@ -411,7 +411,7 @@ static Bool
 SMI_Probe(DriverPtr drv, int flags)
 {
 	int i;
-	GDevPtr *devSections = NULL;
+	GDevPtr *devSections;
 	int *usedChips;
 	int numDevSections;
 	int numUsed;
@@ -439,11 +439,7 @@ SMI_Probe(DriverPtr drv, int flags)
 									numDevSections, drv, &usedChips);
 
 	/* Free it since we don't need that list after this */
-	if (devSections)
-	{
-		xfree(devSections);
-	}
-	devSections = NULL;
+	xfree(devSections);
 	if (numUsed <= 0)
 	{
 		LEAVE_PROC("SMI_Probe");

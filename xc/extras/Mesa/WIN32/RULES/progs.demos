@@ -13,13 +13,6 @@ EXELIBS     = glut32$(LIBSFX).lib glu32$(LIBSFX).lib opengl32$(LIBSFX).lib
 RUNTIMELIBS = glut32$(LIBSFX).dll glu32$(LIBSFX).dll opengl32$(LIBSFX).dll
 !ENDIF
 
-!IF ("$(USE_SYSGL)" == "0") && ("$(DEBUG)" == "1")
-EXELIBS=$(EXELIBS:.lib=d.lib)
-!IF "$(RUNTIMELIBS)" != ""
-RUNTIMELIBS=$(RUNTIMELIBS:.dll=d.dll)
-!ENDIF
-!ENDIF
-
 !IF "$(STATIC_MESA)" == "1"
 EXELIBS=$(EXELIBS) winmm.lib
 !ENDIF

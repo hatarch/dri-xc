@@ -6,10 +6,10 @@
 <title>README for XFree86 &relvers; on OpenBSD
 <author>
 Matthieu Herrb
-<Date>Last modified on: 1 July 2000
+<Date>Last modified on: 2 December 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.11 2000/07/02 02:35:27 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.12 2000/12/02 15:27:09 herrb Exp $
 </ident>
 
 <toc>
@@ -30,14 +30,14 @@ The sources for XFree86 &relvers; are available by anonymous ftp from:
 <htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;"
 url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;">
 
-Binaries for OpenBSD/i386 2.6 and later are available from:
+Binaries for OpenBSD/i386 2.8 and later are available from:
 
 <htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD"
 url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD">
 
 A list of mirror sites is provided by
-<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/MIRRORS"
-url="ftp://ftp.XFree86.org/pub/XFree86/MIRRORS">
+<htmlurl name="http://www.xfree86.org/MIRRORS.shtml"
+url="http://www.xfree86.org/MIRRORS.shtml">
 
 <p>
 
@@ -56,6 +56,15 @@ this file and we'll revise it.
 <p>
 See the <htmlurl url="RELNOTES.html" name="Release Notes"> for
 non-OS dependent new features in XFree86 &relvers;.
+
+<sect1>New OS dependent features in 4.0.2
+<p>
+<itemize>
+<item>Support for the OpenBSD ports tree 
+<item>Preliminary support for the powerpc architecture (clients build
+and work, the server doesn't work yet)
+<item>Xdm now writes an utmp entry
+</itemize>
 
 <sect1>New OS dependent features in 4.0.1
 <p>
@@ -280,7 +289,7 @@ sources, invoke ``<tt/make World/'' in the xc directory.
 
 <p>
 XFree86 has a configuration option to select the console
-drivers to use in <tt/xf86site.def/:
+drivers to use in <tt/host.def/:
 <itemize>
 <item> if you're using pccons only put:
 <tscreen><verb>
@@ -291,8 +300,18 @@ drivers to use in <tt/xf86site.def/:
  #define XFree86ConsoleDefines -DPCVT_SUPPORT
 </verb></tscreen>
 </itemize>
-If you don't define <bf/XFree86ConsoleDefines/ in <tt/xf86site.def/ the
-pccons and pcvt drivers will be supported.
+If you don't define <bf/XFree86ConsoleDefines/ in <tt/host.def/ the
+pccons and pcvt drivers will be supported by default.
+
+<p>
+Experimental native support for the wscons console driver found on
+OpenBSD/powerpc and on OpenBSD/i386 -current  can be built
+by adding:
+<tscreen><verb>
+ #define XFree86ConsoleDefines -DWSCONS_SUPPORT
+</verb></tscreen>
+to <tt>xc/config/host.def</tt> before rebuilding the server. 
+This has not been toroughly tested, except on the macppc. 
 
 
 

@@ -2,7 +2,7 @@
 
                           The XFree86 Project, Inc
 
-                          Last modified 1 May 2000
+                        Last modified 2 December 2000
 
 NOTE: This is a DRAFT document, and the interfaces described here are subject
 to change without notice.
@@ -415,7 +415,6 @@ was loaded) and a reference count which keeps track of how many screens are
 using the driver.  The entry driver entry points are those required prior to
 the driver allocating and filling in its ScrnInfoRec.
 
-
 For a static server, the xf86DriverList[] array is initialised at build time,
 and the loading of modules is not done.
 
@@ -466,16 +465,17 @@ Probe() function of each registered video driver is called.
 
           The purpose of this is to identify all instances of hard-
           ware supported by the driver.  The flags value is cur-
-          rently either PROBE_DEFAULT or PROBE_DETECT.  PROBE_DETECT
-	  is used if "-configure" or "-probe" command line argurments
-	  are given and indicates to the Probe() function that it
-	  should not configure the PCI entities.
+          rently either 0, PROBE_DEFAULT or PROBE_DETECT.
+          PROBE_DETECT is used if "-configure" or "-probe" command
+          line arguments are given and indicates to the Probe()
+          function that it should not configure the bus entities
+          and that no XF86Config information is available.
 
           The probe must find the active device sections that match
           the driver by calling xf86MatchDevice().  The number of
           matches found limits the maximum number of instances for
-          this driver.  If no matches are found, the function should
-          return FALSE immediately.
+          this driver.  If no matches are found, the function
+          should return FALSE immediately.
 
           Devices that cannot be identified by using device-inde-
           pendent methods should be probed at this stage (keeping
@@ -3208,9 +3208,7 @@ The XF86VideoAdaptorRec:
           video stream be scaled to rectangle of drw_w by drw_h on
           the screen.  Since it is not expected that all hardware
           will be able to get the target dimensions exactly, it is
-          important that the driver provide this function.  The
-          returned dimensions must be less than or equal to the
-          requested dimension.
+          important that the driver provide this function.
 
      typedef  int (* PutImageFuncPtr)( ScrnInfoPtr pScrn,
                short src_x, short src_y, short drw_x, short drw_y,
@@ -5630,8 +5628,7 @@ NOTE: The xf86DrvMsg() functions cannot be used from the Probe.
                     /* add screen to entity */
                 }
              }
-             if (numUsed > 0)
-                 xfree(usedChips);
+             xfree(usedChips);
          }
 
      #ifdef HAS_ISA_DEVS
@@ -5662,8 +5659,7 @@ NOTE: The xf86DrvMsg() functions cannot be used from the Probe.
                  foundScreen = TRUE;
              }
          }
-         if (numUsed > 0)
-             xfree(usedChips);
+         xfree(usedChips);
      #endif /* HAS_ISA_DEVS */
 
          xfree(devSections);
@@ -6306,7 +6302,7 @@ eScreen() function.
          ZZZFreeRec(xf86Screens[scrnIndex]);
      }
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.32 2000/08/28 18:24:14 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.39 2000/12/04 18:49:54 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.29 2000/09/05 01:47:44 robin Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.33 2000/12/04 19:47:21 dawes Exp $
