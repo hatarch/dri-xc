@@ -25,11 +25,10 @@
  * drawable -- front buffer 
  * buf      -- back buffer
  */
-static int i810BackToFront( void ) 
+static int i810BackToFront( i810ContextPtr imesa ) 
 {
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
 
    XF86DRIClipRectPtr pbox = dPriv->pClipRects;
    int nbox = dPriv->numClipRects;
@@ -53,6 +52,9 @@ static int i810BackToFront( void )
 
 	 int start = ofs + x*i810Screen->cpp + y*pitch;
 	 int dst = pbox->x1*i810Screen->cpp + pbox->y1*i810Screen->fbStride;
+
+	 fprintf(stderr, "i810BackToFront %d,%d-%dx%d to %d,%d\n",
+		 x,y,w,h,pbox->x1,pbox->y1);
 
 	 {
 	    BEGIN_BATCH( 6 );
@@ -78,12 +80,12 @@ static int i810BackToFront( void )
  * Add hardware commands to draw a filled box for the
  * debugging display.
  */
-static void ClearBox( int cx, int cy, int cwidth, int cheight, 
+static void ClearBox( i810ContextPtr imesa,
+		      int cx, int cy, int cwidth, int cheight, 
 		      int r, int g, int b ) 
 {
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
 
    int _nc = dPriv->numClipRects;
       
@@ -144,44 +146,44 @@ static void ClearBox( int cx, int cy, int cwidth, int cheight,
  * Draw some small boxesin the corner of the buffer
  * based on some performance information
  */
-static void i810PerformanceBoxes( void ) {
+static void i810PerformanceBoxes( i810ContextPtr imesa ) {
 	
 
    /* draw a box to show we are active, so if it is't seen it means
       that it is completely software based.  Purple is traditional for
       direct rendering */
-   ClearBox( 4, 4, 8, 8, 255, 0, 255 );
+   ClearBox( imesa, 4, 4, 8, 8, 255, 0, 255 );
 	
    /* draw a red box if we had to wait for drawing to complete 
       (software render or texture swap) */
    if ( i810glx.c_drawWaits ) {
-      ClearBox( 16, 4, 8, 8, 255, 0, 0 );
+      ClearBox( imesa, 16, 4, 8, 8, 255, 0, 0 );
       i810glx.c_drawWaits = 0;
    }
 	
    /* draw a blue box if the 3d context was lost
     */
    if ( i810glx.c_ctxlost ) {
-      ClearBox( 28, 4, 8, 8, 0, 0, 255 );
+      ClearBox( imesa, 28, 4, 8, 8, 0, 0, 255 );
       i810glx.c_ctxlost = 0;
    }
 	
    /* draw an orange box if texture state was stomped */
    if ( i810glx.c_texlost ) {
-      ClearBox( 40, 4, 8, 8, 255, 128, 0 );
+      ClearBox( imesa, 40, 4, 8, 8, 255, 128, 0 );
       i810glx.c_texlost = 0;
    }
 
    /* draw a yellow box if textures were swapped */
    if ( i810glx.c_textureSwaps ) {
-      ClearBox( 56, 4, 8, 8, 255, 255, 0 );
+      ClearBox( imesa, 56, 4, 8, 8, 255, 255, 0 );
       i810glx.c_textureSwaps = 0;
    }
 		
    /* draw a green box if we had to wait for dma to complete (full utilization) 
       on the previous frame */
    if ( !i810glx.hardwareWentIdle ) {
-      ClearBox( 72, 4, 8, 8, 0, 255, 0 );
+      ClearBox( imesa, 72, 4, 8, 8, 0, 255, 0 );
    }
    i810glx.hardwareWentIdle = 0;
 	
@@ -189,17 +191,17 @@ static void i810PerformanceBoxes( void ) {
    /* show buffer utilization */
    if ( i810glx.c_dmaFlush > 1 ) {
       /* draw a solid bar if we flushed more than one buffer */
-      ClearBox( 4, 16, 252, 4, 255, 32, 32 );
+      ClearBox( imesa, 4, 16, 252, 4, 255, 32, 32 );
    } else {
       /* draw bars to represent the utilization of primary and
          secondary buffers */
-      ClearBox( 4, 16, 252, 4, 32, 32, 32 );
+      ClearBox( imesa, 4, 16, 252, 4, 32, 32, 32 );
       t = i810glx.dma_buffer->mem.Size;
       w = 252 * i810glx.dma_buffer->head / t;
       if ( w < 1 ) {
 	 w = 1;
       }
-      ClearBox( 4, 16, w, 4, 196, 128, 128 );
+      ClearBox( imesa, 4, 16, w, 4, 196, 128, 128 );
    }
 #endif
 
@@ -222,9 +224,9 @@ void i810SwapBuffers( i810ContextPtr imesa )
    i810SendDmaFlush();
 
    if ( i810glx.boxes ) 
-      i810PerformanceBoxes();
+      i810PerformanceBoxes( imesa );
 
-   i810BackToFront();
+   i810BackToFront( imesa );
 
 /*     i810DmaFlush(); */
 

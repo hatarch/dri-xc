@@ -184,8 +184,8 @@ static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
 static void i810DDScissor( GLcontext *ctx, GLint x, GLint y, 
 			  GLsizei w, GLsizei h )
 { 
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-/*     i810ContextPtr imesa = I810_CONTEXT(ctx); */
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    int x1,x2,y1,y2;
 
    x1 = ctx->Scissor.X;
@@ -218,6 +218,61 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 			  (1<<I810_CTXREG_SCI2));
 #endif
 
+}
+
+
+/* State not yet properly managed:
+ */
+
+static void i810DDDither(GLcontext *ctx, GLboolean enable)
+{
+#if 0
+  if (enable) {
+    FX_grDitherMode(GR_DITHER_4x4);
+  } else {
+    FX_grDitherMode(GR_DITHER_DISABLE);
+  }
+#endif
+}
+
+static GLboolean i810DDSetBuffer(GLcontext *ctx, GLenum mode )
+{
+  if (mode == GL_FRONT_LEFT) {
+/*      fxMesa->currentFB = GR_BUFFER_FRONTBUFFER; */
+/*      FX_grRenderBuffer(fxMesa->currentFB); */
+    return GL_TRUE;
+  }
+  else if (mode == GL_BACK_LEFT) {
+/*      fxMesa->currentFB = GR_BUFFER_BACKBUFFER; */
+/*      FX_grRenderBuffer(fxMesa->currentFB); */
+    return GL_TRUE;
+  }
+  else {
+    return GL_FALSE;
+  }
+}
+
+
+
+static void i810DDSetColor(GLcontext *ctx, 
+			   GLubyte r, GLubyte g,
+			   GLubyte b, GLubyte a )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
+   imesa->MonoColor = i810PackColor( imesa->i810Screen->fbFormat,
+				      r, g, b, a );
+}
+
+
+static void i810DDClearColor(GLcontext *ctx, 
+			     GLubyte r, GLubyte g,
+			     GLubyte b, GLubyte a )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
+   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat,
+				      r, g, b, a );
 }
 
 
@@ -452,22 +507,47 @@ static void i810DmaExecute( GLuint *code, int dwords )
 
 void i810EmitScissorValues( i810ContextPtr imesa )
 {
-   imesa->ClipSetup[I810_CLIPREG_SCI1] = (i810Ctx->clipMinX |
-					  (i810Ctx->clipMinY << 16));
-   imesa->ClipSetup[I810_CLIPREG_SCI2] = (i810Ctx->clipMaxX |
-					  (i810Ctx->clipMaxY << 16));
-   imesa->ClipSetup[I810_CLIPREG_SC] = imesa->needClip;
+   if (I810_DEBUG&DEBUG_VERBOSE_API)
+      fprintf(stderr, "i810EmitScissorValues %d,%d - %d,%d\n",
+	      imesa->clipMinX, imesa->clipMinY,
+	      imesa->clipMaxX, imesa->clipMaxY);
+
+   imesa->ClipSetup[I810_CLIPREG_SCI1] = (imesa->clipMinX |
+					  (imesa->clipMinY << 16));
+   imesa->ClipSetup[I810_CLIPREG_SCI2] = (imesa->clipMaxX |
+					  (imesa->clipMaxY << 16));
+   imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
+					 SC_UPDATE_SCISSOR |
+					 imesa->needClip );
 
    i810DmaExecute( imesa->ClipSetup, I810_CLIP_SETUP_SIZE );
 }
 
+
+static void i810DDPrintDirty( const char *msg, GLuint state )
+{
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s\n",	   
+	   msg,
+	   (unsigned int) state,
+	   (state & I810_REFRESH_RING)      ? "read-lp-ring, " : "",
+	   (state & I810_REQUIRE_QUIESCENT) ? "req-quiescent, " : "",
+	   (state & I810_UPLOAD_TEX0IMAGE)  ? "upload-tex0, " : "",
+	   (state & I810_UPLOAD_TEX1IMAGE)  ? "upload-tex1, " : "",
+	   (state & I810_UPLOAD_CTX)        ? "upload-ctx, " : "",
+	   (state & I810_UPLOAD_BUFFERS)    ? "upload-bufs, " : "",
+	   (state & I810_EMIT_CLIPRECT)     ? "emit-single-cliprect, " : ""
+	   );
+}
 
 
 /* Spew the state onto the ringbuffer
  */
 void i810EmitHwStateLocked( i810ContextPtr imesa )
 {
-   if (imesa->dirty & I810_REFRESH_RING) 
+   if (I810_DEBUG&DEBUG_VERBOSE_API)
+      i810DDPrintDirty( "i810EmitHwStateLocked", imesa->dirty );
+
+/*     if (imesa->dirty & I810_REFRESH_RING)  */
       _I810RefreshLpRing();  
 
    if (imesa->dirty & I810_REQUIRE_QUIESCENT) {
@@ -501,6 +581,10 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
 
    if (imesa->dirty & I810_UPLOAD_BUFFERS) {
       i810DmaExecute(imesa->BufferSetup,I810_DEST_SETUP_SIZE);
+   }
+
+   if (imesa->dirty & I810_EMIT_CLIPRECT) {
+      i810EmitScissorValues( imesa );
    }
 
    imesa->dirty = 0;
@@ -778,5 +862,16 @@ void i810DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.ReducedPrimitiveChange = i810DDReducedPrimitiveChange;
    ctx->Driver.RenderStart = i810DDUpdateHwState; 
    ctx->Driver.RenderFinish = 0; 
+
+   ctx->Driver.SetBuffer      = i810DDSetBuffer;
+   ctx->Driver.Color          = i810DDSetColor;
+   ctx->Driver.ClearColor     = i810DDClearColor;
+/*      ctx->Driver.LogicOp        = logicop; */
+   ctx->Driver.Dither = i810DDDither;
+
+   ctx->Driver.Index          = 0;
+   ctx->Driver.ClearIndex     = 0;
+   ctx->Driver.IndexMask      = 0;
+
 }
 

@@ -57,6 +57,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 XMesaContext        gCC     = 0;
 i810ContextPtr      i810Ctx = 0;
 
+i810Glx_t	i810glx;
+
 static int count_bits(unsigned int n)
 {
    int bits = 0;
@@ -218,7 +220,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     */
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->i810Screen = i810Screen;
-   imesa->glBuffer=gl_create_framebuffer(v->gl_visual);
+   imesa->driScreen = driScrnPriv;
+   imesa->glBuffer = gl_create_framebuffer(v->gl_visual);
 
 
    imesa->haveDoubleBuffer=GL_TRUE; /* Bogus??? */
@@ -229,6 +232,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->renderindex = -1;		/* impossible value */
    imesa->new_state = ~0;
    imesa->reg_dirty = ~0;
+   imesa->dirty = ~0;
 
    make_empty_list(&imesa->SwappedOut);
    make_empty_list(&imesa->TexObjList);
@@ -316,10 +320,9 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 {
 }
 
-void XMesaSwapBuffers(XMesaBuffer b)
+void XMesaSwapBuffers(XMesaBuffer bogus)
 {
-   XMesaContext xmc = b->xm_context;
-   i810ContextPtr imesa = (i810ContextPtr) xmc->private;
+   i810ContextPtr imesa = i810Ctx; 
 
    FLUSH_VB( imesa->glCtx, "swap buffers" );
 
@@ -334,9 +337,8 @@ void XMesaSwapBuffers(XMesaBuffer b)
 static void i810XMesaWindowMoved( XMesaContext xmc ) 
 {
    i810ContextPtr imesa = (i810ContextPtr) xmc->private;
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *driScrnPriv = xmc->driContextPriv->driScreenPriv;
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
    int x0, x1, y0, y1;
 
    /* Need to set up the drawing rectangle here: 
@@ -367,33 +369,22 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
    imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | dPriv->x);
    imesa->dirty |= I810_UPLOAD_BUFFERS;
 
-/*     imesa->numClipRects=dPriv->numClipRects; */
-/*     imesa->pClipRects=dPriv->pClipRects; */
-/*     if (dPriv->x!=imesa->x_offset || dPriv->y!=imesa->y_offset || */
-/*         dPriv->w!=imesa->width || dPriv->h!=imesa->height) { */
-/*        imesa->x_offset=dPriv->x; */
-/*        imesa->y_offset=dPriv->y; */
-/*        imesa->width=dPriv->w; */
-/*        imesa->height=dPriv->h; */
-/*        imesa->y_delta=imesa->screen_height-imesa->y_offset-imesa->height; */
-/*     } */
-
    switch (dPriv->numClipRects) {
    case 0:
       imesa->clipMinX=dPriv->x;
       imesa->clipMaxX=dPriv->x+dPriv->w;
       imesa->clipMinY=dPriv->y;
       imesa->clipMaxY=dPriv->y+dPriv->h;
-      i810EmitScissorValues(imesa);
       imesa->needClip=0;
+      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    case 1:
       imesa->clipMinX=dPriv->pClipRects[0].x1;
       imesa->clipMaxX=dPriv->pClipRects[0].x2;
       imesa->clipMinY=dPriv->pClipRects[0].y1;
       imesa->clipMaxY=dPriv->pClipRects[0].y2;
-      i810EmitScissorValues(imesa);
       imesa->needClip=0;
+      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    default:
       imesa->needClip=1;
@@ -414,18 +405,19 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 
    if (c) {
       __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
+
       gCC     = c;
       i810Ctx = (i810ContextPtr)c->private;
 
       fprintf(stderr, "Make current\n");
 
+      i810Ctx->driDrawable = dPriv;
+
       gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
-      i810Ctx->reg_dirty = ~0;
-
-      /* This should be done in context creation:
-       */
+      i810Ctx->dirty = ~0;
+   
       i810XMesaWindowMoved( gCC );
-
+      
       /* Why is this here???
        */
       if (!i810Ctx->glCtx->Viewport.Width)
@@ -440,15 +432,20 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 }
 
 
-void i810XMesaUpdateState(XMesaContext xmc, int windowMoved) {
+void i810XMesaUpdateState(XMesaContext xmc, int windowMoved) 
+{
    i810ContextPtr imesa = (i810ContextPtr)xmc->private;
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *i810Screen = dPriv->driScreenPriv;
-   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)i810Screen->pSAREA)+
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
 					  sizeof(XF86DRISAREARec));
-
-
    int me = dPriv->driContextPriv->hHWContext;
+
+
+   fprintf(stderr, 
+	   "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
+	   windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
+	   saPriv->texOwner);
 
    /* If another client has touched the ringbuffer, need to update 
     * where we think the pointers are:

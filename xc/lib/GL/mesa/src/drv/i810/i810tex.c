@@ -350,7 +350,7 @@ static int i810SwapInTexObj( i810ContextPtr ctx, i810TextureObjectPtr t)
     */
    while (1)
    {
-      t->MemBlock = mmAllocMem( i810glx.sysmemHeap, t->totalSize, 12, 0 );
+      t->MemBlock = mmAllocMem( i810glx.texHeap, t->totalSize, 12, 0 );
 
       if (t->MemBlock)
 	 break;
@@ -362,7 +362,7 @@ static int i810SwapInTexObj( i810ContextPtr ctx, i810TextureObjectPtr t)
    }
  
    t->Setup[I810_TEXREG_MI3] = t->MemBlock->ofs;
-   t->BufAddr = i810glx.sysmemVirtual + t->MemBlock->ofs;
+   t->BufAddr = i810glx.texVirtual + t->MemBlock->ofs;
    t->reg_dirty |= ((1<<I810_TEXREG_MI0) |
 		    (1<<I810_TEXREG_MI1) |
 		    (1<<I810_TEXREG_MI2) |

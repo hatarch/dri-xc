@@ -48,11 +48,11 @@
 /*
  * Return the address of the Z-buffer value for window coordinate (x,y):
  */
-#define Z_SETUP	     							 \
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	 \
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			 \
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	 \
-   GLdepth *zbstart = (GLdepth *)(sPriv->pFB + i810Screen->depthOffset); \
+#define Z_SETUP								\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);				\
+   __DRIscreenPrivate *sPriv = imesa->driScreen;			\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;			\
+   GLdepth *zbstart = (GLdepth *)(sPriv->pFB + i810Screen->depthOffset);\
    GLint zbpitch = i810Screen->auxPitch
 
 #define Z_ADDRESS( X, Y )  \
@@ -630,9 +630,14 @@ static void i810_read_depth_span_int( GLcontext* ctx,
    END_BOARD_LOCK();
 }
 
+static void i810_alloc_depth_buffer( GLcontext *ctx )
+{
+}
+
 
 void i810DDInitDepthFuncs( GLcontext *ctx )
 {
+   ctx->Driver.AllocDepthBuffer   = i810_alloc_depth_buffer;
    ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
    ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
    ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;

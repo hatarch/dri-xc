@@ -41,6 +41,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86dri.h"
 #include "i810_dri.h"
 #include "i810_init.h"
+#include "i810lib.h"
 
 #ifdef DEBUG_LOCKING
 char *prevLockFile=0;
@@ -48,10 +49,10 @@ int prevLockLine=0;
 #endif
 
 
-GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv)
+GLboolean i810MapAllRegions(__DRIscreenPrivate *sPriv)
 {
-    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
-    I810DRIPtr         gDRIPriv = (I810DRIPtr)driScrnPriv->pDevPriv;
+    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+    I810DRIPtr         gDRIPriv = (I810DRIPtr)sPriv->pDevPriv;
 
     i810Screen->regs.handle=gDRIPriv->regs;
     i810Screen->regs.size=gDRIPriv->regsSize;
@@ -73,10 +74,28 @@ GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv)
     i810Screen->textureOffset=gDRIPriv->textureOffset;
     i810Screen->textureSize=gDRIPriv->textureSize;
     
-    if (drmMap(driScrnPriv->fd, i810Screen->regs.handle, i810Screen->regs.size, 
+    if (drmMap(sPriv->fd, i810Screen->regs.handle, i810Screen->regs.size, 
 	       &i810Screen->regs.map)) {
       return GL_FALSE;
     }
+
+
+    /* Ditch i810glx in favor of i810Screen?
+     */
+    memset(&i810glx, 0, sizeof(i810glx));
+
+    i810glx.LpRing.mem.Start = gDRIPriv->ringOffset;
+    i810glx.LpRing.mem.Size = gDRIPriv->ringSize;
+    i810glx.LpRing.mem.End = gDRIPriv->ringOffset + gDRIPriv->ringSize;
+    i810glx.LpRing.virtual_start = sPriv->pFB + i810glx.LpRing.mem.Start;
+    i810glx.LpRing.tail_mask = i810glx.LpRing.mem.Size - 1;
+
+    i810glx.MMIOBase = i810Screen->regs.map;
+    
+    i810glx.texHeap = mmInit( i810Screen->textureOffset, 
+			      i810Screen->textureSize );
+
+    i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
 
     return GL_TRUE;
 }

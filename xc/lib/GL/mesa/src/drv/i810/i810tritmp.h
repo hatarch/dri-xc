@@ -64,42 +64,6 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
 
    i810glx.c_triangles++;
 
-#if 0
-#define WID 512
-#define HI 384
-   {
-      GLuint print = 0, draw = 1;
-      GLfloat area = ((v0->x - v2->x) * (v1->y - v2->y) -
-		      (v0->y - v2->y) * (v1->x - v2->x));
-
-      if (v0->x < -.501 || v0->x > WID || v0->y < -.501 || v0->y > HI ||
-	  v1->x < -.501 || v1->x > WID || v1->y < -.501 || v1->y > HI ||
-	  v2->x < -.501 || v2->x > WID || v2->y < -.501 || v2->y > HI) {
-	 fprintf(stderr, "not clipped\n");
-	 print = 1;
-      } 
-
-      if (area == 0 && ((v0 == v1) || (v1 == v2))) {
-	 fprintf(stderr, "zero area %p %p %p\n", v0, v1, v2);
-	 draw = 0;
-      }
-
-      if (print) {
-	 fprintf(stderr,"v0: %f %f %f %f col: %x tex: %f %f\n",
-		 v0->x, v0->y, v0->z, v0->oow, 
-		 *(GLuint*)&v0->color, v0->tu0, v0->tv0);
-	 fprintf(stderr,"v1: %f %f %f %f col: %x tex: %f %f\n",
-		 v1->x, v1->y, v1->z, v1->oow, 
-		 *(GLuint*)&v1->color, v1->tu0, v1->tv0);
-	 fprintf(stderr,"v2: %f %f %f %f col: %x tex: %f %f\n",
-		 v2->x, v2->y, v2->z, v2->oow, 
-		 *(GLuint*)&v2->color, v2->tu0, v2->tv0);
-/*  	 return; */
-      }
-      
-      if (!draw) return;
-   }
-#endif
    
    BEGIN_CLIP_LOOP(1)
       {

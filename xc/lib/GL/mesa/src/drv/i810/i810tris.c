@@ -296,7 +296,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       imesa->QuadFunc     = quad_tab[0];
    }
 
-   if (MESA_VERBOSE&VERBOSE_DRIVER) {
+   if (I810_DEBUG&DEBUG_VERBOSE_API) {
       gl_print_tri_caps("tricaps", ctx->TriangleCaps);
       i810PrintRenderState("i810: Render state", imesa->renderindex);
    }

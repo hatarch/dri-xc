@@ -96,29 +96,29 @@ extern i810ContextPtr i810Ctx;
 
 /* 
 You can turn this on to find locking conflicts.
-#define DEBUG_LOCKING 
 */
 
+#define DEBUG_LOCKING 
 #ifdef DEBUG_LOCKING
 extern char *prevLockFile;
 extern int prevLockLine;
-#define DEBUG_LOCK() \
-  do { \
-    prevLockFile=(__FILE__); \
-    prevLockLine=(__LINE__); \
+#define DEBUG_LOCK()					\
+  do {							\
+    prevLockFile=(__FUNCTION__);			\
+    prevLockLine=(__LINE__);				\
   } while (0)
-#define DEBUG_RESET() \
-  do { \
-    prevLockFile=0; \
-    prevLockLine=0; \
+#define DEBUG_RESET()					\
+  do {							\
+    prevLockFile=0;					\
+    prevLockLine=0;					\
   } while (0)
-#define DEBUG_CHECK_LOCK() \
-  do { \
-    if (prevLockFile) { \
-      fprintf(stderr, "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n", \
-	prevLockFile, prevLockLine, __FILE__, __LINE__); \
-      exit(1); \
-    } \
+#define DEBUG_CHECK_LOCK()						\
+  do {									\
+    if (prevLockFile) {							\
+      fprintf(stderr, "LOCK SET!\n\tPrev %s:%d\n\tCurrent: %s:%d\n",	\
+	prevLockFile, prevLockLine, __FUNCTION__, __LINE__);		\
+      exit(1);								\
+    }									\
   } while (0)
 #else
 #define DEBUG_LOCK()
@@ -146,12 +146,13 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
     DEBUG_CHECK_LOCK();							\
     DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock,		\
 		   dPriv->driContextPriv->hHWContext, __ret);		\
+    fprintf(stderr, "LOCK in %s\n", __FUNCTION__);	\
     if (__ret) __ret=1;							\
     stamp=dPriv->lastStamp;						\
     XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
     if (*(dPriv->pStamp)!=stamp) __ret=2;				\
-    if (__ret) i810XMesaUpdateState(gCC, __ret==2);			\
-    if (i810Ctx->dirty && upd) i810EmitHwStateLocked( i810Ctx );	\
+    if (__ret) ;  i810XMesaUpdateState(gCC, __ret==2);			\
+    /*  if (i810Ctx->dirty && upd) */ i810EmitHwStateLocked( i810Ctx );	\
     DEBUG_LOCK();							\
   } while (0)
 
@@ -161,6 +162,7 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
     __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
 /*      i810XMesaSetSAREA(gCC);	 */					\
+    fprintf(stderr, "UNLOCK in %s\n", __FUNCTION__);	\
     DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
 	       dPriv->driContextPriv->hHWContext);			\
     DEBUG_RESET();							\

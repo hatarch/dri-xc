@@ -59,6 +59,7 @@ typedef struct i810_context_t *i810ContextPtr;
 #define I810_UPLOAD_CTX        0x8
 #define I810_UPLOAD_BUFFERS    0x10
 #define I810_REFRESH_RING      0x20
+#define I810_EMIT_CLIPRECT     0x40
 
 
 
@@ -116,6 +117,8 @@ struct i810_context_t {
     */
    GLframebuffer *glBuffer;
 
+
+   
    GLuint needClip;
    GLuint clipMinX;
    GLuint clipMaxX;
@@ -125,8 +128,9 @@ struct i810_context_t {
    GLboolean haveDoubleBuffer;
    
    drmContext hHWContext;
-   int numClipRects;
-   XF86DRIClipRectPtr pClipRects;
+
+   __DRIdrawablePrivate *driDrawable;
+   __DRIscreenPrivate *driScreen;
    i810ScreenPrivate *i810Screen; 
 };
 
@@ -148,6 +152,9 @@ extern int I810_DEBUG;
 #define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_ALWAYS_SYNC    0x40
 #define DEBUG_VERBOSE_MSG    0x80
+#define DEBUG_NO_OUTRING     0x100
+#define DEBUG_NO_OUTREG      0x200
+#define DEBUG_VERBOSE_API    0x400
 
 
 

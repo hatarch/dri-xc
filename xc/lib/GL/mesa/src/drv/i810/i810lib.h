@@ -42,7 +42,6 @@ struct i810_mem_range {
 struct i810_batch_buffer;
 
 struct i810_ring_buffer {
-   int base_reg;
    int tail_mask;
    struct i810_mem_range mem;
    char *virtual_start;
@@ -55,12 +54,6 @@ typedef struct {
    /* logging stuff */
    GLuint logLevel;
    FILE *logFile;
-
-   /* dma stuff */
-   GLuint dmaDriver;	
-   GLuint dmaSize;
-   GLuint dmaAdr;
-   GLuint cmdSize;
 
    /* bookkeeping for texture swaps */
    GLuint dma_buffer_age;
@@ -90,16 +83,8 @@ typedef struct {
 				   waitfordmacompletion ever exited
 				   without having to wait */
 
-   /* Primitive managment (like warpSerie) */
-   GLuint prim_start;
-   GLuint prim_dwords;
-
-   /* card == dcache
-    * sysmem == normal gart memory
-    */
-   memHeap_t *cardHeap;
-   memHeap_t *sysmemHeap;
-   unsigned char *sysmemVirtual;
+   memHeap_t *texHeap;
+   unsigned char *texVirtual;
 
    
    struct i810_batch_buffer *dma_buffer;

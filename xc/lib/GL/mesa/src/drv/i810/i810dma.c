@@ -66,6 +66,9 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_VERBOSE_MEMORY */
 /*  		  | DEBUG_ALWAYS_SYNC */
 /*  		  | DEBUG_VERBOSE_MSG */
+/*  		  | DEBUG_NO_OUTRING */
+/*  		  | DEBUG_NO_OUTREG */
+		  | DEBUG_VERBOSE_API
 		  );
 #endif
 
@@ -108,6 +111,8 @@ void i810DmaFlush( void ) {
 	i810ServerDmaFlush( 0 );
 #endif
 }
+
+
 
 
 /*
@@ -178,6 +183,45 @@ void i810DmaOverflow( int newDwords ) {
 
 
 
+static void 
+I810PrintErrorState( void )
+{
+   fprintf(stderr,  "pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n", 
+	   INREG(PGETBL_CTL),
+	   INREG(PGE_ERR));
+
+   fprintf(stderr,  "ipeir: %lx iphdr: %lx\n", 
+	   INREG(IPEIR),
+	   INREG(IPEHR));
+
+   fprintf(stderr,  "LP ring tail: %lx head: %lx len: %lx start %lx\n",
+	   INREG(LP_RING + RING_TAIL),
+	   INREG(LP_RING + RING_HEAD) & HEAD_ADDR,
+	   INREG(LP_RING + RING_LEN),
+	   INREG(LP_RING + RING_START));
+
+   fprintf(stderr,  "eir: %x esr: %x emr: %x\n",
+	   INREG16(EIR),
+	   INREG16(ESR),
+	   INREG16(EMR));
+
+   fprintf(stderr,  "instdone: %x instpm: %x\n",
+	   INREG16(INST_DONE),
+	   INREG8(INST_PM));
+
+   fprintf(stderr,  "memmode: %lx instps: %lx\n",
+	   INREG(MEMMODE),
+	   INREG(INST_PS));
+
+   fprintf(stderr,  "hwstam: %x ier: %x imr: %x iir: %x\n",
+	   INREG16(HWSTAM),
+	   INREG16(IER),
+	   INREG16(IMR),
+	   INREG16(IIR));
+}
+
+
+
 
 static int
 I810USec( void ) 
@@ -194,11 +238,17 @@ void
 _I810RefreshLpRing( void )
 {
 	struct i810_ring_buffer *ring = &(i810glx.LpRing);
+
+	fprintf(stderr, "_I810RefreshLpRing, old ring (%x,%x) ", 
+		ring->head, ring->tail);
+
 	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
 	ring->tail = INREG(LP_RING + RING_TAIL);
 	ring->space = ring->head - (ring->tail+8);
 	if (ring->space < 0) 
 		ring->space += ring->mem.Size;
+	
+	fprintf(stderr, "new ring (%x,%x)\n", ring->head, ring->tail);
 }
 
 int
@@ -230,6 +280,7 @@ _I810WaitLpRing( int n, int timeout_usec )
 		if ( startTime == 0 || curTime < startTime /*wrap case*/) {
 			startTime = curTime;
 		} else if ( curTime - startTime > timeout_usec ) { 
+			I810PrintErrorState();
 			fprintf(stderr, "space: %d wanted %d\n", 
 				ring->space, n );
 			UNLOCK_HARDWARE();

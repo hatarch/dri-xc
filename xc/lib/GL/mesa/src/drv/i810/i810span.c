@@ -7,9 +7,10 @@
 
 
 #define LOCAL_VARS							\
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);				\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
+   __DRIscreenPrivate *sPriv = imesa->driScreen;			\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;			\
    GLuint pitch = i810Screen->auxPitch;				\
    GLuint height = dPriv->h;    					\
    GLushort *buf = (GLushort *)(sPriv->pFB + i810Screen->fbOffset)
@@ -45,9 +46,10 @@ do {						\
 
 
 #define LOCAL_VARS							\
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);				\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
+   __DRIscreenPrivate *sPriv = imesa->driScreen;			\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;			\
    GLuint pitch = i810Screen->auxPitch;				\
    GLuint height = dPriv->h;    					\
    GLushort *buf = (GLushort *)(sPriv->pFB + i810Screen->fbOffset)

@@ -75,6 +75,17 @@ static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
 }
 
 
+
+static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);  
+   *width = imesa->driDrawable->w;
+   *height = imesa->driDrawable->h;
+}
+
+
+
+
 void i810DDExtensionsInit( GLcontext *ctx )
 {
    /* paletted_textures currently doesn't work.
@@ -100,11 +111,27 @@ void i810DDExtensionsInit( GLcontext *ctx )
 }
 
 
+static void i810DDFlush( GLcontext *ctx )
+{
+   i810DmaFlush();
+}
+
+static void i810DDFinish( GLcontext *ctx )
+{
+   i810DmaFinish();
+}
+
+
 void i810DDInitDriverFuncs( GLcontext *ctx )
 {
+   ctx->Driver.GetBufferSize = i810BufferSize;
    ctx->Driver.GetString = i810DDGetString;
    ctx->Driver.GetParameteri = i810GetParameteri;
    ctx->Driver.RegisterVB = i810DDRegisterVB;
    ctx->Driver.UnregisterVB = i810DDUnregisterVB;
    ctx->Driver.Clear = i810Clear;
+
+
+   ctx->Driver.Flush          = i810DDFlush;
+   ctx->Driver.Finish         = i810DDFinish;
 }

@@ -41,9 +41,8 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 
    do {
-      __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-      __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-      i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+      __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+      i810ScreenPrivate *i810Screen = imesa->i810Screen;
       int _nc = dPriv->numClipRects;
       
       /* The cliprects have window origin or screen origin???

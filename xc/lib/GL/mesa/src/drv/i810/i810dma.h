@@ -137,9 +137,11 @@ extern int _I810Sync( void );
 #define OUT_RING(n) {					\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
       fprintf(stderr, "OUT_RING %x: %x\n", outring, n);	\
-   *(volatile unsigned int *)(virt + outring) = n;	\
-   outring += 4;					\
-   outring &= ringmask;					\
+   if (!(I810_DEBUG & DEBUG_NO_OUTRING)) {		\
+      *(volatile unsigned int *)(virt + outring) = n;	\
+      outring += 4;					\
+      outring &= ringmask;				\
+   }							\
 }
 
 #define ADVANCE_LP_RING() {			\
@@ -147,24 +149,34 @@ extern int _I810Sync( void );
     OUTREG(LP_RING + RING_TAIL, outring);	\
 }
 
-#define BEGIN_LP_RING(n)					\
-   unsigned int outring, ringmask;				\
-   volatile char *virt;						\
-   if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) _I810Sync();	\
-   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);	\
-   i810glx.LpRing.space -= n*4;					\
-   if (I810_DEBUG & DEBUG_VERBOSE_RING)				\
-      fprintf(stderr, "BEGIN_LP_RING %d\n",  n);		\
-   outring = i810glx.LpRing.tail;				\
-   ringmask = i810glx.LpRing.tail_mask;				\
+#define BEGIN_LP_RING(n)						\
+   unsigned int outring, ringmask;					\
+   volatile char *virt;							\
+   if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) _I810Sync();		\
+   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);		\
+   i810glx.LpRing.space -= n*4;						\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING) {				\
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      fprintf(stderr, "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);	\
+      if (tail != i810glx.LpRing.tail) {				\
+	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
+		    tail, i810glx.LpRing.tail);				\
+         exit(1);							\
+      }									\
+   }									\
+   outring = i810glx.LpRing.tail;					\
+   ringmask = i810glx.LpRing.tail_mask;					\
    virt = i810glx.LpRing.virtual_start;			
 
 #define INREG(addr)         *(volatile CARD32 *)(i810glx.MMIOBase + (addr))
+#define INREG16(addr)       *(volatile CARD16 *)(i810glx.MMIOBase + (addr))
+#define INREG8(addr)        *(volatile CARD8  *)(i810glx.MMIOBase + (addr))
 
 #define OUTREG(addr, val) do {					\
-   *(volatile CARD32 *)(i810glx.MMIOBase + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)				\
-     fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);		\
+      fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);		\
+   if (!(I810_DEBUG&DEBUG_NO_OUTREG))				\
+      *(volatile CARD32 *)(i810glx.MMIOBase + (addr)) = (val);	\
 } while (0)
 
 
