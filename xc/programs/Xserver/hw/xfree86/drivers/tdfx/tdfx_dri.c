@@ -79,7 +79,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     i=0;
     accum=0;
     stencil=0;
-    depth=0;
+    depth=1;
     for (db=0; db<=1; db++) {
       pConfigs[i].vid = -1;
       pConfigs[i].class = -1;
