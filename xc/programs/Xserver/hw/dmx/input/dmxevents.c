@@ -36,6 +36,7 @@
 #include "dmxevents.h"
 #include "dmxcb.h"
 #include "dmxcommon.h"
+#include "dmxmotion.h"
 #include "keysym.h"
 #include "opaque.h"
 #include "inputstr.h"
@@ -264,34 +265,47 @@ static void dmxCoreMotion(int x, int y, int delta)
 }
 
 #ifdef XINPUT
+#define DMX_MAX_AXES 32         /* Max axes reported by this routine */
 static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
-                         int x, int y, DMXMotionType type)
+                         int numAxes, int *v, DMXMotionType type)
 {
     DeviceIntPtr           pDevice = dmxLocal->pDevice;
-    xEvent                 xE[2];
+    xEvent                 xE[2 + DMX_MAX_AXES/6];
     deviceKeyButtonPointer *xev    = (deviceKeyButtonPointer *)xE;
     deviceValuator         *xv     = (deviceValuator *)xev+1;
     int                    thisX   = 0;
     int                    thisY   = 0;
     int                    rootX, rootY;
+    int                    i;
+    int                    count;
 
     miPointerPosition(&rootX, &rootY);
 
-    if (type == DMX_RELATIVE) {
-        thisX = -x;
-        thisY = -y;
-        dmxLocal->lastX += thisX;
-        dmxLocal->lastY += thisY;
-        if (dmxLocal->update_position)
-            dmxLocal->update_position(dmxLocal->private,
-                                      dmxLocal->lastX, dmxLocal->lastY);
-    } else {                    /* Convert to relative */
-        if (dmxLocal->lastX || dmxLocal->lastY) {
-            thisX = x - dmxLocal->lastX;
-            thisY = y - dmxLocal->lastY;
+    if (numAxes > DMX_MAX_AXES) numAxes = DMX_MAX_AXES;
+
+    if (!pDevice->valuator->mode && numAxes == 2) {
+                                /* The dmx console is a relative mode
+                                 * device that sometimes reports
+                                 * absolute motion.  It only has two
+                                 * axes. */
+        if (type == DMX_RELATIVE) {
+            thisX = -v[0];
+            thisY = -v[1];
+            dmxLocal->lastX += thisX;
+            dmxLocal->lastY += thisY;
+            if (dmxLocal->update_position)
+                dmxLocal->update_position(dmxLocal->private,
+                                          dmxLocal->lastX, dmxLocal->lastY);
+        } else {                    /* Convert to relative */
+            if (dmxLocal->lastX || dmxLocal->lastY) {
+                thisX = v[0] - dmxLocal->lastX;
+                thisY = v[1] - dmxLocal->lastY;
+            }
+            dmxLocal->lastX = v[0];
+            dmxLocal->lastY = v[1];
         }
-        dmxLocal->lastX = x;
-        dmxLocal->lastY = y;
+        v[0] = thisX;
+        v[1] = thisY;
     }
             
     xev->time          = GetTimeInMillis();
@@ -300,14 +314,27 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
     xev->deviceid      = pDevice->id | MORE_EVENTS;
     xev->root_x        = rootX;
     xev->root_y        = rootY;
+    count              = 1;
 
-    xv->type           = DeviceValuator;
-    xv->deviceid       = pDevice->id;
-    xv->num_valuators  = 2;
-    xv->first_valuator = 0;
-    xv->device_state   = 0; /* FIXME: pointer.buttons */
-    xv->valuator0      = thisX;
-    xv->valuator1      = thisY;
+    for (i = 0; i < numAxes; i += 6) {
+        xv->type           = DeviceValuator;
+        xv->deviceid       = (pDevice->id
+                              | (i+6 >= numAxes ? 0 : MORE_EVENTS));
+        xv->num_valuators  = numAxes;
+        xv->first_valuator = 0;
+        xv->device_state   = 0; /* FIXME: pointer.buttons */
+        xv->valuator0      = v[i+0];
+        xv->valuator1      = v[i+1];
+        xv->valuator2      = v[i+2];
+        xv->valuator3      = v[i+3];
+        xv->valuator4      = v[i+4];
+        xv->valuator5      = v[i+5];
+        ++xv;
+        ++count;
+    }
+
+    dmxPointerPutMotionEvent(pDevice, numAxes, v, xev->time);
+
     if (pDevice->public.processInputProc)
         pDevice->public.processInputProc(&xE[0], pDevice, 2);
     else
@@ -401,21 +428,21 @@ void dmxGetGlobalPosition(int *x, int *y)
     *y = dmxGlobalY;
 }
 
-void dmxMotion(DevicePtr pDev, int x, int y, DMXMotionType type)
+void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type)
 {
     GETDMXLOCALFROMPDEV;
     
 #ifdef XINPUT
     if (!dmxLocal->core) {
-        dmxExtMotion(dmxLocal, x, y, type);
+        dmxExtMotion(dmxLocal, numAxes, v, type);
         return;
     }
 #endif
     switch (type) {
-      case DMX_RELATIVE:          dmxCoreMotion(dmxGlobalX - x,
-                                                dmxGlobalY - y, 0); break;
-      case DMX_ABSOLUTE:          dmxCoreMotion(x, y, 0);           break;
-      case DMX_ABSOLUTE_CONFINED: dmxCoreMotion(x, y, -1);          break;
+      case DMX_RELATIVE:          dmxCoreMotion(dmxGlobalX - v[0],
+                                                dmxGlobalY - v[1], 0); break;
+      case DMX_ABSOLUTE:          dmxCoreMotion(v[0], v[1], 0);        break;
+      case DMX_ABSOLUTE_CONFINED: dmxCoreMotion(v[0], v[1], -1);       break;
     }
 }
 

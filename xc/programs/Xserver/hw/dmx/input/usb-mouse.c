@@ -75,13 +75,9 @@ void mouUSBRead(DevicePtr pDev,
                 CHECKPROC checkspecial)
 {
     GETPRIV;
-    xEvent          xE;
-    struct {
-        struct timeval time;
-        unsigned short type;
-        unsigned short code;
-        unsigned int   value;
-    }               raw;
+    xEvent             xE;
+    struct input_event raw;
+    int                v[2];
 
 #define PRESS(b)                                        \
     do {                                                \
@@ -119,8 +115,14 @@ void mouUSBRead(DevicePtr pDev,
             break;
         case EV_REL:
             switch (raw.code) {
-            case REL_X:     motion(pDev, -raw.value, 0, DMX_RELATIVE); break;
-            case REL_Y:     motion(pDev, 0, -raw.value, DMX_RELATIVE); break;
+            case REL_X:
+                v[0] = -raw.value;
+                v[1] = 0;
+                motion(pDev, 2, v, DMX_RELATIVE); break;
+            case REL_Y:
+                v[0] = 0;
+                v[1] = -raw.value;
+                motion(pDev, 2, v, DMX_RELATIVE); break;
             case REL_WHEEL:
                 if (raw.value > 0) {
                     PRESS(4);

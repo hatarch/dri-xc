@@ -170,16 +170,18 @@ void ps2LinuxRead(DevicePtr pDev, MOTIONPROC motion,
     unsigned char   buf[3 * 200];
     unsigned char   *b;
     int		    n;
-    int		    dx, dy;
+    int		    dx, dy, v[2];
     xEvent          xE;
 
     while ((n = ps2LinuxReadBytes(priv->fd, buf, sizeof(buf), 3)) > 0) {
 	b = buf;
 	while (n >= 3) {
-            dx =  b[1] - ((b[0] & 0x10) ? 256 : 0);
-            dy = -b[2] + ((b[0] & 0x20) ? 256 : 0);
+            dx   =  b[1] - ((b[0] & 0x10) ? 256 : 0);
+            dy   = -b[2] + ((b[0] & 0x20) ? 256 : 0);
+            v[0] = -dx;
+            v[1] = -dy;
 
-            motion(pDev, -dx, -dy, 1);
+            motion(pDev, 2, v, 1);
             ps2LinuxButton(pDev, enqueue, &xE,
                            (((b[0] & 4) ? button2 : 0)
                             | ((b[0] & 2) ? button3 : 0)

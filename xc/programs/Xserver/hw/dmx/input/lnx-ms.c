@@ -176,16 +176,18 @@ void msLinuxRead(DevicePtr pDev,
     unsigned char   buf[3 * 200];
     unsigned char   *b;
     int		    n;
-    int		    dx, dy;
+    int		    dx, dy, v[2];
     xEvent          xE;
 
     while ((n = msLinuxReadBytes(priv->fd, buf, sizeof(buf), 3)) > 0) {
 	b = buf;
 	while (n >= 3) {
-	    dx = (char)(((b[0] & 0x03) << 6) | (b[1] & 0x3f));
-	    dy = (char)(((b[0] & 0x0c) << 4) | (b[2] & 0x3f));
-
-            motion(pDev, -dx, -dy, 1);
+	    dx   = (char)(((b[0] & 0x03) << 6) | (b[1] & 0x3f));
+	    dy   = (char)(((b[0] & 0x0c) << 4) | (b[2] & 0x3f));
+            v[0] = -dx;
+            v[1] = -dy;
+            
+            motion(pDev, 2, v, 1);
             msLinuxButton(pDev, enqueue, &xE,
                           (((b[0] & 0x10) ? button3 : 0)
                            | ((b[0] & 0x20) ? button1 : 0)));

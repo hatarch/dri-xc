@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include <X11/Xlib.h>
 #include <XInput.h>
+#include <sys/time.h>
 
 int main(int argc, char **argv)
 {
@@ -111,6 +112,7 @@ int main(int argc, char **argv)
         XEventClass event_list[100];
         int         event_type[100];
         char        *names[100];
+        int         total = 0;
 
 #define ADD(type)                                         \
         names[count] = #type;                             \
@@ -147,7 +149,7 @@ int main(int argc, char **argv)
                 XDeviceMotionEvent *e = (XDeviceMotionEvent *)&event;
                 if (event.type == event_type[i]) {
                     printf("%s (%d @ %d,%d; state=0x%04x, detail=%d)"
-                           " axes_count=%d %d %d)\n",
+                           " axes_count=%d %d %d\n",
                            names[i],
                            e->type,
                            e->x, e->y,
@@ -158,6 +160,28 @@ int main(int argc, char **argv)
                            e->axis_data[1]);
                 }
             }
+            ++total;
+#if 0
+                                /* Used to check motion history for
+                                 * extension devices. */
+            if (!(total % 10)) {
+                XDeviceTimeCoord *tc;
+                int              n, m, a;
+                struct timeval   tv;
+                unsigned long    ms;
+                gettimeofday(&tv, NULL);
+                ms = tv.tv_sec * 1000 + tv.tv_usec / 1000;
+                tc = XGetDeviceMotionEvents(display, dev, ms-1000, ms,
+                                            &n, &m, &a);
+                printf("Got %d events of mode %s with %d axes\n",
+                       n, m == Absolute ? "Absolute" : "Relative", a);
+                for (i = 0; i < n && i < 10; i++) {
+                    printf("  %d: %lu %d %d\n",
+                           i, tc[i].time, tc[i].data[0], tc[i].data[1]);
+                }
+                XFreeDeviceMotionEvents(tc);
+            }
+#endif                
         }
     }
 

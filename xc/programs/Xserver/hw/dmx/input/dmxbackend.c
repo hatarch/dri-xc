@@ -204,6 +204,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
     DMXScreenInfo        *dmxScreen;
     int                  enterred  = 0;
     int                  left      = 0;
+    int                  v[2];
 
     while ((dmxScreen = dmxBackendGetEvent(priv, &X))) {
 	switch (X.type) {
@@ -248,10 +249,10 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 if (newX == priv->width - 1)  newX = priv->width;
                 if (!newY)                    newY = -1;
                 if (newY == priv->height - 1) newY = priv->height;
-                motion(pDev,
-                       dmxScreen->originX + newX,
-                       dmxScreen->originY + newY,
-                       DMX_ABSOLUTE);
+                
+                v[0]     = dmxScreen->originX + newX;
+                v[1]     = dmxScreen->originY + newY;
+                motion(pDev, 2, v, DMX_ABSOLUTE);
             } else {
                 int newX = dmxScreen->originX + priv->lastX - X.xmotion.x;
                 int newY = dmxScreen->originY + priv->lastY - X.xmotion.y;
@@ -263,7 +264,9 @@ void dmxBackendCollectEvents(DevicePtr pDev,
 #endif
                 priv->lastX = X.xmotion.x;
                 priv->lastY = X.xmotion.y;
-                motion(pDev, newX, newY, DMX_RELATIVE);
+                v[0]        = newX;
+                v[1]        = newY;
+                motion(pDev, 2, v, DMX_RELATIVE);
             }
 	    break;
 

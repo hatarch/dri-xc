@@ -42,6 +42,8 @@
 #define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
 #define DMX_MAX_BUTTONS            256
+#define DMX_MOTION_SIZE            256
+#define DMX_MAX_VALUATORS          6 /* defined by XInput? */
 
 typedef enum {
     DMX_FUNCTION_GRAB,
@@ -110,7 +112,9 @@ typedef void    (*dmxVTSwitchReturnProcPtr)(pointer);
 typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
                 
-typedef void    (*dmxMotionProcPtr)(DevicePtr, int x, int y,
+typedef void    (*dmxMotionProcPtr)(DevicePtr,
+                                    int numValuators,
+                                    int *valuators,
                                     DMXMotionType type);
 typedef void    (*dmxEnqueueProcPtr)(DevicePtr, xEvent *, XEvent *);
 typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr,
@@ -160,6 +164,10 @@ typedef struct _DMXLocalInputInfo {
     DeviceIntPtr             pDevice;
     DMXInputInfo             *dmxInput;
     int                      lastX, lastY; /* for XInput in dmxevents.c */
+
+                                /* for XInput pointer motion history */
+    int                      head, tail;
+    unsigned long            *history;
 } DMXLocalInputInfoRec;
 
 extern void                 dmxLocalInitInput(DMXInputInfo *dmxInput);

@@ -34,7 +34,7 @@
 
 #ifndef _DMXEVENTS_H_
 #define _DMXEVENTS_H_
-extern void dmxMotion(DevicePtr pDev, int x, int y, DMXMotionType type);
+extern void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type);
 extern void dmxEnqueue(DevicePtr pDev, xEvent *x, XEvent *X);
 extern int  dmxCheckSpecialKeys(DevicePtr pDev,
                                 xEvent *xE,

@@ -44,6 +44,7 @@
 #include "dmxconsole.h"
 #include "dmxcommon.h"
 #include "dmxevents.h"
+#include "dmxmotion.h"
 #include "config/dmxconfig.h"
 
 #include "lnx-keyboard.h"
@@ -325,9 +326,11 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
                                               miPointerGetMotionEvents,
                                               miPointerGetMotionBufferSize(),
                                               info.mode);
-            else                /* FIXME: add motion buffer */
+            else
                 InitValuatorClassDeviceStruct(pDevice, info.numAxes,
-                                              NULL, 0, info.mode);
+                                              dmxPointerGetMotionEvents,
+                                              dmxPointerGetMotionBufferSize(),
+                                              info.mode);
             for (i = 0; i < info.numAxes; i++)
                 InitValuatorAxisStruct(pDevice, i, info.minval, info.maxval,
                                        info.res, info.minres, info.maxres);
@@ -441,8 +444,7 @@ static char *dmxMakeUniqueDeviceName(DMXLocalInputInfoPtr dmxLocal)
     return buf;
 }
 
-static DeviceIntPtr dmxAddDevice(DMXInputInfo *dmxInput,
-                                 DMXLocalInputInfoPtr dmxLocal)
+static DeviceIntPtr dmxAddDevice(DMXLocalInputInfoPtr dmxLocal)
 {
     DeviceIntPtr pDevice;
     Atom         atom;
@@ -452,7 +454,7 @@ static DeviceIntPtr dmxAddDevice(DMXInputInfo *dmxInput,
 
     if (!dmxLocal) return NULL;
 
-    if (dmxInput->core) {
+    if (dmxLocal->core) {
         if (dmxLocal->type == DMX_LOCAL_KEYBOARD) {
             name            = "keyboard";
             registerProcPtr = _RegisterKeyboardDevice;
@@ -467,7 +469,7 @@ static DeviceIntPtr dmxAddDevice(DMXInputInfo *dmxInput,
     }
 
     if (!name || !registerProcPtr)
-        dmxLog(dmxFatal, "Cannot add device %s\n", dmxInput->name);
+        dmxLog(dmxFatal, "Cannot add device %s\n", dmxLocal->name);
 
     pDevice                       = AddInputDevice(dmxDeviceOnOff, TRUE);
     pDevice->public.devicePrivate = dmxLocal;
@@ -475,7 +477,7 @@ static DeviceIntPtr dmxAddDevice(DMXInputInfo *dmxInput,
 
     registerProcPtr(pDevice);
 
-    if (dmxInput->core && dmxLocal->type == DMX_LOCAL_MOUSE)
+    if (dmxLocal->core && dmxLocal->type == DMX_LOCAL_MOUSE)
         miRegisterPointerDevice(screenInfo.screens[0], pDevice);
 
     if (dmxLocal->create_private)
@@ -485,7 +487,7 @@ static DeviceIntPtr dmxAddDevice(DMXInputInfo *dmxInput,
     atom    = MakeAtom((char *)devname, strlen(devname), TRUE);
     AssignTypeAndName(pDevice, atom, devname);
 
-    dmxLogInput(dmxInput, "Added %s as %s device called %s%s\n",
+    dmxLogInput(dmxLocal->dmxInput, "Added %s as %s device called %s%s\n",
                 dmxLocal->name, name, devname,
                 dmxLocal->core ? " [core]" : "");
 
@@ -605,11 +607,17 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 
     dmxArgFree(a);
 
-                                /* FIXME: move away from mieq */
     for (i = 0; i < dmxInput->numDevs; i++) {
         DMXLocalInputInfoPtr dmxLocal = dmxInput->devs[i];
-        DeviceIntPtr         pDevice  = dmxAddDevice(dmxInput, dmxLocal);
-        
+        DeviceIntPtr         pDevice  = dmxAddDevice(dmxLocal);
+
+#ifndef XINPUT
+        if (!dmxLocal->core)
+            dmxLog(dmxFatal,
+                   "This server was not compiled to support the XInput"
+                   " extension, but %s is not a core device.\n",
+                   dmxLocal->name);
+#endif
         if (dmxLocal->core) {
             if (dmxLocal->type == DMX_LOCAL_MOUSE)    pPointer  = pDevice;
             if (dmxLocal->type == DMX_LOCAL_KEYBOARD) pKeyboard = pDevice;
@@ -629,7 +637,9 @@ static void dmxInputFreeLocal(DMXLocalInputInfoRec *local)
 {
     if (!local) return;
     if (local->destroy_private) local->destroy_private(local->private);
+    if (local->history)         xfree(local->history);
     local->private   = NULL;
+    local->history   = NULL;
     xfree(local);
 }
 

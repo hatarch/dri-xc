@@ -420,12 +420,7 @@ void kbdUSBRead(DevicePtr pDev,
                 CHECKPROC checkspecial)
 {
     GETPRIV;
-    struct {
-        struct timeval time;
-        unsigned short type;
-        unsigned short code;
-        unsigned int   value;
-    }             raw;
+    struct input_event raw;
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
 #if USB_KEYBOARD_DEBUG > 1

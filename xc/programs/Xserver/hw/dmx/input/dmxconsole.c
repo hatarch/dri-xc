@@ -296,7 +296,7 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
 static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
                                    DevicePtr pDev, dmxMotionProcPtr motion)
 {
-    int tmpX, tmpY;
+    int tmpX, tmpY, v[2];
 
     tmpX = unscalex(priv, x);
     tmpY = unscalex(priv, y);
@@ -305,16 +305,21 @@ static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
            x, y, tmpX, tmpY, priv->curX, priv->curY);
 #endif
     if (tmpX == priv->curX && tmpY == priv->curY) return;
-    motion(pDev, unscalex(priv, x), unscaley(priv, y), DMX_ABSOLUTE_CONFINED);
+    v[0] = unscalex(priv, x);
+    v[1] = unscaley(priv, y);
+    motion(pDev, 2, v, DMX_ABSOLUTE_CONFINED);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
 static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y,
                                    DevicePtr pDev, dmxMotionProcPtr motion)
 {
+    int v[2];
     /* Ignore the event generated from * warping back to middle */
     if (x == priv->lastX && y == priv->lastY) return;
-    motion(pDev, priv->lastX - x, priv->lastY - y, DMX_RELATIVE);
+    v[0] = priv->lastX - x;
+    v[1] = priv->lastY - y;
+    motion(pDev, 2, v, DMX_RELATIVE);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
