@@ -222,6 +222,9 @@ extern void RenderExtensionInit(INITARGS);
 #ifdef RANDR
 extern void RRExtensionInit(INITARGS);
 #endif
+#ifdef DMXEXT
+extern void DMXExtensionInit(INITARGS);
+#endif
 
 #ifndef XFree86LOADER
 
@@ -354,6 +357,9 @@ InitExtensions(argc, argv)
 #ifdef RANDR
     RRExtensionInit();
 #endif
+#ifdef DMXEXT
+    DMXExtensionInit();
+#endif
 }
 
 void
@@ -421,6 +427,7 @@ ExtensionModule extension[] =
     { NULL, "FontCache", NULL, NULL },
     { NULL, "RENDER", NULL, NULL },
     { NULL, "RANDR", NULL, NULL },
+    { NULL, "DMX", NULL, NULL },
     { NULL, NULL, NULL, NULL }
 };
 #endif
