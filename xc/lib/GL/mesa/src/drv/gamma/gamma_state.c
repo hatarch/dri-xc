@@ -776,6 +776,8 @@ static void gammaUpdateMasks( GLcontext *ctx )
 				ctx->Color.ColorMask[BCOMP],
 				ctx->Color.ColorMask[ACOMP] );
 
+   if (gmesa->gammaScreen->cpp == 2) mask |= mask << 16;
+
    if ( gmesa->FBHardwareWriteMask != mask ) {
       gmesa->FBHardwareWriteMask = mask;
       gmesa->dirty |= GAMMA_UPLOAD_MASKS;
@@ -971,6 +973,8 @@ static void gammaDDClearColor( GLcontext *ctx, const GLchan color[4])
 
    gmesa->ClearColor = gammaPackColor( gmesa->gammaScreen->cpp,
 				      color[0], color[1], color[2], color[3] );
+
+   if (gmesa->gammaScreen->cpp == 2) gmesa->ClearColor |= gmesa->ClearColor<<16;
 }
 
 
