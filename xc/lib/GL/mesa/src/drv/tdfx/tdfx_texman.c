@@ -128,7 +128,7 @@ tdfxTMInit(tdfxContextPtr fxMesa)
 
         shared->tmPool = NULL;
         fxMesa->glCtx->Shared->DriverData = shared;
-        printf("Texture memory init UMA: %d\n", shared->umaTexMemory);
+        /*printf("Texture memory init UMA: %d\n", shared->umaTexMemory);*/
     }
 }
 

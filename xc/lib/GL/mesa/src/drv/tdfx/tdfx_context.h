@@ -114,13 +114,13 @@
 #define TDFX_UPLOAD_COLOR_MASK		0x00010000
 #define TDFX_UPLOAD_CONSTANT_COLOR	0x00020000
 #define TDFX_UPLOAD_DITHER		0x00040000
+#define TDFX_UPLOAD_STENCIL		0x00080000
 
-#define TDFX_UPLOAD_TEXTURE_ENV		0x00080000
-#define TDFX_UPLOAD_TEXTURE_PARAMS	0x00100000
-#define TDFX_UPLOAD_TEXTURE_SOURCE	0x00200000
+#define TDFX_UPLOAD_TEXTURE_SOURCE	0x00100000
+#define TDFX_UPLOAD_TEXTURE_PARAMS	0x00200000
 #define TDFX_UPLOAD_TEXTURE_PALETTE	0x00400000
+#define TDFX_UPLOAD_TEXTURE_ENV		0x00800000
 
-#define TDFX_UPLOAD_STENCIL		0x00800000
 #define TDFX_UPLOAD_LINE		0x01000000
 
 
@@ -357,6 +357,23 @@ struct tdfx_texsource {
    GrTexInfo *Info;
 };
 
+/* Texture object params */
+struct tdfx_texparams {
+   GrTextureClampMode_t sClamp;
+   GrTextureClampMode_t tClamp;
+   GrTextureFilterMode_t minFilt;
+   GrTextureFilterMode_t magFilt;
+   GrMipMapMode_t mmMode;
+   FxBool LODblend;
+   GLfloat LodBias;
+};
+
+/* for grTexDownloadTable() texture palettes */
+struct tdfx_texpalette {
+   GrTexTable_t Type;
+   void *Data;
+};
+
 /* for Voodoo3/Banshee's grColorCombine() and grAlphaCombine() */
 struct tdfx_combine {
    GrCombineFunction_t Function;	/* Combine function */
@@ -433,25 +450,17 @@ struct tdfx_alpha_texenv {
    FxBool Invert;
 };
 
-struct tdfx_texenv {
-   GLenum BaseFormat;
-   GLenum EnvMode;
+/* Voodoo5's texture combine environment */
+struct tdfx_texcombine_ext {
    struct tdfx_alpha_texenv Alpha;
    struct tdfx_color_texenv Color;
    GrColor_t EnvColor;
-   GrTextureFilterMode_t minFilt;
-   GrTextureFilterMode_t magFilt;
-   FxBool LODblend;
-   GrTextureClampMode_t sClamp;
-   GrTextureClampMode_t tClamp;
-   GrMipMapMode_t mmMode;
-   GLfloat LodBias;
 };
 
-/* for grTexDownloadTable() */
-struct tdfx_texpalette {
-   GrTexTable_t Type;
-   void *Data;
+/* Used to track changes between Glide's state and Mesa's */
+struct tdfx_texstate {
+   GLenum EnvMode;
+   GLenum TexFormat;
 };
 
 struct tdfx_color {
@@ -551,15 +560,22 @@ struct tdfx_context {
 
    /* Mirror of hardware state, Glide parameters
     */
-   struct tdfx_combine		ColorCombine;			/* Voodoo3 */
-   struct tdfx_combine		AlphaCombine;			/* Voodoo3 */
-   struct tdfx_combine_color_ext	ColorCombineExt;	/* Voodoo5 */
-   struct tdfx_combine_alpha_ext	AlphaCombineExt;	/* Voodoo5 */
+   struct tdfx_texsource	TexSource[TDFX_NUM_TMU];
+   struct tdfx_texparams	TexParams[TDFX_NUM_TMU];
+   struct tdfx_texpalette	TexPalette[TDFX_NUM_TMU];
 
-   struct tdfx_texsource	TexSource[2];
-   struct tdfx_texpalette	TexPalette[2];
-   struct tdfx_texcombine	TexCombine[TDFX_NUM_TMU];	/* Voodoo3 */
-   struct tdfx_texenv		TexEnv[TDFX_NUM_TMU];		/* Voodoo5 */
+   /* Voodoo3 texture/color combine state */
+   struct tdfx_combine		ColorCombine;
+   struct tdfx_combine		AlphaCombine;
+   struct tdfx_texcombine	TexCombine[TDFX_NUM_TMU];
+
+   /* Voodoo5 texture/color combine state */
+   struct tdfx_combine_color_ext	ColorCombineExt;
+   struct tdfx_combine_alpha_ext	AlphaCombineExt;
+   struct tdfx_texcombine_ext		TexCombineExt[TDFX_NUM_TMU];
+
+   /* Tracks tex state difference between Glide and Mesa */
+   struct tdfx_texstate		TexState[TDFX_NUM_TMU];
 
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */

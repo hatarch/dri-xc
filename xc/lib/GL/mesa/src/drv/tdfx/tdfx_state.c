@@ -1138,19 +1138,21 @@ void tdfxInitState( tdfxContextPtr fxMesa )
       fxMesa->TexCombine[i].InvertRGB		= FXFALSE;
       fxMesa->TexCombine[i].InvertAlpha		= FXFALSE;
 
-      fxMesa->TexEnv[i].BaseFormat	= 0;
-      fxMesa->TexEnv[i].EnvMode		= 0;
-      fxMesa->TexEnv[i].Alpha.SourceA	= 0;
+      fxMesa->TexCombineExt[i].Alpha.SourceA	= 0;
       /* XXX more state to init here */
-      fxMesa->TexEnv[i].Color.SourceA	= 0;
-      fxMesa->TexEnv[i].EnvColor        = 0x0;
-      fxMesa->TexEnv[i].minFilt		= GR_TEXTUREFILTER_POINT_SAMPLED;
-      fxMesa->TexEnv[i].magFilt		= GR_TEXTUREFILTER_BILINEAR;
-      fxMesa->TexEnv[i].LODblend	= FXFALSE;
-      fxMesa->TexEnv[i].sClamp 		= GR_TEXTURECLAMP_WRAP;
-      fxMesa->TexEnv[i].tClamp		= GR_TEXTURECLAMP_WRAP;
-      fxMesa->TexEnv[i].LodBias		= 0.0;
+      fxMesa->TexCombineExt[i].Color.SourceA	= 0;
+      fxMesa->TexCombineExt[i].EnvColor        = 0x0;
 
+      fxMesa->TexParams[i].sClamp 	= GR_TEXTURECLAMP_WRAP;
+      fxMesa->TexParams[i].tClamp	= GR_TEXTURECLAMP_WRAP;
+      fxMesa->TexParams[i].minFilt	= GR_TEXTUREFILTER_POINT_SAMPLED;
+      fxMesa->TexParams[i].magFilt	= GR_TEXTUREFILTER_BILINEAR;
+      fxMesa->TexParams[i].mmMode	= GR_MIPMAP_DISABLE;
+      fxMesa->TexParams[i].LODblend	= FXFALSE;
+      fxMesa->TexParams[i].LodBias	= 0.0;
+
+      fxMesa->TexState[i].EnvMode	= ~0;
+      fxMesa->TexState[i].TexFormat	= ~0;
    }
 
    if ( ctx->Color.DriverDrawBuffer == GL_BACK_LEFT ) {

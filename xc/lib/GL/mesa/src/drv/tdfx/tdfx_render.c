@@ -371,35 +371,35 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
          /*
          printf("upload env %d\n", unit);
-         printf("   cSourceA = %x\n", fxMesa->TexEnv[unit].Color.SourceA);
-         printf("   cSourceB = %x\n", fxMesa->TexEnv[unit].Color.SourceB);
-         printf("   aSourceA = %x\n", fxMesa->TexEnv[unit].Alpha.SourceA);
-         printf("   aSourceB = %x\n", fxMesa->TexEnv[unit].Alpha.SourceB);
+         printf("   cSourceA = %x\n", fxMesa->TexCombineExt[unit].Color.SourceA);
+         printf("   cSourceB = %x\n", fxMesa->TexCombineExt[unit].Color.SourceB);
+         printf("   aSourceA = %x\n", fxMesa->TexCombineExt[unit].Alpha.SourceA);
+         printf("   aSourceB = %x\n", fxMesa->TexCombineExt[unit].Alpha.SourceB);
          */
          (*grTexColorCombineExtProc)(TDFX_TMU0 + unit,
-                                     fxMesa->TexEnv[unit].Color.SourceA,
-                                     fxMesa->TexEnv[unit].Color.ModeA,
-                                     fxMesa->TexEnv[unit].Color.SourceB,
-                                     fxMesa->TexEnv[unit].Color.ModeB,
-                                     fxMesa->TexEnv[unit].Color.SourceC,
-                                     fxMesa->TexEnv[unit].Color.InvertC,
-                                     fxMesa->TexEnv[unit].Color.SourceD,
-                                     fxMesa->TexEnv[unit].Color.InvertD,
-                                     fxMesa->TexEnv[unit].Color.Shift,
-                                     fxMesa->TexEnv[unit].Color.Invert);
+                                     fxMesa->TexCombineExt[unit].Color.SourceA,
+                                     fxMesa->TexCombineExt[unit].Color.ModeA,
+                                     fxMesa->TexCombineExt[unit].Color.SourceB,
+                                     fxMesa->TexCombineExt[unit].Color.ModeB,
+                                     fxMesa->TexCombineExt[unit].Color.SourceC,
+                                     fxMesa->TexCombineExt[unit].Color.InvertC,
+                                     fxMesa->TexCombineExt[unit].Color.SourceD,
+                                     fxMesa->TexCombineExt[unit].Color.InvertD,
+                                     fxMesa->TexCombineExt[unit].Color.Shift,
+                                     fxMesa->TexCombineExt[unit].Color.Invert);
          (*grTexAlphaCombineExtProc)(TDFX_TMU0 + unit,
-                                     fxMesa->TexEnv[unit].Alpha.SourceA,
-                                     fxMesa->TexEnv[unit].Alpha.ModeA,
-                                     fxMesa->TexEnv[unit].Alpha.SourceB,
-                                     fxMesa->TexEnv[unit].Alpha.ModeB,
-                                     fxMesa->TexEnv[unit].Alpha.SourceC,
-                                     fxMesa->TexEnv[unit].Alpha.InvertC,
-                                     fxMesa->TexEnv[unit].Alpha.SourceD,
-                                     fxMesa->TexEnv[unit].Alpha.InvertD,
-                                     fxMesa->TexEnv[unit].Alpha.Shift,
-                                     fxMesa->TexEnv[unit].Alpha.Invert);
+                                     fxMesa->TexCombineExt[unit].Alpha.SourceA,
+                                     fxMesa->TexCombineExt[unit].Alpha.ModeA,
+                                     fxMesa->TexCombineExt[unit].Alpha.SourceB,
+                                     fxMesa->TexCombineExt[unit].Alpha.ModeB,
+                                     fxMesa->TexCombineExt[unit].Alpha.SourceC,
+                                     fxMesa->TexCombineExt[unit].Alpha.InvertC,
+                                     fxMesa->TexCombineExt[unit].Alpha.SourceD,
+                                     fxMesa->TexCombineExt[unit].Alpha.InvertD,
+                                     fxMesa->TexCombineExt[unit].Alpha.Shift,
+                                     fxMesa->TexCombineExt[unit].Alpha.Invert);
          (*grConstantColorValueExtProc)(TDFX_TMU0 + unit,
-                                        fxMesa->TexEnv[unit].EnvColor);
+                                        fxMesa->TexCombineExt[unit].EnvColor);
       }
    }
    else {
@@ -423,7 +423,7 @@ static void uploadTextureParams( tdfxContextPtr fxMesa )
 {
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      const struct tdfx_texenv *env = &fxMesa->TexEnv[unit];
+      const struct tdfx_texparams *p = &fxMesa->TexParams[unit];
       /*
       printf("upload params %d\n", unit);
       printf("   clamp %x %x\n", env->sClamp, env->tClamp);
@@ -431,10 +431,10 @@ static void uploadTextureParams( tdfxContextPtr fxMesa )
       printf("   mipmap %x %x\n", env->mmMode, env->LODblend);
       printf("   lod bias %f\n", env->LodBias);
       */
-      FX_grTexClampMode_NoLock(GR_TMU0 + unit, env->sClamp, env->tClamp);
-      FX_grTexFilterMode_NoLock(GR_TMU0 + unit, env->minFilt, env->magFilt);
-      FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, env->mmMode, env->LODblend);
-      FX_grTexLodBiasValue_NoLock(GR_TMU0 + unit, env->LodBias);
+      FX_grTexClampMode_NoLock(GR_TMU0 + unit, p->sClamp, p->tClamp);
+      FX_grTexFilterMode_NoLock(GR_TMU0 + unit, p->minFilt, p->magFilt);
+      FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, p->mmMode, p->LODblend);
+      FX_grTexLodBiasValue_NoLock(GR_TMU0 + unit, p->LodBias);
    }
 }
 
