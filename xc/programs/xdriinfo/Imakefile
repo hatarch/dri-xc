@@ -1,0 +1,13 @@
+            SRCS = xdriinfo.c
+            OBJS = xdriinfo.o
+ LOCAL_LIBRARIES = $(XLIB) $(GLXLIB)
+         DEPLIBS =
+
+AllTarget(ProgramTargetName(xdriinfo))
+
+NormalProgramTarget(xdriinfo,$(OBJS),$(DEPLIBS),$(LOCAL_LIBRARIES),NullParameter)
+InstallProgram(xdriinfo,$(BINDIR))
+
+DependTarget()
+
+/* InstallManPage(xdriinfo,$(MANDIR)) */

@@ -541,6 +541,9 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildGLwLibrary
 #define BuildGLwLibrary		(BuildGLXLibrary && BuildLibraries)
 #endif
+#ifndef BuildXDriInfo
+#define BuildXDriInfo		(BuildGLXLibrary && !BuildServersOnly)
+#endif
 #ifndef BuildXF86RushExt
 #define BuildXF86RushExt	NO
 #endif

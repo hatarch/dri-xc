@@ -88,6 +88,7 @@
 #define BuildLibrariesForXServers NO
 #define BuildLibrariesForConfigTools NO
 #define BuildGLXLibrary YES
+#define BuildXDriInfo YES
 #define BuildXInputLib NO
 #define BuildXIE NO
 #define BuildPexExt NO
