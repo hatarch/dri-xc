@@ -254,18 +254,19 @@ void tdfxDDInitDriverFuncs( GLcontext *ctx )
 
    if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 8) )
    {
-      ctx->Driver.DrawPixels		= NULL;
-      ctx->Driver.ReadPixels		= NULL;
+      ctx->Driver.DrawPixels		= tdfx_drawpixels_R8G8B8A8;
+      ctx->Driver.ReadPixels		= tdfx_readpixels_R8G8B8A8;
       ctx->Driver.CopyPixels		= NULL;
       ctx->Driver.Bitmap		= NULL;
-   } else
-   if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
+   }
+   else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {
       ctx->Driver.DrawPixels		= NULL;
       ctx->Driver.ReadPixels		= NULL;
       ctx->Driver.CopyPixels		= NULL;
       ctx->Driver.Bitmap		= NULL;
-   } else
+   }
+   else
    {
       ctx->Driver.DrawPixels		= NULL;
       ctx->Driver.ReadPixels		= NULL;

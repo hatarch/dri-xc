@@ -65,6 +65,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
      TDFXSRCS = tdfx_context.c \
 		tdfx_dd.c \
+		tdfx_pixels.c \
 		tdfx_fastpath.c \
 		tdfx_g3ext.c \
 		tdfx_lock.c \
@@ -83,6 +84,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
      TDFXOBJS = tdfx_context.o \
 		tdfx_dd.o \
+		tdfx_pixels.o \
 		tdfx_fastpath.o \
 		tdfx_g3ext.o \
 		tdfx_lock.o \
