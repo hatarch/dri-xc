@@ -718,10 +718,12 @@ static void radeonUpdateSpecular( GLcontext *ctx )
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_LIGHTING_ENABLE;
    }
 
-   /* Update vertex format
+   /* Update vertex/render formats
     */
-   if (rmesa->TclFallback) 
+   if (rmesa->TclFallback) { 
+      radeonChooseRenderState( ctx );
       radeonChooseVertexState( ctx );
+   }
 }
 
 
