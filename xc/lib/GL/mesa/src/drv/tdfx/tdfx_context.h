@@ -291,40 +291,27 @@ tdfxMipMapLevel;
 
 typedef struct tdfxTexInfo_t
 {
-   struct tdfxTexInfo *next;
-   struct gl_texture_object *tObj;
-
+   GLboolean isInTM;
+   GLboolean validated;
    GLuint lastTimeUsed;
    FxU32 whichTMU;
-   GLboolean isInTM;
 
+   GrTexInfo info;
    GrAspectRatio_t aspectRatio;
    tdfxMipMapLevel mipmapLevel[MAX_TEXTURE_LEVELS];
-
    tdfxMemRange *tm[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
-
-   GrTexInfo info;
-
    GrTextureFilterMode_t minFilt;
    GrTextureFilterMode_t magFilt;
-   FxBool LODblend;
-
    GrTextureClampMode_t sClamp;
    GrTextureClampMode_t tClamp;
-
+   FxBool LODblend;
    GrMipMapMode_t mmMode;
 
-   GLfloat sScale, tScale;
-   GLint int_sScale, int_tScale; /* x86 floating point trick for
-				  * multiplication by powers of 2.
-				  * Used in tdfxfasttmp.h
-				  */
-   GuTexPalette palette;
+   GLfloat sScale, tScale;  /* texcoord scale factor */
 
-   GLboolean fixedPalette;
-   GLboolean validated;
+   GuTexPalette palette;
 }
 tdfxTexInfo;
 

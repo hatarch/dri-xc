@@ -267,21 +267,12 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 /*
  * For Lod/LodLog2 conversion.
  */
-#define FX_largeLodLog2(info)		(info).largeLodLog2
-
-#define FX_smallLodLog2(info)		(info).smallLodLog2
-
-#define FX_aspectRatioLog2(info)	(info).aspectRatioLog2
-
 #define FX_lodToValue(val)		((int)(GR_LOD_256-val))
+#define FX_valueToLod(val)		((GrLOD_t)(GR_LOD_256-val))
 
 #define FX_largeLodValue(info)		((int)(GR_LOD_256-(info).largeLodLog2))
-#define FX_largeLodValue_NoLock FX_largeLodValue
-
 #define FX_smallLodValue(info)		((int)(GR_LOD_256-(info).smallLodLog2))
-#define FX_smallLodValue_NoLock FX_smallLodValue
 
-#define FX_valueToLod(val)		((GrLOD_t)(GR_LOD_256-val))
 
 
 

@@ -84,10 +84,6 @@ fxPrintTextureData(tfxTexInfo * ti)
     fprintf(stderr, "\tClamps: s %d t %d\n", (int) ti->sClamp,
             (int) ti->tClamp);
     fprintf(stderr, "\tScales: s %f t %f\n", ti->sScale, ti->tScale);
-    fprintf(stderr, "\tInt Scales: s %d t %d\n",
-            ti->int_sScale / 0x800000, ti->int_tScale / 0x800000);
-    fprintf(stderr, "\t%s\n",
-            (ti->fixedPalette) ? "Fixed palette" : "Non fixed palette");
     fprintf(stderr, "\t%s\n",
             (ti->validated) ? "Validated" : "Not validated");
 }
@@ -132,23 +128,21 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
         return;
     }
 
-    ti->tObj = tObj;
     minl = ti->minLevel = tObj->BaseLevel;
     maxl = ti->maxLevel = MIN2(tObj->MaxLevel, tObj->Image[0]->MaxLog2);
 
     tdfxTexGetInfo(ctx, tObj->Image[minl]->Width, tObj->Image[minl]->Height,
-                   &(FX_largeLodLog2(ti->info)),
-                   &(FX_aspectRatioLog2(ti->info)), &(ti->sScale),
-                   &(ti->tScale), &(ti->int_sScale), &(ti->int_tScale), NULL,
-                   NULL);
+                   &ti->info.largeLodLog2,
+                   &ti->info.aspectRatioLog2, &(ti->sScale),
+                   &(ti->tScale), NULL, NULL);
 
     if ((tObj->MinFilter != GL_NEAREST) && (tObj->MinFilter != GL_LINEAR))
         tdfxTexGetInfo(ctx, tObj->Image[maxl]->Width,
                        tObj->Image[maxl]->Height,
-                       &(FX_smallLodLog2(ti->info)), NULL,
-                       NULL, NULL, NULL, NULL, NULL, NULL);
+                       &ti->info.smallLodLog2, NULL,
+                       NULL, NULL, NULL, NULL);
     else
-        FX_smallLodLog2(ti->info) = FX_largeLodLog2(ti->info);
+        ti->info.smallLodLog2 = ti->info.largeLodLog2;
 
     ti->validated = GL_TRUE;
 
@@ -573,10 +567,6 @@ logbase2(int n)
     }
 }
 
-/* Need different versions for different cpus.
- */
-#define INT_TRICK(pow2) (0x800000 * (pow2))
-
 /*
  * Compute various texture image parameters.
  * Input:  w, h - source texture width and height
@@ -584,8 +574,6 @@ logbase2(int n)
  *          aspectratio - Glide aspect ratio token
  *          sscale - S scale factor used during triangle setup
  *          tscale - T scale factor used during triangle setup
- *          i_sscale - integer S scale used during triangle setup
- *          i_tscale - integer T scale used during triangle setup
  *          wscale - OpenGL -> Glide image width scale factor
  *          hscale - OpenGL -> Glide image height scale factor
  */
@@ -593,10 +581,9 @@ void
 tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
                GrLOD_t *lodlevel, GrAspectRatio_t *aspectratio,
                float *sscale, float *tscale,
-               int *i_sscale, int *i_tscale,
                int *wscale, int *hscale)
 {
-    int logw, logh, ar, lod, is, it, ws, hs;
+    int logw, logh, ar, lod, ws, hs;
     float s, t;
 
     ASSERT(w >= 1);
@@ -613,25 +600,20 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
         lod = logw;
 #if 1
         s = 256.0;
-        is = INT_TRICK(8);
 #else
         s = ctx->Const.MaxTextureSize;
-        is = INT_TRICK(ctx->Const.MaxTextureLevels - 1);
 #endif
         ws = 1;
         if (ar < 3) {
 #if 1
             t = 256 >> ar;
-            it = INT_TRICK(8 - ar);
 #else
             t = ctx->Const.MaxTextureSize >> ar;
-            it = INT_TRICK(ctx->Const.MaxTextureLevels - 1 - ar);
 #endif
             hs = 1;
         }
         else {
             t = 32.0;
-            it = INT_TRICK(5);
             hs = 1 << (ar - 3);
         }
     }
@@ -640,25 +622,20 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
         lod = logh;
 #if 1
         t = 256.0;
-        it = INT_TRICK(8);
 #else
         t = ctx->Const.MaxTextureSize;
-        it = INT_TRICK(ctx->Const.MaxTextureLevels - 1);
 #endif
         hs = 1;
         if (-ar < 3) {
 #if 1
             s = 256 >> -ar;
-            is = INT_TRICK(8 + ar);
 #else
             s = ctx->Const.MaxTextureSize >> - ar;
-            is = INT_TRICK(ctx->Const.MaxTextureLevels - 1 + ar);
 #endif
             ws = 1;
         }
         else {
             s = 32.0;
-            is = INT_TRICK(5);
             ws = 1 << (-ar - 3);
         }
     }
@@ -679,10 +656,6 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
         *wscale = ws;
     if (hscale)
         *hscale = hs;
-    if (i_sscale)
-        *i_sscale = is;
-    if (i_tscale)
-        *i_tscale = it;
 }
 
 
@@ -925,7 +898,6 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                    NULL,       /* lod level          */
                    NULL,       /* aspect ratio       */
                    NULL, NULL, /* sscale, tscale     */
-                   NULL, NULL, /* i_sscale, i_tscale */
                    &wScale, &hScale);
     dstWidth = texImage->Width * wScale;
     dstHeight = texImage->Height * hScale;
@@ -1081,7 +1053,7 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
     mml = &ti->mipmapLevel[level];
 
     tdfxTexGetInfo(ctx, texImage->Width, texImage->Height, NULL, NULL,
-                   NULL, NULL, NULL, NULL, &wscale, &hscale);
+                   NULL, NULL, &wscale, &hscale);
 
     /*
      * Must have an existing texture image!
@@ -1300,7 +1272,6 @@ tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
                    NULL,       /* lod level          */
                    NULL,       /* aspect ratio       */
                    NULL, NULL, /* sscale, tscale     */
-                   NULL, NULL, /* i_sscale, i_tscale */
                    &wScale, &hScale);
     dstWidth = texImage->Width * wScale;
     dstHeight = texImage->Height * hScale;

@@ -56,7 +56,6 @@ extern void
 tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
                GrLOD_t *lodlevel, GrAspectRatio_t *aspectratio,
                float *sscale, float *tscale,
-               int *i_sscale, int *i_tscale,
                int *wscale, int *hscale);
 
 extern GLboolean

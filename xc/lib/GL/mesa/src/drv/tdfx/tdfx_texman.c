@@ -493,8 +493,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                 FX_grTexDownloadMipMapLevel_NoLock(targetTMU,
                                                    ti->tm[targetTMU]->startAddr,
                                                    FX_valueToLod(i),
-                                                   FX_largeLodLog2(ti->info),
-                                                   FX_aspectRatioLog2(ti->info),
+                                                   ti->info.largeLodLog2,
+                                                   ti->info.aspectRatioLog2,
                                                    ti->info.format,
                                                    GR_MIPMAPLEVELMASK_BOTH,
                                                    ti->mipmapLevel[l].data);
@@ -507,8 +507,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
                                                   FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.largeLodLog2,
+                                                  ti->info.aspectRatioLog2,
                                                   ti->info.format,
                                                   GR_MIPMAPLEVELMASK_ODD,
                                                   ti->mipmapLevel[l].data);
@@ -516,8 +516,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
                                                   ti->tm[TDFX_TMU1]->startAddr,
                                                   FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.largeLodLog2,
+                                                  ti->info.aspectRatioLog2,
                                                   ti->info.format,
                                                   GR_MIPMAPLEVELMASK_EVEN,
                                                   ti->mipmapLevel[l].data);
@@ -531,8 +531,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
                                                   FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.largeLodLog2,
+                                                  ti->info.aspectRatioLog2,
                                                   ti->info.format,
                                                   GR_MIPMAPLEVELMASK_BOTH,
                                                   ti->mipmapLevel[l].data);
@@ -540,8 +540,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
                                                   ti->tm[TDFX_TMU1]->startAddr,
                                                   FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.largeLodLog2,
+                                                  ti->info.aspectRatioLog2,
                                                   ti->info.format,
                                                   GR_MIPMAPLEVELMASK_BOTH,
                                                   ti->mipmapLevel[l].data);
@@ -664,7 +664,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
     tdfxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                   &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+                   &lodlevel, NULL, NULL, NULL, NULL, NULL);
 
 #ifdef FX_GLIDE3
     lodlevel -= level;
@@ -676,9 +676,9 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     case TDFX_TMU1:
         FX_grTexDownloadMipMapLevel(fxMesa, tmu,
                                     ti->tm[tmu]->startAddr,
-                                    FX_valueToLod(FX_lodToValue(lodlevel)),
-                                    FX_largeLodLog2(ti->info),
-                                    FX_aspectRatioLog2(ti->info),
+                                    lodlevel,
+                                    ti->info.largeLodLog2,
+                                    ti->info.aspectRatioLog2,
                                     ti->info.format,
                                     GR_MIPMAPLEVELMASK_BOTH,
                                     ti->mipmapLevel[level].data);
@@ -686,18 +686,18 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     case TDFX_TMU_SPLIT:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
-                                    FX_valueToLod(FX_lodToValue(lodlevel)),
-                                    FX_largeLodLog2(ti->info),
-                                    FX_aspectRatioLog2(ti->info),
+                                    lodlevel,
+                                    ti->info.largeLodLog2,
+                                    ti->info.aspectRatioLog2,
                                     ti->info.format,
                                     GR_MIPMAPLEVELMASK_ODD,
                                     ti->mipmapLevel[level].data);
 
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
-                                    FX_valueToLod(FX_lodToValue(lodlevel)),
-                                    FX_largeLodLog2(ti->info),
-                                    FX_aspectRatioLog2(ti->info),
+                                    lodlevel,
+                                    ti->info.largeLodLog2,
+                                    ti->info.aspectRatioLog2,
                                     ti->info.format,
                                     GR_MIPMAPLEVELMASK_EVEN,
                                     ti->mipmapLevel[level].data);
@@ -705,18 +705,18 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     case TDFX_TMU_BOTH:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
-                                    FX_valueToLod(FX_lodToValue(lodlevel)),
-                                    FX_largeLodLog2(ti->info),
-                                    FX_aspectRatioLog2(ti->info),
+                                    lodlevel,
+                                    ti->info.largeLodLog2,
+                                    ti->info.aspectRatioLog2,
                                     ti->info.format,
                                     GR_MIPMAPLEVELMASK_BOTH,
                                     ti->mipmapLevel[level].data);
 
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
-                                    FX_valueToLod(FX_lodToValue(lodlevel)),
-                                    FX_largeLodLog2(ti->info),
-                                    FX_aspectRatioLog2(ti->info),
+                                    lodlevel,
+                                    ti->info.largeLodLog2,
+                                    ti->info.aspectRatioLog2,
                                     ti->info.format,
                                     GR_MIPMAPLEVELMASK_BOTH,
                                     ti->mipmapLevel[level].data);
@@ -754,7 +754,7 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
     tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
     td fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                    &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+                    &lodlevel, NULL, NULL, NULL, NULL, NULL);
 
     data = ti->mipmapLevel[level].data +
         yoffset * ti->mipmapLevel[level].width *
@@ -767,8 +767,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            ti->tm[tmu]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
-                                           FX_largeLodLog2(ti->info),
-                                           FX_aspectRatioLog2(ti->info),
+                                           ti->info.largeLodLog2,
+                                           ti->info.aspectRatioLog2,
                                            ti->info.format,
                                            GR_MIPMAPLEVELMASK_BOTH, data,
                                            yoffset, yoffset + height - 1);
@@ -778,8 +778,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            ti->tm[TDFX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
-                                           FX_largeLodLog2(ti->info),
-                                           FX_aspectRatioLog2(ti->info),
+                                           ti->info.largeLodLog2,
+                                           ti->info.aspectRatioLog2,
                                            ti->info.format,
                                            GR_MIPMAPLEVELMASK_ODD, data,
                                            yoffset, yoffset + height - 1);
@@ -788,8 +788,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            ti->tm[TDFX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
-                                           FX_largeLodLog2(ti->info),
-                                           FX_aspectRatioLog2(ti->info),
+                                           ti->info.largeLodLog2,
+                                           ti->info.aspectRatioLog2,
                                            ti->info.format,
                                            GR_MIPMAPLEVELMASK_EVEN, data,
                                            yoffset, yoffset + height - 1);
@@ -799,8 +799,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            ti->tm[TDFX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
-                                           FX_largeLodLog2(ti->info),
-                                           FX_aspectRatioLog2(ti->info),
+                                           ti->info.largeLodLog2,
+                                           ti->info.aspectRatioLog2,
                                            ti->info.format,
                                            GR_MIPMAPLEVELMASK_BOTH, data,
                                            yoffset, yoffset + height - 1);
@@ -809,8 +809,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            ti->tm[TDFX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
-                                           FX_largeLodLog2(ti->info),
-                                           FX_aspectRatioLog2(ti->info),
+                                           ti->info.largeLodLog2,
+                                           ti->info.aspectRatioLog2,
                                            ti->info.format,
                                            GR_MIPMAPLEVELMASK_BOTH, data,
                                            yoffset, yoffset + height - 1);
