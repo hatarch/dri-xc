@@ -422,9 +422,9 @@ void radeonChooseVertexState( GLcontext *ctx )
    if (ctx->Fog.Enabled)
       ind |= RADEON_FOG_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0x0f0)
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
       ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0x00f)
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
       ind |= RADEON_TEX0_BIT;
 
    rmesa->SetupIndex = ind;

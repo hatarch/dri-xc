@@ -491,9 +491,9 @@ void i830ChooseVertexState( GLcontext *ctx )
    if (ctx->Fog.Enabled)
       ind |= I830_FOG_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0xf0)
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
       ind |= I830_TEX1_BIT|I830_TEX0_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0xf)
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
       ind |= I830_TEX0_BIT;
 
    imesa->SetupIndex = ind;
