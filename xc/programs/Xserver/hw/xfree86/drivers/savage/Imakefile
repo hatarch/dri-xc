@@ -8,6 +8,14 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/Imakefile,v 1.8 20
 #define IHaveModules
 #include <Server.tmpl>
 
+#if BuildXF86DRI
+DRISRCS = savage_dri.c
+DRIOBJS = savage_dri.o
+DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
+        -I$(XF86OSSRC)/linux/drm/kernel -I$(TOP)/include
+DRIDEFINES = $(GLX_DEFINES)
+#endif
+
 SRCS = savage_driver.c \
         savage_accel.c \
         savage_cursor.c \
@@ -16,7 +24,10 @@ SRCS = savage_driver.c \
         savage_image.c \
         savage_shadow.c \
         savage_vbe.c \
-        savage_video.c
+        savage_video.c \
+        savage_hwmc.c \
+        savage_util.c \
+        $(DRISRCS)
 
 OBJS = savage_driver.o \
         savage_accel.o \
@@ -26,9 +37,12 @@ OBJS = savage_driver.o \
         savage_image.o \
         savage_shadow.o \
         savage_vbe.o \
-        savage_video.o
+        savage_video.o \
+        savage_hwmc.o \
+        savage_util.o \
+        $(DRIOBJS)
 
-DEFINES = -DPSZ=8
+DEFINES = -DPSZ=8 $(DRIDEFINES)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -42,7 +56,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) \
            -I$(XF86SRC)/ddc -I$(XF86SRC)/i2c \
            -I$(XF86SRC)/rac -I$(XF86SRC)/int10 -I$(SERVERSRC)/render \
            -I$(SERVERSRC)/include -I$(XINCLUDESRC) -I$(FONTINCSRC) \
-           -I$(EXTINCSRC) -I$(XF86SRC)/vbe -I$(XF86SRC)/shadowfb
+           -I$(EXTINCSRC) -I$(XF86OSSRC)/vbe -I$(XF86SRC)/shadowfb $(DRIINCLUDES)
 #endif
 
 #if MakeHasPosixVariableSubstitutions
@@ -69,6 +83,8 @@ InstallDriverSDKNonExecFile(savage_cursor.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_dga.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_driver.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_driver.h,$(DRIVERSDKDIR)/drivers/savage)
+InstallDriverSDKNonExecFile(savage_dri.c,$(DRIVERSDKDIR)/drivers/i810)
+InstallDriverSDKNonExecFile(savage_dri.h,$(DRIVERSDKDIR)/drivers/i810)
 InstallDriverSDKNonExecFile(savage_i2c.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_image.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_regs.h,$(DRIVERSDKDIR)/drivers/savage)
@@ -76,5 +92,7 @@ InstallDriverSDKNonExecFile(savage_shadow.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_vbe.c,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_vbe.h,$(DRIVERSDKDIR)/drivers/savage)
 InstallDriverSDKNonExecFile(savage_video.c,$(DRIVERSDKDIR)/drivers/savage)
+InstallDriverSDKNonExecFile(savage_hwmc.c,$(DRIVERSDKDIR)/drivers/savage)
+InstallDriverSDKNonExecFile(savage.cpp,$(DRIVERSDKDIR)/drivers/savage)
 
 InstallDriverSDKObjectModule(savage,$(DRIVERSDKMODULEDIR),drivers)
