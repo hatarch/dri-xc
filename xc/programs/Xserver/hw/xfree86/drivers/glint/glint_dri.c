@@ -86,10 +86,101 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
    int db, depth, stencil, accum;
    int i;
     
-   switch ( pScrn->bitsPerPixel ) {
-   case 8:
-   case 24:
-      return FALSE;
+   switch ( pScrn->depth ) {
+   case 15:
+      numConfigs = 8;
+
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
+
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
+
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
+
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
+
+      i = 0;
+      depth = 1;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( stencil = 0 ; stencil <= 1 ; stencil++ ) {
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 5;
+               pConfigs[i].greenSize		= 5;
+               pConfigs[i].blueSize		= 5;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x00007C00;
+               pConfigs[i].greenMask		= 0x000003E0;
+               pConfigs[i].blueMask		= 0x0000001F;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 16;
+               if ( depth ) {
+                  pConfigs[i].depthSize		= 16;
+               } else {
+                  pConfigs[i].depthSize		= 0;
+	       }
+               if ( stencil ) {
+                  pConfigs[i].stencilSize	= 8;
+               } else {
+                  pConfigs[i].stencilSize	= 0;
+	       }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum || stencil ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
       break;
 
    case 16:
@@ -188,7 +279,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
       }
       break;
 
-   case 32:
+   case 24:
       numConfigs = 8;
 
       pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
@@ -282,7 +373,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
       break;
 
    default:
-      /* Unexpected bits/pixels */
+      return FALSE;
       break;
    }
 
@@ -315,9 +406,7 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
       return FALSE;
    }
 
-   pciWriteLong(pGlint->PciTag, 0x48, (AGPCap & ~(1<<9)) | 1<<8);
-
-ErrorF("PCI 0x%x\n",pciReadLong(pGlint->PciTag, 0x48));
+   pciWriteLong(pGlint->PciTag, 0x48, AGPCap | 1<<8);
 
    if ( drmAgpAcquire( pGlint->drmSubFD ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
@@ -384,6 +473,24 @@ ErrorF("PCI 0x%x\n",pciReadLong(pGlint->PciTag, 0x48));
 	       "[drm] Added %d %d byte DMA buffers\n",
 	       count, GLINT_DRI_BUF_SIZE );
 
+    {
+	int bufs;
+	
+	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+			       1,
+			       8192, /* 8K = 8MB physical memory */
+			       0,
+			       DRM_RESTRICTED /* flags */)) <= 0) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+	    DRICloseScreen(pScreen);
+	    return FALSE;
+	}
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] added 1 2MB byte DMA buffers\n");
+    }
+
+    pGlint->PCIMode = FALSE;
 
    return TRUE;
 }
@@ -399,7 +506,12 @@ static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
 
    init.sarea_priv_offset = sizeof(XF86DRISAREARec);
 
-   init.buffers_offset = pGlint->buffers.handle;
+   if (!pGlint->PCIMode) {
+       init.pcimode = 0;
+       init.buffers_offset = pGlint->buffers.handle;
+   } else {
+       init.pcimode = 1;
+   }
 
    ret = drmGAMMAInitDMA( pGlint->drmSubFD, &init );
 
@@ -546,12 +658,6 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pGlintDRI->frontPitch = pScrn->displayWidth;
     pGlintDRI->frontOffset = 0;
 
-#if 0
-    i = mylog2( pMGADRI->textureSize / MGA_NR_TEX_REGIONS );
-    if ( i < MGA_LOG_MIN_TEX_REGION_SIZE )
-      i = MGA_LOG_MIN_TEX_REGION_SIZE;
-#endif
-
     pGlintDRI->textureSize = 32 * 1024 * 1024;
     pGlintDRI->logTextureGranularity = 
 		mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
@@ -631,6 +737,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     /* TRY AGP */
     if ( !GLINTDRIAgpInit( pScreen ) ) {
     /* OUCH, NO AGP, TRY PCI */
+    pGlint->PCIMode = TRUE;
     if (xf86ConfigDRI.bufs_count) {
 	int i;
 	int bufs;
@@ -674,13 +781,12 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 		   bufs, GLINT_DRI_BUF_SIZE);
     }
 
-#if 0
     {
 	int bufs;
 	
 	if ((bufs = drmAddBufs(pGlint->drmSubFD,
 			       1,
-			       (unsigned int)(2 * 1024 * 1024),
+			       8192, /* 8K = 8MB physical memory */
 			       0,
 			       DRM_RESTRICTED /* flags */)) <= 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -691,7 +797,6 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[drm] added 1 2MB byte DMA buffers\n");
     }
-#endif
 
     /* tell the generic kernel driver how to handle Gamma DMA */
 
@@ -904,12 +1009,12 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-if (!pGlint->drmBufs) {
     if (!GLINTDRIKernelInit(pScreen)) {
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
 
+    if (!pGlint->PCIMode) {
     if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[drm] failure mapping DMA buffers\n");
@@ -920,11 +1025,13 @@ if (!pGlint->drmBufs) {
 	       pGlint->drmBufs);
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
-}
+    }
 
+#if 0
     /* Get the X server's context */
     pGlint->DRIctx = DRIGetContext(pScreen);
     pGlint->buf2D  = pGlint->drmBufs->list[GLINT_DRI_BUF_COUNT + 1].address;
+#endif
 
     return TRUE;
 }

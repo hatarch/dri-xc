@@ -166,6 +166,7 @@ typedef struct {
     int			PM3_VideoControl;
 #ifdef XF86DRI
     Bool		directRenderingEnabled;
+    Bool		PCIMode;
     DRIInfoPtr		pDRIInfo;
     int			drmSubFD;
     drmBufMapPtr        drmBufs;         /* Map of DMA buffers */
