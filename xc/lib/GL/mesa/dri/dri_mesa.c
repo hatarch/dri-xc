@@ -651,8 +651,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 	    }
 	}
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
-	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
         gl_destroy_context(pcp->mesaContext);
+	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
 	Xfree(pcp);
     }
 }
