@@ -38,11 +38,10 @@
 #include "tdfx_context.h"
 #include "tdfx_dd.h"
 #include "tdfx_vb.h"
-#include "tdfx_pipeline.h"
 #include "tdfx_pixels.h"
 
 #include "enums.h"
-#include "pb.h"
+#include "swrast/swrast.h"
 
 
 #define TDFX_DATE	"20010104"
@@ -114,15 +113,6 @@ static void tdfxDDGetBufferSize( GLcontext *ctx,
 }
 
 
-static GLint tdfxDDGetParameteri( const GLcontext *ctx, GLint param )
-{
-   switch ( param ) {
-   case DD_HAVE_HARDWARE_FOG:
-      return 1;
-   default:
-      return 0;
-   }
-}
 
 /*
  * Return the current value of the occlusion test flag and
@@ -212,10 +202,10 @@ static GLboolean tdfxDDGetIntegerv( GLcontext *ctx, GLenum pname,
 
 
 #define VISUAL_EQUALS_RGBA(vis, r, g, b, a)        \
-   ((vis->RedBits == r) &&                         \
-    (vis->GreenBits == g) &&                       \
-    (vis->BlueBits == b) &&                        \
-    (vis->AlphaBits == a))
+   ((vis.redBits == r) &&                         \
+    (vis.greenBits == g) &&                       \
+    (vis.blueBits == b) &&                        \
+    (vis.alphaBits == a))
 
 void tdfxDDInitDriverFuncs( GLcontext *ctx )
 {
@@ -226,44 +216,27 @@ void tdfxDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.GetString		= tdfxDDGetString;
    ctx->Driver.GetBufferSize		= tdfxDDGetBufferSize;
    ctx->Driver.Error			= NULL;
-   ctx->Driver.GetParameteri		= tdfxDDGetParameteri;
 
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum                    = _swrast_Accum;
+   ctx->Driver.Bitmap                   = _swrast_Bitmap;
+   ctx->Driver.CopyPixels               = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels               = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels               = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
+
+   /* Accelerated paths
+    */
    if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 8) )
    {
       ctx->Driver.DrawPixels		= tdfx_drawpixels_R8G8B8A8;
       ctx->Driver.ReadPixels		= tdfx_readpixels_R8G8B8A8;
-      ctx->Driver.CopyPixels		= NULL;
-      ctx->Driver.Bitmap		= NULL;
    }
    else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {
-      ctx->Driver.DrawPixels		= NULL;
       ctx->Driver.ReadPixels		= tdfx_readpixels_R5G6B5;
-      ctx->Driver.CopyPixels		= NULL;
-      ctx->Driver.Bitmap		= NULL;
    }
-   else
-   {
-      ctx->Driver.DrawPixels		= NULL;
-      ctx->Driver.ReadPixels		= NULL;
-      ctx->Driver.CopyPixels		= NULL;
-      ctx->Driver.Bitmap		= NULL;
-   }
-
-   ctx->Driver.RegisterVB		= tdfxDDRegisterVB;
-   ctx->Driver.UnregisterVB		= tdfxDDUnregisterVB;
-   ctx->Driver.ResetVB			= NULL;
-   ctx->Driver.ResetCvaVB		= NULL;
-
-   if ( !getenv( "TDFX_NO_FAST" ) ) {
-      ctx->Driver.BuildPrecalcPipeline	= tdfxDDBuildPrecalcPipeline;
-   } else {
-      ctx->Driver.BuildPrecalcPipeline	= NULL;
-   }
-   ctx->Driver.BuildEltPipeline		= NULL;
-
-   ctx->Driver.OptimizeImmediatePipeline = NULL;
-   ctx->Driver.OptimizePrecalcPipeline	= NULL;
 
    ctx->Driver.GetBooleanv		= tdfxDDGetBooleanv;
    ctx->Driver.GetDoublev		= tdfxDDGetDoublev;

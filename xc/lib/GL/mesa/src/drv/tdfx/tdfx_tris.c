@@ -37,23 +37,15 @@
 #include "tnl/t_context.h"
 #include "tnl/t_pipeline.h"
 
-#include "tdfxtris.h"
-#include "tdfxstate.h"
-#include "tdfxvb.h"
-
-/* Used in tdfxtritmp.h
- */
-#define TDFX_COLOR(to, from) {			\
-   GLubyte *tmp = (GLubyte *)&(to);		\
-   tmp[0] = from[2];				\
-   tmp[1] = from[1];				\
-   tmp[2] = from[0];				\
-   tmp[3] = from[3];				\
-}
-
-#define TDFX_COPY_COLOR(to, from) *(GLuint *)&to = *(GLuint *)&from
+#include "tdfx_tris.h"
+#include "tdfx_state.h"
+#include "tdfx_vb.h"
+#include "tdfx_lock.h"
+#include "tdfx_render.h"
 
 
+static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim );
+static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 /***********************************************************************
  *          Macros for t_dd_tritmp.h to draw basic primitives          *
@@ -61,17 +53,18 @@
 
 #define TRI( a, b, c )				\
 do {						\
-   if (DO_FALLBACK)				\
-      fxMesa->draw_tri( fxMesa, a, b, c );	\
+   if (DO_FALLBACK)		\
+      fxMesa->draw_triangle( fxMesa, a, b, c );	\
    else						\
       grDrawTriangle( a, b, c );		\
 } while (0)
 
 #define QUAD( a, b, c, d )			\
 do {						\
-   if (DO_FALLBACK) 				\
-      fxMesa->draw_quad( ctx, a, b, c );	\
-   else {					\
+   if (DO_FALLBACK) {		\
+      fxMesa->draw_triangle( fxMesa, a, c, d );		\
+      fxMesa->draw_triangle( fxMesa, c, b, d );		\
+   } else {					\
       grDrawTriangle( a, c, d );		\
       grDrawTriangle( c, b, d );		\
    }						\
@@ -79,8 +72,8 @@ do {						\
 
 #define LINE( v0, v1 )				\
 do {						\
-   if (DO_FALLBACK)				\
-      fxMesa->draw_line( ctx, v0, v1 );		\
+   if (DO_FALLBACK)		\
+      fxMesa->draw_line( fxMesa, v0, v1 );		\
    else {					\
       v0->v.x += LINE_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
@@ -96,8 +89,8 @@ do {						\
 
 #define POINT( v0 )				\
 do {						\
-   if (DO_FALLBACK) 				\
-      fxMesa->draw_point( ctx, v0 );		\
+   if (DO_FALLBACK)		\
+      fxMesa->draw_point( fxMesa, v0 );		\
    else {					\
       v0->v.x += PNT_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;	\
@@ -109,7 +102,7 @@ do {						\
 
 
 /***********************************************************************
- *                 Functions to draw basic primitives                  *
+ *              Fallback to swrast for basic primitives                *
  ***********************************************************************/
 
 /* Build an SWvertex from a hardware vertex. 
@@ -119,16 +112,14 @@ do {						\
  * primitives.  
  */
 static void 
-tdfx_translate_vertex( GLcontext *ctx, const radeonVertex *src, SWvertex *dst)
+tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GLfloat *s = ctx->Viewport._WindowMap.m;
-
 
    if (fxMesa->vertexFormat == TDFX_LAYOUT_TINY) {
-      dst->win[0] = src->v.x;
-      dst->win[1] = src->v.y;
-      dst->win[2] = src->v.z;
+      dst->win[0] = src->tv.x;
+      dst->win[1] = src->tv.y;
+      dst->win[2] = src->tv.z;
       dst->win[3] = 1.0;
       
       dst->color[0] = src->tv.color.red;
@@ -150,23 +141,23 @@ tdfx_translate_vertex( GLcontext *ctx, const radeonVertex *src, SWvertex *dst)
       dst->color[3] = src->v.color.alpha;
 
       if (fxMesa->vertexFormat == TDFX_LAYOUT_PROJECT) {
-	 dst->texcoord[0][0] = fxMesa->invUscale[0] * w * src->pv.tu0;
-	 dst->texcoord[0][1] = fxMesa->invVscale[0] * w * src->pv.tv0;
+	 dst->texcoord[0][0] = fxMesa->inv_sScale0 * w * src->pv.tu0;
+	 dst->texcoord[0][1] = fxMesa->inv_tScale0 * w * src->pv.tv0;
 	 dst->texcoord[0][3] = w * src->pv.tq0;
 
-	 if (fxMesa->setupindex & TDFX_TEX1_BIT) {
-	    dst->texcoord[1][0] = fxMesa->invUscale[1] * w * src->pv.tu1;
-	    dst->texcoord[1][1] = fxMesa->invVscale[1] * w * src->pv.tv1;
+	 if (fxMesa->SetupIndex & TDFX_TEX1_BIT) {
+	    dst->texcoord[1][0] = fxMesa->inv_sScale1 * w * src->pv.tu1;
+	    dst->texcoord[1][1] = fxMesa->inv_tScale1 * w * src->pv.tv1;
 	    dst->texcoord[1][3] = w * src->pv.tq1;
 	 }
       } else {
-	 dst->texcoord[0][0] = fxMesa->invUscale[0] * w * src->v.tu0;
-	 dst->texcoord[0][1] = fxMesa->invVscale[0] * w * src->v.tv0;
+	 dst->texcoord[0][0] = fxMesa->inv_sScale0 * w * src->v.tu0;
+	 dst->texcoord[0][1] = fxMesa->inv_tScale0 * w * src->v.tv0;
 	 dst->texcoord[0][3] = 1.0;
 
-	 if (fxMesa->setupindex & TDFX_TEX1_BIT) {
-	    dst->texcoord[1][0] = fxMesa->invUscale[1] * w * src->v.tu1;
-	    dst->texcoord[1][1] = fxMesa->invVscale[1] * w * src->v.tv1;
+	 if (fxMesa->SetupIndex & TDFX_TEX1_BIT) {
+	    dst->texcoord[1][0] = fxMesa->inv_sScale1 * w * src->v.tu1;
+	    dst->texcoord[1][1] = fxMesa->inv_tScale1 * w * src->v.tv1;
 	    dst->texcoord[1][3] = 1.0;
 	 }
       }
@@ -230,9 +221,9 @@ static void tdfx_draw_quad( tdfxContextPtr fxMesa,
 			    tdfxVertexPtr v2,
 			    tdfxVertexPtr v3 )
 {
-   BEGIN_CLIP_LOOP_LOCKED {
+   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       QUAD( v0, v1, v2, v3 );
-   } END_CLIP_LOOP_LOCKED;
+   } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 static void tdfx_draw_triangle( tdfxContextPtr fxMesa,
@@ -240,42 +231,37 @@ static void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 				tdfxVertexPtr v1,
 				tdfxVertexPtr v2 )
 {
-   BEGIN_CLIP_LOOP_LOCKED {
+   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       TRI( v0, v1, v2 );
-   } END_CLIP_LOOP_LOCKED;
+   } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 static void tdfx_draw_line( tdfxContextPtr fxMesa,
 			    tdfxVertexPtr v0,
 			    tdfxVertexPtr v1 )
 {
-   BEGIN_CLIP_LOOP_LOCKED {
+   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       LINE( v0, v1 );
-   } END_CLIP_LOOP_LOCKED;
+   } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 static void tdfx_draw_point( tdfxContextPtr fxMesa,
 			     tdfxVertexPtr v0 )
 {
-   BEGIN_CLIP_LOOP_LOCKED {
+   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       POINT( v0 );
-   } END_CLIP_LOOP_LOCKED;
+   } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 #undef DO_FALLBACK
 
 
-/***********************************************************************
- *            Functions to draw basic unfilled primitives              *
- ***********************************************************************/
-
-#define TAG(x) x
-#define LOCAL_VARS(n)
-#define SAVE_COLORS( n )
-#define RESTORE_COLORS( n )
-#define COPY_COLORS( dst, src )
-#include "tnl/t_dd_unfilled.h"
-
+#define TDFX_UNFILLED_BIT    0x1
+#define TDFX_OFFSET_BIT	     0x2
+#define TDFX_TWOSIDE_BIT     0x4
+#define TDFX_FLAT_BIT        0x8
+#define TDFX_FALLBACK_BIT    0x10
+#define TDFX_MAX_TRIFUNC     0x20
 
 static struct {
    points_func	        points;
@@ -284,153 +270,200 @@ static struct {
    quad_func		quad;
 } rast_tab[TDFX_MAX_TRIFUNC];
 
-
-/***********************************************************************
- *                 Functions to draw GL primitives                     *
- ***********************************************************************/
-
 #define DO_FALLBACK (IND & TDFX_FALLBACK_BIT)
 #define DO_OFFSET   (IND & TDFX_OFFSET_BIT)
 #define DO_UNFILLED (IND & TDFX_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & TDFX_TWOSIDE_BIT)
 #define DO_FLAT     (IND & TDFX_FLAT_BIT)
+#define DO_FULL_QUAD 1
 
+#define HAVE_RGBA   1
+#define HAVE_SPEC   0
+#define HAVE_HW_FLATSHADE 0
+#define VERTEX tdfxVertex
+#define TAB rast_tab
+
+#define TDFX_COLOR(to, from) {			\
+   GLubyte *tmp = (GLubyte *)&(to);		\
+   tmp[0] = from[2];				\
+   tmp[1] = from[1];				\
+   tmp[2] = from[0];				\
+   tmp[3] = from[3];				\
+}
+
+#define DEPTH_SCALE 1.0
+#define UNFILLED_TRI unfilled_tri
+#define UNFILLED_QUAD unfilled_quad
+#define VERT_X(_v) _v->v.x
+#define VERT_Y(_v) _v->v.y
+#define VERT_Z(_v) _v->v.z
+#define AREA_IS_CCW( a ) (a < 0)
+#define GET_VERTEX(e) fxMesa->verts + (e<<fxMesa->vertex_stride_shift)
+#define VERT_SET_RGBA( v, c )  TDFX_COLOR( v->ub4[coloroffset], c )
+#define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
+#define VERT_SAVE_RGBA( idx )  color[idx] = v[idx]->ui[coloroffset]
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
+
+#define LOCAL_VARS(n)					\
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);		\
+   GLuint coloroffset = (fxMesa->vertexFormat ==	\
+			 TDFX_LAYOUT_TINY) ? 3 : 4;	\
+   GLuint color[n];					\
+   (void) color; (void)coloroffset
+
+
+
+/***********************************************************************
+ *            Functions to draw basic unfilled primitives              *
+ ***********************************************************************/
+
+#define RASTERIZE(x) if (fxMesa->raster_primitive != x) \
+                        tdfxRasterPrimitive( ctx, x )
+#define RENDER_PRIMITIVE fxMesa->render_primitive
+#define IND TDFX_FALLBACK_BIT
+#define TAG(x) x
+#include "tnl_dd/t_dd_unfilled.h"
+#undef IND
+
+/***********************************************************************
+ *                 Functions to draw GL primitives                     *
+ ***********************************************************************/
 
 #define IND (0)
 #define TAG(x) x
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT)
 #define TAG(x) x##_offset
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT)
 #define TAG(x) x##_twoside
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT)
 #define TAG(x) x##_twoside_offset
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_UNFILLED_BIT)
 #define TAG(x) x##_unfilled
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT)
 #define TAG(x) x##_offset_unfilled
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_UNFILLED_BIT)
 #define TAG(x) x##_twoside_unfilled
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT)
 #define TAG(x) x##_twoside_offset_unfilled
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_FALLBACK_BIT)
 #define TAG(x) x##_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_offset_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_twoside_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_twoside_offset_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_unfilled_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_offset_unfilled_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT)
 #define TAG(x) x##_twoside_unfilled_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT| \
 	     TDFX_FALLBACK_BIT)
 #define TAG(x) x##_twoside_offset_unfilled_fallback
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 
 /* Tdfx doesn't support provoking-vertex flat-shading?
  */
 #define IND (TDFX_FLAT_BIT)
 #define TAG(x) x##_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_offset_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_offset_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_UNFILLED_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_unfilled_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_offset_unfilled_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_UNFILLED_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_unfilled_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_offset_unfilled_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_offset_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_offset_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_unfilled_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_offset_unfilled_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_UNFILLED_BIT|TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_unfilled_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT|TDFX_UNFILLED_BIT| \
 	     TDFX_FALLBACK_BIT|TDFX_FLAT_BIT)
 #define TAG(x) x##_twoside_offset_unfilled_fallback_flat
-#include "tnl/t_dd_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 
-void tdfxTrifuncInit()
+static void init_rast_tab( void )
 {
    init();
    init_offset();
@@ -485,25 +518,27 @@ static void tdfx_render_vb_points( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
+   int stride = 1<<shift;
+   char *tmp;
    GLint pass = 0;
    GLint i;
    (void) flags;
 
    /* Adjust point coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x += PNT_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x += PNT_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
    }
 
    do {
-      grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB, 1<<shift);
+      grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB, stride);
    } while (ctx->Driver.MultipassFunc &&
 	    ctx->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore point coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x -= PNT_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x -= PNT_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;
    }
 }
 
@@ -515,14 +550,17 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
+   int stride = 1<<shift;
+   char *tmp;
    GLint pass = 0;
    GLint i;
 
    (void) flags;
+
    /* adjust line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x += LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
    do {
@@ -531,9 +569,9 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
 	    ctx->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 }
 
@@ -545,6 +583,8 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
+   int stride = 1<<shift;
+   char *tmp, *tmp2 = fxVB;
    GLint pass = 0;
    GLint i;
    GLint j = start;
@@ -556,9 +596,9 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
    }
 
    /* adjust line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x += LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = tmp2; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
    do {
@@ -573,9 +613,9 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
 
 
    /* restore line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = tmp2; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 }
 
@@ -587,14 +627,16 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
+   int stride = 1<<shift;
+   char *tmp;
    GLint pass = 0;
    GLint i;
    (void) flags;
 
    /* adjust line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x += LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
    do {
@@ -603,9 +645,9 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
 	    ctx->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore line coords */
-   for (i = start; i < count; i++) {
-      fxVB[i].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
-      fxVB[i].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
+   for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
+      ((tdfxVertexPtr)tmp)->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
+      ((tdfxVertexPtr)tmp)->v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 }
 
@@ -677,15 +719,19 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
 				       GLuint count,
 				       GLuint flags )
 {
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
-   char *fxVB = fxMesa->verts + (start << shift);
+   char *fxVB = fxMesa->verts;
    GLint pass = 0;
    GLuint i;
    (void) flags;
    
    do {
       for (i = start ; i < count-3 ; i += 3 ) {
-	 QUAD( VERT(i), VERT(i+1), VERT(i+2), VERT(i+3) );
+#define VERT(x) (fxVB + ((x)<<shift))
+	 grDrawTriangle( VERT(i),   VERT(i+2), VERT(i+3) );
+	 grDrawTriangle( VERT(i+3), VERT(i+1), VERT(i+3) );
+#undef VERT
       }
    } while (ctx->Driver.MultipassFunc &&
 	    ctx->Driver.MultipassFunc( ctx, ++pass ));
@@ -724,8 +770,7 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
    GLint pass = 0;
    
    do {
-      grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB,
-				   1<<shift);
+      grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB, 1<<shift);
    } while (ctx->Driver.MultipassFunc &&
 	    ctx->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -740,10 +785,10 @@ static void tdfx_render_vb_noop( GLcontext *ctx,
    (void) (ctx && start && count && flags);
 }
 
-static void (*tdfx_render_tab)[GL_POLYGON+2](GLcontext *,
-					     GLuint,
-					     GLuint,
-					     GLuint) = 
+static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
+						   GLuint,
+						   GLuint,
+						   GLuint) = 
 {
    tdfx_render_vb_points,
    tdfx_render_vb_lines,
@@ -781,6 +826,7 @@ static void (*tdfx_render_tab)[GL_POLYGON+2](GLcontext *,
 
 #define INIT(x) tdfxRenderPrimitive( ctx, x )
 
+#undef LOCAL_VARS
 #define LOCAL_VARS						\
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);			\
     GLubyte *vertptr = (GLubyte *)fxMesa->verts;		\
@@ -798,7 +844,7 @@ static void (*tdfx_render_tab)[GL_POLYGON+2](GLcontext *,
 #undef TAG
 #define TAG(x) tdfx_##x##_elts
 #define ELT(x) elt[x]
-#include "tnl/t_vb_rendertmp.h"
+#include "tnl_dd/t_dd_rendertmp.h"
 
 
 
@@ -844,12 +890,10 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				       GLuint n )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLuint vertsize = fxMesa->vertsize;
-   GLuint *vb = tdfxAllocDmaLow( fxMesa, (n-2) * 3 * 4 * vertsize );
    GLubyte *vertptr = (GLubyte *)fxMesa->verts;			
    const GLuint vertshift = fxMesa->vertex_stride_shift;       	
    const GLuint *start = (const GLuint *)VERT(elts[0]);
-   int i,j;
+   int i;
 
    for (i = 2 ; i < n ; i++) {
       grDrawTriangle( start, VERT(elts[i-1]), VERT(elts[i]) );
@@ -869,8 +913,20 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 			  DD_TRI_UNFILLED)
 
 
+/* All state referenced below:
+ */
+#define _TDFX_NEW_RENDERSTATE (_DD_NEW_POINT_SMOOTH |		\
+                               _DD_NEW_LINE_STIPPLE |		\
+                               _DD_NEW_TRI_SMOOTH |		\
+			       _DD_NEW_FLATSHADE |		\
+			       _DD_NEW_TRI_UNFILLED |		\
+			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			       _DD_NEW_TRI_OFFSET |		\
+			       _DD_NEW_TRI_STIPPLE |		\
+			       _NEW_POLYGONSTIPPLE)
 
-void tdfxChooseRenderState(GLcontext *ctx)
+
+static void tdfxChooseRenderState(GLcontext *ctx)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
@@ -886,14 +942,19 @@ void tdfxChooseRenderState(GLcontext *ctx)
 
       fxMesa->draw_point = tdfx_draw_point;
       fxMesa->draw_line = tdfx_draw_line;
-      fxMesa->draw_tri = tdfx_draw_triangle;
+      fxMesa->draw_triangle = tdfx_draw_triangle;
 
       /* Hook in fallbacks for specific primitives.
+       *
+       * DD_TRI_UNFILLED is here because the unfilled_tri functions use
+       * fxMesa->draw_tri *always*, and thus can't use the multipass
+       * approach to cliprects.
        */
       if (flags & (POINT_FALLBACK|
 		   LINE_FALLBACK|
 		   TRI_FALLBACK|
-		   DD_TRI_STIPPLE))
+		   DD_TRI_STIPPLE|
+		   DD_TRI_UNFILLED))
       {
 	 if (flags & POINT_FALLBACK) 
 	    fxMesa->draw_point = tdfx_fallback_point;
@@ -902,17 +963,17 @@ void tdfxChooseRenderState(GLcontext *ctx)
 	    fxMesa->draw_line = tdfx_fallback_line;
 	 
 	 if (flags & TRI_FALLBACK) 
-	    fxMesa->draw_tri = tdfx_fallback_tri;
+	    fxMesa->draw_triangle = tdfx_fallback_tri;
 	 
 	 if ((flags & DD_TRI_STIPPLE) && !fxMesa->haveHwStipple)
-	    fxMesa->draw_tri = tdfx_fallback_tri;
+	    fxMesa->draw_triangle = tdfx_fallback_tri;
       
 	 index |= TDFX_FALLBACK_BIT;
       }
    }
 
-   if (fxMesa->renderindex != index) {
-      fxMesa->renderindex = index;
+   if (fxMesa->RenderIndex != index) {
+      fxMesa->RenderIndex = index;
 
       ctx->Driver.PointsFunc = rast_tab[index].points;
       ctx->Driver.LineFunc = rast_tab[index].line;
@@ -933,6 +994,77 @@ void tdfxChooseRenderState(GLcontext *ctx)
    }
 }
 
+/**********************************************************************/
+/*                Use multipass rendering for cliprects               */
+/**********************************************************************/
+
+
+
+/* TODO: Benchmark this.
+ * TODO: Use single back-buffer cliprect where possible.  
+ */
+static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   if (pass >= fxMesa->numClipRects)
+      return GL_FALSE;
+   else {   
+      grClipWindow(fxMesa->pClipRects[pass].x1,
+		   fxMesa->screen_height - fxMesa->pClipRects[pass].y2,
+		   fxMesa->pClipRects[pass].x2,
+		   fxMesa->screen_height - fxMesa->pClipRects[pass].y1);
+      
+      return GL_TRUE;
+   }
+}
+
+
+/**********************************************************************/
+/*                Runtime render state and callbacks                  */
+/**********************************************************************/
+
+
+static void tdfxRenderStart( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   if (fxMesa->new_state) {
+      tdfxDDUpdateHwState( ctx );
+      if (fxMesa->Fallback) {
+	 _swsetup_RenderStart( ctx );
+	 return;
+      }
+   }
+
+   if (fxMesa->new_gl_state) {
+      if (fxMesa->new_gl_state & _TDFX_NEW_RASTERSETUP)
+	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
+      
+      if (fxMesa->new_gl_state & _TDFX_NEW_RENDERSTATE)
+	 tdfxChooseRenderState( ctx );
+      
+      fxMesa->new_gl_state = 0;
+   }
+
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
+
+   LOCK_HARDWARE(fxMesa);
+
+   if (fxMesa->numClipRects && !(fxMesa->RenderIndex & TDFX_FALLBACK_BIT)) {
+      grClipWindow(fxMesa->pClipRects[0].x1,
+		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
+		   fxMesa->pClipRects[0].x2,
+		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
+      ctx->Driver.MultipassFunc = multipass_cliprect;
+   }
+   else
+      ctx->Driver.MultipassFunc = 0;
+}
+
+
 static GLenum reduced_prim[GL_POLYGON+1] = {
    GL_POINTS,
    GL_LINES,
@@ -947,6 +1079,34 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
 };
 
 
+
+/* Always called between RenderStart and RenderFinish --> We already
+ * hold the lock.
+ */
+static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+
+   FLUSH_BATCH( fxMesa );
+
+   fxMesa->raster_primitive = prim;
+
+   tdfxUpdateCull(ctx);
+   if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
+      grCullMode( fxMesa->CullMode );
+      fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
+   }
+
+   tdfxUpdateStipple(ctx);
+   if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE ) {
+      grStipplePattern ( fxMesa->Stipple.Pattern );
+      grStippleMode ( fxMesa->Stipple.Mode );
+      fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
+   }
+}
+
+
+
 /* Determine the rasterized primitive when not drawing unfilled 
  * polygons.
  *
@@ -955,7 +1115,7 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
  * which renders strips as strips, the equivalent calculations are
  * performed in tdfxrender.c.
  */
-void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
+static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint rprim = reduced_prim[prim];
@@ -965,81 +1125,80 @@ void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
    if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
       return;
        
-   if (fxMesa->reduced_primitive != rprim ||
-       hw_prim[prim] != fxMesa->hw_primitive) {
-      tdfxRasterPrimitive( ctx, rprim, hw_prim[prim] );
+   if (fxMesa->raster_primitive != rprim) {
+      tdfxRasterPrimitive( ctx, rprim );
    }
 }
 
-void tdfxRenderStart( GLcontext *ctx )
+static void tdfxRenderFinish( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GLuint new_state = fxMesa->new_state;
 
-   if (new_state) {
-      if (fxMesa->new_state & _NEW_TEXTURE) {
-	 tdfxUpdateTextureState( ctx );
-	 if (fxMesa->Fallback) {
-	    _swsetup_RenderStart( ctx );
-	    return;
-	 }
-      }
-    
-      if (fxMesa->new_state & _TDFX_NEW_RASTERSETUP)
-	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
-      
-      if (fxMesa->new_state & _TDFX_NEW_RENDERSTATE)
-	 tdfxChooseRenderState( ctx );
-      
-      fxMesa->new_state = 0;
-   }
-
-   ASSERT(!fxMesa->Fallback);
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
-
-   LOCK_HARDWARE(fxMesa);
-
-   if (fxMesa->numClipRects && !(fxMesa->renderindex & TDFX_FALLBACK_BIT)) {
-      grClipWindow(fxMesa->pClipRects[0].x1,
-		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
-		   fxMesa->pClipRects[0].x2,
-		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
-      ctx->Driver.MultipassFunc = multipass_cliprect;
-   }
-   else
-      ctx->Driver.MultipassFunc = 0;
-}
-
-/* Note: Normal rendering should be faster this way, despite the
- * requirement to clip triangles multiple times.  Don't use this when
- * the FALLBACK bit is present, as swrast doesn't respect the hardware
- * cliprect.
- *
- * TODO: Benchmark this.
- * TODO: Use single back-buffer cliprect where possible.  
- */
-static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
-{
-   if (p >= fxMesa->numClipRects)
-      return GL_FALSE;
-   else {   
-      grClipWindow(fxMesa->pClipRects[pass].x1,
-		   fxMesa->screen_height - fxMesa->pClipRects[pass].y2,
-		   fxMesa->pClipRects[pass].x2,
-		   fxMesa->screen_height - fxMesa->pClipRects[pass].y1);
-      
-      return GL_TRUE;
-   }
-}
-
-void tdfxRenderFinish( GLcontext *ctx )
-{
    _swrast_flush( ctx );
-
    UNLOCK_HARDWARE(fxMesa);
 }
 
+
+
+/**********************************************************************/
+/*               Manage total rasterization fallbacks                 */
+/**********************************************************************/
+
+void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   GLuint oldfallback = fxMesa->Fallback;
+
+   if (mode) {
+      fxMesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 FLUSH_BATCH(fxMesa);
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 ctx->Driver.MultipassFunc = 0;
+	 fxMesa->RenderIndex = ~0;
+      }
+   }
+   else {
+      fxMesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 _swrast_flush( ctx );
+	 ctx->Driver.RenderStart = tdfxRenderStart;
+	 ctx->Driver.RenderPrimitive = tdfxRenderPrimitive;
+	 ctx->Driver.RenderFinish = tdfxRenderFinish;
+	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
+	 fxMesa->new_state |= _TDFX_NEW_RENDERSTATE;
+      }
+   }
+}
+
+
+void tdfxDDInitTriFuncs( GLcontext *ctx )
+{
+   static int firsttime = 1;
+   if (firsttime) {
+      init_rast_tab();
+      firsttime = 0;
+   }
+	
+   ctx->Driver.RenderStart              = tdfxRenderStart;
+   ctx->Driver.RenderFinish             = tdfxRenderFinish; 
+   ctx->Driver.RenderPrimitive          = tdfxRenderPrimitive;
+   ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
+   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
+   ctx->Driver.BuildProjectedVertices   = tdfxValidateBuildProjVerts;
+   ctx->Driver.MultipassFunc		= NULL;
+}

@@ -51,5 +51,12 @@ extern void tdfxInitState( tdfxContextPtr fxMesa );
 
 extern void tdfxUpdateClipping( GLcontext *ctx );
 
+
+extern void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
+#define FALLBACK( rmesa, bit, mode ) tdfxFallback( rmesa->glCtx, bit, mode )
+
+extern void tdfxUpdateCull( GLcontext *ctx );
+extern void tdfxUpdateStipple( GLcontext *ctx );
+
 #endif
 #endif

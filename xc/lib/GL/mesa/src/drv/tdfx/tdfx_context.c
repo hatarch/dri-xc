@@ -46,6 +46,13 @@
 #include "extensions.h"
 
 
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+
 
 #if 0
 /* Example extension function */
@@ -164,7 +171,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->dirty = ~0;
    fxMesa->vertexFormat = 0;
 
-
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
 	      fxScreen->stride, fxScreen->fifoOffset, fxScreen->fifoSize,
@@ -216,8 +222,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    }
    ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
 
-
-
    /* Initialize the software rasterizer and helper modules.
     */
    _swrast_CreateContext( ctx );
@@ -225,6 +229,8 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    _tnl_CreateContext( ctx );
    _swsetup_CreateContext( ctx );
 
+
+   
 
    /* Install the customized pipeline:
     */
@@ -241,18 +247,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    tdfxDDInitStateFuncs( ctx );
    tdfxDDInitRenderFuncs( ctx );
    tdfxDDInitSpanFuncs( ctx );
-   tdfxDDInitVB( ctx );
-
-
-   if ( ctx->NrPipelineStages )
-      ctx->NrPipelineStages =
-	 tdfxDDRegisterPipelineStages( ctx->PipelineStage,
-				       ctx->PipelineStage,
-				       ctx->NrPipelineStages );
-
-   /* Run the config file */
-   gl_context_initialize( ctx );
-
+   tdfxInitVB( ctx );
    tdfxInitState( fxMesa );
 
    driContextPriv->driverPrivate = (void *) fxMesa;
@@ -395,7 +390,7 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 
    LOCK_HARDWARE( fxMesa );
 
-   if ( fxMesa->glVis->DepthBits > 0 ) {
+   if ( fxMesa->glVis->depthBits > 0 ) {
       grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
    } else {
       grDepthBufferMode(GR_DEPTHBUFFER_DISABLE);

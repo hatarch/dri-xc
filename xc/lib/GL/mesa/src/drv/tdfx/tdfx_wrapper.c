@@ -106,7 +106,7 @@ FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    LOCK_HARDWARE(fxMesa);
-   if (ctx->Visual->RedBits == 8) {
+   if (ctx->Visual.redBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
       grColorMaskExtProc(r, g, b, a);
@@ -124,7 +124,7 @@ void
 FX_grColorMask_NoLock(GLcontext *ctx, GLboolean r, GLboolean g,
                       GLboolean b, GLboolean a)
 {
-   if (ctx->Visual->RedBits == 8) {
+   if (ctx->Visual.redBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
       grColorMaskExtProc(r, g, b, a);
@@ -144,7 +144,7 @@ FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    LOCK_HARDWARE(fxMesa);
-   if (ctx->Visual->RedBits == 8) {
+   if (ctx->Visual.redBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
       grColorMaskExtProc(rgba[RCOMP], rgba[GCOMP],
@@ -161,7 +161,7 @@ FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
 void
 FX_grColorMaskv_NoLock(GLcontext *ctx, const GLboolean rgba[4])
 {
-   if (ctx->Visual->RedBits == 8) {
+   if (ctx->Visual.redBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
       grColorMaskExtProc(rgba[RCOMP], rgba[GCOMP],

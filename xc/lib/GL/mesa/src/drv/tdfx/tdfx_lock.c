@@ -39,6 +39,7 @@
 #include "tdfx_context.h"
 #include "tdfx_lock.h"
 #include "tdfx_state.h"
+#include "tdfx_render.h"
 #include "tdfx_texman.h"
 #include "tdfx_tris.h"
 
@@ -51,7 +52,6 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
                                                sizeof(XF86DRISAREARec));
     int stamp = dPriv->lastStamp;
-    int one_rect = (fxMesa->numClipRects <= 1);
 
     drmGetLock( fxMesa->driFd, fxMesa->hHWContext, 0 );
 

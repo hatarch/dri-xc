@@ -37,6 +37,27 @@
 #include "tdfx_vb.h"
 #include "tdfx_tris.h"
 #include "tdfx_state.h"
+#include "tdfx_render.h"
+
+static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   GLubyte *tdfxverts = (GLubyte *)fxMesa->verts;
+   GLuint shift = fxMesa->vertex_stride_shift;
+   tdfxVertex *dst = (tdfxVertex *)(tdfxverts + (edst << shift));
+   tdfxVertex *src = (tdfxVertex *)(tdfxverts + (esrc << shift));
+   dst->ui[4] = src->ui[4];
+}
+
+static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   GLubyte *tdfxverts = (GLubyte *)fxMesa->verts;
+   GLuint shift = fxMesa->vertex_stride_shift;
+   tdfxVertex *dst = (tdfxVertex *)(tdfxverts + (edst << shift));
+   tdfxVertex *src = (tdfxVertex *)(tdfxverts + (esrc << shift));
+   dst->ui[3] = src->ui[3];
+}
 
 /* Can do better with integer math:
  */
@@ -49,8 +70,6 @@ do {						\
 } while (0)
 
 #define INTERP_F( t, dstf, outf, inf ) dstf = LINTERP( t, inf, outf )
-
-
 
 typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
 
@@ -66,72 +85,42 @@ static struct {
 
 
 
-#define DO_XYZW (IND & TDFX_WIN_BIT)
-#define DO_RGBA (IND & TDFX_RGBA_BIT)
-#define DO_SPEC 0
-#define DO_FOG  0
-#define DO_TEX0 (IND & TDFX_TEX0_BIT)
-#define DO_TEX1 (IND & TDFX_TEX1_BIT)
-#define DO_TEX2 0
-#define DO_TEX3 0
-#define DO_PTEX (IND & TDFX_PTEX_BIT)
-
-#define HAVE_PTEX_VERTICES 1
-#define HAVE_TINY_VERTICES 1
-#define HAVE_NOTEX_VERTICES 0	/* not needed */
-#define HAVE_HW_VIEWPORT 0
-#define HAVE_HW_DIVIDE 0
-#define HAVE_RGBA_COLOR 0
-
-#define LOCAL_VARS tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx)
-#define GET_VERTEX_STORE() fxMesa->verts
-#define GET_VERTEX_STRIDE_SHIFT() fxMesa->vertex_stride_shift
-#define GET_VIEWPORT_MAT() fxMesa->hw_viewport
-
-#define PREPARE_PROJIN GLfloat win = 1.0/in->v.w;
-#define PREPARE_PROJOUT GLfloat wout = 1.0/out->v.w;
-#define UNPROJI(f) (f*win)
-#define UNPROJO(f) (f*wout)
-#define REPROJ(f) f *= w
-
-#define VERTEX tdfxVertex
-
-
-#define IND (TDFX_WIN_BIT|TDFX_RGBA_BIT)
+#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT)
 #define TAG(x) x##_wg
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
-#define IND (TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT)
+#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT)
 #define TAG(x) x##_wgt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
-#define IND (TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)
+#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
-#define IND (TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_PTEX_BIT)
+#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_PTEX_BIT)
 #define TAG(x) x##_wgpt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
-#define IND (TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT|TDFX_PTEX_BIT)
+#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT|\
+             TDFX_PTEX_BIT)
 #define TAG(x) x##_wgpt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
 #define IND (TDFX_TEX0_BIT)
 #define TAG(x) x##_t0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
 #define IND (TDFX_TEX0_BIT|TDFX_TEX1_BIT)
 #define TAG(x) x##_t0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
 #define IND (TDFX_RGBA_BIT|TDFX_TEX0_BIT)
 #define TAG(x) x##_gt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
 #define IND (TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)
 #define TAG(x) x##_gt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "tdfx_vbtmp.h"
 
 
 
@@ -152,10 +141,10 @@ static void init_setup_tab( void )
 
 void tdfxPrintSetupFlags(char *msg, GLuint flags )
 {
-   fprintf(stderr, "%s(%x): %s%s%s%s%s%s\n",
+   fprintf(stderr, "%s(%x): %s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & TDFX_WIN_BIT)      ? " xyzw," : "", 
+	   (flags & TDFX_XYZW_BIT)      ? " xyzw," : "", 
 	   (flags & TDFX_RGBA_BIT)     ? " rgba," : "",
 	   (flags & TDFX_TEX0_BIT)     ? " tex-0," : "",
 	   (flags & TDFX_TEX1_BIT)     ? " tex-1," : "");
@@ -178,7 +167,6 @@ static void transition_to_proj_tex( GLcontext *ctx,
       FLUSH_BATCH(fxMesa);
       fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
       fxMesa->vertexFormat = setup_tab[ind].vertex_format;
-      fxMesa->vertsize = setup_tab[ind].vertex_size;
       fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
 }
@@ -193,17 +181,17 @@ static void tdfxBuildProjVerts( GLcontext *ctx,
    GLubyte *v = ((GLubyte *)fxMesa->verts + (start<<fxMesa->vertex_stride_shift));
    GLuint stride = 1<<fxMesa->vertex_stride_shift;
 
-   newinputs |= fxMesa->SetupNewInputs;
-   fxMesa->SetupNewInputs = 0;
+/*     newinputs |= fxMesa->SetupNewInputs; */
+/*     fxMesa->SetupNewInputs = 0; */
 
    if (!newinputs)
       return;
 
-   if (start == 0 && !setup_tab[fxMesa->setupindex].check_tex_sizes(ctx)) 
+   if (start == 0 && !setup_tab[fxMesa->SetupIndex].check_tex_sizes(ctx)) 
       transition_to_proj_tex( ctx, start, count, newinputs );
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[fxMesa->setupindex].emit( ctx, start, count, v, stride );   
+      setup_tab[fxMesa->SetupIndex].emit( ctx, start, count, v, stride );   
    } else {
       GLuint ind = 0;
 
@@ -214,9 +202,12 @@ static void tdfxBuildProjVerts( GLcontext *ctx,
 	 ind |= TDFX_TEX0_BIT;
 
       if (newinputs & VERT_TEX1)
-	 ind |= TDFX_TEX1_BIT;
+	 ind |= TDFX_TEX0_BIT|TDFX_TEX1_BIT;
 
-      ind &= fxMesa->setupindex;
+      if (fxMesa->SetupIndex & TDFX_PTEX_BIT)
+	 ind = ~0;
+
+      ind &= fxMesa->SetupIndex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );   
@@ -228,14 +219,14 @@ void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLuint ind = TDFX_WIN_BIT|TDFX_RGBA_BIT;
+   GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
 
    if (ctx->Texture._ReallyEnabled & 0xf0) 
       ind |= TDFX_TEX1_BIT|TDFX_TEX0_BIT;
    else if (ctx->Texture._ReallyEnabled & 0xf) 
       ind |= TDFX_TEX0_BIT;
    
-   fxMesa->setupindex = ind;
+   fxMesa->SetupIndex = ind;
    ctx->Driver.BuildProjectedVertices = tdfxBuildProjVerts;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
@@ -250,7 +241,6 @@ void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       FLUSH_BATCH(fxMesa);
       fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
       fxMesa->vertexFormat = setup_tab[ind].vertex_format;
-      fxMesa->vertex_size = setup_tab[ind].vertex_size;
       fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
 
@@ -265,7 +255,7 @@ void tdfxInitVB( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
 
-   fxMesa->verts = (tdfxVertex *)ALIGN_MALLOC(size * sizeof(tdfxVertex), 32);
+   fxMesa->verts = (char *)ALIGN_MALLOC(size * sizeof(tdfxVertex), 32);
 
    {
       static int firsttime = 1;

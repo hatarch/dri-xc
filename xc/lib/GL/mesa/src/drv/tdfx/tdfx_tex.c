@@ -745,13 +745,14 @@ fxTexusError(const char *string, FxBool fatal)
     TexusFatalError = fatal;
 }
 
-GLboolean
-tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
-                 GLenum format, GLenum type, const GLvoid * pixels,
-                 const struct gl_pixelstore_attrib * packing,
-                 struct gl_texture_object * texObj,
-                 struct gl_texture_image * texImage,
-                 GLboolean * retainInternalCopy)
+#if 0
+void
+tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
+               GLint internalFormat, GLint width, GLint height, GLint border,
+               GLenum format, GLenum type, const GLvoid *pixels,
+               const struct gl_pixelstore_attrib *packing,
+               struct gl_texture_object *texObj,
+               struct gl_texture_image *texImage)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     const GLboolean allow32bpt = TDFX_IS_NAPALM(fxMesa);
@@ -763,6 +764,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     GLboolean isCompressedFormat;
     GLint texsize;
     void *uncompressedImage;
+    GLboolean success;
 
     /*
     printf("TexImage id=%d int 0x%x  format 0x%x  type 0x%x  %dx%d\n",
@@ -771,8 +773,9 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     */
 
     isCompressedFormat = texImage->IsCompressed;
-    if (target != GL_TEXTURE_2D || texImage->Border > 0)
-        return GL_FALSE;
+
+/*      if (texImage->Border > 0) */
+/*          return GL_FALSE; */
 
     if (!texObj->DriverData)
         texObj->DriverData = fxAllocTexObjData(fxMesa);
@@ -816,8 +819,16 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     * value, and it might save a failure later on.
     */
     texImage->CompressedSize = texsize;
+
     /* housekeeping */
     _mesa_set_teximage_component_sizes(intFormat, texImage);
+
+   texImage->Type = 0; /* indicates a driver-specific format */
+
+   /* allocate storage for texture image */
+   texImage->Data = MALLOC(mml->width * mml->height * texelSize);
+   if (!texImage->Data)
+      return;
 
     /*
      * allocate new storage for texture image, if needed.
@@ -836,13 +847,13 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
         uncompressedImage
             = (void *)MALLOC(dstWidth * dstHeight * texelSize);
         if (!uncompressedImage) {
-            return GL_FALSE;
+            return;
         }
         if (isCompressedFormat) {
             mml->data = MALLOC(texsize);
             if (!mml->data) {
                 FREE(uncompressedImage);
-                return GL_FALSE;
+                return;
             }
         } else {
             mml->data = uncompressedImage;
@@ -866,7 +877,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
             uncompressedImage
                 = (void *)MALLOC(dstWidth * dstHeight * texelSize);
             if (!uncompressedImage) {
-                return GL_FALSE;
+                return;
             }
         } else {
             uncompressedImage = mml->data;
@@ -876,15 +887,51 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     dstStride = dstWidth * texelSize;
 
     /* store the texture image into uncompressedImage */
-    if (!_mesa_convert_teximage(intFormat,
-                                dstWidth, dstHeight,
-                                uncompressedImage,
-                                dstStride,
-                                texImage->Width, texImage->Height,
-                                format, type, pixels, packing)) {
-        /*printf("convert failed\n");*/
-        return GL_FALSE;  /* not necessarily an error */
+    if (ctx->_ImageTransferState) {
+       success = GL_FALSE;
     }
+    else {
+       success = _mesa_convert_teximage(intFormat,
+					dstWidth, dstHeight,
+					uncompressedImage,
+					dstStride,
+					texImage->Width, texImage->Height,
+					format, type, pixels, packing);
+    }
+
+   if (!success) {
+      /* First attempt at texture conversion failed.  We may need to
+       * do fancy pixel transfer ops or convert from an obscure texture
+       * format.
+       */
+      GLenum simpleFormat = _mesa_base_tex_format(ctx, internalFormat);
+      GLint comps = _mesa_components_in_format(simpleFormat);
+      GLubyte *tempImage;
+
+      tempImage = MALLOC(width * height * comps * sizeof(GLubyte));
+
+      /* Apply pixel transfer ops and convert image format to something
+       * simple (format = simpleFormat, type = CHAN_TYPE).
+       */
+      _mesa_transfer_teximage(ctx, 2, /* dimensions */
+                              simpleFormat, /* dest format */
+                              tempImage,  /* dest addr */
+                              width, height, 1,  /* src size */
+                              0, 0, 0, /* dst offsets */
+                              width * comps, /* dstRowStride */
+                              0, /* dstImageStride */
+                              format, type, pixels, packing /* src info */);
+
+      /* this conversion better work! */
+      success = _mesa_convert_teximage(mesaFormat, mml->width, mml->height,
+                                       texImage->Data, mml->width * texelSize,
+                                       width, height,
+                                       simpleFormat, CHAN_TYPE, tempImage,
+                                       &_mesa_native_packing);
+      assert(success);
+      FREE(tempImage);
+   }
+
 
     /*
      * Now compress it if necessary.
@@ -910,7 +957,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
             FREE(mml->data);
             mml->data = NULL;
             TexusFatalError = FXFALSE;
-            return GL_FALSE;
+            return;
         }
     }
 
@@ -919,9 +966,6 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
 
     ti->reloadImages = GL_TRUE;
     fxMesa->new_state |= TDFX_NEW_TEXTURE;
-
-    *retainInternalCopy = GL_FALSE;
-    return GL_TRUE;
 }
 
 
@@ -1118,7 +1162,7 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
 
     return GL_TRUE;
 }
-
+#endif
 
 /**********************************************************************/
 /**** COMPRESSED TEXTURE IMAGE FUNCTIONS                           ****/

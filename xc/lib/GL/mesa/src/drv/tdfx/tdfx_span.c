@@ -58,8 +58,6 @@
    (void) buf; (void) p;
 
 
-#define INIT_MONO_PIXEL( p )	p = fxMesa->Color.MonoColor;
-
 #define CLIPPIXEL( _x, _y )	( _x >= minx && _x < maxx &&		\
 				  _y >= miny && _y < maxy )
 
@@ -140,6 +138,11 @@
 
 /* 16 bit, RGB565 color spanline and pixel functions */			\
 
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = TDFXPACKCOLOR565( color[0], color[1], color[2] )
+
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
@@ -195,6 +198,10 @@
 
 
 /* 24 bit, RGB888 color spanline and pixel functions */
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = TDFXPACKCOLOR888( color[0], color[1], color[2] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*3 + _y*pitch) = ((b << 0) |			\
 					 (g << 8) |			\
@@ -223,6 +230,10 @@ do {									\
 
 
 /* 32 bit, ARGB8888 color spanline and pixel functions */
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = TDFXPACKCOLOR8888( color[0], color[1], color[2], color[3] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -588,8 +599,8 @@ tdfxDDWriteDepthSpan(GLcontext * ctx,
 {
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->y_offset + fxMesa->height - 1;
-   GLuint depth_size = fxMesa->glVis->DepthBits;
-   GLuint stencil_size = fxMesa->glVis->StencilBits;
+   GLuint depth_size = fxMesa->glVis->depthBits;
+   GLuint stencil_size = fxMesa->glVis->stencilBits;
    GrLfbInfo_t info;
    GLubyte visMask[MAX_WIDTH];
 
@@ -824,7 +835,7 @@ tdfxDDReadDepthSpan(GLcontext * ctx,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
    GLuint i;
-   GLuint depth_size = fxMesa->glVis->DepthBits;
+   GLuint depth_size = fxMesa->glVis->depthBits;
    GrLfbInfo_t info;
 
    if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -879,7 +890,7 @@ tdfxDDReadDepthSpan(GLcontext * ctx,
       LFBParameters ReadParams;
       GrLfbInfo_t backBufferInfo;
       int wrappedPartStart;
-      GLuint stencil_size = fxMesa->glVis->StencilBits;
+      GLuint stencil_size = fxMesa->glVis->stencilBits;
       GetBackBufferInfo(fxMesa, &backBufferInfo);
       /*
        * Note that the _LOCK macro adds a curly brace,
@@ -930,8 +941,8 @@ tdfxDDWriteDepthPixels(GLcontext * ctx,
    GLuint i;
    GLushort d16;
    GLuint d32;
-   GLuint depth_size = fxMesa->glVis->DepthBits;
-   GLuint stencil_size = fxMesa->glVis->StencilBits;
+   GLuint depth_size = fxMesa->glVis->depthBits;
+   GLuint stencil_size = fxMesa->glVis->stencilBits;
    GrLfbInfo_t info;
    int xpos;
    int ypos;
@@ -1009,7 +1020,7 @@ tdfxDDReadDepthPixels(GLcontext * ctx, GLuint n,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
    GLuint i;
-   GLuint depth_size = fxMesa->glVis->DepthBits;
+   GLuint depth_size = fxMesa->glVis->depthBits;
    GLushort d16;
    int xpos;
    int ypos;
@@ -1054,7 +1065,7 @@ tdfxDDReadDepthPixels(GLcontext * ctx, GLuint n,
        * and the UNLOCK macro removes it.
        */
       READ_FB_SPAN_LOCK(fxMesa, info, GR_BUFFER_AUXBUFFER);
-      stencil_size = fxMesa->glVis->StencilBits;
+      stencil_size = fxMesa->glVis->stencilBits;
       {
 	 LFBParameters ReadParams;
 	 GetFbParams(fxMesa, &info, &backBufferInfo,
@@ -1266,10 +1277,10 @@ read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
 }
 
 #define VISUAL_EQUALS_RGBA(vis, r, g, b, a)        \
-   ((vis->RedBits == r) &&                         \
-    (vis->GreenBits == g) &&                       \
-    (vis->BlueBits == b) &&                        \
-    (vis->AlphaBits == a))
+   ((vis.redBits == r) &&                         \
+    (vis.greenBits == g) &&                       \
+    (vis.blueBits == b) &&                        \
+    (vis.alphaBits == a))
 
 void tdfxDDInitSpanFuncs( GLcontext *ctx )
 {

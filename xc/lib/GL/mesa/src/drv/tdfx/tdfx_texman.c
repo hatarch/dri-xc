@@ -951,7 +951,7 @@ void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa )
       tdfxTexInfo *ti = TDFX_TEXTURE_DATA( tObj );
       if ( ti && ti->isInTM ) {
 	 for ( i = 0 ; i < MAX_TEXTURE_UNITS ; i++ ) {
-	    if ( ctx->Texture.Unit[i].Current == tObj ) {
+	    if ( ctx->Texture.Unit[i]._Current == tObj ) {
 	       tdfxTMDownloadTexture( fxMesa, tObj );
 	       break;
 	    }

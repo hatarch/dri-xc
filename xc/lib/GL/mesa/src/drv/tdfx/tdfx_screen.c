@@ -40,7 +40,6 @@
 #include "tdfx_context.h"
 #include "tdfx_vb.h"
 #include "tdfx_tris.h"
-#include "tdfx_pipeline.h"
 
 
 #ifdef DEBUG_LOCKING
@@ -83,10 +82,6 @@ GLboolean tdfxCreateScreen( __DRIscreenPrivate *sPriv )
 		fxScreen->regs.size, &fxScreen->regs.map ) ) {
       return GL_FALSE;
    }
-
-   tdfxDDSetupInit();
-   tdfxDDTriangleFuncsInit();
-   tdfxDDFastPathInit();
 
    tdfxDDGlideExtensionsInit();
 

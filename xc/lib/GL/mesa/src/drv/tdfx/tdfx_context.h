@@ -68,17 +68,6 @@
 
 
 
-/* Mergable items first
- */
-#define SETUP_RGBA		0x1
-#define SETUP_TMU0		0x2
-#define SETUP_TMU1		0x4
-#define SETUP_XY		0x8
-#define SETUP_Z			0x10
-#define SETUP_W			0x20
-
-#define MAX_MERGABLE		0x8
-
 
 #define TDFX_TMU0		GR_TMU0
 #define TDFX_TMU1		GR_TMU1
@@ -127,7 +116,6 @@
 #define TDFX_UPLOAD_CULL		0x00004000
 #define TDFX_UPLOAD_VERTEX_LAYOUT	0x00008000
 #define TDFX_UPLOAD_COLOR_MASK		0x00010000
-#define TDFX_UPLOAD_CONSTANT_COLOR	0x00020000
 #define TDFX_UPLOAD_DITHER		0x00040000
 #define TDFX_UPLOAD_STENCIL		0x00080000
 
@@ -144,13 +132,13 @@
 /* Flags for software fallback cases
  */
 #define TDFX_FALLBACK_TEXTURE		0x0001
-#define TDFX_FALLBACK_BUFFER		0x0002
-#define TDFX_FALLBACK_SPECULAR		0x0004
-#define TDFX_FALLBACK_STENCIL		0x0008
-#define TDFX_FALLBACK_RENDER_MODE	0x0010
-#define TDFX_FALLBACK_MULTIDRAW		0x0020
-#define TDFX_FALLBACK_LOGICOP		0x0040
-#define TDFX_FALLBACK_WIDE_AA_LINE	0x0080
+#define TDFX_FALLBACK_DRAW_BUFFER	0x0002
+#define TDFX_FALLBACK_READ_BUFFER	0x0004
+#define TDFX_FALLBACK_SPECULAR		0x0008
+#define TDFX_FALLBACK_STENCIL		0x0010
+#define TDFX_FALLBACK_RENDER_MODE	0x0020
+#define TDFX_FALLBACK_MULTIDRAW		0x0040
+#define TDFX_FALLBACK_LOGICOP		0x0080
 #define TDFX_FALLBACK_TEXTURE_ENV	0x0100
 #define TDFX_FALLBACK_TEXTURE_BORDER	0x0200
 #define TDFX_FALLBACK_COLORMASK		0x0400
@@ -259,17 +247,11 @@
       (((GLuint) (G) & 0xF8)     << 2)  | \
       (((GLuint) (R) & 0xF8)     >> 3))
 
-
 /* Used in calls to grColorMaskv()...
  */
 extern const GLboolean false4[4];
 extern const GLboolean true4[4];
 
-
-typedef void (*tdfx_interp_func)( GLfloat t,
-				  GLfloat *result,
-				  const GLfloat *in,
-				  const GLfloat *out );
 
 typedef struct {
    volatile int fifoPtr;
@@ -358,6 +340,52 @@ struct tdfxSharedState {
 };
 
 
+
+/* ================================================================
+ * The vertex structures.
+ */
+typedef struct {
+   GLubyte	blue;
+   GLubyte	green;
+   GLubyte	red;
+   GLubyte	alpha;
+} tdfx_color_t;
+
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   GLfloat rhw;				/* Reciprocal homogeneous w */
+   tdfx_color_t color;		/* Diffuse color */
+   GLuint pad;			
+   GLfloat tu0, tv0;			/* Texture 0 coordinates */
+   GLfloat tu1, tv1;			/* Texture 1 coordinates */
+} tdfx_vertex;
+
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   GLfloat rhw;				/* Reciprocal homogeneous w */
+   tdfx_color_t color;		/* Diffuse color */
+   GLuint pad;			
+   GLfloat tu0, tv0, tq0;		/* Texture 0 coordinates */
+   GLfloat tu1, tv1, tq1;		/* Texture 1 coordinates */
+} tdfx_ptex_vertex;
+
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   tdfx_color_t color;		/* Diffuse color */
+} tdfx_tiny_vertex;
+
+/* The size of this union is not of relevence:
+ */
+union tdfx_vertex_t {
+   tdfx_vertex v;
+   tdfx_tiny_vertex tv;
+   tdfx_ptex_vertex pv;
+   GLfloat f[16];
+   GLuint ui[16];
+   GLubyte ub4[16][4];
+};
+
+typedef union tdfx_vertex_t tdfxVertex, *tdfxVertexPtr;
 
 
 /* ================================================================
@@ -575,6 +603,10 @@ struct tdfx_glide {
    FxBool HaveTexus2;			/* Texus 2 - FXT1 */
 };
 
+typedef void (*tdfx_tri_func)( tdfxContextPtr, tdfxVertex *, tdfxVertex *,
+			       tdfxVertex * );
+typedef void (*tdfx_line_func)( tdfxContextPtr, tdfxVertex *, tdfxVertex * );
+typedef void (*tdfx_point_func)( tdfxContextPtr, tdfxVertex * );
 
 struct tdfx_context {
    /* Set once and never changed:
@@ -582,6 +614,7 @@ struct tdfx_context {
    GLcontext *glCtx;			/* The core Mesa context */
    GLvisual *glVis;			/* Describes the color buffer */
 
+   GLuint new_gl_state;
    GLuint new_state;
    GLuint dirty;
 
@@ -619,19 +652,33 @@ struct tdfx_context {
 
    struct tdfx_glide	Glide;
 
+
+   /* Fallback rasterization functions 
+    */
+   tdfx_point_func draw_point;
+   tdfx_line_func draw_line;
+   tdfx_tri_func draw_triangle;
+
+
    /* Variable-size Glide vertex formats
     */
-   GLuint vertsize;                /* bytes per vertex */
    GLuint vertexFormat;            /* the current format */
+   GLuint vertex_stride_shift;
    void *layout[TDFX_NUM_LAYOUTS];
+   char *verts;			   /* tdfxVertices, arbitarily packed */
 
    GLuint SetupIndex;
    GLuint SetupDone;
    GLuint RenderIndex;
    GLuint Fallback;
+   GLenum render_primitive;	/* what GL thinks */
+   GLenum raster_primitive;	/* what the hardware thinks */
 
    GLfloat sScale0, tScale0;
    GLfloat sScale1, tScale1;
+
+   GLfloat inv_sScale0, inv_tScale0;
+   GLfloat inv_sScale1, inv_tScale1;
 
    GLuint texBindNumber;
    GLint tmuSrc;

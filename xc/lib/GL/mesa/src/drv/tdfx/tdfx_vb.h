@@ -1,5 +1,5 @@
 /*
- * GLX Hardware Device Driver for Intel i810
+ * GLX Hardware Device Driver for Intel tdfx
  * Copyright (C) 1999 Keith Whitwell
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -22,10 +22,10 @@
  *
  *
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810vb.h,v 1.3 2000/08/28 02:43:12 tsi Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfxvb.h,v 1.3 2000/08/28 02:43:12 tsi Exp $ */
 
-#ifndef I810VB_INC
-#define I810VB_INC
+#ifndef TDFXVB_INC
+#define TDFXVB_INC
 
 #include "mtypes.h"
 
@@ -33,34 +33,27 @@
 #include "tnl/t_context.h"
 #include "math/m_xform.h"
 
-#define I810_TEX1_BIT       0x1
-#define I810_TEX0_BIT       0x2	
-#define I810_RGBA_BIT       0x4
-#define I810_SPEC_BIT       0x8
-#define I810_FOG_BIT	    0x10
-#define I810_WIN_BIT        0x20
-#define I810_PTEX_BIT       0x40
-#define I810_MAX_SETUP      0x80
+#define TDFX_XYZW_BIT       0x1
+#define TDFX_RGBA_BIT       0x2
+#define TDFX_TEX1_BIT       0x4
+#define TDFX_TEX0_BIT       0x8	
+#define TDFX_PTEX_BIT       0x10
+#define TDFX_MAX_SETUP      0x20
 
-#define _I810_NEW_RASTERSETUP (_NEW_TEXTURE |			\
+#define _TDFX_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPERATE_SPECULAR |	\
 			       _DD_NEW_TRI_UNFILLED |		\
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _NEW_FOG)
 
 
-extern void i810ValidateBuildProjVerts(GLcontext *ctx,
+extern void tdfxValidateBuildProjVerts(GLcontext *ctx,
 				       GLuint start, GLuint count,
 				       GLuint newinputs );
 
-extern void i810PrintSetupFlags(char *msg, GLuint flags );
+extern void tdfxPrintSetupFlags(char *msg, GLuint flags );
 
-extern void i810InitVB( GLcontext *ctx );
-extern void i810FreeVB( GLcontext *ctx );
-
-
-extern void i810_emit_contiguous_verts( GLcontext *ctx,
-					GLuint start,
-					GLuint count );
+extern void tdfxInitVB( GLcontext *ctx );
+extern void tdfxFreeVB( GLcontext *ctx );
 
 #endif

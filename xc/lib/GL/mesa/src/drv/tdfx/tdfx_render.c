@@ -40,6 +40,7 @@
 #include "tdfx_render.h"
 #include "tdfx_state.h"
 #include "tdfx_texman.h"
+#include "swrast/swrast.h"
 
 /* Clear the color and/or depth buffers.
  */
@@ -50,7 +51,7 @@ static void tdfxDDClear( GLcontext *ctx,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
    const GLuint stencil_size =
-      fxMesa->haveHwStencil ? fxMesa->glVis->StencilBits : 0;
+      fxMesa->haveHwStencil ? fxMesa->glVis->stencilBits : 0;
 
 #if 0
    GLuint flags;
@@ -145,7 +146,7 @@ static void tdfxDDClear( GLcontext *ctx,
       }
    }
 
-   if (fxMesa->glVis->RedBits != 8) {
+   if (fxMesa->glVis->redBits != 8) {
       /* can only do color masking if running in 24/32bpp on Napalm */
       if (ctx->Color.ColorMask[RCOMP] != ctx->Color.ColorMask[GCOMP] ||
           ctx->Color.ColorMask[GCOMP] != ctx->Color.ColorMask[BCOMP]) {
@@ -597,8 +598,8 @@ static void uploadTextureImages( tdfxContextPtr fxMesa )
    GLcontext *ctx = fxMesa->glCtx;
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      if (ctx->Texture.Unit[unit].ReallyEnabled == TEXTURE0_2D) {
-         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
+      if (ctx->Texture.Unit[unit]._ReallyEnabled == TEXTURE0_2D) {
+         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].Current2D;
          tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
          if (ti && ti->reloadImages) {
             /*
@@ -777,7 +778,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK ) {
-      if ( grColorMaskExtProc && fxMesa->glCtx->Visual->RedBits == 8) {
+      if ( grColorMaskExtProc && fxMesa->glCtx->Visual.redBits == 8) {
 	 grColorMaskExtProc( fxMesa->Color.ColorMask[RCOMP],
 			     fxMesa->Color.ColorMask[GCOMP],
 			     fxMesa->Color.ColorMask[BCOMP],

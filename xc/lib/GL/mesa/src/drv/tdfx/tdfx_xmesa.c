@@ -42,7 +42,6 @@
 #include "context.h"
 #include "matrix.h"
 #include "mmath.h"
-#include "vbxform.h"
 
 #include "dri_glide.h"
 
@@ -193,10 +192,10 @@ XMesaCreateWindowBuffer( Display *dpy,
 			 __DRIdrawablePrivate *driDrawPriv,
 			 GLvisual *mesaVis )
 {
-   return gl_create_framebuffer( mesaVis,
+   return _mesa_create_framebuffer( mesaVis,
 				 GL_FALSE, /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
+				 mesaVis->stencilBits > 0,
+				 mesaVis->accumRedBits > 0,
 				 GL_FALSE /* software alpha channel? */ );
 }
 
@@ -231,7 +230,7 @@ XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driDrawPriv );
    }
 
-   if ( !driDrawPriv->mesaBuffer->Visual->DBflag )
+   if ( !driDrawPriv->mesaBuffer->Visual->doubleBufferMode )
       return; /* can't swap a single-buffered window */
 
    /* If the current context's drawable matches the given drawable
@@ -244,7 +243,7 @@ XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 
       if ( curDrawPriv == driDrawPriv ) {
 	 /* swapping window bound to current context, flush first */
-	 FLUSH_VB( ctx, "swap buffers" );
+	 _mesa_swapbuffers( ctx );
 	 LOCK_HARDWARE( fxMesa );
       }
       else {
@@ -379,14 +378,14 @@ XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
       assert( ctx == driContextPriv->mesaContext );
 
-      gl_make_current2( ctx, driDrawPriv->mesaBuffer,
+      _mesa_make_current2( ctx, driDrawPriv->mesaBuffer,
 			driReadPriv->mesaBuffer );
 
       if ( !ctx->Viewport.Width ) {
 	 gl_Viewport( ctx, 0, 0, driDrawPriv->w, driDrawPriv->h );
       }
    } else {
-      gl_make_current( 0, 0 );
+      _mesa_make_current( 0, 0 );
    }
 
    return GL_TRUE;
