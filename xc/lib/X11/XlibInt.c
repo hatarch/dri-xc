@@ -401,8 +401,10 @@ _XWaitForWritable(dpy
 				/* Fri Feb 4 05:46:50 2000: with
                                    optimizations to only poke the server
                                    when it is asleep, doing a sched_yield
-                                   is no longer a win.  This is good,
-                                   because it wasn't very portable :) */
+                                   is no longer a win, even though it can
+                                   avoid round-trips over the pipe.  This
+                                   is good, because it wasn't very portable
+                                   :) */
 	for (i = 0; i < 100; i ++) {
  	    sched_yield();
 	    if (_X11TransSmtAvailable(dpy->trans_conn)) return;
