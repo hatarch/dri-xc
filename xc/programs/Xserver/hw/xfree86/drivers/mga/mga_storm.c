@@ -405,6 +405,11 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
        AvailFBArea.y1 = 0;
        AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
 	 (pScrn->displayWidth * PSZ / 8);
+       /*
+        * Need to keep a strip of memory to the right of screen to workaround
+        * a display problem with the second CRTC.
+        */
+       AvailFBArea.x2 = pScrn->virtualX;
        
        xf86InitFBManager(pScreen, &AvailFBArea); 
     }
@@ -423,6 +428,13 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     return(XAAInit(pScreen, infoPtr));
 }
 
+void
+MGANAME(InitSolidFillRectFuncs)(MGAPtr pMga)
+{
+    pMga->SetupForSolidFill = MGANAME(SetupForSolidFill);
+    pMga->SubsequentSolidFillRect = MGANAME(SubsequentSolidFillRect);
+}
+    
 #if PSZ == 8
 
 CARD32 MGAAtype[16] = {
@@ -505,12 +517,15 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     case 16:
 	/* set 16 bpp, turn off dithering, turn on 5:5:5 pixels */
         maccess |= 1 + (1 << 30) + (1 << 31);
+	Mga16InitSolidFillRectFuncs(pMga);
         break;
     case 24:
         maccess |= 3;
+	Mga24InitSolidFillRectFuncs(pMga);
         break;
     case 32:
         maccess |= 2;
+	Mga32InitSolidFillRectFuncs(pMga);
         break;
     }
     
@@ -553,6 +568,9 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     default:
 	break;
     }
+    xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
+
+    pMga->RestoreAccelState = MGARestoreAccelState;
 }
 
 void MGASetClippingRectangle(

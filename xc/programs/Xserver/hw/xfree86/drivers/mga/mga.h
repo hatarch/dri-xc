@@ -253,6 +253,11 @@ typedef struct {
     int 		realSrcOrg;
     XF86VideoAdaptorPtr adaptor;
     MGAEntPtr		entityPrivate;
+    void		(*SetupForSolidFill)(ScrnInfoPtr pScrn, int color,
+					     int rop, unsigned int planemask);
+    void		(*SubsequentSolidFillRect)(ScrnInfoPtr pScrn,
+					     int x, int y, int w, int h);
+    void		(*RestoreAccelState)(ScrnInfoPtr pScrn);
 } MGARec, *MGAPtr;
 
 #ifdef XF86DRI
@@ -304,6 +309,11 @@ Bool Mga8AccelInit(ScreenPtr pScreen);
 Bool Mga16AccelInit(ScreenPtr pScreen);
 Bool Mga24AccelInit(ScreenPtr pScreen);
 Bool Mga32AccelInit(ScreenPtr pScreen);
+
+void Mga8InitSolidFillRectFuncs(MGAPtr pMga);
+void Mga16InitSolidFillRectFuncs(MGAPtr pMga);
+void Mga24InitSolidFillRectFuncs(MGAPtr pMga);
+void Mga32InitSolidFillRectFuncs(MGAPtr pMga);
 
 void MGAPolyArcThinSolid(DrawablePtr, GCPtr, int, xArc*);
 

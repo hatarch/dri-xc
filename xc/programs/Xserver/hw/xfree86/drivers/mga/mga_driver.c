@@ -2585,6 +2585,22 @@ MGARestore(ScrnInfoPtr pScrn)
 }
 
 
+/* Workaround for a G400 CRTC2 display problem */
+static void
+MGACrtc2FillStrip(ScrnInfoPtr pScrn)
+{
+    MGAPtr pMga = MGAPTR(pScrn);
+
+    xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
+    pMga->RestoreAccelState(pScrn);
+    pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0xFFFFFFFF);
+    pMga->SubsequentSolidFillRect(pScrn, pScrn->virtualX, 0,
+				  pScrn->displayWidth - pScrn->virtualX,
+				  pScrn->virtualY);
+    MGAStormSync(pScrn);
+}
+
+
 /* Mandatory */
 
 /* This gets called at the start of each server generation */
@@ -2940,6 +2956,11 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
     }
 
+    /* For the second head, work around display problem. */
+    if (pMga->SecondCrtc) {
+	MGACrtc2FillStrip(pScrn);
+    }
+
     /* Done */
     return TRUE;
 }
@@ -3038,20 +3059,27 @@ static Bool
 MGAEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    MGAPtr pMga;
 #ifdef XF86DRI 
     ScreenPtr pScreen;
-    MGAPtr pMGA;
 
-    pMGA = MGAPTR(pScrn);
-    if (pMGA->directRenderingEnabled) {
+    if (pMga->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
         DRIUnlock(pScreen);
     }
 #endif
      
+    pMga = MGAPTR(pScrn);
+
     if (!MGAModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
     MGAAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
+
+    /* For the second head, work around display problem. */
+    if (pMga->SecondCrtc) {
+	MGACrtc2FillStrip(pScrn);
+    }
+
     return TRUE;
 }
 
