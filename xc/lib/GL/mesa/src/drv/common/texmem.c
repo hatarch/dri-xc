@@ -264,8 +264,7 @@ void driDestroyTextureObject( driTextureObject * t )
 
 	if ( t->tObj != NULL )
 	{
-	    assert( t->tObj->DriverData == t
-		    || t->tObj->DriverData == NULL );
+	    assert( t->tObj->DriverData == t );
 	    t->tObj->DriverData = NULL;
 	}
 
