@@ -115,6 +115,12 @@ struct __DRIdisplayRec {
     ** dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of vertical refreshes since some point in time before
+    ** this function was first called (i.e., system start up).
+    */
+    int (*getMSC)( void *priv, int64_t *msc );
 };
 
 /*
@@ -132,7 +138,7 @@ struct __DRIscreenRec {
     ** context dependent methods.
     */
     void *(*createContext)(Display *dpy, XVisualInfo *vis, void *sharedPrivate,
-			   __DRIcontext *pctx);
+			   __DRIcontext *pctx, __GLXvisualConfig * fbconfig);
 
     /*
     ** Method to create the private DRI drawable data and initialize the
@@ -159,6 +165,12 @@ struct __DRIscreenRec {
     ** dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of vertical refreshes since some point in time before
+    ** this function was first called (i.e., system start up).
+    */
+    int (*getMSC)( void *priv, int64_t *msc );
 };
 
 /*
@@ -191,6 +203,12 @@ struct __DRIcontextRec {
     ** screen used to create this context.  Never dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Used by drivers that implement the GLX_SGI_swap_control or
+    ** GLX_MESA_swap_control extension.
+    */
+    unsigned swap_interval;
 };
 
 /*
@@ -215,6 +233,51 @@ struct __DRIdrawableRec {
     ** screen used to create this drawable.  Never dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of completed swap buffers for this drawable.
+    */
+    int (*getSBC)(Display *dpy, void *drawablePrivate, int64_t *sbc );
+
+    /*
+    ** Wait for the SBC to be greater than or equal target_sbc.
+    */
+    int (*waitForSBC)( Display * dpy, void *drawablePriv,
+		       int64_t target_sbc,
+		       int64_t * msc, int64_t * sbc );
+
+    /*
+    ** Wait for the MSC to equal target_msc, or, if that has already passed,
+    ** the next time (MSC % divisor) is equal to remainder.  If divisor is
+    ** zero, the function will return as soon as MSC is greater than or equal
+    ** to target_msc.
+    */
+    int (*waitForMSC)( Display * dpy, void *drawablePriv,
+		       int64_t target_msc, int64_t divisor, int64_t remainder,
+		       int64_t * msc, int64_t * sbc );
+
+    /*
+    ** Like swapBuffers, but does NOT have an implicit glFlush.  Once
+    ** rendering is complete, waits until MSC is equal to target_msc, or
+    ** if that has already passed, waits until (MSC % divisor) is equal
+    ** to remainder.  If divisor is zero, the swap will happen as soon as
+    ** MSC is greater than or equal to target_msc.
+    */
+    int64_t (*swapBuffersMSC)(Display *dpy, void *drawablePrivate,
+			      int64_t target_msc,
+			      int64_t divisor, int64_t remainder);
+
+    /*
+    ** Enable or disable frame usage tracking.
+    */
+    int (*frameTracking)(Display *dpy, void *drawablePrivate, Bool enable);
+
+    /*
+    ** Retrieve frame usage information.
+    */
+    int (*queryFrameTracking)(Display *dpy, void *drawablePrivate,
+			      int64_t * sbc, int64_t * missedFrames,
+			      float * lastMissedUsage, float * usage );
 };
 
 
@@ -456,6 +519,10 @@ struct __GLXcontextRec {
     */
     __DRIcontext driContext;
 #endif
+    
+    /* Added w/GLX API version 20030317.
+     */
+    GLXFBConfigID  fbconfigID;
 };
 
 #define __glXSetError(gc,code) \
@@ -679,6 +746,12 @@ extern void _XSend(Display*, const void*, long);
 #endif
 
 
+extern void __glXInitializeVisualConfigFromTags( __GLXvisualConfig *config,
+    int count, const INT32 *bp, Bool tagged_only, Bool two_part_tags );
+
+extern char *__glXInternalQueryServerString( Display *dpy, int opcode,
+    int screen, int name );
+
 extern char *__glXstrdup(const char *str);
 
 /* Determine the internal API version */
@@ -686,5 +759,9 @@ typedef int (* PFNGLXGETINTERNALVERSIONPROC) ( void );
 extern int __glXGetInternalVersion(void);
 
 extern Bool __glXWindowExists(Display *dpy, GLXDrawable draw);
+
+/* Get the unadjusted system time */
+typedef int (* PFNGLXGETUSTPROC) ( int64_t * ust );
+extern int __glXGetUST( int64_t * ust );
 
 #endif /* !__GLX_client_h__ */

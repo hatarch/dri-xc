@@ -59,6 +59,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <inttypes.h>
 #include <assert.h>
 #include <stdarg.h>
 #include <unistd.h>
@@ -649,6 +650,64 @@ static void driSwapBuffers( Display *dpy, void *drawablePrivate )
 
 
 /*
+ * Called directly from a number of higher-level GLX functions.
+ */
+static int driGetSBC( Display *dpy, void *drawablePrivate, int64_t *sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   __DRIswapInfo  sInfo;
+   int  status;
+
+
+   status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
+   *sbc = sInfo.swap_count;
+
+   return status;
+}
+
+static int driWaitForSBC( Display * dpy, void *drawablePriv,
+			  int64_t target_sbc,
+			  int64_t * msc, int64_t * sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+
+   return dPriv->driScreenPriv->DriverAPI.WaitForSBC( dPriv, target_sbc,
+						      msc, sbc );
+}
+
+static int driWaitForMSC( Display * dpy, void *drawablePriv,
+			  int64_t target_msc,
+			  int64_t divisor, int64_t remainder,
+			  int64_t * msc, int64_t * sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+   __DRIswapInfo  sInfo;
+   int  status;
+
+
+   status = dPriv->driScreenPriv->DriverAPI.WaitForMSC( dPriv, target_msc,
+							divisor, remainder,
+							msc );
+   if ( status == 0 ) {
+      status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
+      *sbc = sInfo.swap_count;
+   }
+
+   return status;
+}
+
+static int64_t driSwapBuffersMSC( Display * dpy, void *drawablePriv,
+				  int64_t target_msc,
+				  int64_t divisor, int64_t remainder )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+
+   return dPriv->driScreenPriv->DriverAPI.SwapBuffersMSC( dPriv, target_msc,
+							  divisor, 
+							  remainder );
+}
+
+/*
  * This is called via __DRIscreenRec's createDrawable pointer.
  * libGL doesn't use it at this time.  See comments in glxclient.h.
  */
@@ -719,6 +778,10 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 
     pdraw->destroyDrawable = driDestroyDrawable;
     pdraw->swapBuffers = driSwapBuffers;  /* called by glXSwapBuffers() */
+    pdraw->getSBC = driGetSBC;
+    pdraw->waitForSBC = driWaitForSBC;
+    pdraw->waitForMSC = driWaitForMSC;
+    pdraw->swapBuffersMSC = driSwapBuffersMSC;
     pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
 
     return (void *) pdp;
@@ -1129,7 +1192,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
  *          than \c required_version.
  *
  * \sa __glXGetInternalVersion, strcmp
-*/
+ */
 int driCompareGLXAPIVersion( GLuint required_version )
 {
    static GLuint  api_ver = 0;
@@ -1154,4 +1217,73 @@ int driCompareGLXAPIVersion( GLuint required_version )
    return -1;
 }
 
+/**
+ * Calculate amount of swap interval used between GLX buffer swaps.
+ * 
+ * The usage value, on the range [0,max], is the fraction of total swap
+ * interval time used between GLX buffer swaps is calculated.
+ *
+ *            \f$p = t_d / (i * t_r)\f$
+ * 
+ * Where \f$t_d\$f is the time since the last GLX buffer swap, \f$i\f$ is the
+ * swap interval (as set by \c glXSwapIntervalSGI), and \f$t_r\f$ time
+ * required for a single vertical refresh period (as returned by \c
+ * glXGetMscRateOML).
+ * 
+ * See the documentation for the GLX_MESA_swap_frame_usage extension for more
+ * details.
+ *
+ * \param   dPriv  Pointer to the private drawable structure.
+ * \return  If less than a single swap interval time period was required
+ *          between GLX buffer swaps, a number greater than 0 and less than
+ *          1.0 is returned.  If exactly one swap interval time period is
+ *          required, 1.0 is returned, and if more than one is required then
+ *          a number greater than 1.0 will be returned.
+ *
+ * \sa glXSwapIntervalSGI, glXGetMscRateOML
+ */
+float
+driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
+		       int64_t current_ust )
+{
+   static PFNGLXGETMSCRATEOMLPROC get_msc_rate = NULL;
+   __GLXcontext *gc = __glXGetCurrentContext();
+   int32_t   n;
+   int32_t   d;
+   int       interval;
+   float     usage = 1.0;
+
+   
+   /* FIXME: Instead of caching the function, would it be possible to
+    * FIXME: cache the sync rate?
+    */
+   if ( get_msc_rate == NULL ) {
+      get_msc_rate = (PFNGLXGETMSCRATEOMLPROC)
+	  glXGetProcAddress( "glXGetMscRateOML" );
+   }
+   
+   if ( (get_msc_rate != NULL)
+	&& get_msc_rate( dPriv->display, dPriv->draw, &n, &d ) ) {
+      interval = (gc->driContext.swap_interval != 0)
+	  ? gc->driContext.swap_interval : 1;
+
+
+      /* We want to calculate
+       * (current_UST - last_swap_UST) / (interval * ms_per_refresh).  We get
+       * current_UST by calling __glXGetUST.  last_swap_UST is stored in
+       * dPriv->swap_ust.  interval has already been calculated.
+       *
+       * The only tricky part is ms_per_refresh.  ms_per_refresh is
+       * 1000 / MSC_rate.  We know the MSC_rate is n / d.  We can flip it
+       * around and say ms_per_refresh = 1000 * d / n.  Since this goes in
+       * the denominator of the final calculation, we calculate
+       * (interval * 1000 * d) and move n into the numerator.
+       */
+
+      usage = (current_ust - last_swap_ust) * n;
+      usage /= (1000 * interval * d);
+   }
+   
+   return usage;
+}
 #endif

@@ -57,6 +57,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define CAPI  /* XXX this should be globally defined somewhere */
 
+#include <stdint.h>
 #include "glxclient.h"           /* for GLXDrawable */
 #include "xf86dri.h"             /* for XF86DRIClipRectPtr */
 #include "sarea.h"               /* for XF86DRISAREAPtr */
@@ -67,6 +68,7 @@ typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;
 typedef struct __DRIscreenPrivateRec   __DRIscreenPrivate;
 typedef struct __DRIcontextPrivateRec  __DRIcontextPrivate;
 typedef struct __DRIdrawablePrivateRec __DRIdrawablePrivate;
+typedef struct __DRIswapInfoRec        __DRIswapInfo;
 
 
 #define DRI_VALIDATE_DRAWABLE_INFO_ONCE(pDrawPriv)              \
@@ -118,6 +120,63 @@ struct __DriverAPIRec {
     GLboolean (*UnbindContext)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
+
+    /* Retrieves statistices about buffer swap operations.  Required for all
+     * of the vsync / swap related GLX extensions.
+     */
+
+    int (*GetSwapInfo)( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
+
+
+    /* Required if GLX_SGI_video_sync or GLX_OML_sync_control are
+     * supported.
+     */
+
+    int (*GetMSC)( __DRIscreenPrivate * priv, int64_t * count );
+
+
+    /* These are required if GLX_OML_sync_control is supported.
+     */
+
+    int (*WaitForMSC)( __DRIdrawablePrivate *priv, int64_t target_msc, 
+		       int64_t divisor, int64_t remainder,
+		       int64_t * msc );
+    int (*WaitForSBC)( __DRIdrawablePrivate *priv, int64_t target_sbc,
+		       int64_t * msc, int64_t * sbc );
+
+    int64_t (*SwapBuffersMSC)( __DRIdrawablePrivate *priv, int64_t target_msc,
+			       int64_t divisor, int64_t remainder );
+};
+
+
+struct __DRIswapInfoRec {
+    /*
+    ** Number of swapBuffers operations that have been *completed*.
+    */
+    uint64_t  swap_count;
+
+    /*
+    ** Unadjusted system time of the last buffer swap.  This is the time
+    ** when the swap completed, not the time when swapBuffers was called.
+    */
+    int64_t   swap_ust;
+
+    /*
+    ** Number of swap operations that occurred after the swap deadline.  That
+    ** is if a swap happens more than swap_interval frames after the previous
+    ** swap, it has missed its deadline.  If swap_interval is 0, then the
+    ** swap deadline is 1 frame after the previous swap.
+    */
+    uint64_t  swap_missed_count;
+
+    /*
+    ** Amount of time used by the last swap that missed its deadline.  This
+    ** is calculated as (__glXGetUST() - swap_ust) / (swap_interval * 
+    ** time_for_single_vrefresh)).  If the actual value of swap_interval is
+    ** 0, then 1 is used instead.  If swap_missed_count is non-zero, this
+    ** should be greater-than 1.0.
+    */
+    float     swap_missed_usage;
 };
 
 
@@ -374,6 +433,9 @@ extern void __driRegisterExtensions( void );
 
 /* Test the version of the internal GLX API.  Returns a value like strcmp. */
 extern int driCompareGLXAPIVersion( GLuint required_version );
+
+extern float driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
+    int64_t last_swap_ust, int64_t current_ust );
 
 #endif /* GLX_DIRECT_RENDERING */
 

@@ -42,12 +42,40 @@ struct __GLXvisualConfigRec {
     int stencilSize;
     int auxBuffers;
     int level;
-    /* Start of Extended Visual Properties */
-    int visualRating;		/* visual_rating extension */
-    int transparentPixel;	/* visual_info extension */
+
+    /* EXT_visual_rating / GLX 1.2 */
+    int visualRating;
+
+    /* EXT_visual_info / GLX 1.2 */
+    int transparentPixel;
 				/*    colors are floats scaled to ints */
     int transparentRed, transparentGreen, transparentBlue, transparentAlpha;
     int transparentIndex;
+
+    /* ARB_multisample / SGIS_multisample */
+    int sampleBuffers;
+    int samples;
+
+    /* SGIX_fbconfig / GLX 1.3 */
+    int drawableType;
+    int renderType;
+    Bool xRenderable;
+    XID fbconfigID;
+
+    /* SGIX_pbuffer / GLX 1.3 */
+    int maxPbufferWidth;
+    int maxPbufferHeight;
+    int maxPbufferPixels;
+    int optimalPbufferWidth;   /* Only for SGIX_pbuffer. */
+    int optimalPbufferHeight;  /* Only for SGIX_pbuffer. */
+
+    /* SGIX_visual_select_group */
+    int visualSelectGroup;
+
+    /* OML_swap_method */
+    int swapMethod;
+
+    int screen;
 };
 
 #define __GLX_MIN_CONFIG_PROPS	18

@@ -43,7 +43,10 @@
 #include "glapi.h"
 #ifdef GLX_DIRECT_RENDERING
 #include "indirect_init.h"
+#include <extensions/xf86vmode.h>
 #endif
+#include "glxextensions.h"
+#include <sys/time.h>
 
 static const char __glXGLClientExtensions[] = 
 			"GL_ARB_depth_texture "
@@ -90,6 +93,7 @@ static const char __glXGLClientExtensions[] =
 			"GL_EXT_vertex_array "
 			"GL_IBM_texture_mirrored_repeat "
 			"GL_NV_blend_square "
+			"GL_SGIS_multisample "
 			"GL_SGIS_texture_border_clamp "
 			"GL_SGIS_texture_edge_clamp "
 			"GL_SGIS_generate_mipmap "
@@ -97,34 +101,17 @@ static const char __glXGLClientExtensions[] =
 
 static const char __glXGLXClientVendorName[] = "SGI";
 static const char __glXGLXClientVersion[] = "1.2";
-static const char __glXGLXDefaultClientExtensions[] = 
-			"GLX_EXT_visual_info "
-			"GLX_EXT_visual_rating "
-			"GLX_EXT_import_context "
-			;
 
-static const char *__glXGLXClientExtensions = __glXGLXDefaultClientExtensions;
-
-
-/*
-** Create a new context.
-*/
 static
-GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
-				GLXContext shareList, 
-				Bool allowDirect, GLXContextID contextID)
+GLXContext AllocateGLXContext( Display *dpy )
 {
-    xGLXCreateContextReq *req;
-    GLXContext gc;
-    int bufSize = XMaxRequestSize(dpy) * 4;
-    CARD8 opcode;
-#ifdef GLX_DIRECT_RENDERING
-    __GLXdisplayPrivate *priv;
-#endif
+     GLXContext gc;
+     int bufSize = XMaxRequestSize(dpy) * 4;
+     CARD8 opcode;
 
-    if (!dpy || !vis)
-       return NULL;
-
+    if (!dpy)
+        return NULL;
+ 
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
 	return NULL;
@@ -190,7 +177,26 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
         bufSize = __GLX_MAX_RENDER_CMD_SIZE;
     }
     gc->maxSmallRenderCommandSize = bufSize;
+    return gc;
+}
 
+/*
+** Create a new context.
+*/
+static
+GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
+				GLXContext shareList, 
+				Bool allowDirect, GLXContextID contextID)
+{
+    xGLXCreateContextReq *req;
+    GLXContext gc;
+
+    if (!dpy || !vis)
+       return NULL;
+
+    gc = AllocateGLXContext(dpy);
+    if (!gc)
+	return NULL;
 
     if (None == contextID) {
 #ifdef GLX_DIRECT_RENDERING
@@ -198,7 +204,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 	** Create the direct rendering context, if requested and
 	** available.
 	*/
-	priv = __glXInitialize(dpy);
+	__GLXdisplayPrivate *priv = __glXInitialize(dpy);
 	if (allowDirect && priv->driDisplay.private) {
 	    __GLXscreenConfigs *psc = &priv->screenConfigs[vis->screen];
 	    if (psc && psc->driScreen.private) {
@@ -206,11 +212,18 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 				shareList->driContext.private : NULL);
 		gc->driContext.private =
 		    (*psc->driScreen.createContext)(dpy, vis, shared,
-						    &gc->driContext);
+						    &gc->driContext, NULL);
 		if (gc->driContext.private) {
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = vis->screen;
 		    gc->vid = vis->visualid;
+		    gc->fbconfigID = None;
+		    if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		        gc->driContext.swap_interval = 0;
+		    }
+		    else {
+		        gc->driContext.swap_interval = 1;
+		    }
 		}
 	    }
 	}
@@ -737,6 +750,42 @@ static int GetConfigData(const __GLXvisualConfig *pConfig, int attribute,
       case GLX_VISUAL_ID:
 	*value_return = pConfig->vid;
 	return Success;
+      case GLX_DRAWABLE_TYPE:
+	*value_return = pConfig->drawableType;
+	return Success;
+      case GLX_RENDER_TYPE:
+	*value_return = pConfig->renderType;
+	return Success;
+      case GLX_X_RENDERABLE:
+	*value_return = pConfig->xRenderable;
+	return Success;
+      case GLX_FBCONFIG_ID:
+	*value_return = pConfig->fbconfigID;
+	return Success;
+      case GLX_MAX_PBUFFER_WIDTH:
+	*value_return = pConfig->maxPbufferWidth;
+	return Success;
+      case GLX_MAX_PBUFFER_HEIGHT:
+	*value_return = pConfig->maxPbufferHeight;
+	return Success;
+      case GLX_MAX_PBUFFER_PIXELS:
+	*value_return = pConfig->maxPbufferPixels;
+	return Success;
+      case GLX_OPTIMAL_PBUFFER_WIDTH_SGIX:
+	*value_return = pConfig->optimalPbufferWidth;
+	return Success;
+      case GLX_OPTIMAL_PBUFFER_HEIGHT_SGIX:
+	*value_return = pConfig->optimalPbufferHeight;
+	return Success;
+      case GLX_SWAP_METHOD_OML:
+	*value_return = pConfig->swapMethod;
+	return Success;
+      case GLX_SAMPLE_BUFFERS_SGIS:
+	*value_return = pConfig->sampleBuffers;
+	return Success;
+      case GLX_SAMPLES_SGIS:
+	*value_return = pConfig->samples;
+	return Success;
 
       /* Applications are NOT allowed to query GLX_VISUAL_SELECT_GROUP_SGIX.
        * It is ONLY for communication between the GLX client and the GLX
@@ -840,6 +889,9 @@ fbconfigs_compatible( const __GLXvisualConfig * const a,
     MATCH_DONT_CARE( doubleBuffer );
     MATCH_DONT_CARE( class );
     MATCH_DONT_CARE( visualRating );
+    MATCH_DONT_CARE( xRenderable );
+    MATCH_DONT_CARE( fbconfigID );
+    MATCH_DONT_CARE( swapMethod );
 
     MATCH_MINIMUM( bufferSize );
     MATCH_MINIMUM( auxBuffers );
@@ -851,9 +903,19 @@ fbconfigs_compatible( const __GLXvisualConfig * const a,
     MATCH_MINIMUM( accumGreenSize );
     MATCH_MINIMUM( accumBlueSize );
     MATCH_MINIMUM( accumAlphaSize );
+    MATCH_MINIMUM( sampleBuffers );
+    MATCH_MINIMUM( maxPbufferWidth );
+    MATCH_MINIMUM( maxPbufferHeight );
+    MATCH_MINIMUM( maxPbufferPixels );
+    MATCH_MINIMUM( samples );
 
     MATCH_EXACT( stereo );
     MATCH_EXACT( level );
+
+    if ( ((a->drawableType & b->drawableType) == 0)
+	 || ((a->renderType & b->renderType) == 0) ) {
+	return False;
+    }
 
     if ( a->transparentPixel != GLX_DONT_CARE ) {
 	MATCH_EXACT( transparentPixel );
@@ -912,6 +974,7 @@ fbconfig_compare( const __GLXvisualConfig * const * const a,
      * SGIX_fbconfig, SGIX_pbuffer, and ARB_multisample.
      */
 
+    PREFER_SMALLER( visualSelectGroup );
     PREFER_SMALLER( bufferSize );
 
     if ( ((*a)->doubleBuffer != (*b)->doubleBuffer) ) {
@@ -932,8 +995,88 @@ fbconfig_compare( const __GLXvisualConfig * const * const a,
     PREFER_LARGER( accumBlueSize );
     PREFER_LARGER( accumAlphaSize );
 
+    PREFER_SMALLER( sampleBuffers );
+    PREFER_SMALLER( samples );
+
+    PREFER_LARGER( maxPbufferWidth );
+    PREFER_LARGER( maxPbufferHeight );
+    PREFER_LARGER( maxPbufferPixels );
+
+    PREFER_LARGER( drawableType );
+    PREFER_LARGER( renderType );
+
     return 0;
 }
+
+
+/**
+ * Selects and sorts a subset of the supplied configs based on the attributes.
+ * This function forms to basis of \c glXChooseVisual, \c glXChooseFBConfig,
+ * and \c glXChooseFBConfigSGIX.
+ * 
+ * \param configs   Array of pointers to possible configs.  The elements of
+ *                  this array that do not meet the criteria will be set to
+ *                  NULL.  The remaining elements will be sorted according to
+ *                  the various visual / FBConfig selection rules.
+ * \param num_configs  Number of elements in the \c configs array.
+ * \param attribList   Attributes used select from \c configs.  This array is
+ *                     terminated by a \c None tag.  The array can either take
+ *                     the form expected by \c glXChooseVisual (where boolean
+ *                     tags do not have a value) or by \c glXChooseFBConfig
+ *                     (where every tag has a value).
+ * \param two_part_tags  Selects whether \c attribList is in
+ *                       \c glXChooseVisual style or  \c glXChooseFBConfig
+ *                       style.
+ * \returns The number of valid elements left in \c configs.
+ * 
+ * \sa glXChooseVisual, glXChooseFBConfig, glXChooseFBConfigSGIX
+ */
+static int
+choose_visual( __GLXvisualConfig ** configs, int num_configs,
+	       const int *attribList, GLboolean two_part_tags )
+{
+    __GLXvisualConfig    test_config;
+    int   base;
+    int   i;
+
+    /* This is a fairly direct implementation of the selection method
+     * described by GLX_SGIX_fbconfig.  Start by culling out all the
+     * configs that are not compatible with the selected parameter
+     * list.
+     */
+
+    __glXInitializeVisualConfigFromTags( & test_config, 512, 
+					 (const INT32 *) attribList,
+					 GL_TRUE, two_part_tags );
+
+    base = 0;
+    for ( i = 0 ; i < num_configs ; i++ ) {
+	if ( fbconfigs_compatible( & test_config, configs[i] ) ) {
+	    configs[ base ] = configs[ i ];
+	    base++;
+	}
+    }
+
+    if ( base == 0 ) {
+	return 0;
+    }
+ 
+    if ( base < num_configs ) {
+	(void) memset( & configs[ base ], 0, 
+		       sizeof( void * ) * (num_configs - base) );
+    }
+
+    /* After the incompatible configs are removed, the resulting
+     * list is sorted according to the rules set out in the various
+     * specifications.
+     */
+    
+    qsort( configs, base, sizeof( __GLXvisualConfig * ),
+	   (int (*)(const void*, const void*)) fbconfig_compare );
+    return base;
+}
+
+
 
 
 /*
@@ -949,38 +1092,6 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     __GLXvisualConfig  test_config;
     const __GLXvisualConfig *best_config = NULL;
     int count, i;
-
-    /*
-    ** Declare and initialize template variables
-    */
-    test_config.bufferSize = 0;
-    test_config.level = 0;
-    test_config.rgba = GL_TRUE;
-    test_config.doubleBuffer = GLX_DONT_CARE;
-    test_config.stereo = GL_FALSE;
-    test_config.auxBuffers = 0;
-    test_config.redSize = 0;
-    test_config.greenSize = 0;
-    test_config.blueSize = 0;
-    test_config.alphaSize = 0;
-    test_config.depthSize = 0;
-    test_config.stencilSize = 0;
-    test_config.accumRedSize = 0;
-    test_config.accumGreenSize = 0;
-    test_config.accumBlueSize = 0;
-    test_config.accumAlphaSize = 0;
-    /* for visual_info extension */
-    test_config.class = GLX_DONT_CARE;
-    test_config.transparentPixel = GLX_DONT_CARE; 
-    test_config.transparentIndex = GLX_DONT_CARE;
-    test_config.transparentRed = GLX_DONT_CARE;	
-    test_config.transparentGreen = GLX_DONT_CARE;
-    test_config.transparentBlue = GLX_DONT_CARE;
-    test_config.transparentAlpha = GLX_DONT_CARE;	
-    /* for visual_rating extension */
-    test_config.visualRating = GLX_NONE;
-
-    test_config.vid = (XID) GLX_DONT_CARE;
 
     /*
     ** Get a list of all visuals, return if list is empty
@@ -999,99 +1110,9 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     ** Build a template from the defaults and the attribute list
     ** Free visual list and return if an unexpected token is encountered
     */
-    while (*attribList != None) {
-	switch (*attribList++) {
-	  case GLX_USE_GL:
-	    break;
-	  case GLX_BUFFER_SIZE:
-	    test_config.bufferSize = *attribList++;
-	    break;
-	  case GLX_LEVEL:
-	    test_config.level = *attribList++;
-	    break;
-	  case GLX_RGBA:
-	    test_config.rgba = 1;
-	    break;
-	  case GLX_DOUBLEBUFFER:
-	    test_config.doubleBuffer = 1;
-	    break;
-	  case GLX_STEREO:
-	    test_config.stereo = 1;
-	    break;
-	  case GLX_AUX_BUFFERS:
-	    test_config.auxBuffers = *attribList++;
-	    break;
-	  case GLX_RED_SIZE:
-	    test_config.redSize = *attribList++;
-	    break;
-	  case GLX_GREEN_SIZE:
-	    test_config.greenSize = *attribList++;
-	    break;
-	  case GLX_BLUE_SIZE:
-	    test_config.blueSize = *attribList++;
-	    break;
-	  case GLX_ALPHA_SIZE:
-	    test_config.alphaSize = *attribList++;
-	    break;
-	  case GLX_DEPTH_SIZE:
-	    test_config.depthSize = *attribList++;
-	    break;
-	  case GLX_STENCIL_SIZE:
-	    test_config.stencilSize = *attribList++;
-	    break;
-	  case GLX_ACCUM_RED_SIZE:
-	    test_config.accumRedSize = *attribList++;
-	    break;
-	  case GLX_ACCUM_GREEN_SIZE:
-	    test_config.accumGreenSize = *attribList++;
-	    break;
-	  case GLX_ACCUM_BLUE_SIZE:
-	    test_config.accumBlueSize = *attribList++;
-	    break;
-	  case GLX_ACCUM_ALPHA_SIZE:
-	    test_config.accumAlphaSize = *attribList++;
-	    break;
-	  case GLX_X_VISUAL_TYPE_EXT:
-	    switch(*attribList++) {
-	      case GLX_TRUE_COLOR_EXT:
-		test_config.class = TrueColor;   break;
-	      case GLX_DIRECT_COLOR_EXT:
-		test_config.class = DirectColor; break;
-	      case GLX_PSEUDO_COLOR_EXT:
-		test_config.class = PseudoColor; break;
-	      case GLX_STATIC_COLOR_EXT:
-		test_config.class = StaticColor; break;
-	      case GLX_GRAY_SCALE_EXT:
-		test_config.class = GrayScale;   break;
-	      case GLX_STATIC_GRAY_EXT:
-		test_config.class = StaticGray;  break;
-	    }
-	    break;
-	  case GLX_TRANSPARENT_TYPE_EXT:
-	    test_config.transparentPixel = *attribList++;
-	    break;
-	  case GLX_TRANSPARENT_INDEX_VALUE_EXT:
-	    test_config.transparentIndex = *attribList++;
-	    break;
-	  case GLX_TRANSPARENT_RED_VALUE_EXT:
-	    test_config.transparentRed = *attribList++;
-	    break;
-	  case GLX_TRANSPARENT_GREEN_VALUE_EXT:
-	    test_config.transparentGreen = *attribList++;
-	    break;
-	  case GLX_TRANSPARENT_BLUE_VALUE_EXT:
-	    test_config.transparentBlue = *attribList++;
-	    break;
-	  case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
-	    test_config.transparentAlpha = *attribList++;
-	    break;
-	  case GLX_VISUAL_CAVEAT_EXT:
-	    test_config.visualRating = *attribList++;
-	    break;
-	  default:
-	    return None;
-	}
-    }
+    __glXInitializeVisualConfigFromTags( & test_config, 512, 
+					 (const INT32 *) attribList,
+					 GL_TRUE, GL_FALSE );
 
     /*
     ** Eliminate visuals that don't meet minimum requirements
@@ -1128,8 +1149,8 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 ** Query the Server GLX string and cache it in the display private.
 ** This routine will allocate the necessay space for the string.
 */
-static char *QueryServerString( Display *dpy, int opcode,
-                                        int screen, int name )
+char *__glXInternalQueryServerString( Display *dpy, int opcode,
+				      int screen, int name )
 {
     xGLXQueryServerStringReq *req;
     xGLXQueryServerStringReply reply;
@@ -1161,61 +1182,6 @@ static char *QueryServerString( Display *dpy, int opcode,
     return buf;
 }
 
-#define SEPARATOR " "
-
-static char *combine_strings( const char *cext_string, const char *sext_string )
-{
-   int clen, slen;
-   char *combo_string, *token, *s1;
-   const char *s2, *end;
-
-   /*
-   ** String can't be longer than min(cstring, sstring)
-   ** pull tokens out of shortest string
-   ** include space in combo_string for final separator and null terminator
-   */
-   if ( (clen = strlen( cext_string)) > (slen = strlen( sext_string)) ) {
-        combo_string = (char *) Xmalloc( slen + 2 );
-	s1 = (char *) Xmalloc( slen + 2 ); strcpy( s1, sext_string );
-        s2 = cext_string;
-   } else {
-        combo_string = (char *) Xmalloc( clen + 2 );
-	s1 = (char *) Xmalloc( clen + 2 ); strcpy( s1, cext_string);
-        s2 = sext_string;
-   }
-   if (!combo_string || !s1) {
-	if (combo_string) Xfree(combo_string);
-	if (s1) Xfree(s1);
-        return NULL;
-   }
-   combo_string[0] = '\0';
-
-   /* Get first extension token */
-   token = strtok( s1, SEPARATOR);
-   while ( token != NULL ) {
-
-	/*
-	** if token in second string then save it
-	** beware of extension names which are prefixes of other extension names
-	*/
-	const char *p = s2;
-	end = p + strlen(p);
-	while (p < end) {
-	    int n = strcspn(p, SEPARATOR);
-	    if ((strlen(token) == n) && (strncmp(token, p, n) == 0)) {
-		combo_string = strcat( combo_string, token);
-		combo_string = strcat( combo_string, SEPARATOR);
-	    }
-	    p += (n + 1);
-	}
-
-        /* Get next extension token */
-        token = strtok( NULL, SEPARATOR);
-   }
-   Xfree(s1);
-   return combo_string;
-}
-
 const char *GLX_PREFIX(glXQueryExtensionsString)( Display *dpy, int screen )
 {
     __GLXvisualConfig *pConfig;
@@ -1244,11 +1210,11 @@ const char *GLX_PREFIX(glXQueryExtensionsString)( Display *dpy, int screen )
    
     if (!psc->effectiveGLXexts) {
         if (!psc->serverGLXexts) {
-	    psc->serverGLXexts = QueryServerString(dpy, priv->majorOpcode,
+	    psc->serverGLXexts = __glXInternalQueryServerString(dpy, priv->majorOpcode,
 					  	   screen, GLX_EXTENSIONS);
 	}
-	psc->effectiveGLXexts = combine_strings(__glXGLXClientExtensions,
-						psc->serverGLXexts);
+
+	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts);
     }
 
     return psc->effectiveGLXexts;
@@ -1262,7 +1228,7 @@ const char *GLX_PREFIX(glXGetClientString)( Display *dpy, int name )
 	case GLX_VERSION:
 	    return (__glXGLXClientVersion);
 	case GLX_EXTENSIONS:
-	    return (__glXGLXClientExtensions);
+	    return (__glXGetClientExtensions());
 	default:
 	    return NULL;
     }
@@ -1299,21 +1265,21 @@ const char *GLX_PREFIX(glXQueryServerString)( Display *dpy, int screen, int name
 	case GLX_VENDOR:
 	    if (!priv->serverGLXvendor) {
 	 	priv->serverGLXvendor = 
-			QueryServerString(dpy, priv->majorOpcode,
+			__glXInternalQueryServerString(dpy, priv->majorOpcode,
 					  screen, GLX_VENDOR);
 	    }
 	    return(priv->serverGLXvendor);
 	case GLX_VERSION:
 	    if (!priv->serverGLXversion) {
 	 	priv->serverGLXversion = 
-			QueryServerString(dpy, priv->majorOpcode,
+			__glXInternalQueryServerString(dpy, priv->majorOpcode,
 					  screen, GLX_VERSION);
 	    }
 	    return(priv->serverGLXversion);
 	case GLX_EXTENSIONS:
 	    if (!psc->serverGLXexts) {
 	 	psc->serverGLXexts = 
-			QueryServerString(dpy, priv->majorOpcode,
+			__glXInternalQueryServerString(dpy, priv->majorOpcode,
 					  screen, GLX_EXTENSIONS);
 	    }
 	    return(psc->serverGLXexts);
@@ -1421,6 +1387,9 @@ static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
 	    case GLX_SCREEN_EXT:
 		ctx->screen = *pProp++;
 		break;
+	    case GLX_FBCONFIG_ID_SGIX:
+		ctx->fbconfigID = *pProp++;
+		break;
 	    default:
 		pProp++;
 		continue;
@@ -1451,6 +1420,9 @@ int GLX_PREFIX(glXQueryContextInfoEXT)(Display *dpy, GLXContext ctx,
 	break;
     case GLX_SCREEN_EXT:
 	*value = (int)(ctx->screen);
+	break;
+    case GLX_FBCONFIG_ID_SGIX:
+	*value = (int)(ctx->fbconfigID);
 	break;
     default:
 	return GLX_BAD_ATTRIBUTE;
@@ -1496,22 +1468,90 @@ void GLX_PREFIX(glXFreeContextEXT)(Display *dpy, GLXContext ctx)
 
 GLXFBConfig *GLX_PREFIX(glXChooseFBConfig)(Display *dpy, int screen, const int *attribList, int *nitems)
 {
-    (void) dpy;
-    (void) screen;
-    (void) attribList;
-    (void) nitems;
-    return 0;
+    __GLXvisualConfig ** config_list;
+    int   list_size;
+
+
+    config_list = (__GLXvisualConfig **) 
+	GLX_PREFIX(glXGetFBConfigs)( dpy, screen, & list_size );
+
+    if ( (config_list != NULL) && (list_size > 0) ) {
+	list_size = choose_visual( config_list, list_size, attribList,
+				   GL_TRUE );
+	if ( list_size == 0 ) {
+	    XFree( config_list );
+	    config_list = NULL;
+	}
+    }
+
+    *nitems = list_size;
+    return (GLXFBConfig *) config_list;
 }
 
 
-GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int renderType, GLXContext shareList, Bool direct)
+GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int renderType, GLXContext shareList, Bool allowDirect)
 {
-    (void) dpy;
-    (void) config;
-    (void) renderType;
-    (void) shareList;
-    (void) direct;
-    return 0;
+    xGLXCreateNewContextReq *req;
+    GLXContext gc;
+#ifdef GLX_DIRECT_RENDERING
+    __GLXdisplayPrivate *priv;
+#endif
+    __GLXvisualConfig * fbconfig = (__GLXvisualConfig *) config;
+
+    if (!dpy || !fbconfig)
+       return NULL;
+
+    gc = AllocateGLXContext(dpy);
+    if (!gc)
+	return NULL;
+
+#ifdef GLX_DIRECT_RENDERING
+    /*
+     ** Create the direct rendering context, if requested and
+     ** available.
+     */
+    priv = __glXInitialize(dpy);
+    if (allowDirect && priv->driDisplay.private) {
+	__GLXscreenConfigs *psc = &priv->screenConfigs[fbconfig->screen];
+	if (psc && psc->driScreen.private) {
+	    void *shared = (shareList ?
+			    shareList->driContext.private : NULL);
+	    gc->driContext.private =
+		(*psc->driScreen.createContext)(dpy, NULL, shared,
+						&gc->driContext,
+						fbconfig);
+	    if (gc->driContext.private) {
+		gc->isDirect = GL_TRUE;
+		gc->screen = fbconfig->screen;
+		gc->vid = fbconfig->vid;
+		gc->fbconfigID = fbconfig->fbconfigID;
+		if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		    gc->driContext.swap_interval = 0;
+		}
+		else {
+		    gc->driContext.swap_interval = 1;
+		}
+	    }
+	}
+    }
+#endif
+
+    /* Send the glXCreateNewContext request */
+    LockDisplay(dpy);
+    GetReq(GLXCreateNewContext,req);
+    req->reqType = gc->majorOpcode;
+    req->glxCode = X_GLXCreateNewContext;
+    req->context = gc->xid = XAllocID(dpy);
+    req->fbconfig = fbconfig->fbconfigID;
+    req->screen = fbconfig->screen;
+    req->renderType = renderType;
+    req->shareList = shareList ? shareList->xid : None;
+    req->isDirect = gc->isDirect;
+    UnlockDisplay(dpy);
+    SyncHandle();
+    gc->imported = GL_FALSE;
+
+    return gc;
 }
 
 
@@ -1574,20 +1614,48 @@ GLXDrawable glXGetCurrentReadDrawable(void)
 
 GLXFBConfig *GLX_PREFIX(glXGetFBConfigs)(Display *dpy, int screen, int *nelements)
 {
-   (void) dpy;
-   (void) screen;
-   (void) nelements;
-   return 0;
+    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
+    __GLXvisualConfig ** config = NULL;
+    int   i;
+
+    if ( (priv->screenConfigs != NULL)
+	 && (screen >= 0) && (screen <= ScreenCount(dpy))
+	 && (priv->screenConfigs[screen].numConfigs > 0)
+	 && (priv->screenConfigs[screen].configs->fbconfigID != ((XID)-1)) ) {
+	config = (__GLXvisualConfig **) Xmalloc( sizeof(__GLXvisualConfig *)
+				 * priv->screenConfigs[screen].numConfigs );
+	if ( config != NULL ) {
+	    *nelements = priv->screenConfigs[screen].numConfigs;
+	    for ( i = 0 ; i < *nelements ; i++ ) {
+		config[i] = & priv->screenConfigs[screen].configs[i];
+	    }
+	}
+    }
+    return (GLXFBConfig *) config;
 }
 
 
 int GLX_PREFIX(glXGetFBConfigAttrib)(Display *dpy, GLXFBConfig config, int attribute, int *value)
 {
-    (void) dpy;
-    (void) config;
-    (void) attribute;
-    (void) value;
-    return 0;
+    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
+    __GLXvisualConfig * fbconfig = (__GLXvisualConfig *) config;
+    const int screen_count = ScreenCount(dpy);
+    int  i;
+
+
+    if ( priv->screenConfigs != NULL ) {
+	for ( i = 0 ; i < screen_count ; i++ ) {
+	    const int numConfigs = priv->screenConfigs[i].numConfigs;
+	    if ( ( numConfigs > 0)
+		 && (priv->screenConfigs[i].configs->fbconfigID != ((XID)-1))
+		 && (fbconfig >= & priv->screenConfigs[i].configs[0])
+		 && (fbconfig < & priv->screenConfigs[i].configs[numConfigs]) ) {
+		return GetConfigData(fbconfig, attribute, value);
+	    }
+	}
+    }
+
+    return GLXBadFBConfig;
 }
 
 
@@ -1601,9 +1669,15 @@ void GLX_PREFIX(glXGetSelectedEvent)(Display *dpy, GLXDrawable drawable, unsigne
 
 XVisualInfo *GLX_PREFIX(glXGetVisualFromFBConfig)(Display *dpy, GLXFBConfig config)
 {
-    (void) dpy;
-    (void) config;
-    return 0;
+    XVisualInfo visualTemplate;
+    __GLXvisualConfig * fbconfig = (__GLXvisualConfig *) config;
+    int  count;
+
+    /*
+    ** Get a list of all visuals, return if list is empty
+    */
+    visualTemplate.visualid = fbconfig->vid;
+    return XGetVisualInfo(dpy,VisualIDMask,&visualTemplate,&count);
 }
 
 
@@ -1645,7 +1719,7 @@ void GLX_PREFIX(glXSelectEvent)(Display *dpy, GLXDrawable drawable, unsigned lon
 
 
 /*
-** GLX_SGIS_make_current_read
+** GLX_SGI_make_current_read
 */
 Bool GLX_PREFIX(glXMakeCurrentReadSGI)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext ctx)
 {
@@ -1658,7 +1732,8 @@ Bool GLX_PREFIX(glXMakeCurrentReadSGI)(Display *dpy, GLXDrawable draw, GLXDrawab
 
 GLXDrawable glXGetCurrentReadDrawableSGI(void)
 {
-   return 0;
+    GLXContext gc = __glXGetCurrentContext();
+    return gc->currentDrawable;
 }
 
 
@@ -1667,8 +1742,251 @@ GLXDrawable glXGetCurrentReadDrawableSGI(void)
 */
 int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 {
-   (void) interval;
+   xGLXVendorPrivateReq *req;
+   GLXContext gc = __glXGetCurrentContext();
+   Display * dpy;
+   CARD32 * interval_ptr;
+   CARD8 opcode;
+
+   if ( gc == NULL ) {
+      return GLX_BAD_CONTEXT;
+   }
+   
+   if ( interval <= 0 ) {
+      return GLX_BAD_VALUE;
+   }
+
+#ifdef GLX_DIRECT_RENDERING
+   if ( gc->isDirect ) {
+      if ( __glXExtensionBitIsEnabled( SGI_swap_control_bit ) ) {
+	 gc->driContext.swap_interval = interval;
+      }
+   }
+   else {
+#endif
+      dpy = gc->currentDpy;
+      opcode = __glXSetupForCommand(dpy);
+      if (!opcode) {
+	 return 0;
+      }
+
+      /* Send the glXSwapIntervalSGI request */
+      LockDisplay(dpy);
+      GetReqExtra(GLXVendorPrivate,sizeof(CARD32),req);
+      req->reqType = opcode;
+      req->glxCode = X_GLXVendorPrivate;
+      req->vendorCode = X_GLXvop_SwapIntervalSGI;
+      req->contextTag = gc->currentContextTag;
+
+      interval_ptr = (CARD32 *) req + 1;
+      *interval_ptr = interval;
+
+      UnlockDisplay(dpy);
+      SyncHandle();
+      XFlush(dpy);
+#ifdef GLX_DIRECT_RENDERING
+   }
+#endif
+
    return 0;
+}
+
+
+/*
+** GLX_MESA_swap_control
+*/
+int GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
+{
+    GLXContext gc = __glXGetCurrentContext();
+
+   if ( gc == NULL ) {
+      return GLX_BAD_CONTEXT;
+   }
+   
+#ifdef GLX_DIRECT_RENDERING
+   if ( gc->isDirect ) {
+      if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
+	 gc->driContext.swap_interval = interval;
+      }
+   }
+#else
+   (void) interval;
+#endif
+
+   return 0;
+}
+ 
+int GLX_PREFIX(glXGetSwapIntervalMESA)( void )
+{
+    GLXContext gc = __glXGetCurrentContext();
+
+   if ( gc != NULL ) {
+#ifdef GLX_DIRECT_RENDERING
+      if ( gc->isDirect ) {
+	 if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
+	    return gc->driContext.swap_interval;
+	 }
+      }
+#else
+      /* FIXME: What to do here?  What does this return for indirect 
+       * FIXME: contexts?
+       */
+#endif
+   }
+
+    return 0;
+}
+
+
+/*
+** GLX_MESA_swap_frame_usage
+*/
+
+int GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
+{
+   int   status = GLX_BAD_CONTEXT;
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw;
+   __GLXdisplayPrivate *priv;
+
+   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw && pdraw->frameTracking) {
+	       status = pdraw->frameTracking( dpy, pdraw->private, GL_TRUE );
+	    }
+	 }
+      }
+   }
+#else
+   (void) dpy;
+   (void) drawable;
+#endif
+   return status;
+}
+
+    
+int GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
+{
+   int   status = GLX_BAD_CONTEXT;
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw;
+   __GLXdisplayPrivate *priv;
+
+   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw && pdraw->frameTracking) {
+	       status = pdraw->frameTracking( dpy, pdraw->private, GL_FALSE );
+	    }
+	 }
+      }
+   }
+#else
+   (void) dpy;
+   (void) drawable;
+#endif
+   return status;
+}
+
+
+int GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
+				     float *usage)
+{
+   int   status = GLX_BAD_CONTEXT;
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw;
+   __GLXdisplayPrivate *priv;
+
+   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw && pdraw->queryFrameTracking) {
+	       int64_t sbc, missedFrames;
+	       float   lastMissedUsage;
+
+	       status = pdraw->queryFrameTracking( dpy, pdraw->private,
+						   &sbc, &missedFrames,
+						   &lastMissedUsage, usage );
+	    }
+	 }
+      }
+   }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) usage;
+#endif
+   return status;
+}
+
+
+int GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
+					  int64_t *sbc, int64_t *missedFrames,
+					  float *lastMissedUsage)
+{
+   int   status = GLX_BAD_CONTEXT;
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw;
+   __GLXdisplayPrivate *priv;
+
+   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw && pdraw->queryFrameTracking) {
+	       float   usage;
+
+	       status = pdraw->queryFrameTracking( dpy, pdraw->private,
+						   sbc, missedFrames,
+						   lastMissedUsage, & usage );
+	    }
+	 }
+      }
+   }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) sbc;
+   (void) missedFrames;
+   (void) lastMissedUsage;
+#endif
+   return status;
 }
 
 
@@ -1677,16 +1995,76 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 */
 int GLX_PREFIX(glXGetVideoSyncSGI)(unsigned int *count)
 {
-   (void) count;
-   return 0;
+   /* FIXME: Looking at the GLX_SGI_video_sync spec in the extension registry,
+    * FIXME: there should be a GLX encoding for this call.  I can find no
+    * FIXME: documentation for the GLX encoding.
+    */
+#ifdef GLX_DIRECT_RENDERING
+   GLXContext gc = __glXGetCurrentContext();
+   
+
+   if ( (gc != NULL) && gc->isDirect
+	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
+      __GLXdisplayPrivate *priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 int       ret;
+	 int64_t   temp;
+
+	 if (psc && psc->driScreen.private && psc->driScreen.getMSC) {
+	    ret = psc->driScreen.getMSC( psc->driScreen.private, & temp );
+	    *count = (unsigned) temp;
+	    return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
+	 }
+      }
+   }
+#else
+    (void) count;
+#endif
+   return GLX_BAD_CONTEXT;
 }
 
 int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *count)
 {
-   (void) divisor;
-   (void) remainder;
-   (void) count;
-   return 0;
+#ifdef GLX_DIRECT_RENDERING
+   GLXContext gc = __glXGetCurrentContext();
+
+
+   if ( (gc != NULL) && gc->isDirect
+	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
+      __GLXdisplayPrivate *priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 int       ret;
+	 int64_t   msc;
+	 int64_t   sbc;
+
+	 if (psc && psc->driScreen.private) {
+	    __DRIdrawable *pdraw;
+
+	     /*
+	     ** getDrawable returning NULL implies that the drawable is
+	     ** not bound to a direct rendering context.
+	     */
+	    pdraw = (*psc->driScreen.getDrawable)(gc->currentDpy,
+						  gc->currentDrawable,
+						  psc->driScreen.private);
+	    if (pdraw
+		&& pdraw->waitForMSC
+		&& __glXExtensionBitIsEnabled( SGI_video_sync_bit )) {
+	       ret = (*pdraw->waitForMSC)( gc->currentDpy, pdraw->private,
+					   0, divisor, remainder,
+					   & msc, & sbc );
+	       *count = (unsigned) msc;
+	       return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
+	    }
+	 }
+      }
+   }
+#else
+    (void) count;
+#endif
+   return GLX_BAD_CONTEXT;
 }
 
 
@@ -1720,52 +2098,141 @@ void GLX_PREFIX(glXDestroyGLXVideoSourceSGIX)(Display *dpy, GLXVideoSourceSGIX s
 */
 int GLX_PREFIX(glXGetFBConfigAttribSGIX)(Display *dpy, GLXFBConfigSGIX config, int attribute, int *value)
 {
-   (void) dpy;
-   (void) config;
-   (void) attribute;
-   (void) value;
-   return 0;
+   return GLX_PREFIX(glXGetFBConfigAttrib)( dpy, config, attribute, value );
 }
 
 GLXFBConfigSGIX * GLX_PREFIX(glXChooseFBConfigSGIX)(Display *dpy, int screen, int *attrib_list, int *nelements)
 {
-   (void) dpy;
-   (void) screen;
-   (void) attrib_list;
-   (void) nelements;
-   return 0;
+   return GLX_PREFIX(glXChooseFBConfig)( dpy, screen, attrib_list, nelements );
 }
 
 GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, Pixmap pixmap)
 {
-   (void) dpy;
-   (void) config;
-   (void) pixmap;
-   return 0;
+    xGLXVendorPrivateReq *vpreq;
+    xGLXCreateGLXPixmapWithConfigSGIXReq *req;
+    GLXPixmap xid = None;
+    CARD8 opcode;
+    __GLXvisualConfig * fbconfig = (__GLXvisualConfig *) config;
+
+
+    if ( __glXExtensionBitIsEnabled( SGIX_fbconfig_bit ) ) {
+	opcode = __glXSetupForCommand(dpy);
+	if (!opcode) {
+	    return None;
+	}
+
+	/* Send the glXCreateGLXPixmapWithConfigSGIX request */
+	LockDisplay(dpy);
+	GetReqExtra(GLXVendorPrivate,
+		    sz_xGLXCreateGLXPixmapWithConfigSGIXReq-sz_xGLXVendorPrivateReq,vpreq);
+	req = (xGLXCreateGLXPixmapWithConfigSGIXReq *)vpreq;
+	req->reqType = opcode;
+	req->vendorCode = X_GLXvop_CreateGLXPixmapWithConfigSGIX;
+	req->screen = fbconfig->screen;
+	req->fbconfig = fbconfig->fbconfigID;
+	req->pixmap = pixmap;
+	req->glxpixmap = xid = XAllocID(dpy);
+	UnlockDisplay(dpy);
+	SyncHandle();
+    }
+
+    return xid;
 }
 
-GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, int render_type, GLXContext share_list, Bool direct)
+GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, int renderType, GLXContext shareList, Bool allowDirect)
 {
-   (void) dpy;
-   (void) config;
-   (void) render_type;
-   (void) share_list;
-   (void) direct;
-   return 0;
+    xGLXVendorPrivateReq *vpreq;
+    xGLXCreateContextWithConfigSGIXReq *req;
+    GLXContext gc = NULL;
+#ifdef GLX_DIRECT_RENDERING
+    __GLXdisplayPrivate *priv;
+#endif
+    __GLXvisualConfig * fbconfig = (__GLXvisualConfig *) config;
+
+    if ( __glXExtensionBitIsEnabled( SGIX_fbconfig_bit ) ) {
+	if (!dpy || !fbconfig)
+	    return NULL;
+
+	gc = AllocateGLXContext(dpy);
+	if (!gc)
+	    return NULL;
+
+#ifdef GLX_DIRECT_RENDERING
+	/*
+	** Create the direct rendering context, if requested and
+	** available.
+	*/
+	priv = __glXInitialize(dpy);
+	if (allowDirect && priv->driDisplay.private) {
+	    __GLXscreenConfigs *psc = &priv->screenConfigs[fbconfig->screen];
+	    if (psc && psc->driScreen.private) {
+		void *shared = (shareList ?
+				shareList->driContext.private : NULL);
+		gc->driContext.private =
+		    (*psc->driScreen.createContext)(dpy, NULL, shared,
+						    &gc->driContext,
+						    fbconfig);
+		if (gc->driContext.private) {
+		    gc->isDirect = GL_TRUE;
+		    gc->screen = fbconfig->screen;
+		    gc->vid = fbconfig->vid;
+		    if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+			gc->driContext.swap_interval = 0;
+		    }
+		    else {
+			gc->driContext.swap_interval = 1;
+		    }
+		}
+	    }
+	}
+#endif
+
+	/* Send the glXCreateNewContext request */
+	LockDisplay(dpy);
+	GetReqExtra(GLXVendorPrivate,
+		    sz_xGLXCreateContextWithConfigSGIXReq-sz_xGLXVendorPrivateReq,vpreq);
+	req = (xGLXCreateContextWithConfigSGIXReq *)vpreq;
+	req->reqType = gc->majorOpcode;
+	req->vendorCode = X_GLXvop_CreateContextWithConfigSGIX;
+	req->context = gc->xid = XAllocID(dpy);
+	req->fbconfig = fbconfig->fbconfigID;
+	req->screen = fbconfig->screen;
+	req->renderType = renderType;
+	req->shareList = shareList ? shareList->xid : None;
+	req->isDirect = gc->isDirect;
+	UnlockDisplay(dpy);
+	SyncHandle();
+	gc->imported = GL_FALSE;
+    }
+
+    return gc;
 }
 
 XVisualInfo * GLX_PREFIX(glXGetVisualFromFBConfigSGIX)(Display *dpy, GLXFBConfigSGIX config)
 {
-   (void) dpy;
-   (void) config;
-   return NULL;
+    return GLX_PREFIX(glXGetVisualFromFBConfig)(dpy, config);
 }
 
 GLXFBConfigSGIX GLX_PREFIX(glXGetFBConfigFromVisualSGIX)(Display *dpy, XVisualInfo *vis)
 {
-   (void) dpy;
-   (void) vis;
-   return 0;
+    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
+    __GLXvisualConfig * configs = NULL;
+    const int screen = vis->screen;
+    int   i;
+
+    if ( (priv->screenConfigs != NULL)
+	 && (screen >= 0) && (screen <= ScreenCount(dpy))
+	 && (priv->screenConfigs[screen].numConfigs > 0)
+	 && (priv->screenConfigs[screen].configs->fbconfigID != ((XID)-1)) ) {
+	configs = priv->screenConfigs[screen].configs;
+	for ( i = 0 ; i < priv->screenConfigs[screen].numConfigs ; i++ ) {
+	    if ( configs[i].vid == vis->visualid ) {
+		return (GLXFBConfigSGIX) & configs[i];
+	    }
+	}
+    }
+
+    return NULL;
 }
 
 
@@ -1938,6 +2405,256 @@ Status GLX_PREFIX(glXGetTransparentIndexSUN)(Display *dpy, Window overlay, Windo
 }
 
 
+/*
+** GLX_OML_sync_control
+*/
+Bool GLX_PREFIX(glXGetSyncValuesOML)(Display *dpy, GLXDrawable drawable,
+				     int64_t *ust, int64_t *msc, int64_t *sbc)
+{
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw;
+   __GLXdisplayPrivate *priv;
+   int   ret;
+
+   if ( (gc != NULL) && __glXExtensionBitIsEnabled( OML_sync_control_bit ) ) {
+      priv = __glXInitialize(gc->currentDpy);
+      if (priv->driDisplay.private) {
+	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	 if (psc && psc->driScreen.private && psc->driScreen.getMSC) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw && pdraw->getSBC) {
+	       ret = psc->driScreen.getMSC( psc->driScreen.private, msc );
+	       if ( ret != 0 )
+		   return False;
+
+	       ret = pdraw->getSBC( dpy, psc->driScreen.private, sbc );
+	       if ( ret != 0 )
+		   return False;
+
+	       ret = __glXGetUST( ust );
+	       if ( ret != 0 )
+		   return False;
+	    
+	       return True;
+	    }
+	 }
+      }
+   }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) ust;
+   (void) msc;
+   (void) sbc;
+#endif
+   return False;
+}
+
+
+#ifdef GLX_DIRECT_RENDERING
+# define V_INTERLACE 0x010
+# define V_DBLSCAN   0x020
+#endif
+
+Bool GLX_PREFIX(glXGetMscRateOML)(Display * dpy, GLXDrawable drawable,
+				  int32_t * numerator, int32_t * denominator)
+{
+#if defined( GLX_DIRECT_RENDERING )
+   XF86VidModeModeLine   mode_line;
+   GLXContext gc = __glXGetCurrentContext();
+   int   dot_clock;
+   unsigned   n;
+   unsigned   d;
+
+
+   if (! XF86VidModeQueryVersion( dpy, & n, & d )
+       || ! XF86VidModeGetModeLine( dpy, gc->screen, & dot_clock,
+				    & mode_line ) ) {
+      return False;
+   }
+
+   d = mode_line.vtotal * mode_line.htotal;
+   n = dot_clock * 1000;
+
+   if ( (mode_line.flags & V_INTERLACE) ) {
+      n *= 2;
+   }
+   else if ( (mode_line.flags & V_DBLSCAN) ) {
+      d *= 2;
+   }
+
+   /* The OML_sync_control spec requires that if the refresh rate is a whole
+    * number, that the returned numerator be equal to the refresh rate and
+    * the denominator be 1.
+    */
+
+   if ( (n % d) == 0 ) {
+      n /= d;
+      d = 1;
+   }
+   else {
+      unsigned   i;
+      static const unsigned f[] = { 13, 11, 7, 5, 3, 2, 0 };
+
+
+      /* This is a poor man's way to reduce a fraction.  It's far from
+       * perfect, but it will work well enough for this situation.
+       */
+
+      for ( i = 0 ; f[i] != 0 ; i++ ) {
+	 while ( ((n % f[i]) == 0) && ((d % f[i]) == 0) ) {
+	    d /= f[i];
+	    n /= f[i];
+	 }
+      }
+   }
+
+   *numerator = n;
+   *denominator = d;
+
+   (void) drawable;
+   return True;
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) numerator;
+   (void) denominator;
+   return False;
+#endif
+}
+
+
+int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
+					 int64_t target_msc,
+					 int64_t divisor, int64_t remainder)
+{
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+    __GLXdisplayPrivate *priv;
+    __DRIdrawable *pdraw;
+
+    priv = __glXInitialize(dpy);
+    if (priv->driDisplay.private) {
+	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw
+		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+	       return (*pdraw->swapBuffersMSC)(dpy, pdraw->private,
+					       target_msc, 
+					       divisor, remainder);
+	    }
+	}
+    }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) target_msc;
+   (void) divisor;
+   (void) remainder;
+#endif
+   return 0;
+}
+
+
+Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
+				  int64_t target_msc,
+				  int64_t divisor, int64_t remainder,
+				  int64_t *ust, int64_t *msc, int64_t *sbc)
+{
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+    __GLXdisplayPrivate *priv;
+    __DRIdrawable *pdraw;
+   int  ret;
+
+    priv = __glXInitialize(dpy);
+    if (priv->driDisplay.private) {
+	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw
+		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+	       ret = (*pdraw->waitForMSC)(dpy, pdraw->private,
+					  target_msc, divisor, remainder,
+					  msc, sbc);
+	       if ( ret == 0 ) {
+		  return (__glXGetUST( ust ) == 0);
+	       }
+	    }
+	}
+    }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) target_msc;
+   (void) divisor;
+   (void) remainder;
+   (void) ust;
+   (void) msc;
+   (void) sbc;
+#endif
+   return False;
+}
+
+
+Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
+				  int64_t target_sbc,
+				  int64_t *ust, int64_t *msc, int64_t *sbc )
+{
+#ifdef GLX_DIRECT_RENDERING
+    GLXContext gc = __glXGetCurrentContext();
+    __GLXdisplayPrivate *priv;
+    __DRIdrawable *pdraw;
+   int  ret;
+
+    priv = __glXInitialize(dpy);
+    if (priv->driDisplay.private) {
+	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+	if (psc && psc->driScreen.private) {
+	    /*
+	    ** getDrawable returning NULL implies that the drawable is
+	    ** not bound to a direct rendering context.
+	    */
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
+	    if (pdraw
+		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+	       ret = (*pdraw->waitForSBC)(dpy, pdraw->private,
+					  target_sbc, msc, sbc);
+	       if ( ret == 0 ) {
+		  return (__glXGetUST( ust ) == 0);
+	       }
+	    }
+	}
+    }
+#else
+   (void) dpy;
+   (void) drawable;
+   (void) target_sbc;
+   (void) ust;
+   (void) msc;
+   (void) sbc;
+#endif
+   return False;
+}
+
 
 /*
 ** Mesa extension stubs.  These will help reduce portability problems.
@@ -2057,6 +2774,10 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX_SGI_swap_control ***/
    { "glXSwapIntervalSGI", (GLvoid *) glXSwapIntervalSGI, NULL },
 
+   /*** GLX_MESA_swap_control ***/
+   { "glXSwapIntervalMESA", (GLvoid *) glXSwapIntervalMESA, NULL },
+   { "glXGetSwapIntervalMESA", (GLvoid *) glXGetSwapIntervalMESA, NULL },
+
    /*** GLX_SGI_video_sync ***/
    { "glXGetVideoSyncSGI", (GLvoid *) glXGetVideoSyncSGI, NULL },
    { "glXWaitVideoSyncSGI", (GLvoid *) glXWaitVideoSyncSGI, NULL },
@@ -2143,6 +2864,13 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX_MESA_agp_pointer ***/
    { "glXGetAGPOffsetMESA", (GLvoid *) glXGetAGPOffsetMESA, NULL },
 
+   /*** GLX_OML_sync_control ***/
+   { "glXWaitForSbcOML", (GLvoid *) glXWaitForSbcOML, NULL },
+   { "glXWaitForMscOML", (GLvoid *) glXWaitForMscOML, NULL },
+   { "glXSwapBuffersMscOML", (GLvoid *) glXSwapBuffersMscOML, NULL },
+   { "glXGetMscRateOML", (GLvoid *) glXGetMscRateOML, NULL },
+   { "glXGetSyncValuesOML", (GLvoid *) glXGetSyncValuesOML, NULL },
+
    /***
     *** Internal functions useful to DRI drivers
     *** With this, the DRI drivers shouldn't need dlopen()/dlsym() to
@@ -2154,6 +2882,12 @@ static struct name_address_pair GLX_functions[] = {
    { "__glXRegisterGLXExtensionString", (GLvoid *) __glXRegisterGLXExtensionString, NULL },
    { "__glXRegisterGLXFunction", (GLvoid *) __glXRegisterGLXFunction, NULL },
    { "__glXWindowExists", (GLvoid *) __glXWindowExists, NULL },
+
+   { "__glXEnableExtension", (GLvoid *) __glXEnableExtension, NULL },
+   { "__glXDisableExtension", (GLvoid *) __glXDisableExtension, NULL },
+   { "__glXAddExtension", (GLvoid *) __glXAddExtension, NULL },
+
+   { "__glXGetUST", (GLvoid *) __glXGetUST, NULL },
 
    { NULL, NULL, NULL }   /* end of list */
 };
@@ -2171,31 +2905,21 @@ static struct name_address_pair *Dynamic_GLX_functions = NULL;
 void
 __glXRegisterGLXExtensionString(const char *extName)
 {
-   char *newList;
-   if (!extName)
-      return;
-   newList = Xmalloc(strlen(__glXGLXClientExtensions) +
-                     strlen(extName) + 2); /* 2 for ' ' and '\0' */
-   if (!newList)
-      return;
-   strcpy(newList, __glXGLXClientExtensions);
-   strcat(newList, " ");
-   strcat(newList, extName);
-   if (__glXGLXClientExtensions != __glXGLXDefaultClientExtensions)
-      Xfree((void *) __glXGLXClientExtensions);
-   __glXGLXClientExtensions = newList;
+   __glXEnableExtension( extName, GL_TRUE );
 }
 
 
-/*
+/**
  * DRI drivers should call this function if they want to extend
  * the GLX API.  After registering a new GLX function, the user
- * can query and use it by calling glXGetProcAddress().
- * Input: funcName - name of new GLX function
- *        funcAddr - pointer to the function.
- * Return: address of previously registered function with this
- *         name, or NULL.
- */
+ * can query and use it by calling \c glXGetProcAddress.
+ * 
+ * \param funcName name of new GLX function
+ * \param funcAddr pointer to the function
+ * \return Address of previously registered function with this name or NULL.
+ * 
+ * \sa __glXEnableExtension glXGetProcAddress
+  */
 void *
 __glXRegisterGLXFunction(const char *funcName, void *funcAddr)
 {
@@ -2235,7 +2959,7 @@ __glXRegisterGLXFunction(const char *funcName, void *funcAddr)
 
 
 static const GLvoid *
-get_glx_proc_address(const char *funcName)
+get_glx_proc_address(const char *funcName, GLboolean dynamic_only)
 {
    const struct name_address_pair *ext;
    GLuint i;
@@ -2248,10 +2972,13 @@ get_glx_proc_address(const char *funcName)
    }
 
    /* try static functions */
-   for (i = 0; GLX_functions[i].Name; i++) {
-      if (strcmp(GLX_functions[i].Name, funcName) == 0)
-         return GLX_functions[i].Address;
+   if ( ! dynamic_only ) {	
+      for (i = 0; GLX_functions[i].Name; i++) {
+	 if (strcmp(GLX_functions[i].Name, funcName) == 0)
+	     return GLX_functions[i].Address;
+      }
    }
+
    return NULL;
 }
 
@@ -2262,7 +2989,7 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
    typedef void (*gl_function)( void );
    gl_function f;
 
-   f = (gl_function) get_glx_proc_address((const char *) procName);
+   f = (gl_function) get_glx_proc_address((const char *) procName, GL_FALSE);
    if (f) {
       return f;
    }
@@ -2273,7 +3000,7 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
        * to try to make that happen.
        */
       __glXRegisterExtensions();
-      f = (gl_function) get_glx_proc_address((const char *) procName);
+      f = (gl_function) get_glx_proc_address((const char *) procName, GL_TRUE);
       return f; /* may be NULL */
    }
 #endif
@@ -2305,17 +3032,12 @@ void *GLX_PREFIX(glXAllocateMemoryNV)(GLsizei size,
     * doing this.
     */
    typedef void * (*allocFunc)(GLsizei size, GLfloat readFrequency, GLfloat writeFrequency, GLfloat priority);
-   const struct name_address_pair *ext;
    static allocFunc f = (allocFunc) NULL;
 
    if (!f) {
-      for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-	 if (strcmp(ext->Name, "glXAllocateMemoryNV") == 0) {
-	    f = (allocFunc) ext->Address;
-	    break;
-	 }
-      }
+      f = (allocFunc) get_glx_proc_address( "glXAllocateMemoryNV", GL_TRUE );
    }
+
    if (f)
       return (*f)(size, readFrequency, writeFrequency, priority);
    return NULL;
@@ -2331,17 +3053,12 @@ void GLX_PREFIX(glXFreeMemoryNV)(GLvoid *pointer)
     * doing this.
     */
    typedef void * (*freeFunc)(GLvoid *pointer);
-   const struct name_address_pair *ext;
    static freeFunc f = (freeFunc) NULL;
 
    if (!f) {
-      for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-	 if (strcmp(ext->Name, "glXFreeMemoryNV") == 0) {
-	    f = (freeFunc) ext->Address;
-	    break;
-	 }
-      }
+      f = (freeFunc) get_glx_proc_address( "glXFreeMemoryNV", GL_TRUE );
    }
+
    if (f)
       (*f)(pointer);
 }
@@ -2356,17 +3073,13 @@ GLuint GLX_PREFIX(glXGetAGPOffsetMESA)( const GLvoid *pointer )
     * doing this.
     */
    typedef GLuint (*getAGPOffsetFunc)(const GLvoid *pointer);
-   const struct name_address_pair *ext;
    static getAGPOffsetFunc f = (getAGPOffsetFunc) NULL;
 
    if (!f) {
-      for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-	 if (strcmp(ext->Name, "glXGetAGPOffsetMESA") == 0) {
-	    f = (getAGPOffsetFunc) ext->Address;
-	    break;
-	 }
-      }
+      f = (getAGPOffsetFunc) get_glx_proc_address( "glXGetAGPOffsetMESA",
+						   GL_TRUE );
    }
+
    if (f)
       return (*f)(pointer);
    else
@@ -2384,8 +3097,17 @@ int __glXGetInternalVersion(void)
     /* History:
      * 20021121 - Initial version
      * 20021128 - Added __glXWindowExists() function
+     * 20021207 - Added support for dynamic GLX extensions,
+     *            GLX_SGI_swap_control, GLX_SGI_video_sync,
+     *            GLX_OML_sync_control, and GLX_MESA_swap_control.
+     *            Never officially released.  Do NOT test against
+     *            this version.  Use 20030317 instead.
+     * 20030317 - Added support GLX_SGIX_fbconfig,
+     *            GLX_MESA_swap_frame_usage, GLX_OML_swap_method,
+     *            GLX_{ARB,SGIS}_multisample, and
+     *            GLX_SGIX_visual_select_group.
      */
-    return 20021128;
+    return 20030317;
 }
 
 
@@ -2414,4 +3136,29 @@ Bool __glXWindowExists(Display *dpy, GLXDrawable draw)
     XGetWindowAttributes(dpy, draw, &xwa); /* dummy request */
     XSetErrorHandler(oldXErrorHandler);
     return windowExistsFlag;
+}
+
+
+/**
+ * Get the unadjusted system time (UST).  Currently, the UST is measured in
+ * microseconds since Epoc.  The actual resolution of the UST may vary from
+ * system to system, and the units may vary from release to release.
+ *
+ * \param ust Location to store the 64-bit UST
+ * \returns Zero on success or a negative errno value on failure.
+ */
+int __glXGetUST( int64_t * ust )
+{
+    struct timeval  tv;
+    
+    if ( ust == NULL ) {
+	return -EFAULT;
+    }
+
+    if ( gettimeofday( & tv, NULL ) == 0 ) {
+	ust[0] = (tv.tv_sec * 1000000) + tv.tv_usec;
+	return 0;
+    } else {
+	return -errno;
+    }
 }
