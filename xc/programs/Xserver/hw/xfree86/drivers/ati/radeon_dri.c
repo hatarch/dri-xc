@@ -1319,6 +1319,11 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverMajorVersion      = RADEON_VERSION_MAJOR;
     pDRIInfo->ddxDriverMinorVersion      = RADEON_VERSION_MINOR;
     pDRIInfo->ddxDriverPatchVersion      = RADEON_VERSION_PATCH;
+
+    pDRIInfo->drmDriverMajorVersion = 2;
+    pDRIInfo->drmDriverMinorVersion = 0;
+    pDRIInfo->drmDriverPatchVersion = 0;
+
     pDRIInfo->frameBufferPhysicalAddress = info->LinearAddr;
     pDRIInfo->frameBufferSize            = info->FbMapSize;
     pDRIInfo->frameBufferStride          = (pScrn->displayWidth *

@@ -242,6 +242,10 @@ FFBDRIScreenInit(ScreenPtr pScreen)
 	pDRIInfo->ddxDriverMinorVersion = 0;
 	pDRIInfo->ddxDriverPatchVersion = 1;
 
+	pDRIInfo->drmDriverMajorVersion = 0;
+	pDRIInfo->drmDriverMinorVersion = 0;
+	pDRIInfo->drmDriverPatchVersion = 1;
+
 	pDRIInfo->busIdString = xalloc(64); /* Freed in DRIDestroyInfoRec */
 	sprintf(pDRIInfo->busIdString, "SBUS:%s", pFfb->psdp->device);
 

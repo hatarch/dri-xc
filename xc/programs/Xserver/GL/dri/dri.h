@@ -135,6 +135,9 @@ typedef struct {
     int			ddxDriverMajorVersion;
     int			ddxDriverMinorVersion;
     int			ddxDriverPatchVersion;
+    int 		drmDriverMajorVersion;
+    int 		drmDriverMinorVersion;
+    int 		drmDriverPatchVersion;
     CARD32		frameBufferPhysicalAddress;
     long		frameBufferSize;
     long		frameBufferStride;

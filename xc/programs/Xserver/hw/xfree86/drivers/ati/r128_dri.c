@@ -924,6 +924,11 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverMajorVersion      = R128_VERSION_MAJOR;
     pDRIInfo->ddxDriverMinorVersion      = R128_VERSION_MINOR;
     pDRIInfo->ddxDriverPatchVersion      = R128_VERSION_PATCH;
+
+    pDRIInfo->drmDriverMajorVersion = 3;
+    pDRIInfo->drmDriverMinorVersion = 0;
+    pDRIInfo->drmDriverPatchVersion = 0;
+
     pDRIInfo->frameBufferPhysicalAddress = info->LinearAddr;
     pDRIInfo->frameBufferSize            = info->FbMapSize;
     pDRIInfo->frameBufferStride          = (pScrn->displayWidth *

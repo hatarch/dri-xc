@@ -221,6 +221,11 @@ Bool SISDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->ddxDriverMajorVersion = 0;
   pDRIInfo->ddxDriverMinorVersion = 1;
   pDRIInfo->ddxDriverPatchVersion = 0;
+
+  pDRIInfo->drmDriverMajorVersion = 1;
+  pDRIInfo->drmDriverMinorVersion = 0;
+  pDRIInfo->drmDriverPatchVersion = 0;
+
   pDRIInfo->frameBufferPhysicalAddress = pSIS->FbAddress;
   pDRIInfo->frameBufferSize = pSIS->FbMapSize;  
   

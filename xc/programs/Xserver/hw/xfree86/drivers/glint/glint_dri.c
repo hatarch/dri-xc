@@ -488,6 +488,11 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverMajorVersion = GLINT_MAJOR_VERSION;
     pDRIInfo->ddxDriverMinorVersion = GLINT_MINOR_VERSION;
     pDRIInfo->ddxDriverPatchVersion = GLINT_PATCHLEVEL;
+
+    pDRIInfo->drmDriverMajorVersion = 2;
+    pDRIInfo->drmDriverMinorVersion = 0;
+    pDRIInfo->drmDriverPatchVersion = 0;
+
     pDRIInfo->frameBufferPhysicalAddress = pGlint->FbAddress;
     pDRIInfo->frameBufferSize = pGlint->FbMapSize;
     pDRIInfo->frameBufferStride = 

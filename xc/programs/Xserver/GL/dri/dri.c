@@ -114,7 +114,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     DRIScreenPrivPtr 	pDRIPriv;
     drmContextPtr       reserved;
     int                 reserved_count;
-    int	                i, fd, drmWasAvailable;
+    int	                i, fd, drmWasAvailable, retval;
     Bool                xineramaInCore = FALSE;
 
     if (DRIGeneration != serverGeneration) {
@@ -154,6 +154,20 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
         DRIDrvMsg(pScreen->myNum, X_INFO,
                   "[drm] drmOpen failed\n");
         return FALSE;
+    }
+
+    retval = drmSetVersion(fd,
+			   pDRIInfo->drmDriverMajorVersion,
+			   pDRIInfo->drmDriverMinorVersion,
+			   pDRIInfo->drmDriverPatchVersion);
+
+    if (retval) {
+       DRIDrvMsg(pScreen->myNum, X_INFO,
+                 "[drm] failed to set drm driver version to "
+		 "%d.%d.%d\n",
+		 pDRIInfo->drmDriverMajorVersion,
+		 pDRIInfo->drmDriverMinorVersion,
+		 pDRIInfo->drmDriverPatchVersion);
     }
 
     if (!drmWasAvailable) {

@@ -438,6 +438,7 @@ extern int           drmGetStats(int fd, drmStatsT *stats);
 
 
 /* General user-level programmer's API: X server (root) only  */
+extern int	     drmSetVersion(int fd, int major, int minor, int patch);
 extern void          drmFreeBusid(const char *busid);
 extern int           drmSetBusid(int fd, const char *busid);
 extern int           drmAuthMagic(int fd, drmMagic magic);
