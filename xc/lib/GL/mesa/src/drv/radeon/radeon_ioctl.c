@@ -480,7 +480,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
  */
 void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
 {
-   GLint nbox = rmesa->dri.drawable->numClipRects;
+   GLint nbox;
    GLint i;
    GLint ret;
 
@@ -491,6 +491,8 @@ void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
    RADEON_FIREVERTICES( rmesa );
 
    LOCK_HARDWARE( rmesa );
+
+   nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
