@@ -123,6 +123,7 @@ static Bool	MGAEnterVTFBDev(int scrnIndex, int flags);
 static void	MGALeaveVT(int scrnIndex, int flags);
 static Bool	MGACloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool	MGASaveScreen(ScreenPtr pScreen, int mode);
+static Bool	MGASaveScreenCrtc2(ScreenPtr pScreen, int mode);
 
 /* This shouldn't be needed since RAC will disable all I/O for MGA cards. */
 #ifdef DISABLE_VGA_IO
@@ -1206,6 +1207,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 			  pMga->PciInfo->func);
 
     pMga->Primary = xf86IsPrimaryPci(pMga->PciInfo);
+    ErrorF("pMga->Primary : %d\n", pMga->Primary);
 
 #ifndef DISABLE_VGA_IO
     {
@@ -2369,7 +2371,8 @@ MGASave(ScrnInfoPtr pScrn)
     vgaRegPtr vgaReg = &hwp->SavedReg;
     MGAPtr pMga = MGAPTR(pScrn);
     MGARegPtr mgaReg = &pMga->SavedReg;
-   
+
+    ErrorF("\n\n\n\n\n\nMGASave  pBoard : %p\n", pMga->pBoard);
 #ifdef USEMGAHAL
     if(pMga->pBoard != NULL) {
        MGASaveVgaState(pMga->pBoard);
@@ -2540,7 +2543,7 @@ MGARestore(ScrnInfoPtr pScrn)
            MGARestoreVgaState(pMga->pBoard);
         }    
 #endif
-      (*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
+	(*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
     } else {
        vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
     }
@@ -2661,7 +2664,11 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 
     /* Darken the screen for aesthetic reasons and set the viewport */
-    MGASaveScreen(pScreen, SCREEN_SAVER_ON);
+    if (pMga->SecondCrtc == TRUE) {
+        MGASaveScreenCrtc2(pScreen, SCREEN_SAVER_ON);
+    } else {
+        MGASaveScreen(pScreen, SCREEN_SAVER_ON);
+    }
     pScrn->AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     /*
@@ -2886,8 +2893,11 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     MGAInitVideo(pScreen);
 
-    pScreen->SaveScreen = MGASaveScreen;
-
+    if(pMga->SecondCrtc == TRUE) {
+        pScreen->SaveScreen = MGASaveScreenCrtc2;
+    } else {
+        pScreen->SaveScreen = MGASaveScreen;
+    }
     /* Wrap the current CloseScreen function */
     pMga->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = MGACloseScreen;
@@ -3206,6 +3216,36 @@ MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 /* Do screen blanking */
 
 /* Mandatory */
+#define MGAREG_C2CTL 0x3c10
+
+static Bool
+MGASaveScreenCrtc2(ScreenPtr pScreen, int mode)
+{
+    ScrnInfoPtr pScrn = NULL;
+    MGAPtr pMga = NULL;
+    Bool on;
+    CARD32 tmp;
+   
+    on = xf86IsUnblank(mode);
+   
+    if (on)
+       SetTimeSinceLastInputEvent();
+    if (pScreen != NULL)
+       pScrn = xf86Screens[pScreen->myNum];
+   
+    if (pScrn != NULL)
+       pMga = MGAPTR(pScrn);
+   
+    if(pMga != NULL && pScrn->vtSema) {
+        tmp = INREG(MGAREG_C2CTL);
+        tmp &= ~0x00000008;
+        if (!on) tmp |= 0x0000008;
+        OUTREG(MGAREG_C2CTL, tmp);
+    }
+   
+    return TRUE;
+}
+
 static Bool
 MGASaveScreen(ScreenPtr pScreen, int mode)
 {
