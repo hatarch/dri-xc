@@ -30,9 +30,13 @@
  * Authors:
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
+ * See config/dmxconfigfile.c for the code to this API.
+ *
  */
 
-#ifndef _DMXCONFIG_H_
-#define _DMXCONFIG_H_
-
+#ifndef _DMXCONFIGFILE_H_
+#define _DMXCONFIGFILE_H_
+extern int  dmxConfigReadFile(const char *filename, int debug);
+extern void dmxConfigSelect(const char *name);
+extern void dmxConfigConfigure(void);
 #endif
