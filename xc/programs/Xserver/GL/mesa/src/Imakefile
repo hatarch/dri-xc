@@ -10,8 +10,6 @@ XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/Imakefile,v 1.16 2000/09/24 13:5
 LinkSourceFile(accum.c, $(MESASRCDIR)/src)
 LinkSourceFile(accum.h, $(MESASRCDIR)/src)
 LinkSourceFile(all.h, $(MESASRCDIR)/src)
-LinkSourceFile(alpha.c, $(MESASRCDIR)/src)
-LinkSourceFile(alpha.h, $(MESASRCDIR)/src)
 LinkSourceFile(api_arrayelt.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_arrayelt.h, $(MESASRCDIR)/src)
 LinkSourceFile(api_eval.c, $(MESASRCDIR)/src)
@@ -24,8 +22,6 @@ LinkSourceFile(api_validate.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_validate.h, $(MESASRCDIR)/src)
 LinkSourceFile(attrib.c, $(MESASRCDIR)/src)
 LinkSourceFile(attrib.h, $(MESASRCDIR)/src)
-LinkSourceFile(bitmap.c, $(MESASRCDIR)/src)
-LinkSourceFile(bitmap.h, $(MESASRCDIR)/src)
 LinkSourceFile(blend.c, $(MESASRCDIR)/src)
 LinkSourceFile(blend.h, $(MESASRCDIR)/src)
 LinkSourceFile(buffers.c, $(MESASRCDIR)/src)
@@ -41,8 +37,6 @@ LinkSourceFile(context.c, $(MESASRCDIR)/src)
 LinkSourceFile(context.h, $(MESASRCDIR)/src)
 LinkSourceFile(convolve.c, $(MESASRCDIR)/src)
 LinkSourceFile(convolve.h, $(MESASRCDIR)/src)
-LinkSourceFile(copypix.c, $(MESASRCDIR)/src)
-LinkSourceFile(copypix.h, $(MESASRCDIR)/src)
 LinkSourceFile(dd.h, $(MESASRCDIR)/src)
 LinkSourceFile(debug.c, $(MESASRCDIR)/src)
 LinkSourceFile(debug.h, $(MESASRCDIR)/src)
@@ -89,11 +83,7 @@ LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.h, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.h, $(MESASRCDIR)/src)
-LinkSourceFile(logic.c, $(MESASRCDIR)/src)
-LinkSourceFile(logic.h, $(MESASRCDIR)/src)
 LinkSourceFile(macros.h, $(MESASRCDIR)/src)
-LinkSourceFile(masking.c, $(MESASRCDIR)/src)
-LinkSourceFile(masking.h, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.h, $(MESASRCDIR)/src)
 LinkSourceFile(mem.c, $(MESASRCDIR)/src)
@@ -103,18 +93,12 @@ LinkSourceFile(mmath.h, $(MESASRCDIR)/src)
 LinkSourceFile(mtypes.h, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.h, $(MESASRCDIR)/src)
-LinkSourceFile(pixeltex.c, $(MESASRCDIR)/src)
-LinkSourceFile(pixeltex.h, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.h, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.h, $(MESASRCDIR)/src)
 LinkSourceFile(rastpos.c, $(MESASRCDIR)/src)
 LinkSourceFile(rastpos.h, $(MESASRCDIR)/src)
-LinkSourceFile(readpix.c, $(MESASRCDIR)/src)
-LinkSourceFile(readpix.h, $(MESASRCDIR)/src)
-LinkSourceFile(scissor.c, $(MESASRCDIR)/src)
-LinkSourceFile(scissor.h, $(MESASRCDIR)/src)
 LinkSourceFile(simple_list.h, $(MESASRCDIR)/src)
 LinkSourceFile(state.c, $(MESASRCDIR)/src)
 LinkSourceFile(state.h, $(MESASRCDIR)/src)
@@ -139,19 +123,15 @@ LinkSourceFile(varray.h, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.h, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt_tmp.h, $(MESASRCDIR)/src)
-LinkSourceFile(winpos.c, $(MESASRCDIR)/src)
-LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 
 
     CORE_SRCS = accum.c \
-		alpha.c \
 		api_arrayelt.c \
 		api_eval.c \
 		api_loopback.c \
 		api_noop.c \
 		api_validate.c \
 		attrib.c \
-		bitmap.c \
 		blend.c \
 		buffers.c \
 		clip.c \
@@ -159,7 +139,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		config.c \
 		context.c \
 		convolve.c \
-		copypix.c \
 		debug.c \
 		depth.c \
 		dispatch.c \
@@ -181,18 +160,13 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		imports.c \
 		light.c \
 		lines.c \
-		logic.c \
-		masking.c \
 		matrix.c \
 		mem.c \
 		mmath.c \
 		pixel.c \
-		pixeltex.c \
 		points.c \
 		polygon.c \
 		rastpos.c \
-		readpix.c \
-		scissor.c \
 		state.c \
 		stencil.c \
 		texformat.c \
@@ -202,18 +176,15 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		texstore.c \
 		texutil.c \
 		varray.c \
-		vtxfmt.c \
-		winpos.c
+		vtxfmt.c
 
     CORE_OBJS = accum.o \
-		alpha.o \
 		api_arrayelt.o \
 		api_eval.o \
 		api_loopback.o \
 		api_noop.o \
 		api_validate.o \
 		attrib.o \
-		bitmap.o \
 		blend.o \
 		buffers.o \
 		clip.o \
@@ -221,7 +192,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		config.o \
 		context.o \
 		convolve.o \
-		copypix.o \
 		debug.o \
 		depth.o \
 		dispatch.o \
@@ -243,18 +213,13 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		imports.o \
 		light.o \
 		lines.o \
-		logic.o \
-		masking.o \
 		matrix.o \
 		mem.o \
 		mmath.o \
 		pixel.o \
-		pixeltex.o \
 		points.o \
 		polygon.o \
 		rastpos.o \
-		readpix.o \
-		scissor.o \
 		state.o \
 		stencil.o \
 		texformat.o \
@@ -264,8 +229,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		texstore.o \
 		texutil.o \
 		varray.o \
-		vtxfmt.o \
-		winpos.o
+		vtxfmt.o
 
 
      ASM_SRCS =
