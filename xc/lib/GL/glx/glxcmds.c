@@ -219,7 +219,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 		    gc->screen = vis->screen;
 		    gc->vid = vis->visualid;
 		    gc->fbconfigID = None;
-		    if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		    if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
 		        gc->driContext.swap_interval = 0;
 		    }
 		    else {
@@ -920,7 +920,17 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
 	return False;
     }
 
-    if ( a->transparentPixel != GLX_DONT_CARE ) {
+
+    /* We match against 0 because of a bug in a few of the XFree86 DDX
+     * drivers.  They contain visuals with a "transparent type" of 0 when
+     * they really mean GLX_NONE.  Technically speaking, it is a bug in the
+     * DDX driver, but there is enough of an installed base to work around
+     * the problem here.  In any case, 0 is not a valid value of the
+     * transparent type.
+     */
+
+    if ( (a->transparentPixel != GLX_DONT_CARE) 
+	 && (a->transparentPixel != 0) ) {
 	MATCH_EXACT( transparentPixel );
 
 	switch ( a->transparentPixel ) {
