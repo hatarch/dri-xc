@@ -85,10 +85,10 @@ static struct {
    { GLX(EXT_visual_info),             VER(0,0), Y, Y, N, N },
    { GLX(EXT_visual_rating),           VER(0,0), Y, Y, N, N },
    { GLX(MESA_agp_offset),             VER(0,0), N, N, N, Y },
-   { GLX(MESA_copy_sub_buffer),        VER(0,0), N, N, N, N }, /* Depricated? */
-   { GLX(MESA_pixmap_colormap),        VER(0,0), N, N, N, N }, /* Depricated */
-   { GLX(MESA_release_buffers),        VER(0,0), N, N, N, N }, /* Depricated */
-   { GLX(MESA_set_3dfx_mode),          VER(0,0), N, N, N, N }, /* Depricated */
+   { GLX(MESA_copy_sub_buffer),        VER(0,0), N, N, N, N }, /* Deprecated? */
+   { GLX(MESA_pixmap_colormap),        VER(0,0), N, N, N, N }, /* Deprecated */
+   { GLX(MESA_release_buffers),        VER(0,0), N, N, N, N }, /* Deprecated */
+   { GLX(MESA_set_3dfx_mode),          VER(0,0), N, N, N, N }, /* Deprecated */
    { GLX(MESA_swap_control),           VER(0,0), Y, N, N, Y },
    { GLX(MESA_swap_frame_usage),       VER(0,0), Y, N, N, Y },
    { GLX(NV_float_buffer),             VER(0,0), N, N, N, N },
@@ -212,7 +212,7 @@ __glXProcessServerString( const char * server_string,
  * Enable a named GLX extension.
  * 
  * \param name  Name of the extension to enable.
- * \param force_client  Enable client-side suuport also.  If this is set
+ * \param force_client  Enable client-side support also.  If this is set
  *                      to GL_TRUE, then the driver MUST supply function
  *                      entry-points via \c __glXRegisterGLXFunction.
  * \sa __glXRegisterGLXFunction, __glXDisableExtension
