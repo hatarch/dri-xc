@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_driver.c,v 1.15 2001/04/20 02:52:45 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_driver.c,v 1.19 2001/05/18 23:35:32 dawes Exp $ */
 /*
  * vim: sw=4 ts=8 ai ic:
  *
@@ -35,7 +35,7 @@
 static void SavageEnableMMIO(ScrnInfoPtr pScrn);
 static void SavageDisableMMIO(ScrnInfoPtr pScrn);
 
-static OptionInfoPtr SavageAvailableOptions(int chipid, int busid);
+static const OptionInfoRec * SavageAvailableOptions(int chipid, int busid);
 static void SavageIdentify(int flags);
 static Bool SavageProbe(DriverPtr drv, int flags);
 static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags);
@@ -59,6 +59,9 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static Bool SavageCloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool SavageSaveScreen(ScreenPtr pScreen, int mode);
 static void SavageLoadPalette(ScrnInfoPtr pScrn, int numColors,
+			      int *indicies, LOCO *colors,
+			      VisualPtr pVisual);
+static void SavageLoadPaletteSavage4(ScrnInfoPtr pScrn, int numColors,
 			      int *indicies, LOCO *colors,
 			      VisualPtr pVisual);
 static void SavageCalcClock(long freq, int min_m, int min_n1, int max_n1,
@@ -86,7 +89,7 @@ extern ScrnInfoPtr gpScrn;
 			 PATCHLEVEL)
 
 
-/* #define TRACEON */
+/*#define TRACEON*/
 #ifdef TRACEON
 #define TRACE(prms)	ErrorF prms
 #else
@@ -169,7 +172,7 @@ typedef enum {
 } SavageOpts;
 
 
-static OptionInfoRec SavageOptions[] =
+static const OptionInfoRec SavageOptions[] =
 {
     { OPTION_NOACCEL,	"NoAccel",	OPTV_BOOLEAN, {0}, FALSE  },
     { OPTION_HWCURSOR,	"HWCursor",	OPTV_BOOLEAN, {0}, FALSE },
@@ -217,9 +220,7 @@ static const char *vbeSymbols[] = {
 };
 
 static const char *vbeOptSymbols[] = {
-#if 0
     "vbeModeInit",
-#endif
     "VBESetVBEMode",
     NULL
 };
@@ -341,19 +342,13 @@ static Bool
 ShadowWait( SavagePtr psav )
 {
     BCI_GET_PTR;
-    static int dwBCIWait2DIdle = 0;
     int loop = 0;
 
-    if( !dwBCIWait2DIdle )
-    {
-	if( psav->Chipset == S3_SAVAGE2000 )
-	    dwBCIWait2DIdle = 0xc0040000;
-	else
-	    dwBCIWait2DIdle = 0xc0020000;
-    }
+    if( !psav->NoPCIRetry )
+	return 0;
 
     psav->ShadowCounter = (psav->ShadowCounter + 1) & 0x7fff;
-    BCI_SEND( dwBCIWait2DIdle );
+    BCI_SEND( psav->dwBCIWait2DIdle );
     BCI_SEND( 0x98000000 + psav->ShadowCounter );
 
     while(
@@ -364,6 +359,13 @@ ShadowWait( SavagePtr psav )
 
     return loop >= MAXLOOP;
 }
+
+static Bool
+ShadowWait1( SavagePtr psav, int v )
+{
+    return ShadowWait( psav );
+}
+
 
 /* Wait until "v" queue entries are free */
 
@@ -376,7 +378,7 @@ WaitQueue3D( SavagePtr psav, int v )
     mem_barrier();
     if( psav->ShadowVirtual )
     {
-	psav->WaitIdle = ShadowWait;
+	psav->WaitQueue = ShadowWait1;
 	return ShadowWait(psav);
     }
     else
@@ -399,7 +401,7 @@ WaitQueue4( SavagePtr psav, int v )
     mem_barrier();
     if( psav->ShadowVirtual )
     {
-	psav->WaitIdle = ShadowWait;
+	psav->WaitQueue = ShadowWait1;
 	return ShadowWait(psav);
     }
     else
@@ -419,7 +421,7 @@ WaitQueue2K( SavagePtr psav, int v )
     mem_barrier();
     if( psav->ShadowVirtual )
     {
-	psav->WaitIdle = ShadowWait;
+	psav->WaitQueue = ShadowWait1;
 	return ShadowWait(psav);
     }
     else
@@ -551,7 +553,7 @@ static void SavageFreeRec(ScrnInfoPtr pScrn)
 }
 
 
-static OptionInfoPtr SavageAvailableOptions(int chipid, int busid)
+static const OptionInfoRec * SavageAvailableOptions(int chipid, int busid)
 {
     return SavageOptions;
 }
@@ -742,9 +744,12 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
     if (pScrn->depth == 8)
 	pScrn->rgbBits = 6;
 
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, SavageOptions);
+    if (!(psav->Options = xalloc(sizeof(SavageOptions))))
+	return FALSE;
+    memcpy(psav->Options, SavageOptions, sizeof(SavageOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, psav->Options);
 
-    xf86GetOptValBool(SavageOptions, OPTION_PCI_BURST, &psav->pci_burst);
+    xf86GetOptValBool(psav->Options, OPTION_PCI_BURST, &psav->pci_burst);
 
     if (psav->pci_burst) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
@@ -752,20 +757,20 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     psav->NoPCIRetry = 1;		/* default */
-    if (xf86ReturnOptValBool(SavageOptions, OPTION_PCI_RETRY, FALSE)) {
-	if (xf86ReturnOptValBool(SavageOptions, OPTION_PCI_BURST, FALSE)) {
+    if (xf86ReturnOptValBool(psav->Options, OPTION_PCI_RETRY, FALSE)) {
+	if (xf86ReturnOptValBool(psav->Options, OPTION_PCI_BURST, FALSE)) {
 	    psav->NoPCIRetry = 0;
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: pci_retry\n");
 	} else
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "\"pci_retry\" option requires \"pci_burst\"\n");
     }
 
-    xf86GetOptValBool( SavageOptions, OPTION_SHADOW_FB, &psav->shadowFB );
+    xf86GetOptValBool( psav->Options, OPTION_SHADOW_FB, &psav->shadowFB );
     if (psav->shadowFB) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: shadow FB enabled\n");
     }
 
-    if ((s = xf86GetOptValString(SavageOptions, OPTION_ROTATE))) {
+    if ((s = xf86GetOptValString(psav->Options, OPTION_ROTATE))) {
 	if(!xf86NameCmp(s, "CW")) {
 	    /* accel is disabled below for shadowFB */
 	    psav->shadowFB = TRUE;
@@ -785,7 +790,7 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-    if (xf86GetOptValBool(SavageOptions, OPTION_NOACCEL, &psav->NoAccel))
+    if (xf86GetOptValBool(psav->Options, OPTION_NOACCEL, &psav->NoAccel))
 	xf86DrvMsg( pScrn->scrnIndex, X_CONFIG,
 		    "Option: NoAccel - Acceleration Disabled\n");
 
@@ -803,9 +808,9 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 
     from = X_DEFAULT;
     psav->hwcursor = psav->shadowFB ? FALSE : TRUE;
-    if (xf86GetOptValBool(SavageOptions, OPTION_HWCURSOR, &psav->hwcursor))
+    if (xf86GetOptValBool(psav->Options, OPTION_HWCURSOR, &psav->hwcursor))
 	from = X_CONFIG;
-    if (xf86ReturnOptValBool(SavageOptions, OPTION_SWCURSOR, FALSE)) {
+    if (xf86ReturnOptValBool(psav->Options, OPTION_SWCURSOR, FALSE)) {
 	psav->hwcursor = FALSE;
 	from = X_CONFIG;
     }
@@ -814,17 +819,17 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 
     from = X_DEFAULT;
     psav->UseBIOS = TRUE;
-    if (xf86GetOptValBool(SavageOptions, OPTION_USEBIOS, &psav->UseBIOS) )
+    if (xf86GetOptValBool(psav->Options, OPTION_USEBIOS, &psav->UseBIOS) )
 	from = X_CONFIG;
     xf86DrvMsg(pScrn->scrnIndex, from, "%ssing video BIOS to set modes\n",
         psav->UseBIOS ? "U" : "Not u" );
 
     psav->LCDClock = 0.0;
-    if( xf86GetOptValFreq( SavageOptions, OPTION_LCDCLOCK, OPTUNITS_MHZ, &psav->LCDClock ) )
+    if( xf86GetOptValFreq( psav->Options, OPTION_LCDCLOCK, OPTUNITS_MHZ, &psav->LCDClock ) )
 	xf86DrvMsg( pScrn->scrnIndex, X_CONFIG, 
 		    "Option: LCDClock %1.2f MHz\n", psav->LCDClock );
 
-    if( xf86GetOptValBool( SavageOptions, OPTION_SHADOW_STATUS, &psav->ShadowStatus))
+    if( xf86GetOptValBool( psav->Options, OPTION_SHADOW_STATUS, &psav->ShadowStatus))
 	xf86DrvMsg( pScrn->scrnIndex, X_CONFIG,
 		    "Option: ShadowStatus enabled\n" );
 
@@ -1712,15 +1717,8 @@ static void SavageWriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr,
 		break;
 	}
 
-	#if 0
-	if( !psav->NoAccel )
-	{
-	#endif
-	    SavageInitialize2DEngine(pScrn);
-	    SavageSetGBD(pScrn);
-#if 0
-	}
-#endif
+	SavageInitialize2DEngine(pScrn);
+	SavageSetGBD(pScrn);
 
 	VGAOUT16(vgaCRIndex, 0x0140);
 
@@ -1934,11 +1932,8 @@ static void SavageWriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr,
     {
 	VerticalRetraceWait();
 	OUTREG(FIFO_CONTROL_REG, restore->MMPR0);
-	psav->WaitIdle(psav);
 	OUTREG(MIU_CONTROL_REG, restore->MMPR1);
-	psav->WaitIdle(psav);
 	OUTREG(STREAMS_TIMEOUT_REG, restore->MMPR2);
-	psav->WaitIdle(psav);
 	OUTREG(MISC_TIMEOUT_REG, restore->MMPR3);
     }
 
@@ -2096,6 +2091,28 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
 
     if (!SavageMapFB(pScrn))
 	return FALSE;
+ 
+    if( psav->ShadowStatus ) {
+	psav->ShadowPhysical = 
+	    psav->FrameBufferBase + psav->CursorKByte*1024 + 4096 - 32;
+	
+	psav->ShadowVirtual = (unsigned long*)
+	    (psav->FBBase + psav->CursorKByte*1024 + 4096 - 32);
+	
+	xf86DrvMsg( pScrn->scrnIndex, X_PROBED,
+		    "Shadow area physical %08x, linear %08x\n",
+		    psav->ShadowPhysical, psav->ShadowVirtual );
+
+	psav->WaitQueue = ShadowWait1;
+	psav->WaitIdle = ShadowWait;
+	psav->WaitIdleEmpty = ShadowWait;
+
+	if( psav->Chipset == S3_SAVAGE2000 )
+	    psav->dwBCIWait2DIdle = 0xc0040000;
+	else
+	    psav->dwBCIWait2DIdle = 0xc0020000;
+    }
+    psav->ShadowCounter = 0;
 
     SavageSave(pScrn);
 
@@ -2182,9 +2199,15 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     if (!miCreateDefColormap(pScreen))
 	    return FALSE;
 
-    if (!xf86HandleColormaps(pScreen, 256, 6, SavageLoadPalette, NULL,
-			     CMAP_RELOAD_ON_MODE_SWITCH))
-	return FALSE;
+    if (psav->Chipset == S3_SAVAGE4) {
+        if (!xf86HandleColormaps(pScreen, 256, 6, SavageLoadPaletteSavage4,
+				 NULL, CMAP_RELOAD_ON_MODE_SWITCH))
+	    return FALSE;
+    } else {
+        if (!xf86HandleColormaps(pScreen, 256, 6, SavageLoadPalette, NULL,
+				 CMAP_RELOAD_ON_MODE_SWITCH))
+	    return FALSE;
+    }
 
     vgaHWBlankScreen(pScrn, FALSE);
 
@@ -2569,10 +2592,10 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	else
 	    new->CR50 |= 0xc1;	/* Use GBD */
 
-	if( psav->Chipset == S3_SAVAGE2000 )
-	    new->CR33 = 0x08;
+	if( psav->Chipset == S3_SAVAGE_MX )
+	    new->CR33 = 0x00;
 	else
-	    new->CR33 = 0x20;
+	    new->CR33 = 0x08;
 	     
 	vganew->CRTC[0x17] = 0xeb;
 
@@ -2742,7 +2765,6 @@ void SavageDisableMMIO(ScrnInfoPtr pScrn)
     return;
 }
 
-
 void SavageLoadPalette(ScrnInfoPtr pScrn, int numColors, int *indicies,
 		       LOCO *colors, VisualPtr pVisual)
 {
@@ -2750,6 +2772,32 @@ void SavageLoadPalette(ScrnInfoPtr pScrn, int numColors, int *indicies,
     int i, index;
 
     for (i=0; i<numColors; i++) {
+	index = indicies[i];
+	VGAOUT8(0x3c8, index);
+	VGAOUT8(0x3c9, colors[index].red);
+	VGAOUT8(0x3c9, colors[index].green);
+	VGAOUT8(0x3c9, colors[index].blue);
+    }
+}
+
+#define inStatus1() (hwp->readST01( hwp ))
+
+void SavageLoadPaletteSavage4(ScrnInfoPtr pScrn, int numColors, int *indicies,
+		       LOCO *colors, VisualPtr pVisual)
+{
+    SavagePtr psav = SAVPTR(pScrn);
+    int i, index;
+
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+    int vgaCRIndex, vgaCRReg, vgaIOBase;
+    vgaIOBase = hwp->IOBase;
+    vgaCRIndex = vgaIOBase + 4;
+    vgaCRReg = vgaIOBase + 5;
+    VerticalRetraceWait();
+
+    for (i=0; i<numColors; i++) {
+          if (!(inStatus1()) & 0x08)
+  	    VerticalRetraceWait(); 
 	index = indicies[i];
 	VGAOUT8(0x3c8, index);
 	VGAOUT8(0x3c9, colors[index].red);

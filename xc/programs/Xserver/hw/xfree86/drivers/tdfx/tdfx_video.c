@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_video.c,v 1.2 2000/12/02 15:30:57 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_video.c,v 1.10.2.1 2001/05/22 21:25:45 dawes Exp $ */
 
 #ifndef XvExtension
 void TDFXInitVideo(ScreenPtr pScreen) {}
@@ -46,9 +46,6 @@ static Atom xvColorKey, xvFilterQuality;
 /*
  * PROTOTYPES
  */
-
-void TDFXInitVideo(ScreenPtr pScreen);
-void TDFXCloseVideo(ScreenPtr pScreen);
 
 static FBAreaPtr TDFXAllocateMemoryArea (ScrnInfoPtr pScrn, FBAreaPtr area, int width, int height);
 static FBLinearPtr TDFXAllocateMemoryLinear (ScrnInfoPtr pScrn, FBLinearPtr linear, int size);
@@ -639,12 +636,12 @@ static void
 YUVPlanarToPacked (ScrnInfoPtr pScrn,
                    short src_x, short src_y,
                    short src_h, short src_w,
-                   int id, char *buf,
+                   int id, unsigned char *buf,
                    short width, short height,
                    FBAreaPtr fbarea)
 {
    TDFXPtr pTDFX = TDFXPTR(pScrn);
-   char *psrc, *pdst;
+   unsigned char *psrc, *pdst;
    int count;
    int baseaddr;
    INT32 yuvBaseAddr, yuvStride;
@@ -659,21 +656,21 @@ YUVPlanarToPacked (ScrnInfoPtr pScrn,
    TDFXWriteLongMMIO(pTDFX, YUVBASEADDR, baseaddr);
 
    /* Copy Y plane (twice as much Y as U or V) */
-   psrc = (char *)buf;
+   psrc = buf;
    psrc += (src_x & ~0x1) + src_y * width;
-   pdst = (char *)pTDFX->MMIOBase[0] + YUV_Y_BASE;
+   pdst = pTDFX->MMIOBase[0] + YUV_Y_BASE;
    TDFXCopyData(psrc, pdst, width, 1024, src_h, src_w + (src_x & 0x1));
 
    /* Copy V plane */
-   psrc = (char*)buf + width * height;
+   psrc = buf + width * height;
    psrc += (src_x >> 1) + (src_y >> 1) * (width >> 1);
-   pdst = (char *)pTDFX->MMIOBase[0] + YUV_V_BASE;
+   pdst = pTDFX->MMIOBase[0] + YUV_V_BASE;
    TDFXCopyData(psrc, pdst, width >> 1, 1024, src_h >> 1, src_w >> 1);
 
    /* Copy U plane */
-   psrc = (char*)buf + width * height + (width >> 1) * (height >> 1);
+   psrc = buf + width * height + (width >> 1) * (height >> 1);
    psrc += (src_x >> 1) + (src_y >> 1) * (width >> 1);
-   pdst = (char *)pTDFX->MMIOBase[0] + YUV_U_BASE;
+   pdst = pTDFX->MMIOBase[0] + YUV_U_BASE;
    TDFXCopyData(psrc, pdst, width >> 1, 1024, src_h >> 1, src_w >> 1);
 
    /* IDLE until the copy finished, timeout for safety */
@@ -719,7 +716,7 @@ TDFXPutImageTexture(
 
    /* Pack the YUV data in offscreen memory using YUV framebuffer (0x[CDE]0000) */
    YUVPlanarToPacked (pScrn, src_x, src_y, src_h, src_w,
-                      id, (char *)buf, width, height,
+                      id, buf, width, height,
                       pTDFX->textureBuffer);
 
    /* Setup source and destination pixel formats (yuv -> rgb) */
@@ -1133,4 +1130,3 @@ TDFXAllocateMemoryLinear (ScrnInfoPtr pScrn, FBLinearPtr linear, int size)
    return new_linear;
 }
 
-#endif  /* !XvExtension */

@@ -4,7 +4,7 @@
  * running with Quartz or the IOKit
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.21 2001/04/25 02:23:47 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.23.2.2 2001/06/01 06:36:12 torrey Exp $ */
 
 #include "X.h"
 #include "Xproto.h"
@@ -12,10 +12,10 @@
 #include "servermd.h"
 #include "inputstr.h"
 #include "scrnintstr.h"
-#include "mi.h"
-#include "mibstore.h"
-#include "mipointer.h"
-#include "micmap.h"
+#include "mibstore.h"		// mi backing store implementation
+#include "mipointer.h"		// mi software cursor
+#include "micmap.h"		// mi colormap code
+#include "fb.h"			// fb framebuffer code
 #include "site.h"
 #include "globals.h"
 #include "xf86Version.h"
@@ -69,7 +69,8 @@ static PixmapFormatRec formats[] = {
         { 8,    8,      BITMAP_SCANLINE_PAD },
         { 15,   16,     BITMAP_SCANLINE_PAD },
         { 16,   16,     BITMAP_SCANLINE_PAD },
-        { 24,   32,     BITMAP_SCANLINE_PAD }
+        { 24,   32,     BITMAP_SCANLINE_PAD },
+        { 32,   32,     BITMAP_SCANLINE_PAD }
 };
 const int NUMFORMATS = sizeof(formats)/sizeof(formats[0]);
 
@@ -171,37 +172,23 @@ static Bool DarwinAddScreen(
         return FALSE;
     }
 
+    miSetPixmapDepths();
+
     // machine independent screen init
     // setup _Screen structure in pScreen
     if (monitorResolution)
         dpi = monitorResolution;
     else
         dpi = 75;
-    if ( dfb.bitsPerPixel == 32 ) {
-        if (!cfb32ScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                dpi, dpi,
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else if ( dfb.bitsPerPixel == 16 ) {
-        if (!cfb16ScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                dpi, dpi,
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else if ( dfb.bitsPerPixel == 8 ) {
-        if (!cfbScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                dpi, dpi,
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else {
+
+    // initialize fb
+    if (! fbScreenInit(pScreen,
+                dfb.framebuffer,                // pointer to screen bitmap
+                dfb.width, dfb.height,          // screen size in pixels
+                dpi, dpi,                       // dots per inch
+                dfb.pitch/(dfb.bitsPerPixel/8), // pixel width of framebuffer
+                dfb.bitsPerPixel))              // bits per pixel for screen
+    {
         return FALSE;
     }
 
@@ -225,6 +212,10 @@ static Bool DarwinAddScreen(
             }
         }
     }
+
+#ifdef RENDER
+    fbPictureInit(pScreen, 0, 0);
+#endif
 
 #ifdef MITSHM
     ShmRegisterFbFuncs(pScreen);
@@ -305,17 +296,16 @@ static int DarwinMouseProc(
     int             what )
 {
     char map[6];
-    
+
     switch (what) {
-    
+
         case DEVICE_INIT:
             pPointer->public.on = FALSE;
 
-            // Set button map. Darwin uses 2 for right and 3 for center.
-            // Reverse these to correspond to typical X usage.
+            // Set button map.
             map[1] = 1;
-            map[2] = 3;
-            map[3] = 2;
+            map[2] = 2;
+            map[3] = 3;
             map[4] = 4;
             map[5] = 5;
             InitPointerDeviceStruct( (DevicePtr)pPointer,
@@ -530,11 +520,12 @@ void ProcessInputEvents(void)
     int	r;
     struct timeval tv;
     struct timezone tz;
-    static int startsec = 0;
-    static Bool gotread = false;
     static int old_state = 0;
 
-#if defined(DARWIN_WITH_QUARTZ)  && defined(QUARTZ_SAFETY_DELAY)
+#if defined(DARWIN_WITH_QUARTZ) && defined(QUARTZ_SAFETY_DELAY)
+    static Bool gotread = false;
+    static int startsec = 0;
+
     // Quartz safety quit. Bail if we don't get any events from the event pipe.
     // If the event writer fails to find us, we will have captured the screen 
     // but not be seeing any events and be unkillable from the console.
@@ -567,8 +558,10 @@ void ProcessInputEvents(void)
             ErrorF( "Only read %i bytes from event pipe!\n", r );
             break;
         }
-    
+
+#if defined(DARWIN_WITH_QUARTZ) && defined(QUARTZ_SAFETY_DELAY)
         gotread = true;
+#endif
         gettimeofday(&tv, &tz);
     
         // translate it to an X event and post it
@@ -719,9 +712,17 @@ void ProcessInputEvents(void)
                     long hwButtons = ev.data.compound.misc.L[1];
                     int i;
     
-                    for (i = 1; i < 4; i++) {
+                    for (i = 1; i < 5; i++) {
                         if (hwDelta & (1 << i)) {
-                            xe.u.u.detail = i + 1;
+                            // IOKit and X have different numbering for the
+                            // middle and right mouse buttons.
+                            if (i == 1) {
+                                xe.u.u.detail = 3;
+                            } else if (i == 2) {
+                                xe.u.u.detail = 2;
+                            } else {
+                                xe.u.u.detail = i + 1;
+                            }
                             if (hwButtons & (1 << i)) {
 #ifdef __i386__
                                 xe.u.u.type = ButtonRelease;
@@ -1045,8 +1046,7 @@ void ddxUseMsg( void )
  */
 void ddxGiveUp( void )
 {
-    ErrorF( "   ddxGiveUp\n" ); 
-    close(darwinEventFD);
+    ErrorF( "Quitting XDarwin...\n" ); 
 
     if (quartz) {
         QuartzGiveUp();
@@ -1102,8 +1102,8 @@ xf86SetRootClip (ScreenPtr pScreen, BOOL enable)
     WindowPtr	pWin = WindowTable[pScreen->myNum];
     WindowPtr	pChild;
     Bool	WasViewable = (Bool)(pWin->viewable);
-    Bool	anyMarked;
-    RegionPtr	pOldClip, bsExposed;
+    Bool	anyMarked = TRUE;
+    RegionPtr	pOldClip = NULL, bsExposed;
 #ifdef DO_SAVE_UNDERS
     Bool	dosave = FALSE;
 #endif

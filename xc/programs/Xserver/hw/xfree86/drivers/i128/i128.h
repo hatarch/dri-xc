@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128.h,v 1.5 2001/04/01 14:00:11 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128.h,v 1.6 2001/05/04 19:05:39 dawes Exp $ */
 /*
  * Number Nine I128 functions
  *
@@ -98,6 +98,8 @@ typedef struct {
     Bool		(*ProgramDAC)(ScrnInfoPtr, DisplayModePtr);
     unsigned int	(*ddc1Read)(ScrnInfoPtr);
     Bool		(*i2cInit)(ScrnInfoPtr);
+
+    OptionInfoPtr	Options;
 
 } I128Rec, *I128Ptr;
 

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.75 2001/05/15 10:19:40 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.75.2.2 2001/05/23 13:29:28 alanh Exp $ */
 
 /*
  * Authors:
@@ -467,12 +467,12 @@ TDFXProbe(DriverPtr drv, int flags) {
 static int
 TDFXCountRam(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX;
-  int memSize;
-  int memType=-1; /* SDRAM or SGRAM */
+  int vmemSize;
+  int vmemType=-1; /* SDRAM or SGRAM */
 
   pTDFX = TDFXPTR(pScrn);
   TDFXTRACE("TDFXCountRam start\n");
-  memSize=0;
+  vmemSize=0;
   if (pTDFX->PIOBase[0]) {
     CARD32 
       partSize,                 /* size of SGRAM chips in Mbits */
@@ -484,10 +484,10 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
       miscInit1;
 
     /* determine memory type: SDRAM or SGRAM */
-    memType = MEM_TYPE_SGRAM;
+    vmemType = MEM_TYPE_SGRAM;
     dramInit1_strap = pTDFX->readLong(pTDFX, DRAMINIT1);
     dramInit1_strap &= SST_MCTL_TYPE_SDRAM;
-    if (dramInit1_strap) memType = MEM_TYPE_SDRAM;
+    if (dramInit1_strap) vmemType = MEM_TYPE_SDRAM;
 
     /* set memory interface delay values and enable refresh */
     /* these apply to all RAM vendors */
@@ -507,8 +507,8 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     dramInit0_strap = pTDFX->readLong(pTDFX, DRAMINIT0);
 
     if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) { /* Banshee/V3 */
-      if (memType == MEM_TYPE_SDRAM) {
-	memSize = 16;
+      if (vmemType == MEM_TYPE_SDRAM) {
+	vmemSize = 16;
       } else {
 	nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
     
@@ -521,22 +521,22 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 		 (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
 	  return 0;
 	}
-	memSize = (nChips * partSize) / 8;      /* in MBytes */
+	vmemSize = (nChips * partSize) / 8;      /* in MBytes */
       }
     } else { /* V4, V5 */
       nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 4 : 8;
       partSize=1<<((dramInit0_strap&0x38000000)>>28);
       banks=((dramInit0_strap&BIT(30))==0) ? 2 : 4;
-      memSize=nChips*partSize*banks;
+      vmemSize=nChips*partSize*banks;
     }
     TDFXTRACEREG("dramInit0 = %x dramInit1 = %x\n", dramInit0_strap, dramInit1_strap);
-    TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, memSize);
+    TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, vmemSize);
 
     /*
       disable block writes for SDRAM
     */
     miscInit1 = pTDFX->readLong(pTDFX, MISCINIT1);
-    if ( memType == MEM_TYPE_SDRAM ) {
+    if ( vmemType == MEM_TYPE_SDRAM ) {
       miscInit1 |= SST_DISABLE_2D_BLOCK_WRITE;
     }
     miscInit1|=1;
@@ -544,7 +544,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
   }
 
   /* return # of KBytes of board memory */
-  return memSize*1024;
+  return vmemSize*1024;
 }
 
 #if 0
@@ -941,7 +941,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			pScrn->display->modes, clockRanges,
 			0, 320, 2048, 16*pScrn->bitsPerPixel, 
-			200, 1536,
+			200, 2047,
 			pScrn->display->virtualX, pScrn->display->virtualY,
 			availableMem, LOOKUP_BEST_REFRESH);
 
@@ -996,13 +996,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   } else {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key default 0x%x\n", pTDFX->videoKey = 0x1E);
   }
-
-  if (xf86GetOptValInteger(pTDFX->Options, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
-       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
-                                		pTDFX->videoKey);
-  } else 
-	pTDFX->videoKey = 0x1E;
-
 
   if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_SW_CURSOR, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "ramdac")) {
@@ -1919,14 +1912,23 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->pixmapCacheLinesMax = ((pScrn->videoRam<<10) - 
 				   (pScrn->virtualY  * pTDFX->stride)) / 1024;
 
-  if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
-  	if ((pTDFX->pixmapCacheLinesMax + pScrn->virtualY) > 4095)
-		pTDFX->pixmapCacheLinesMax = 4095 - pScrn->virtualY;
+  scanlines = (pTDFX->backOffset - pTDFX->fbOffset) / pTDFX->stride;
+  if(pTDFX->ChipType < PCI_CHIP_VOODOO5) {
+      if (scanlines > 2047) 
+	scanlines = 2047;
   } else {
-  	if ((pTDFX->pixmapCacheLinesMax + pScrn->virtualY) > 2047)
-		pTDFX->pixmapCacheLinesMax = 2047 - pScrn->virtualY;
+      /* MaxClip seems to have only 12 bits => 0->4095 */
+      if (scanlines > 4095) 
+	scanlines = 4095;
   }
 
+  pTDFX->pixmapCacheLinesMax = scanlines - pScrn->virtualY;
+
+  /*
+   * Note, pTDFX->pixmapCacheLinesMax may be smaller than
+   * pTDFX->pixmapCacheLinesMin when pTDFX->texSize < 0.  DRI is disabled
+   * in that case, so pTDFX->pixmapCacheLinesMin isn't used when that's true.
+   */
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
     "Minimum %d, Maximum %d lines of offscreen memory available\n",
 	pTDFX->pixmapCacheLinesMin, pTDFX->pixmapCacheLinesMax);
@@ -1934,7 +1936,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   MemBox.y1 = 0;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
-  MemBox.y2 = pScrn->virtualY + pTDFX->pixmapCacheLinesMax;
+  MemBox.y2 = scanlines;
 
   pTDFX->maxClip = MemBox.x2 | (MemBox.y2 << 16);
 

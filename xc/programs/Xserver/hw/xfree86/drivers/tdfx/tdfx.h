@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.23 2001/05/04 19:05:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.23.2.1 2001/05/22 21:25:45 dawes Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -291,5 +291,6 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
 
 extern void TDFXInitVideo(ScreenPtr pScreen);
+extern void TDFXCloseVideo(ScreenPtr pScreen);
 
 #endif

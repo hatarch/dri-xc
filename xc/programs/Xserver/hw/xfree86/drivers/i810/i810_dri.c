@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.18 2001/04/10 16:08:00 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.21 2001/05/19 00:26:44 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -436,7 +436,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		 "[dri] User requested more memory then fits in the agp"
-		 " aperture\nTruncating to %d bytes of memory\n",
+		 " aperture\n\tTruncating to %d bytes of memory\n",
  		 sysmem_size);
    }
 
