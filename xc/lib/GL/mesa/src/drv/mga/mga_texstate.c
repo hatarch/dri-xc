@@ -114,7 +114,7 @@ mgaSetTexImages( mgaContextPtr mmesa,
       }
 
       t->offsets[i] = totalSize;
-      t->base.dirty_images |= (1<<i);
+      t->base.dirty_images[0] |= (1<<i);
 
       totalSize += ((MAX2( texImage->Width, 8 ) *
 		     MAX2( texImage->Height, 8 ) *
@@ -545,7 +545,7 @@ static void mgaUpdateTextureUnit( GLcontext *ctx, int hw_unit )
 
        /* Upload teximages (not pipelined)
 	*/
-       if (t->base.dirty_images) {
+       if (t->base.dirty_images[0]) {
 	   FLUSH_BATCH( mmesa );
 	   mgaSetTexImages( mmesa, tObj );
 	   if ( t->base.memBlock == NULL ) {

@@ -471,7 +471,7 @@ static void r200TexImage1D( GLcontext *ctx, GLenum target, GLint level,
                           width, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -502,7 +502,7 @@ static void r200TexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 			     format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -552,7 +552,7 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     width, height, border, format, type, pixels,
 			     &ctx->Unpack, texObj, texImage);
       
-      t->dirty_images |= (1 << level);
+      t->dirty_images[0] |= (1 << level);
    }
 }
 
@@ -585,7 +585,7 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 

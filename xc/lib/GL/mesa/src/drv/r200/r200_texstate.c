@@ -700,7 +700,7 @@ do {							\
  * Texture unit state management
  */
 
-static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
+static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
@@ -754,7 +754,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
 
@@ -778,7 +778,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
 
@@ -799,7 +799,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
 
@@ -823,7 +823,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
 
@@ -847,7 +847,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
 
@@ -878,7 +878,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    numColorArgs = 3;
 	    break;
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 
 	 switch ( texUnit->CombineModeA ) {
@@ -895,7 +895,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    numAlphaArgs = 3;
 	    break;
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 
 	 /* Step 1:
@@ -922,7 +922,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 		  color_arg[i] = r200_register_color[op][0];
 	       break;
 	    default:
-	       return;
+	       return GL_FALSE;
 	    }
 	 }
 
@@ -947,7 +947,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 		  alpha_arg[i] = r200_register_alpha[op][0];
 	       break;
 	    default:
-	       return;
+	       return GL_FALSE;
 	    }
 	 }
 
@@ -998,6 +998,12 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_DOT3_RGB:
 	 case GL_DOT3_RGBA:
+	    if ( texUnit->CombineScaleShiftRGB
+		 > (R200_TXC_SCALE_4X >> R200_TXC_SCALE_SHIFT) ) {
+	       return GL_FALSE;
+	    }
+	    /* FALLTHROUGH */
+
 	 case GL_DOT3_RGB_EXT:
 	 case GL_DOT3_RGBA_EXT:
 	    color_combine = (R200_TXC_ARG_C_ZERO |
@@ -1006,7 +1012,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_COLOR_ARG( 1, B );
 	    break;
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 
 	 switch ( texUnit->CombineModeA ) {
@@ -1052,7 +1058,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_ALPHA_ARG( 2, C );
 	    break;
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 
 	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
@@ -1068,20 +1074,14 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 color_scale &= ~R200_TXC_SCALE_MASK;
 	 alpha_scale &= ~R200_TXA_SCALE_MASK;
 
-	 if ( texUnit->CombineModeRGB == GL_DOT3_RGB ||
-	      texUnit->CombineModeRGB == GL_DOT3_RGBA ) {
-	    color_scale |= (texUnit->CombineScaleShiftRGB + 4) << R200_TXC_SCALE_SHIFT;
-	    alpha_scale |= (texUnit->CombineScaleShiftA   + 4) << R200_TXA_SCALE_SHIFT;
+	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
+	      texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
+	    color_scale |= (texUnit->CombineScaleShiftRGB << R200_TXC_SCALE_SHIFT);
+	    alpha_scale |= (texUnit->CombineScaleShiftA   << R200_TXA_SCALE_SHIFT);
 	 }
-	 else if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
-		   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
-	    color_scale |= texUnit->CombineScaleShiftRGB << R200_TXC_SCALE_SHIFT;
-	    alpha_scale |= texUnit->CombineScaleShiftA   << R200_TXA_SCALE_SHIFT;
-	 }
-	 else
-	 {
-	    color_scale |= R200_TXC_SCALE_4X;
-	    alpha_scale |= R200_TXA_SCALE_4X;
+	 else {
+	    color_scale |= R200_TXC_SCALE_1X;
+	    alpha_scale |= R200_TXA_SCALE_1X;
 	 }
 
 	 /* All done!
@@ -1089,7 +1089,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
 
       default:
-	 return;
+	 return GL_FALSE;
       }
    }
 
@@ -1103,6 +1103,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2] = color_scale;
       rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2] = alpha_scale;
    }
+
+   return GL_TRUE;
 }
 
 #define TEXOBJ_TXFILTER_MASK (R200_MAX_MIP_LEVEL_MASK |	\
@@ -1284,6 +1286,7 @@ static void disable_tex( GLcontext *ctx, int unit )
       /* Actually want to keep all units less than max active texture
        * enabled, right?  Fix this for >2 texunits.
        */
+      /* FIXME: What should happen here if r200UpdateTextureEnv fails? */
       if (unit == 0) 
 	 r200UpdateTextureEnv( ctx, unit ); 
 
@@ -1318,10 +1321,10 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
     */
    if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
       t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
-      t->base.dirty_images = ~0;
+      t->base.dirty_images[0] = ~0;
    }
 
-   if ( t->base.dirty_images ) {
+   if ( t->base.dirty_images[0] ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_2D );
       if ( !t->base.memBlock ) 
@@ -1340,10 +1343,10 @@ static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
 
    if (!(t->pp_txformat & R200_TXFORMAT_NON_POWER2)) {
       t->pp_txformat |= R200_TXFORMAT_NON_POWER2;
-      t->base.dirty_images = ~0;
+      t->base.dirty_images[0] = ~0;
    }
 
-   if ( t->base.dirty_images ) {
+   if ( t->base.dirty_images[0] ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
       if ( !t->base.memBlock && !rmesa->prefer_agp_client_texturing ) 
@@ -1415,7 +1418,9 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 	rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
       rmesa->state.texture.unit[unit].format = format;
       rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
-      r200UpdateTextureEnv( ctx, unit );
+      if ( ! r200UpdateTextureEnv( ctx, unit ) ) {
+	 return GL_FALSE;
+      }
    }
 
    return GL_TRUE;

@@ -69,9 +69,11 @@ struct dri_texture_object {
 					 * including all mipmap levels 
 					 */
 
-	unsigned    dirty_images;	/**< Flags for whether or not images
+	unsigned    dirty_images[6];	/**< Flags for whether or not images
 					 * need to be uploaded to local or
-					 * AGP texture space 
+					 * AGP texture space.  One flag set
+					 * for each cube face for cubic
+					 * textures.
 					 */
 };
 

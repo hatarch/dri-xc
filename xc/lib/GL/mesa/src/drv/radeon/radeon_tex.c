@@ -360,7 +360,7 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
                           width, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -391,7 +391,7 @@ static void radeonTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 			     format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -422,7 +422,7 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
                           width, height, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
@@ -453,7 +453,7 @@ static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 

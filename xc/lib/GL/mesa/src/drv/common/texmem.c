@@ -209,6 +209,9 @@ void driUpdateTextureLRU( driTextureObject * t )
 
 void driSwapOutTextureObject( driTextureObject * t )
 {
+    unsigned   face;
+
+
     if ( t->memBlock != NULL ) {
 	assert( t->heap != NULL );
 	mmFreeMem( t->memBlock );
@@ -224,7 +227,10 @@ void driSwapOutTextureObject( driTextureObject * t )
     }
 
 
-    t->dirty_images = ~0;
+    for ( face = 0 ; face < 6 ; face++ ) 
+    {
+	t->dirty_images[face] = ~0;
+    }
 }
 
 

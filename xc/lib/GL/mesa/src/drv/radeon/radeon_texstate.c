@@ -106,9 +106,9 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
 
-   /* The Radeon has a 64-byte minimum pitch for all blits.  We
-    * calculate the equivalent number of texels to simplify the
-    * calculation of the texture image area.
+   /* There is a 64-byte minimum pitch for all blits.  We calculate the
+    * equivalent number of texels to simplify the calculation of the texture
+    * image area.
     */
    switch ( baseImage->TexFormat->TexelBytes ) {
    case 1:
@@ -1025,8 +1025,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_DOT3_RGB:
 	 case GL_DOT3_RGBA:
 	    if ( texUnit->CombineScaleShiftRGB 
-		 != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) )
-	    {
+		 != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) ) {
 	       return GL_FALSE;
 	    }
 	    /* FALLTHROUGH */
@@ -1094,7 +1093,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 
 	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
-	      || (texUnit->CombineModeRGB == GL_DOT3_RGB_ARB) ) {
+	      || (texUnit->CombineModeRGB == GL_DOT3_RGB) ) {
 	    alpha_combine |= RADEON_DOT_ALPHA_DONT_REPLICATE;
 	 }
 
@@ -1132,7 +1131,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       rmesa->hw.tex[unit].cmd[TEX_PP_TXCBLEND] = color_combine;
       rmesa->hw.tex[unit].cmd[TEX_PP_TXABLEND] = alpha_combine;
    }
-    
+
    return GL_TRUE;
 }
 
@@ -1342,7 +1341,7 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
 
    /* Need to load the 2d images associated with this unit.
     */
-   if ( t->base.dirty_images ) {
+   if ( t->base.dirty_images[0] ) {
       RADEON_FIREVERTICES( rmesa );
       radeonSetTexImages( rmesa, tObj, GL_TEXTURE_2D );
       if ( !t->base.memBlock ) 

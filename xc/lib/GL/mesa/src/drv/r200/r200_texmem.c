@@ -450,15 +450,15 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    UNLOCK_HARDWARE( rmesa );
 
    /* Upload any images that are new */
-   if (t->base.dirty_images) {
+   if (t->base.dirty_images[0]) {
       int i;
       for ( i = 0 ; i < numLevels ; i++ ) {
-         if ( (t->base.dirty_images & (1 << (i+t->firstLevel))) != 0 ) {
+         if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {
             r200UploadSubImage( rmesa, t, i, 0, 0,
 				t->image[i].width, t->image[i].height );
          }
       }
-      t->base.dirty_images = 0;
+      t->base.dirty_images[0] = 0;
    }
 
 

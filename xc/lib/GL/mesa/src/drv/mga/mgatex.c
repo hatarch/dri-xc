@@ -350,7 +350,7 @@ static void mgaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    _mesa_store_teximage2d( ctx, target, level, internalFormat,
 			   width, height, border, format, type,
 			   pixels, packing, texObj, texImage );
-   t->dirty_images |= (1UL << level);
+   t->dirty_images[0] |= (1UL << level);
    mmesa->new_state |= MGA_NEW_TEXTURE;
 
    for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
@@ -394,7 +394,7 @@ static void mgaTexSubImage2D( GLcontext *ctx,
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
-   t->dirty_images |= (1UL << level);
+   t->dirty_images[0] |= (1UL << level);
    mmesa->new_state |= MGA_NEW_TEXTURE;
 
    for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ )

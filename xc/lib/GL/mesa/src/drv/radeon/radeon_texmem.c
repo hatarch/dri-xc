@@ -243,15 +243,15 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    driUpdateTextureLRU( (driTextureObject *) t );
 
    /* Upload any images that are new */
-   if (t->base.dirty_images) {
+   if (t->base.dirty_images[0]) {
       int i;
       for ( i = 0 ; i < numLevels ; i++ ) {
-         if ( (t->base.dirty_images & (1 << i)) != 0 ) {
+         if ( (t->base.dirty_images[0] & (1 << i)) != 0 ) {
             radeonUploadSubImage( rmesa, t, i, 0, 0,
                                   t->image[i].width, t->image[i].height );
          }
       }
-      t->base.dirty_images = 0;
+      t->base.dirty_images[0] = 0;
    }
 
 
