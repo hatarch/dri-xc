@@ -1061,26 +1061,37 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     /* Check the radeon DRM version */
     version = drmGetVersion(info->drmFD);
     if (version) {
-	if (version->version_major != 1 ||
+        int req_minor, req_patch;
+
+	if (info->IsR200) {
+	   req_minor = 4;
+	   req_patch = 0;	
+	}
+	else {
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
-	    version->version_minor < 1) {
+	   req_minor = 1;
+	   req_patch = 0;
 #else
-	    version->version_minor < 2 ||
-	    (version->version_minor == 2 && version->version_patchlevel == 0)) {
+	   req_minor = 2;
+	   req_patch = 1;	     
 #endif
+	}
+
+	if (version->version_major != 1 ||
+	    version->version_minor < req_minor ||
+	    (version->version_minor == req_minor && 
+	     version->version_patchlevel < req_patch)) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                 "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
 		"[dri] radeon.o kernel module version is %d.%d.%d "
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-		"but version 1.1.x is needed.\n"
-#else
-		"but version 1.2.x (x > 0) is needed.\n"
-#endif
+		"but version 1.%d.%d or newer is needed.\n"
 		"[dri] Disabling DRI.\n",
                 version->version_major,
                 version->version_minor,
-                version->version_patchlevel);
+                version->version_patchlevel,
+ 	        req_minor,
+		req_patch);
             drmFreeVersion(version);
             RADEONDRICloseScreen(pScreen);
             return FALSE;
