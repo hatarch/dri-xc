@@ -145,9 +145,6 @@ static void ClearBox( int cx, int cy, int cwidth, int cheight,
  */
 static void i810PerformanceBoxes( void ) {
 	
-   if ( !i810glx.boxes ) 
-      return;
-
 
    /* draw a box to show we are active, so if it is't seen it means
       that it is completely software based.  Purple is traditional for
@@ -217,15 +214,9 @@ void i810SwapBuffers( i810ContextPtr imesa )
 {
    i810SendDmaFlush();
 
-   /* diagnostic drawing tools */
-   i810PerformanceBoxes();
+   if ( i810glx.boxes ) 
+      i810PerformanceBoxes();
 
-   /* hardware accelerated back to front blit */	
    i810BackToFront();
-
-   /* make sure all dma is going to get executed if
-    * everything has gone well, this will be the only flush
-    * each frame 
-    */
    i810DmaFlush();
 }

@@ -70,7 +70,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    x = dPriv->pClipRects[_nc].x1;
 	    width = dPriv->pClipRects[_nc].x2 - x;
 	    y = dPriv->pClipRects[_nc].y1;
-	    height = dPriv->pClipRects[_nc].y2;
+	    height = dPriv->pClipRects[_nc].y2 - y;
 	 } else {
 	    x = 0;
 	    width = dPriv->w;

@@ -38,7 +38,6 @@ typedef struct i810_context_t *i810ContextPtr;
 #include "types.h"
 #include "i810_init.h"
 
-#include "i810buf.h"
 #include "i810tex.h"
 #include "i810vb.h"
 
@@ -56,7 +55,6 @@ typedef struct i810_context_t *i810ContextPtr;
 struct i810_context_t {
    GLint refcount;
 
-   struct i810_dest_buffer *DB;
    GLcontext *glCtx;
 
    i810TextureObjectPtr CurrentTex0Obj;

@@ -29,7 +29,6 @@
 #include "types.h"
 #include "mmath.h"
 
-#include "i810buf.h"
 #include "i810context.h"
 
 #define VALID_I810_TEXTURE_OBJECT(tobj)  (tobj) 
