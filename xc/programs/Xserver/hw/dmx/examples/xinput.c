@@ -125,6 +125,23 @@ int main(int argc, char **argv)
                 PRINTNAME(symbols);
                 PRINTNAME(types);
                 PRINTNAME(compat);
+
+                XkbGetIndicatorMap(display, ~0, xkb);
+                printf("    %d indicators:\n",
+                       xkb->indicators->phys_indicators);
+                XkbGetNames(display, XkbIndicatorNamesMask, xkb);
+                for (j = 0; j < xkb->indicators->phys_indicators; j++) {
+                    printf("      %d: 0x%02x %s\n", j,
+                           xkb->indicators->maps[j].flags,
+                           xkb->names->indicators[j]
+                           ? XGetAtomName(display, xkb->names->indicators[j])
+                           : "");
+                    xkb->indicators->maps[j].flags = 0;
+                }
+#if 0
+                XkbSetIndicatorMap(display, 0xf, xkb);
+#endif
+                
                 XkbFreeKeyboard(xkb, 0, True);
             }
         }

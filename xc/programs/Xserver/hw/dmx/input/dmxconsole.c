@@ -74,10 +74,8 @@ typedef struct _myPrivate {
     double                  xScale;
     double                  yScale;
     XlibGC                  gc, gcRev, gcCur;
-    int                     grabbed, fine, entered;
+    int                     grabbed, fine;
     Cursor                  cursorNormal, cursorGrabbed, cursorEmpty;
-    KeybdCtrl               conkctrl, oldkctrl;
-    int                     conkctrlset;
     
     CloseScreenProcPtr      CloseScreen;
     struct _myPrivate       *next; /* for closing multiple consoles */
@@ -118,48 +116,6 @@ pointer dmxConsoleCreatePrivate(DeviceIntPtr pDevice)
 void dmxConsoleDestroyPrivate(pointer private)
 {
     if (private) xfree(private);
-}
-
-void dmxConsoleKbdSetCtrl(pointer private, KeybdCtrl *ctrl)
-{
-    GETONLYPRIVFROMPRIVATE;
-     
-    if (!priv->entered) return;
-    dmxCommonKbdSetCtrl(priv->display,
-                        priv->conkctrlset ? &priv->conkctrl : NULL,
-                        ctrl);
-    priv->conkctrl    = *ctrl;
-    priv->conkctrlset = 1;
-}
-
-static void dmxConsoleEnter(myPrivate *priv)
-{
-    XKeyboardState   ks;
-    int              i;
-
-    ++priv->entered;
-    XGetKeyboardControl(priv->display, &ks);
-    priv->oldkctrl.click              = ks.key_click_percent;
-    priv->oldkctrl.bell               = ks.bell_percent;
-    priv->oldkctrl.bell_pitch         = ks.bell_pitch;
-    priv->oldkctrl.bell_duration      = ks.bell_duration;
-    priv->oldkctrl.leds               = ks.led_mask;
-    priv->oldkctrl.autoRepeat         = ks.global_auto_repeat;
-    for (i = 0; i < 32; i++)
-        priv->oldkctrl.autoRepeats[i] = ks.auto_repeats[i];
-
-    dmxConsoleKbdSetCtrl(priv, &priv->dmxLocal->kctrl);
-}
-
-static void dmxConsoleLeave(myPrivate *priv)
-{
-    if (!priv->entered) return;
-    dmxCommonKbdSetCtrl(priv->display,
-                        priv->conkctrlset ? &priv->conkctrl : NULL,
-                        &priv->oldkctrl);
-    priv->conkctrl    = priv->oldkctrl;
-    priv->conkctrlset = 1;
-    priv->entered     = 0;
 }
 
 static void dmxConsoleDrawFineCursor(myPrivate *priv)
@@ -413,10 +369,10 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
         case LeaveNotify:
-            dmxConsoleLeave(priv);
+            dmxCommonRestoreState(priv);
             break;
         case EnterNotify:
-            dmxConsoleEnter(priv);
+            dmxCommonSaveState(priv);
             if (raising) {
                 raising = 0;
                 dmxConsoleMoveAbsolute(priv, raiseX, raiseY,
@@ -474,8 +430,7 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
 
 static void dmxCloseConsole(myPrivate *priv)
 {
-    dmxLogInput(priv->dmxInput, "Closing\n");
-    dmxConsoleLeave(priv);
+    dmxCommonRestoreState(priv);
     if (priv->display) {
         XFreeGC(priv->display, priv->gc);
         XFreeGC(priv->display, priv->gcRev);

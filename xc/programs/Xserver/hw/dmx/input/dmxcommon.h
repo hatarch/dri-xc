@@ -35,21 +35,32 @@
 #ifndef _DMXCOMMON_H_
 #define _DMXCOMMON_H_
 
-#define DMX_COMMON_PRIVATE                \
-    Display                 *display;     \
-    Window                  window;       \
-    int                     width;        \
-    int                     height;       \
-    DMXInputInfo            *dmxInput;    \
-    DMXLocalInputInfoPtr    dmxLocal;     \
-    int                     initPointerX; \
-    int                     initPointerY; \
-    long                    eventMask;    \
-    KeybdCtrl               kctrl;        \
-    PtrCtrl                 mctrl;        \
-    int                     kctrlset;     \
-    int                     mctrlset;     \
-    DMXScreenInfo           *backendScreen
+#define DMX_COMMON_OTHER                    \
+    Display                 *display;       \
+    Window                  window;         \
+    int                     width;          \
+    int                     height;         \
+    DMXInputInfo            *dmxInput;      \
+    DMXLocalInputInfoPtr    dmxLocal;       \
+    int                     initPointerX;   \
+    int                     initPointerY;   \
+    long                    eventMask;      \
+    KeybdCtrl               kctrl;          \
+    PtrCtrl                 mctrl;          \
+    int                     kctrlset;       \
+    int                     mctrlset;       \
+    DMXScreenInfo           *backendScreen; \
+    KeybdCtrl               savedKctrl;     \
+    int                     stateSaved
+
+#ifdef XKB
+#define DMX_COMMON_PRIVATE                  \
+    DMX_COMMON_OTHER;                       \
+    XkbDescPtr              xkb;            \
+    XkbIndicatorRec         savedIndicators
+#else
+#define DMX_COMMON_PRIVATE  DMX_COMMON_OTHER
+#endif
 
 #define GETONLYPRIVFROMPRIVATE                                                \
                         myPrivate            *priv     = private
@@ -94,10 +105,7 @@ extern void    dmxCommonMouOff(DevicePtr pDev);
 extern int     dmxFindPointerScreen(int x, int y);
 
                                 /* helper functions */
-extern void    dmxCommonMouSetCtrl(Display *display,
-                                   PtrCtrl *old, PtrCtrl *new);
-extern void    dmxCommonKbdSetCtrl(Display *display,
-                                   KeybdCtrl *old, KeybdCtrl *new);
 extern pointer dmxCommonCopyPrivate(DeviceIntPtr pDevice);
-
+extern void    dmxCommonSaveState(pointer private);
+extern void    dmxCommonRestoreState(pointer private);
 #endif

@@ -385,15 +385,12 @@ void dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 void dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIVFROMPDEV;
+
 #ifdef XKB
-    XkbDescPtr       xkb;
-        
-    xkb              = XkbGetKeyboard(priv->display,
-                                      XkbAllComponentsMask,
-                                      XkbUseCoreKbd); /* FIXME */
-    if (xkb) {
+    if (priv->xkb) {
         info->names.keymap   = NULL;
-#define NAME(x) xkb->names->x ? XGetAtomName(priv->display,xkb->names->x) :NULL
+#define NAME(x) \
+ priv->xkb->names->x ? XGetAtomName(priv->display,priv->xkb->names->x) : NULL
         info->names.keycodes = NAME(keycodes);
         info->names.types    = NAME(types);
         info->names.compat   = NAME(compat);
@@ -401,7 +398,6 @@ void dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
         info->names.geometry = NAME(geometry);
         info->freenames      = 1;
 #undef NAME
-        XkbFreeKeyboard(xkb, 0, True);
     }
 #endif
     info->keyboard         = 1;

@@ -292,12 +292,13 @@ void kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
     int                i;
 
     gettimeofday(&tv, NULL);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 5; i++) {
         event.time.tv_sec  = tv.tv_sec;
         event.time.tv_usec = tv.tv_usec;
         event.type         = EV_LED;
         event.code         = i;
         event.value        = !!(ctrl->leds & (1 << i));
+        write(priv->fd, &event, sizeof(event));
     }
 }
 

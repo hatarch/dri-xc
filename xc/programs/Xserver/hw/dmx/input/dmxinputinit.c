@@ -196,16 +196,18 @@ static void _dmxKeyboardKbdCtrlProc(DMXLocalInputInfoPtr dmxLocal,
                                     KeybdCtrl *ctrl)
 {
     dmxLocal->kctrl = *ctrl;
-    if (dmxLocal->kCtrl) dmxLocal->kCtrl(&dmxLocal->pDevice->public, ctrl);
+    if (dmxLocal->kCtrl) {
+        dmxLocal->kCtrl(&dmxLocal->pDevice->public, ctrl);
 #ifdef XKB
-    if (!noXkbExtension) {
-        XkbEventCauseRec cause;
-        XkbSetCauseUnknown(&cause);
-        /* Generate XKB events, as necessary */
-        XkbUpdateIndicators(dmxLocal->pDevice, XkbAllIndicatorsMask, False,
-                            NULL, &cause);
-    }
+        if (!noXkbExtension && dmxLocal->pDevice->kbdfeed) {
+            XkbEventCauseRec cause;
+            XkbSetCauseUnknown(&cause);
+            /* Generate XKB events, as necessary */
+            XkbUpdateIndicators(dmxLocal->pDevice, XkbAllIndicatorsMask, False,
+                                NULL, &cause);
+        }
 #endif
+    }
 }
 
 void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
@@ -218,7 +220,7 @@ void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
             DMXInputInfo *dmxInput = &dmxInputs[i];
             for (j = 0; j < dmxInput->numDevs; j++)
                 if (dmxInput->devs[j]->core)
-                    _dmxKeyboardKbdCtrlProc(dmxLocal, ctrl);
+                    _dmxKeyboardKbdCtrlProc(dmxInput->devs[j], ctrl);
         }
     } else {                    /* Do for this device only */
         _dmxKeyboardKbdCtrlProc(dmxLocal, ctrl);
@@ -245,7 +247,7 @@ void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
             DMXInputInfo *dmxInput = &dmxInputs[i];
             for (j = 0; j < dmxInput->numDevs; j++)
                 if (dmxInput->devs[j]->core)
-                    _dmxKeyboardBellProc(dmxLocal, percent);
+                    _dmxKeyboardBellProc(dmxInput->devs[j], percent);
         }
     } else {                    /* Do for this device only */
         _dmxKeyboardBellProc(dmxLocal, percent);

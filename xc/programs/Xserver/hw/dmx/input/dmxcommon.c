@@ -49,7 +49,8 @@
 
 #include "globals.h"
 
-#include "XInput.h"
+#include <X11/extensions/XInput.h>
+#include <X11/XKBlib.h>
 
 typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
@@ -92,7 +93,7 @@ static void dmxCommonKbdSetLeds(Display *display,
     unsigned long    mask = KBLed | KBLedMode;
 
     if (!change) return;
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < 5; i++) {
         if (change & (1 << i)) {
             kc.led      = i + 1;
             kc.led_mode = (new & (1 << i)) ? LedModeOn : LedModeOff;
@@ -101,7 +102,8 @@ static void dmxCommonKbdSetLeds(Display *display,
     }
 }
 
-void dmxCommonKbdSetCtrl(Display *display, KeybdCtrl *old, KeybdCtrl *new)
+static void dmxCommonKbdSetCtrl(Display *display,
+                                KeybdCtrl *old, KeybdCtrl *new)
 {
     XKeyboardControl kc;
     unsigned long    mask = KBKeyClickPercent | KBAutoRepeatMode;
@@ -121,7 +123,7 @@ void dmxCommonKbdSetCtrl(Display *display, KeybdCtrl *old, KeybdCtrl *new)
                       new->autoRepeats);
 }
 
-void dmxCommonMouSetCtrl(Display *display, PtrCtrl *old, PtrCtrl *new)
+static void dmxCommonMouSetCtrl(Display *display, PtrCtrl *old, PtrCtrl *new)
 {
     Bool do_accel, do_threshold;
     
@@ -142,14 +144,12 @@ void dmxCommonKbdCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
     GETPRIVFROMPDEV;
 
-    if (!priv->backendScreen) dmxConsoleKbdSetCtrl(priv, ctrl);
-    else {
-        dmxCommonKbdSetCtrl(priv->display,
-                            priv->kctrlset ? &priv->kctrl : NULL,
-                            ctrl);
-        priv->kctrl    = *ctrl;
-        priv->kctrlset = 1;
-    }
+    if (!priv->display || !priv->stateSaved) return;
+    dmxCommonKbdSetCtrl(priv->display,
+                        priv->kctrlset ? &priv->kctrl : NULL,
+                        ctrl);
+    priv->kctrl    = *ctrl;
+    priv->kctrlset = 1;
 }
 
 void dmxCommonMouCtrl(DevicePtr pDev, PtrCtrl *ctrl)
@@ -233,6 +233,7 @@ void dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 int dmxCommonKbdOn(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
+    if (!priv->backendScreen) dmxCommonSaveState(priv);
     priv->eventMask |= DMX_KEYBOARD_EVENT_MASK;
     XSelectInput(priv->display, priv->window, priv->eventMask);
     if (priv->backendScreen)
@@ -246,6 +247,7 @@ void dmxCommonKbdOff(DevicePtr pDev)
     GETPRIVFROMPDEV;
     priv->eventMask &= ~DMX_KEYBOARD_EVENT_MASK;
     XSelectInput(priv->display, priv->window, priv->eventMask);
+    dmxCommonRestoreState(priv);
 }
 
 void dmxCommonMouGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
@@ -343,4 +345,56 @@ pointer dmxCommonCopyPrivate(DeviceIntPtr pDevice)
     for (i = 0; i < dmxInput->numDevs; i++)
         if (dmxInput->devs[i] == dmxLocal && i) return dmxInput->devs[i-1]->private;
     return NULL;
+}
+
+void dmxCommonSaveState(pointer private)
+{
+    GETONLYPRIVFROMPRIVATE;
+    XKeyboardState   ks;
+    int              i;
+
+#ifdef XKB
+    if ((priv->xkb = XkbGetKeyboard(priv->display,
+                                    XkbNamesMask | XkbIndicatorMapMask,
+                                    XkbUseCoreKbd))) { /* FIXME */
+        if (priv->xkb->indicators) {
+            priv->savedIndicators = *priv->xkb->indicators;
+            for (i = 0; i < priv->xkb->indicators->phys_indicators; i++)
+                priv->xkb->indicators->maps[i].flags = 0;
+            XkbSetIndicatorMap(priv->display, 0x7, priv->xkb);
+        } else return;          /* Can't save state, don't restore it */
+    }
+#endif
+        
+    XGetKeyboardControl(priv->display, &ks);
+    priv->savedKctrl.click              = ks.key_click_percent;
+    priv->savedKctrl.bell               = ks.bell_percent;
+    priv->savedKctrl.bell_pitch         = ks.bell_pitch;
+    priv->savedKctrl.bell_duration      = ks.bell_duration;
+    priv->savedKctrl.leds               = ks.led_mask;
+    priv->savedKctrl.autoRepeat         = ks.global_auto_repeat;
+    for (i = 0; i < 32; i++)
+        priv->savedKctrl.autoRepeats[i] = ks.auto_repeats[i];
+
+    dmxCommonKbdSetCtrl(priv->display, &priv->savedKctrl,
+                        &priv->dmxLocal->kctrl);
+    priv->stateSaved = 1;
+}
+
+void dmxCommonRestoreState(pointer private)
+{
+    GETONLYPRIVFROMPRIVATE;
+
+    if (!priv->stateSaved) return;
+    priv->stateSaved = 0;
+    
+#ifdef XKB
+    *priv->xkb->indicators = priv->savedIndicators;
+    XkbSetIndicatorMap(priv->display, 0x7, priv->xkb);
+    XkbFreeKeyboard(priv->xkb, 0, True);
+    priv->xkb = 0;
+#endif
+    
+    dmxCommonKbdSetCtrl(priv->display, NULL, &priv->savedKctrl);
+    priv->kctrlset = 0;         /* Invalidate copy */
 }
