@@ -174,9 +174,15 @@ static void i830StencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
       fop = STENCILOP_REPLACE; 
       break;
    case GL_INCR: 
-      fop = STENCILOP_INCR; 
+      fop = STENCILOP_INCRSAT;
       break;
    case GL_DECR: 
+      fop = STENCILOP_DECRSAT;
+      break;
+   case GL_INCR_WRAP:
+      fop = STENCILOP_INCR; 
+      break;
+   case GL_DECR_WRAP:
       fop = STENCILOP_DECR; 
       break;
    case GL_INVERT: 
@@ -196,9 +202,15 @@ static void i830StencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
       dfop = STENCILOP_REPLACE; 
       break;
    case GL_INCR: 
-      dfop = STENCILOP_INCR; 
+      dfop = STENCILOP_INCRSAT;
       break;
    case GL_DECR: 
+      dfop = STENCILOP_DECRSAT;
+      break;
+   case GL_INCR_WRAP:
+      dfop = STENCILOP_INCR; 
+      break;
+   case GL_DECR_WRAP:
       dfop = STENCILOP_DECR; 
       break;
    case GL_INVERT: 
@@ -218,9 +230,15 @@ static void i830StencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
       dpop = STENCILOP_REPLACE; 
       break;
    case GL_INCR: 
-      dpop = STENCILOP_INCR; 
+      dpop = STENCILOP_INCRSAT;
       break;
    case GL_DECR: 
+      dpop = STENCILOP_DECRSAT;
+      break;
+   case GL_INCR_WRAP:
+      dpop = STENCILOP_INCR; 
+      break;
+   case GL_DECR_WRAP:
       dpop = STENCILOP_DECR; 
       break;
    case GL_INVERT: 
@@ -833,6 +851,7 @@ static void i830LogicOp(GLcontext *ctx, GLenum opcode)
    if (I830_DEBUG&DEBUG_DRI)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
+   /* FIXME: This should be a look-up table, like the r200 driver. */
    switch(opcode) {
    case GL_CLEAR: 
       tmp = LOGICOP_CLEAR; 
