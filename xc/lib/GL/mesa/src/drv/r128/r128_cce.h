@@ -37,6 +37,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+typedef union {
+    float f;
+    int   i;
+} floatTOint;
+
 #define R128_USE_CCE_PIO_MODE
 #ifdef  R128_USE_CCE_PIO_MODE
 
@@ -48,6 +53,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128CCE(v)                                                           \
     do {                                                                     \
 	OUTREG(r128ctx->r128Screen->CCEFifoAddr, (v));                       \
+	r128ctx->r128Screen->CCEFifoAddr ^= 0x0004;                          \
+    } while (0)
+#define R128CCEF(v)                                                          \
+    do {                                                                     \
+	floatTOint fTi;                                                      \
+	fTi.f = (v);                                                         \
+	OUTREG(r128ctx->r128Screen->CCEFifoAddr, fTi.i);                     \
 	r128ctx->r128Screen->CCEFifoAddr ^= 0x0004;                          \
     } while (0)
 #define R128CCE_END()                                                        \
@@ -82,6 +94,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128CCE_END()
 
 #endif
+
+#define R128CCE0(p,r,n)   R128CCE((p) | ((n) << 16) | ((r) >> 2))
+#define R128CCE1(p,r1,r2) R128CCE((p) | (((r2) >> 2) << 11) | ((r1) >> 2))
+#define R128CCE2(p)       R128CCE((p))
+#define R128CCE3(p,n)     R128CCE((p) | ((n) << 16))
 
 #define R128_TIMEOUT 2000000
 

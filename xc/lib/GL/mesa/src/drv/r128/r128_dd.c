@@ -65,10 +65,30 @@ static const GLubyte *r128DDGetString(GLcontext *ctx, GLenum name)
 
 static void r128DDFinish(GLcontext *ctx)
 {
+    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+    R128CCEWaitForIdle(r128ctx->r128Screen);
 }
 
 static void r128DDFlush(GLcontext *ctx)
 {
+    /* Nothing to do here since all commands are automatically flushed */
+}
+
+static GLint r128DDGetParameteri(const GLcontext *ctx, GLint param)
+{
+    switch (param) {
+#if 0
+    case DD_MAX_TEXTURE_SIZE:
+	return 2048; /* FIXME ?? */
+    case DD_MAX_TEXTURES:
+	return 2; /* FIXME ?? */
+    case DD_HAVE_HARDWARE_FOG:
+	return 1; /* FIXME ?? */
+#endif
+    default:
+	return 0;
+    }
 }
 
 void r128DDInitExtensions(GLcontext *ctx)
@@ -85,6 +105,7 @@ void r128DDInitDriverFuncs(GLcontext *ctx)
     ctx->Driver.Flush         = r128DDFlush;
 
     ctx->Driver.Error         = NULL;
+    ctx->Driver.GetParameteri = r128DDGetParameteri;
 
     ctx->Driver.DrawPixels    = NULL;
     ctx->Driver.Bitmap        = NULL;

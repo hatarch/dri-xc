@@ -95,7 +95,7 @@ void R128WaitForFifoFunction(r128ScreenPtr pScrn, int entries)
 	    if (pScrn->MMIOFifoSlots >= entries) return;
 	}
 	R128_DEBUG(("Reseting Engine: GUI_STAT = 0x%08x\n",
-		    INREG(R128_GUI_STAT)));
+		    (unsigned int)INREG(R128_GUI_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -115,7 +115,7 @@ void R128WaitForIdle(r128ScreenPtr pScrn)
 	    }
 	}
 	R128_DEBUG(("Reseting Engine: GUI_STAT = 0x%08x\n",
-		    INREG(R128_GUI_STAT)));
+		    (unsigned int)INREG(R128_GUI_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -131,7 +131,7 @@ void R128CCEWaitForFifoFunction(r128ScreenPtr pScrn, int entries)
 	    if (pScrn->CCEFifoSlots >= entries) return;
 	}
 	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-		    INREG(R128_PM4_STAT)));
+		    (unsigned int)INREG(R128_PM4_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -152,7 +152,7 @@ void R128CCEWaitForIdle(r128ScreenPtr pScrn)
 	    }
 	}
 	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-		    INREG(R128_PM4_STAT)));
+		    (unsigned int)INREG(R128_PM4_STAT)));
 	R128EngineReset(pScrn);
     }
 }

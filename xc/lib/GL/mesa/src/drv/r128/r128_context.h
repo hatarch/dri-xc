@@ -112,6 +112,8 @@ typedef struct {
     triangle_func         TriangleFunc;
     quad_func             QuadFunc;
 
+    CARD32                ClearColor;
+
     r128ContextRegs       regs;
 
     Display              *display;

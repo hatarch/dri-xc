@@ -436,18 +436,26 @@ void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
     OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
     OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
 
+#if 1
+    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, 0x00000000);
+#else
 				/* DL_RPTR_ADDR is a physical address.
                                    This should probably be in the SAREA. */
     *(volatile long unsigned *)(info->AGP + info->ringReadOffset) = 0;
     OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, (info->agpHandle
 					  + info->ringReadOffset));
+#endif
 
 				/* Set watermark control */
+#if 1
+    OUTREG(R128_PM4_BUFFER_WM_CNTL, 0x00000000);
+#else
     OUTREG(R128_PM4_BUFFER_WM_CNTL,
 	   ((R128_WATERMARK_L/4) << R128_WMA_SHIFT)
 	   | ((R128_WATERMARK_M/4) << R128_WMB_SHIFT)
 	   | ((R128_WATERMARK_N/4) << R128_WMC_SHIFT)
 	   | ((R128_WATERMARK_K/64) << R128_WB_WM_SHIFT));
+#endif
 
 #if 1
     addr = INREG(R128_PM4_BUFFER_ADDR);	/* Force read.  Why?  Because it's
@@ -457,7 +465,11 @@ void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
     R128CCEWaitForIdle(pScrn);
 
 				/* Turn on bus mastering */
+#if 1
+    OUTREGP(R128_BUS_CNTL, R128_BUS_MASTER_DIS, ~R128_BUS_MASTER_DIS);
+#else
     OUTREGP(R128_BUS_CNTL, 0, ~R128_BUS_MASTER_DIS);
+#endif
 
 				/* Make sure the CCE is off for the X server */
     OUTREG(R128_PM4_MICRO_CNTL, 0);

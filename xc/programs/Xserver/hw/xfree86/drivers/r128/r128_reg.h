@@ -802,6 +802,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_SUB_PIX_4BITS         (1 << 19)
 #       define R128_SET_UP_CONTINUE       (1 << 31)
 
+#define R128_WINDOW_XY_OFFSET             0x1bcc
+#       define R128_WINDOW_Y_SHIFT        4
+#       define R128_WINDOW_X_SHIFT        20
+
 #define R128_Z_STEN_CNTL_C                0x1c98
 #       define R128_Z_PIX_WIDTH_16            (0 <<  1)
 #       define R128_Z_PIX_WIDTH_24            (1 <<  1)
@@ -814,6 +818,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_Z_TEST_GREATER            (5 <<  4)
 #       define R128_Z_TEST_NEQUAL             (6 <<  4)
 #       define R128_Z_TEST_ALWAYS             (7 <<  4)
+#       define R128_Z_TEST_MASK               (7 <<  4)
 #       define R128_STENCIL_TEST_NEVER        (0 << 12)
 #       define R128_STENCIL_TEST_LESS         (1 << 12)
 #       define R128_STENCIL_TEST_LESSEQUAL    (2 << 12)
@@ -871,6 +876,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_TEX_CACHE_FLUSH            (1 << 23)
 #       define R128_LOD_BIAS_SHIFT             24
 #define R128_MISC_3D_STATE_CNTL_REG       0x1ca0
+#       define R128_REF_ALPHA_MASK                  0xff
 #       define R128_MISC_SCALE_3D_NOOP              (0  <<  8)
 #       define R128_MISC_SCALE_3D_SCALE             (1  <<  8)
 #       define R128_MISC_SCALE_3D_TEXMAP_SHADE      (2  <<  8)
@@ -895,6 +901,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_ALPHA_BLEND_SRC_SRCALPHASAT     (10 << 16)
 #       define R128_ALPHA_BLEND_SRC_BOTHSRCALPHA    (11 << 16)
 #       define R128_ALPHA_BLEND_SRC_BOTHINVSRCALPHA (12 << 16)
+#       define R128_ALPHA_BLEND_SRC_MASK            (15 << 16)
 #       define R128_ALPHA_BLEND_DST_ZERO            (0  << 20)
 #       define R128_ALPHA_BLEND_DST_ONE             (1  << 20)
 #       define R128_ALPHA_BLEND_DST_SRCCOLOR        (2  << 20)
@@ -906,6 +913,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_ALPHA_BLEND_DST_DESTCOLOR       (8  << 20)
 #       define R128_ALPHA_BLEND_DST_INVDESTCOLOR    (9  << 20)
 #       define R128_ALPHA_BLEND_DST_SRCALPHASAT     (10 << 20)
+#       define R128_ALPHA_BLEND_DST_MASK            (15 << 16)
 #       define R128_ALPHA_TEST_NEVER                (0  << 24)
 #       define R128_ALPHA_TEST_LESS                 (1  << 24)
 #       define R128_ALPHA_TEST_LESSEQUAL            (2  << 24)
@@ -914,6 +922,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_ALPHA_TEST_GREATER              (5  << 24)
 #       define R128_ALPHA_TEST_NEQUAL               (6  << 24)
 #       define R128_ALPHA_TEST_ALWAYS               (7  << 24)
+#       define R128_ALPHA_TEST_MASK                 (7  << 24)
 #define R128_TEXTURE_CLR_CMP_CLR_C        0x1ca4
 #define R128_TEXTURE_CLR_CMP_MSK_C        0x1ca8
 #define R128_FOG_COLOR_C                  0x1cac
@@ -1103,5 +1112,29 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_CCE_PACKET3_LOAD_PALETTE            0xC0002C00
 #define R128_CCE_PACKET3_PURGE                   0xC0002D00
 #define R128_CCE_PACKET3_NEXT_VERTEX_BUNDLE      0xC0002E00
+
+#define R128_CCE_VC_FRMT_RHW                     0x00000001
+#define R128_CCE_VC_FRMT_DIFFUSE_BGR             0x00000002
+#define R128_CCE_VC_FRMT_DIFFUSE_A               0x00000004
+#define R128_CCE_VC_FRMT_DIFFUSE_ARGB            0x00000008
+#define R128_CCE_VC_FRMT_SPEC_BGR                0x00000010
+#define R128_CCE_VC_FRMT_SPEC_F                  0x00000020
+#define R128_CCE_VC_FRMT_SPEC_FRGB               0x00000040
+#define R128_CCE_VC_FRMT_S_T                     0x00000080
+#define R128_CCE_VC_FRMT_S2_T2                   0x00000100
+#define R128_CCE_VC_FRMT_RHW2                    0x00000200
+
+#define R128_CCE_VC_CNTL_PRIM_TYPE_NONE          0x00000000
+#define R128_CCE_VC_CNTL_PRIM_TYPE_POINT         0x00000001
+#define R128_CCE_VC_CNTL_PRIM_TYPE_LINE          0x00000002
+#define R128_CCE_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
+#define R128_CCE_VC_CNTL_PRIM_WALK_IND           0x00000010
+#define R128_CCE_VC_CNTL_PRIM_WALK_LIST          0x00000020
+#define R128_CCE_VC_CNTL_PRIM_WALK_RING          0x00000030
+#define R128_CCE_VC_CNTL_NUM_SHIFT               16
 
 #endif
