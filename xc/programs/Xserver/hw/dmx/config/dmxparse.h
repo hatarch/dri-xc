@@ -147,6 +147,9 @@ extern FILE                *yyin;
 
 extern void                dmxConfigLog(const char *format, ...);
 extern void                *dmxConfigAlloc(unsigned long bytes);
+extern void                *dmxConfigRealloc(void *orig,
+                                             unsigned long orig_bytes,
+                                             unsigned long bytes);
 extern const char          *dmxConfigCopyString(const char *string,
                                                 int length);
 extern void                dmxConfigFree(void *area);

@@ -32,17 +32,23 @@
  *
  */
 
-#include "mi.h"
+#include "dmx.h"
+#define GC XlibGC
+#include <X11/Xlibint.h>        /* For Xmalloc */
+#undef GC
 #include "dmxdummy.h"
 
-void dmxDummyKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+pointer dmxDummyKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
-    KeySym keyboard_mapping[] = { NoSymbol };
+    KeySym *keyboard_mapping = Xmalloc(sizeof(*keyboard_mapping));
     
+    keyboard_mapping[0]  = NoSymbol;
     pKeySyms->minKeyCode = 8;
     pKeySyms->maxKeyCode = 8;
     pKeySyms->mapWidth   = 1;
     pKeySyms->map        = keyboard_mapping;
+
+    return keyboard_mapping; /* High-level code frees with XFree */
 }
 
 void dmxDummyMouGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)

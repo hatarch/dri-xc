@@ -43,7 +43,7 @@
 #include "dmxinput.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
-#include "dmxconfigfile.h"
+#include "config/dmxconfig.h"
 #include "dmxcb.h"
 
 #include "dixstruct.h"
@@ -75,52 +75,6 @@ static int dmxErrorHandler(Display *dpy, XErrorEvent *ev)
     dmxLog(dmxWarning, "dmxErrorHandler: %s\n", buf);
 
     return 0;
-}
-
-/* dmxAddInputName adds a display name to the dmxScreens
- * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
- * been called yet.  Use malloc/free instead.  See also
- * dmxConfigCopyFromDisplay and dmxConfigCopyFromWall which also add
- * displays. */
-
-static void dmxAddDisplayName(const char *name)
-{
-    DMXScreenInfo *dmxScreen;
-    
-    if (!(dmxScreens = realloc(dmxScreens,
-                               (dmxNumScreens+1) * sizeof(*dmxScreens))))
-        dmxLog(dmxFatal,
-               "dmxAddDisplayName: realloc failed for screen %d (%s)\n",
-               dmxNumScreens, name);
-    
-    dmxScreen = &dmxScreens[dmxNumScreens];
-    memset(dmxScreen, 0, sizeof(*dmxScreen));
-    dmxScreen->name  = name;
-    dmxScreen->index = dmxNumScreens;
-    dmxScreen->where = PosNone;
-    ++dmxNumScreens;
-}
-
-/* dmxAddInputName adds a display name to the dmxInputs structure. Note:
- * can't use xalloc/xfree here because OsInit() hasn't been called yet.
- * Use malloc/free instead. Note also that some names are special:
- * "dummy", "console". */
-
-static void dmxAddInputName(const char *name)
-{
-    DMXInputInfo *dmxInput;
-
-    if (!(dmxInputs = realloc(dmxInputs,
-                              (dmxNumInputs+1) * sizeof(*dmxInputs))))
-        dmxLog(dmxFatal,
-               "dmxAddInputName: realloc failed for input %d (%s)\n",
-               dmxNumInputs, name);
-
-    dmxInput = &dmxInputs[dmxNumInputs];
-    memset(dmxInput, 0, sizeof(*dmxInput));
-    dmxInput->name  = name;
-    dmxInput->index = dmxNumInputs;
-    ++dmxNumInputs;
 }
 
 static void dmxOpenDisplay(DMXScreenInfo *dmxScreen)
@@ -209,6 +163,7 @@ static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
 			    "Window manager running "
 			    "-- colormaps not supported\n");
     }
+    XFree(depths);
 }
 
 static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
@@ -372,6 +327,18 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     if (dmxGeneration != serverGeneration) {
         dmxGeneration = serverGeneration;
         dmxLog(dmxInfo, "Generation %lu\n", dmxGeneration);
+        for (i = 0; i < dmxNumScreens; i++) {
+            if (dmxScreens[i].display)
+                dmxLog(dmxWarning, "Display \"%s\" still open\n",
+                       dmxScreens[i].name);
+        }
+        for (i = 0; i < dmxNumInputs; i++) dmxInputFree(&dmxInputs[i]);
+        if (dmxScreens) free(dmxScreens);
+        if (dmxInputs)  free(dmxInputs);
+        dmxScreens    = NULL;
+        dmxInputs     = NULL;
+        dmxNumScreens = 0;
+        dmxNumInputs  = 0;
     }
 
     /* ddxProcessArgument has been called at this point, but any data
@@ -380,6 +347,8 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     dmxConfigConfigure();
     if (!dmxNumScreens)
         dmxLog(dmxFatal, "InitOutput: no back-end displays found\n");
+    if (!dmxNumInputs)
+        dmxLog(dmxInfo, "InitOutput: no inputs found\n");
     
     /* Open each display and gather information about it. */
     for (i = 0; i < dmxNumScreens; i++)
@@ -406,15 +375,8 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     /* Compute origin and edge information. */
     dmxInitOrigins();
 
-    /* If no input, use first backend display or dummy. */
-    if (!dmxNumInputs) {
-        if (dmxNumScreens) dmxAddInputName(dmxScreens[0].name);
-        else               dmxAddInputName("dummy");
-    }
-
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");
-
 }
 
 void AbortDDX(void)
@@ -448,18 +410,11 @@ void OsVendorFatalError(void)
 int ddxProcessArgument(int argc, char *argv[], int i)
 {
     if (!strcmp(argv[i], "-display")) {
-	if (++i < argc) dmxAddDisplayName(argv[i]);
+	if (++i < argc) dmxConfigStoreDisplay(argv[i]);
         return 2;
     } else if (!strcmp(argv[i], "-inputfrom")) {
-	if (++i < argc) dmxAddInputName(argv[i]);
+	if (++i < argc) dmxConfigStoreInput(argv[i]);
         return 2;
-#if 0
-    } else if (!strcmp(argv[i], "-console")) {
-        dmxLog(dmxFatal,
-               "-console has been deprecated, use -inputfrom instead\n");
-        ++i;
-        return 2;
-#endif
     } else if (!strcmp(argv[i], "-noshadowfb")) {
         dmxLog(dmxWarning,
                "-noshadowfb has been deprecated "
@@ -470,10 +425,10 @@ int ddxProcessArgument(int argc, char *argv[], int i)
 	dmxShadowFB = TRUE;
 	return 1;
     } else if (!strcmp(argv[i], "-configfile")) {
-        if (++i < argc) dmxConfigReadFile(argv[i], 0);
+        if (++i < argc) dmxConfigStoreFile(argv[i]);
         return 2;
     } else if (!strcmp(argv[i], "-config")) {
-        if (++i < argc) dmxConfigSelect(argv[i]);
+        if (++i < argc) dmxConfigStoreConfig(argv[i]);
         return 2;
     }
     return 0;

@@ -910,7 +910,7 @@ static void kbdLinuxReadKernelMapping(int fd, KeySymsPtr pKeySyms,
   }
 }
 
-void kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+pointer kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     GETPRIV;
     KeySym        *k;
@@ -944,6 +944,7 @@ void kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     pKeySyms->map        = map;
     pKeySyms->mapWidth   = GLYPHS_PER_KEY;
     pKeySyms->minKeyCode = MIN_KEYCODE;
-    pKeySyms->maxKeyCode = MAX_KEYCODE; 
+    pKeySyms->maxKeyCode = MAX_KEYCODE;
+    return NULL;
 }
 

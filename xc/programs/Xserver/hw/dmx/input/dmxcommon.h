@@ -62,18 +62,18 @@
 #define DMX_POINTER_EVENT_MASK \
         (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
 
-extern void dmxCommonKbdBell(DevicePtr pDev,
-                             int volume, int pitch, int duration);
-extern void dmxCommonKbdGetMap(DevicePtr pDev,
-                               KeySymsPtr pKeySyms, CARD8 *pModMap);
-extern int  dmxCommonKbdOn(DevicePtr pDev);
-extern void dmxCommonKbdOff(DevicePtr pDev);
-extern Bool dmxCommonKbdLegalModifier(unsigned int key, DevicePtr pDev); /* FIXME */
-extern void dmxCommonMouGetMap(DevicePtr pDev,
-                               unsigned char *map, int *nButtons);
-extern int  dmxCommonMouOn(DevicePtr pDev);
-extern void dmxCommonMouOff(DevicePtr pDev);
-extern int  dmxCommonEnabledDevice(pointer private);
-extern int  dmxFindPointerScreen(int x, int y);
+extern void    dmxCommonKbdBell(DevicePtr pDev,
+                                int volume, int pitch, int duration);
+extern pointer dmxCommonKbdGetMap(DevicePtr pDev,
+                                  KeySymsPtr pKeySyms, CARD8 *pModMap);
+extern int     dmxCommonKbdOn(DevicePtr pDev);
+extern void    dmxCommonKbdOff(DevicePtr pDev);
+extern Bool    dmxCommonKbdLegalModifier(unsigned int key, DevicePtr pDev); /* FIXME */
+extern void    dmxCommonMouGetMap(DevicePtr pDev,
+                                  unsigned char *map, int *nButtons);
+extern int     dmxCommonMouOn(DevicePtr pDev);
+extern void    dmxCommonMouOff(DevicePtr pDev);
+extern int     dmxCommonEnabledDevice(pointer private);
+extern int     dmxFindPointerScreen(int x, int y);
 
 #endif

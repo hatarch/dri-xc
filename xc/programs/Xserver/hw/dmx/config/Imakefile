@@ -5,8 +5,8 @@ XCOMM $XFree86$
 
 YFLAGS = -d
 
-LIBSRCS = parser.c scanner.c dmxparse.c dmxprint.c dmxcompat.c dmxconfigfile.c
-LIBOBJS = parser.o scanner.o dmxparse.o dmxprint.o dmxcompat.o dmxconfigfile.o
+LIBSRCS = parser.c scanner.c dmxparse.c dmxprint.c dmxcompat.c dmxconfig.c
+LIBOBJS = parser.o scanner.o dmxparse.o dmxprint.o dmxcompat.o dmxconfig.o
 
 CONFIGSRCS = xdmxconfig.c dmxlog.c Canvas.c
 CONFIGOBJS = xdmxconfig.o dmxlog.o Canvas.o

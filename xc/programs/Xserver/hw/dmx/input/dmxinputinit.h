@@ -56,21 +56,21 @@ typedef int     (*dmxEnabledDeviceProcPtr)(pointer);
 typedef void    (*dmxCollectEventsProcPtr)(pointer);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
 typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
-
-                                /*  Low-level */
+                
+                               /*  Low-level */
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
-
+                
 typedef void    (*dmxInitProcPtr)(DevicePtr);
 typedef int     (*dmxOnProcPtr)(DevicePtr);
 typedef void    (*dmxOffProcPtr)(DevicePtr);
-
+                
 typedef void    (*dmxVTPreSwitchProcPtr)(pointer);  /* Turn I/O Off */
 typedef void    (*dmxVTPostSwitchProcPtr)(pointer); /* Turn I/O On */
 typedef void    (*dmxVTSwitchReturnProcPtr)(pointer);
 typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
-
+                
 typedef void    (*dmxEnqueueProcPtr)(xEvent *);
 typedef int     (*dmxCheckSpecialProcPtr)(pointer,
                                           xEvent *, KeySym, unsigned short);
@@ -79,8 +79,8 @@ typedef void    (*dmxKBReadProcPtr)(pointer,
                                     dmxCheckSpecialProcPtr,
                                     pointer);
 typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr);
-
-typedef void    (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
+                
+typedef pointer (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
 typedef void    (*dmxGetmmapProcPtr)(DevicePtr, unsigned char *, int *);
 typedef void    (*dmxLedsProcPtr)(DevicePtr, int leds);
 typedef void    (*dmxBellProcPtr)(DevicePtr,

@@ -259,17 +259,19 @@ static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
     KeySymsRec      keysyms;
     CARD8           modmap[MAP_LENGTH];
     int             fd;
-
+    XPointer        tmp;
+    
     if (!dmxInput->kbd) return BadImplementation;
 
     switch (what) {
     case DEVICE_INIT:
         if (dmxInput->kbd->init) dmxInput->kbd->init(pDev);
-        dmxInput->kbd->kGetmap(pDev, &keysyms, modmap);
+        tmp = dmxInput->kbd->kGetmap(pDev, &keysyms, modmap);
         if (!InitKeyboardDeviceStruct(pDev, &keysyms, modmap,
                                       dmxKeyboardBellProc,
                                       dmxKeyboardKbdCtrlProc))
             return BadImplementation;
+        if (tmp) XFree(tmp);
         break;
     case DEVICE_ON:
         if (dmxInput->kbd->on && (fd = dmxInput->kbd->on(pDev)) >= 0)
@@ -423,7 +425,7 @@ static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
 }
 
 
-void dmxInitInput(DMXInputInfo *dmxInput)
+void dmxInputInit(DMXInputInfo *dmxInput)
 {
     DeviceIntPtr pKeyboard = NULL, pPointer = NULL;
     dmxArg       a;
@@ -463,6 +465,8 @@ void dmxInitInput(DMXInputInfo *dmxInput)
         }
     }
 
+    dmxArgFree(a);
+
     if (dmxInput->gen && dmxInput->gen->create_gen_private)
         dmxInput->gen->private = dmxInput->gen->create_gen_private(dmxInput);
     if (dmxInput->gen && dmxInput->gen->initialize)
@@ -487,4 +491,28 @@ void dmxInitInput(DMXInputInfo *dmxInput)
 
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);
+}
+
+static void dmxInputFreeLocal(DMXLocalInputInfoRec *local)
+{
+    if (!local) return;
+#if 0
+    if (local->destroy_private) local->destroy_private(local->private);
+#endif
+    local->private   = NULL;
+}
+
+void dmxInputFree(DMXInputInfo *dmxInput)
+{
+    if (!dmxInput) return;
+    
+    dmxInputFreeLocal(dmxInput->kbd);
+    dmxInputFreeLocal(dmxInput->mou);
+    dmxInputFreeLocal(dmxInput->gen);
+
+    dmxInput->pKeyboard = NULL; /* Freed in dix/devices.c::CloseDownDevices */
+    dmxInput->pPointer  = NULL; /* Freed in dix/devices.c::CloseDownDevices */
+    dmxInput->kbd       = NULL;
+    dmxInput->mou       = NULL;
+    dmxInput->gen       = NULL;
 }

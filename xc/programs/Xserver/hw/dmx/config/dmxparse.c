@@ -37,6 +37,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include "dmxparse.h"
+#include "dmxlog.h"
 
 void dmxConfigLog(const char *format, ...)
 {
@@ -55,6 +56,18 @@ void *dmxConfigAlloc(unsigned long bytes)
         return NULL;
     }
     memset(area, 0, bytes);
+    return area;
+}
+
+void *dmxConfigRealloc(void *orig, unsigned long orig_bytes,
+                       unsigned long bytes)
+{
+    void *area = realloc(orig, bytes);
+    if (!area) {
+        dmxConfigLog("dmxConfigRealloc: out of memory\n");
+        return NULL;
+    }
+    memset(area + orig_bytes, 0, bytes - orig_bytes);
     return area;
 }
 

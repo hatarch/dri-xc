@@ -62,7 +62,7 @@ void InitInput(int argc, char **argv)
             dmxLocalInitInput(dmxInput);
         else dmxBackEndInitInput(dmxInput);
 #else
-        dmxInitInput(dmxInput);
+        dmxInputInit(dmxInput);
 #endif
     }
 }

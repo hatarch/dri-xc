@@ -51,7 +51,6 @@
 
 #include "dmxparse.h"
 #include "dmxprint.h"
-#define DMX_LOG_STANDALONE
 #include "dmxlog.h"
 
 

@@ -60,7 +60,7 @@ void dmxCommonKbdBell(DevicePtr pDev, int volume, int pitch, int duration)
     XBell(priv->display, volume);
 }
 
-void dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+pointer dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     GETPRIVFROMPDEV;
     int             min_keycode;
@@ -94,6 +94,8 @@ void dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
         }
     }
     XFreeModifiermap(modifier_mapping);
+
+    return keyboard_mapping; /* High-level code frees with XFree */
 }
 
 int dmxCommonKbdOn(DevicePtr pDev)

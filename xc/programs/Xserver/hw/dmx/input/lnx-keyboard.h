@@ -53,7 +53,7 @@ extern void    kbdLinuxRead(pointer priv,
                             dmxCheckSpecialProcPtr checkspecial,
                             pointer data);
 
-extern void    kbdLinuxGetMap(DevicePtr pDev,
+extern pointer kbdLinuxGetMap(DevicePtr pDev,
                               KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    kbdLinuxLeds(DevicePtr pDev, int leds);
 extern void    kbdLinuxBell(DevicePtr pDev,

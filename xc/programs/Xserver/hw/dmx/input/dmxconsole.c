@@ -430,7 +430,11 @@ void dmxConsoleCollectEvents(pointer private)
 static void dmxCloseConsole(myPrivate *priv)
 {
     dmxLogInput(priv->dmxInput, "Closing\n");
-    if (priv->display) XCloseDisplay(priv->display);
+    if (priv->display) {
+        XFreeGC(priv->display, priv->gc);
+        XFreeGC(priv->display, priv->gcRev);
+        XCloseDisplay(priv->display);
+    }
     priv->display = NULL;
 }
 

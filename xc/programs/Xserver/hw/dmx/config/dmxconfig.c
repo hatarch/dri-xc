@@ -30,37 +30,84 @@
  * Authors:
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
- * This is the interface to the upper-level dmx code.
- *
  */
 
 #include "dmx.h"
-#include "dmxconfigfile.h"
+#include "dmxinput.h"
 #include "dmxconfig.h"
 #include "dmxparse.h"
 #include "dmxlog.h"
 #include "dmxcb.h"
 
-DMXConfigEntryPtr dmxConfigEntry;
-static const char *dmxConfigName;
-static const char *dmxConfigFileName;
+typedef struct DMXConfigListStruct {
+    const char                 *name;
+    struct DMXConfigListStruct *next;
+} DMXConfigList, *DMXConfigListPtr;
 
-int dmxConfigReadFile(const char *filename, int debug)
+typedef struct DMXConfigCmdStruct {
+    const char    *filename;
+    const char    *config;
+    DMXConfigList *displays;
+    DMXConfigList *inputs;
+} DMXConfigCmd, *DMXConfigCmdPtr;
+
+DMXConfigEntryPtr    dmxConfigEntry;
+static DMXConfigCmd  dmxConfigCmd;
+
+void dmxConfigStoreDisplay(const char *display)
+{
+    DMXConfigListPtr entry = malloc(sizeof(*entry));
+    entry->name = strdup(display);
+    entry->next = NULL;
+    if (!dmxConfigCmd.displays) dmxConfigCmd.displays = entry;
+    else {
+        DMXConfigList *pt;
+        for (pt = dmxConfigCmd.displays; pt->next; pt++);
+        if (!pt)
+            dmxLog(dmxFatal, "dmxConfigStoreDisplay: end of list non-NULL\n");
+        pt->next = entry;
+    }
+}
+
+void dmxConfigStoreInput(const char *input)
+{
+    DMXConfigListPtr entry = malloc(sizeof(*entry));
+    entry->name = strdup(input);
+    entry->next = NULL;
+    if (!dmxConfigCmd.inputs) dmxConfigCmd.inputs = entry;
+    else {
+        DMXConfigList *pt;
+        for (pt = dmxConfigCmd.inputs; pt->next; pt++);
+        if (!pt)
+            dmxLog(dmxFatal, "dmxConfigStoreInput: end of list non-NULL\n");
+        pt->next = entry;
+    }
+}
+
+void dmxConfigStoreFile(const char *file)
+{
+    if (dmxConfigCmd.filename)
+        dmxLog(dmxFatal, "Only one -configfile allowed\n");
+    dmxConfigCmd.filename = strdup(file);
+}
+
+void dmxConfigStoreConfig(const char *config)
+{
+    if (dmxConfigCmd.config) dmxLog(dmxFatal, "Only one -config allowed\n");
+    dmxConfigCmd.config = strdup(config);
+}
+
+static int dmxConfigReadFile(const char *filename, int debug)
 {
     FILE *str;
 
     if (!(str = fopen(filename, "r"))) return -1;
+    dmxLog(dmxInfo, "Reading configuration file \"%s\"\n", filename);
     yyin    = str;
     yydebug = debug;
     yyparse();
     fclose(str);
-    dmxLog(dmxInfo, "Read configuration file %s\n", filename);
     return 0;
-}
-
-void dmxConfigSelect(const char *name)
-{
-    dmxConfigName = name;
 }
 
 static const char *dmxConfigMatch(const char *target, DMXConfigEntryPtr entry)
@@ -70,32 +117,59 @@ static const char *dmxConfigMatch(const char *target, DMXConfigEntryPtr entry)
 
     if (v && v->name) name = v->name;
 
-    if (v && !dmxConfigName)   return v->name ? v->name : "<noname>";
-    if (!name)                 return NULL;
-    if (!strcmp(name, target)) return name;
+    if (v && !dmxConfigCmd.config) return v->name ? v->name : "<noname>";
+    if (!name)                     return NULL;
+    if (!strcmp(name, target))     return name;
     return NULL;
 }
 
-static void dmxConfigCopyFromDisplay(DMXConfigDisplayPtr d)
+static DMXScreenInfo *dmxConfigAddDisplay(const char *name,
+                                          int width, int height)
 {
     DMXScreenInfo *dmxScreen;
     
     if (!(dmxScreens = realloc(dmxScreens,
                                (dmxNumScreens+1) * sizeof(*dmxScreens))))
         dmxLog(dmxFatal,
-               "dmxConfigCopyFromDisplay: realloc failed for screen %d (%s)\n",
-               dmxNumScreens, d->name);
+               "dmxConfigAddDisplay: realloc failed for screen %d (%s)\n",
+               dmxNumScreens, name);
     
     dmxScreen = &dmxScreens[dmxNumScreens];
     memset(dmxScreen, 0, sizeof(*dmxScreen));
-    dmxScreen->name   = d->name;
-    dmxScreen->index  = dmxNumScreens;
-    dmxScreen->width  = d->width;
-    dmxScreen->height = d->height;
+    dmxScreen->name    = name;
+    dmxScreen->index   = dmxNumScreens;
+    dmxScreen->width   = width;
+    dmxScreen->height  = height;
+    ++dmxNumScreens;
+    return dmxScreen;
+}
+
+static DMXInputInfo *dmxConfigAddInput(const char *name)
+{
+    DMXInputInfo *dmxInput;
+    
+    if (!(dmxInputs = realloc(dmxInputs,
+                              (dmxNumInputs+1) * sizeof(*dmxInputs))))
+        dmxLog(dmxFatal,
+               "dmxConfigAddInput: realloc failed for input %d (%s)\n",
+               dmxNumInputs, name);
+
+    dmxInput = &dmxInputs[dmxNumInputs];
+    memset(dmxInput, 0, sizeof(*dmxInput));
+    dmxInput->name  = name;
+    dmxInput->index = dmxNumInputs;
+    ++dmxNumInputs;
+    return dmxInput;
+}
+
+static void dmxConfigCopyFromDisplay(DMXConfigDisplayPtr d)
+{
+    DMXScreenInfo *dmxScreen;
+
+    dmxScreen         = dmxConfigAddDisplay(d->name, d->width, d->height);
     dmxScreen->where  = PosAbsolute;
     dmxScreen->whereX = d->xoff;
     dmxScreen->whereY = d->yoff;
-    ++dmxNumScreens;
 }
 
 static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
@@ -112,19 +186,7 @@ static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
     }
 
     for (pt = w->nameList; pt; pt = pt->next) {
-        if (!(dmxScreens = realloc(dmxScreens,
-                                   (dmxNumScreens+1) * sizeof(*dmxScreens))))
-            dmxLog(dmxFatal,
-                   "dmxConfigCopyFromWall:"
-                   " realloc failed for screen %d (%s)\n",
-                   dmxNumScreens, pt->string);
-    
-        dmxScreen = &dmxScreens[dmxNumScreens];
-        memset(dmxScreen, 0, sizeof(*dmxScreen));
-        dmxScreen->name   = pt->string;
-        dmxScreen->index  = dmxNumScreens;
-        dmxScreen->width  = w->width;
-        dmxScreen->height = w->height;
+        dmxScreen = dmxConfigAddDisplay( pt->string, w->width, w->height);
         if (pt == w->nameList) { /* Upper left */
             dmxScreen->where  = PosAbsolute;
             dmxScreen->whereX = 0;
@@ -172,49 +234,75 @@ static void dmxConfigCopyData(DMXConfigVirtualPtr v)
 
 static void dmxConfigFromCommandLine(void)
 {
-    int i;
+    DMXConfigListPtr pt;
     
-    /* Position the screen origins.  Assume for now that they are in a
-     * single row with the lowest number screen at the left.
-     */
-    dmxScreens[0].where = PosAbsolute;
-    dmxScreens[0].whereX = 0;
-    dmxScreens[0].whereY = 0;
-    for (i = 1; i < dmxNumScreens; i++) {
-	dmxScreens[i].where = PosRightOf;
-	dmxScreens[i].whereRefScreen = i - 1;
+    dmxLog(dmxInfo, "Using configuration from command line\n");
+    for (pt = dmxConfigCmd.displays; pt; pt = pt->next) {
+        DMXScreenInfo *dmxScreen = dmxConfigAddDisplay(pt->name, 0, 0);
+        if (dmxNumScreens == 1) {
+            dmxScreen->where  = PosAbsolute;
+            dmxScreen->whereX = 0;
+            dmxScreen->whereY = 0;
+        } else {
+            dmxScreen->where          = PosRightOf;
+            dmxScreen->whereRefScreen = 0;
+        }
+    }
+}
+
+static void dmxConfigFromConfigFile(void)
+{
+    DMXConfigEntryPtr pt;
+    const char        *name;
+    
+    for (pt = dmxConfigEntry; pt; pt = pt->next) {
+                                /* FIXME -- if an input is specified, use it */
+        if (pt->type != dmxConfigVirtual) continue;
+        if ((name = dmxConfigMatch(dmxConfigCmd.config, pt))) {
+            dmxLog(dmxInfo, "Using configuration \"%s\"\n", name);
+            dmxConfigCopyData(pt->virtual);
+            return;
+        }
+    }
+    dmxLog(dmxFatal, "Could not find configuration \"%s\" in \"%s\"\n",
+           dmxConfigCmd.config, dmxConfigCmd.filename);
+}
+
+static void dmxConfigConfigInputs(void)
+{
+    DMXConfigListPtr pt;
+
+    if (dmxNumInputs) return;
+    
+    if (dmxConfigCmd.inputs) {   /* Use command line */
+        for (pt = dmxConfigCmd.inputs; pt; pt = pt->next)
+            dmxConfigAddInput(pt->name);
+    } else if (dmxNumScreens) { /* Use first display */
+        dmxConfigAddInput(dmxScreens[0].name);
+    } else {                     /* Use dummy */
+        dmxConfigAddInput("dummy");
     }
 }
 
 void dmxConfigConfigure(void)
 {
-    DMXConfigEntryPtr pt;
-    const char        *name;
-    static int        fromConfigFile = 0;
-
-    if (!fromConfigFile && dmxNumScreens) {
-        if (dmxConfigEntry || dmxConfigName) {
+    if (dmxConfigEntry) {
+        dmxConfigFreeEntry(dmxConfigEntry);
+        dmxConfigEntry = NULL;
+    }
+    if (dmxConfigCmd.filename) {
+        if (dmxConfigCmd.displays)
             dmxLog(dmxWarning,
-                   "Configuration file ignored when -display used\n");
-        }
+                   "Using configuraiton file \"%s\" instead of command line\n",
+                   dmxConfigCmd.filename);
+        dmxConfigReadFile(dmxConfigCmd.filename, 0);
+        dmxConfigFromConfigFile();
+    } else {
+        if (dmxConfigCmd.config)
+            dmxLog(dmxWarning,
+                   "Configuration name (%s) without configuration file\n",
+                   dmxConfigCmd.config);
         dmxConfigFromCommandLine();
-        return;
     }
-    if (!dmxConfigEntry) {
-        if (dmxConfigName)
-            dmxLog(dmxWarning,
-                   "Configuration name without configuration file\n");
-        return;
-    }
-    for (pt = dmxConfigEntry; pt; pt = pt->next) {
-        if (pt->type != dmxConfigVirtual) continue;
-        if ((name = dmxConfigMatch(dmxConfigName, pt))) {
-            dmxLog(dmxInfo, "Using configuration \"%s\"\n", name);
-            dmxConfigCopyData(pt->virtual);
-            ++fromConfigFile;
-            return;
-        }
-    }
-    dmxLog(dmxFatal, "Could not find configuration \"%s\" in \"%s\"\n",
-           dmxConfigName, dmxConfigFileName);
+    dmxConfigConfigInputs();
 }
