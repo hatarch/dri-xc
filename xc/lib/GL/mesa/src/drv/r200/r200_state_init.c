@@ -375,8 +375,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_ANTI_ALIAS_NONE 
  				     | R200_TEX_BLEND_0_ENABLE);
 
-   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (/*R200_PLANE_MASK_ENABLE |*/
-				       color_fmt);
+   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = color_fmt;
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					      R200_COLOROFFSET_MASK);
@@ -431,7 +430,7 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.cst.cmd[CST_PP_CNTL_X] = 0;
    rmesa->hw.cst.cmd[CST_RB3D_DEPTHXY_OFFSET] = 0;
-   rmesa->hw.cst.cmd[CST_RE_AUX_SCISSOR_CNTL] = 0x10000000;
+   rmesa->hw.cst.cmd[CST_RE_AUX_SCISSOR_CNTL] = 0x0;
    rmesa->hw.cst.cmd[CST_RE_SCISSOR_TL_0] = 0;
    rmesa->hw.cst.cmd[CST_RE_SCISSOR_BR_0] = 0;
    rmesa->hw.cst.cmd[CST_SE_VAP_CNTL_STATUS] = 0;
