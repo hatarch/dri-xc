@@ -104,7 +104,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../copypix.c \
 		../../debug.c \
 		../../depth.c \
-		../../dispatch.c \
 		../../dlist.c \
 		../../drawpix.c \
 		../../enable.c \
@@ -114,8 +113,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../feedback.c \
 		../../fog.c \
 		../../get.c \
-		../../glapi.c \
-		../../glthread.c \
 		../../hash.c \
 		../../hint.c \
 		../../histogram.c \
@@ -227,7 +224,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../copypix.o \
 		../../debug.o \
 		../../depth.o \
-		../../dispatch.o \
 		../../dlist.o \
 		../../drawpix.o \
 		../../enable.o \
@@ -237,8 +233,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../feedback.o \
 		../../fog.o \
 		../../get.o \
-		../../glapi.o \
-		../../glthread.o \
 		../../hash.o \
 		../../hint.o \
 		../../histogram.o \
