@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/tnl/Imakefile.inc,v 1.1 2002/02/23 00:45:53 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/tnl/Imakefile.inc,v 1.2 2002/11/14 21:01:17 tsi Exp $
 
 #ifndef MesaTnlBuildDir
 #define MesaTnlBuildDir $(GLXLIBSRC)/mesa/src/tnl/
@@ -74,7 +74,7 @@ LinkSourceFile(t_vb_vertex.c, $(MESASRCDIR)/src/tnl)
 		  $(MESATNLBUILDDIR)t_vb_texmat.o \
 		  $(MESATNLBUILDDIR)t_vb_vertex.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
  MESA_TNL_UOBJS = $(MESATNLBUILDDIR)unshared/t_array_api.o \
 		  $(MESATNLBUILDDIR)unshared/t_array_import.o \
 		  $(MESATNLBUILDDIR)unshared/t_context.o \

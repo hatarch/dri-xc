@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.175 2002/10/21 18:36:43 keithp Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.196 2003/02/25 21:57:52 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -120,6 +120,9 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildXTrueType
 #define BuildXTrueType		NO
 #endif
+#ifndef XTTInLibFont
+#define XTTInLibFont		NO
+#endif
 #ifndef BuildBuiltinFonts
 #define BuildBuiltinFonts	NO
 #endif
@@ -146,6 +149,9 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 #ifndef BuildBethMarduthoFonts
 #define BuildBethMarduthoFonts	NO
+#endif
+#ifndef BuildEthiopicFonts
+#define BuildEthiopicFonts	NO
 #endif
 #ifndef BuildCyrillicFonts
 #define BuildCyrillicFonts	YES
@@ -207,6 +213,12 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildISO8859_10Fonts
 #define BuildISO8859_10Fonts	YES
 #endif
+#ifndef BuildThaiFonts
+#define BuildThaiFonts		YES
+#endif
+#ifndef BuildISO8859_11Fonts
+#define BuildISO8859_11Fonts	BuildThaiFonts
+#endif
 #ifndef BuildISO8859_13Fonts
 #define BuildISO8859_13Fonts	YES
 #endif
@@ -234,6 +246,9 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildChineseFonts
 #define BuildChineseFonts	YES
 #endif
+#ifndef MakeLocalFontDir
+#define MakeLocalFontDir	YES
+#endif
 #ifndef HasXAudio
 #define HasXAudio		NO
 #endif
@@ -247,11 +262,14 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildXAServer		(HasXAServer & HasCplusplus)
 #endif
 #ifndef BuildX11Lib
-#define BuildX11Lib		(BuildLibraries || (BuildLibrariesForXServers && XnestServer))
+#define BuildX11Lib		BuildLibraries
 #endif
 
 #ifndef BuildLoadableXlibI18n
 #define BuildLoadableXlibI18n	(HasDlopen && SharedLibX11)
+#endif
+#ifndef InstallXcmsTxt
+#define InstallXcmsTxt		YES
 #endif
 /*
  * This disables XLOCALEDIR.  Set it if you're using BuildLoadableXlibI18n,
@@ -266,16 +284,16 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildLoadableXlibXcursor (HasDlopen && SharedLibX11)
 #endif
 #ifndef BuildXextLib
-#define BuildXextLib		(BuildLibraries || (BuildLibrariesForXServers && XnestServer))
+#define BuildXextLib		BuildLibraries
 #endif
 #ifndef BuildXauLib
 #define BuildXauLib		(BuildLibraries || BuildLibrariesForXServers)
 #endif
-#define UseInstalledXauLib	(UseInstalled || !BuildXauLib)
+#define UseInstalledXauLib	(defined(UseInstalled) || !BuildXauLib)
 #ifndef BuildXdmcpLib
 #define BuildXdmcpLib		(BuildLibraries || BuildLibrariesForXServers)
 #endif
-#define UseInstalledXdmcpLib	(UseInstalled || !BuildXdmcpLib)
+#define UseInstalledXdmcpLib	(defined(UseInstalled) || !BuildXdmcpLib)
 #ifndef BuildMITMiscExt
 #define BuildMITMiscExt		YES
 #endif
@@ -517,11 +535,11 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildOSMesaLib		(BuildGlxExt && defined(XFree86Version))
 #endif
 #ifndef BuildGLULibrary
-#define BuildGLULibrary		(BuildGLXLibrary && HasCplusplus)
+#define BuildGLULibrary		(BuildGLXLibrary && BuildLibraries && \
+				 HasCplusplus)
 #endif
 #ifndef BuildGLwLibrary
-#define BuildGLwLibrary		((BuildGlxExt || BuildGLXLibrary) && \
-				!BuildServersOnly)
+#define BuildGLwLibrary		(BuildGLXLibrary && BuildLibraries)
 #endif
 #ifndef BuildXF86RushExt
 #define BuildXF86RushExt	NO
@@ -565,11 +583,8 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef UseFreetype2
 #define UseFreetype2		(BuildXftLibrary || BuildXft1Library || UseFontconfig)
 #endif
-#ifndef UseLibxml2
-#define UseLibxml2		NO
-#endif
-#ifndef BuildLibxml2Library
-#define BuildLibxml2Library	(UseLibxml2 && !HasLibxml2)
+#ifndef HasExpat
+#define HasExpat		NO
 #endif
 #ifndef UseExpat
 #define UseExpat		(UseFontconfig)
@@ -597,7 +612,7 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 
 #ifndef DefaultCursorTheme
-#define DefaultCursorTheme	redglass
+#define DefaultCursorTheme	core
 #endif
 
 #ifndef BuildMiscDocs
@@ -671,6 +686,9 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 #ifndef BuildThreadStubLibrary
 #define BuildThreadStubLibrary	NO
+#endif
+#ifndef NeedUIThrStubs
+#define NeedUIThrStubs		NO
 #endif
 #ifndef HasWChar32
 #define HasWChar32		SystemV4
@@ -1191,8 +1209,16 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #endif
 
+#ifndef MesaUseX86Asm
+# if HasX86Support
+#  define MesaUseX86Asm YES
+# else
+#  define MesaUseX86Asm NO
+# endif
+#endif
+
 #ifndef MesaUseMMX
-#if HasMMXSupport
+#ifdef HasMMXSupport
 #define MesaUseMMX HasMMXSupport
 #else
 #define MesaUseMMX NO
@@ -1207,12 +1233,24 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #endif
 
-#ifndef MesaUseKatmai
-#ifdef HasKatmaiSupport
-#define MesaUseKatmai HasKatmaiSupport
+#ifndef MesaUseSSE
+#ifdef HasSSESupport
+#define MesaUseSSE HasSSESupport
 #else
-#define MesaUseKatmai NO
+#define MesaUseSSE NO
 #endif
+#endif
+
+/* For compatibility */
+#ifdef HasSSESupport
+#undef HasKatmaiSupport
+#define HasKatmaiSupport HasSSESupport
+#endif
+#undef MesaUseKatmai
+#define MesaUseKatmai MesaUseSSE
+
+#ifndef UsbMouseSupport
+# define UsbMouseSupport NO
 #endif
 
 #ifndef DefaultFSConfigFile
@@ -1532,10 +1570,9 @@ XCOMM X Window System make variables; these need to be coordinated with rules
               RGB = $(BINDIR)/rgb
             FONTC = $(BINDIR)/bdftopcf
         MKFONTDIR = $(BINDIR)/mkfontdir
-          FCCACHE = $(BINDIR)/fc-cache
       MKHTMLINDEX = $(BINDIR)/mkhtmlindex
-          UCS2ANY = $(BINDIR)/ucs2any.pl
-      BDFTRUNCATE = $(BINDIR)/bdftruncate.pl
+          UCS2ANY = $(BINDIR)/ucs2any
+      BDFTRUNCATE = $(BINDIR)/bdftruncate
      UCSMAPPREFIX = $(FONTDIR)/util/map-
        XCURSORGEN = $(BINDIR)/xcursorgen
 #else
@@ -1543,7 +1580,6 @@ XCOMM X Window System make variables; these need to be coordinated with rules
 # if !CrossCompiling
             FONTC = $(CLIENTENVSETUP) $(PRELOADFONTSETUP) $(XBUILDBINDIR)/bdftopcf
         MKFONTDIR = $(CLIENTENVSETUP) $(PRELOADFONTSETUP) $(XBUILDBINDIR)/mkfontdir
-          FCCACHE = set -x; $(CLIENTENVSETUP) $(PRELOADXFTSETUP) FONTCONFIG_PATH=$(FONTCONFIGLIBSRC) $(XBUILDBINDIR)/fc-cache
        XCURSORGEN = $(CLIENTENVSETUP) $(PRELOADSETUP) $(XBUILDBINDIR)/xcursorgen
 # elif UseInstalledOnCrossCompile
         MKFONTDIR = $(BINDIR)/mkfontdir
@@ -1636,6 +1672,10 @@ XCOMM X Window System make variables; these need to be coordinated with rules
 # define XBuildLibDir	BuildLibDir
 #endif
 
+#ifndef NeedLibInsideFlag
+#define NeedLibInsideFlag	NO
+#endif
+
 #ifndef SharedLibX11
 #define SharedLibX11 HasSharedLibraries
 #endif
@@ -1661,16 +1701,16 @@ ProjectUnsharedLibReferences(XONLY,X11,$(XLIBSRC),XBuildLibDir)
 
 #if BuildThreadStubLibrary
 #ifndef SharedLibXThrStub
-#define SharedLibXThrStub YES
+#define SharedLibXThrStub	YES
 #endif
 #ifndef NormalLibXThrStub
-#define NormalLibXThrStub NO
+#define NormalLibXThrStub	NO
 #endif
 #ifndef DebugLibXThrStub
-#define DebugLibXThrStub NO
+#define DebugLibXThrStub	NO
 #endif
 #ifndef ProfileLibXThrStub
-#define ProfileLibXThrStub NO
+#define ProfileLibXThrStub	NO
 #endif
    XTHRSTUBLIBSRC = $(LIBSRC)/XThrStub
 #if SharedLibXThrStub
@@ -1681,6 +1721,15 @@ SharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBLIBSRC),SOXTHRSTUBREV,SharedXThr
 #else
 ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
+#else
+#undef  SharedLibXThrStub
+#define SharedLibXThrStub	NO
+#undef  NormalLibXThrStub
+#define NormalLibXThrStub	NO
+#undef  DebugLibXThrStub
+#define DebugLibXThrStub	NO
+#undef  ProfileLibXThrStub
+#define ProfileLibXThrStub	NO
 #endif
 
 #if BuildScreenSaverLibrary
@@ -1696,6 +1745,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXss
 #define ProfileLibXss	NO
 #endif
+#else
+#undef  SharedLibXss
+#define SharedLibXss	NO
+#undef  NormalLibXss
+#define NormalLibXss	NO
+#undef  DebugLibXss
+#define DebugLibXss	NO
+#undef  ProfileLibXss
+#define ProfileLibXss	NO
 #endif
 
 #if BuildXF86MiscLibrary
@@ -1711,6 +1769,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXxf86misc
 #define ProfileLibXxf86misc	NO
 #endif
+#else
+#undef  SharedLibXxf86misc
+#define SharedLibXxf86misc	NO
+#undef  NormalLibXxf86misc
+#define NormalLibXxf86misc	NO
+#undef  DebugLibXxf86misc
+#define DebugLibXxf86misc	NO
+#undef  ProfileLibXxf86misc
+#define ProfileLibXxf86misc	NO
 #endif
 
 #if BuildXF86VidModeLibrary
@@ -1726,6 +1793,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXxf86vm
 #define ProfileLibXxf86vm	NO
 #endif
+#else
+#undef  SharedLibXxf86vm
+#define SharedLibXxf86vm	NO
+#undef  NormalLibXxf86vm
+#define NormalLibXxf86vm	NO
+#undef  DebugLibXxf86vm
+#define DebugLibXxf86vm		NO
+#undef  ProfileLibXxf86vm
+#define ProfileLibXxf86vm	NO
 #endif
 
 #if BuildXF86DGALibrary
@@ -1741,6 +1817,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXxf86dga
 #define ProfileLibXxf86dga	NO
 #endif
+#else
+#undef  SharedLibXxf86dga
+#define SharedLibXxf86dga	NO
+#undef  NormalLibXxf86dga
+#define NormalLibXxf86dga	NO
+#undef  DebugLibXxf86dga
+#define DebugLibXxf86dga	NO
+#undef  ProfileLibXxf86dga
+#define ProfileLibXxf86dga	NO
 #endif
 
 #if BuildXF86RushLibrary
@@ -1756,6 +1841,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXxf86rush
 #define ProfileLibXxf86rush	NO
 #endif
+#else
+#undef  SharedLibXxf86rush
+#define SharedLibXxf86rush	NO
+#undef  NormalLibXxf86rush
+#define NormalLibXxf86rush	NO
+#undef  DebugLibXxf86rush
+#define DebugLibXxf86rush	NO
+#undef  ProfileLibXxf86rush
+#define ProfileLibXxf86rush	NO
 #endif
 
 #if BuildXvLibrary
@@ -1771,6 +1865,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXv
 #define ProfileLibXv		NO
 #endif
+#else
+#undef  SharedLibXv
+#define SharedLibXv		NO
+#undef  NormalLibXv
+#define NormalLibXv		NO
+#undef  DebugLibXv
+#define DebugLibXv		NO
+#undef  ProfileLibXv
+#define ProfileLibXv		NO
 #endif
 
 #if BuildXvMCLibrary
@@ -1786,6 +1889,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXvMC
 #define ProfileLibXvMC		NO
 #endif
+#else
+#undef  SharedLibXvMC
+#define SharedLibXvMC		NO
+#undef  NormalLibXvMC
+#define NormalLibXvMC		NO
+#undef  DebugLibXvMC
+#define DebugLibXvMC		NO
+#undef  ProfileLibXvMC
+#define ProfileLibXvMC		NO
 #endif
 
 #if BuildXineramaLibrary
@@ -1801,6 +1913,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXinerama
 #define ProfileLibXinerama	NO
 #endif
+#else
+#undef  SharedLibXinerama
+#define SharedLibXinerama	NO
+#undef  NormalLibXinerama
+#define NormalLibXinerama	NO
+#undef  DebugLibXinerama
+#define DebugLibXinerama	NO
+#undef  ProfileLibXinerama
+#define ProfileLibXinerama	NO
 #endif
 
 #if BuildXResLibrary
@@ -1816,6 +1937,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXRes
 #define ProfileLibXRes          NO
 #endif
+#else
+#undef  SharedLibXRes
+#define SharedLibXRes		NO
+#undef  NormalLibXRes
+#define NormalLibXRes		NO
+#undef  DebugLibXRes
+#define DebugLibXRes		NO
+#undef  ProfileLibXRes
+#define ProfileLibXRes		NO
 #endif
 
 #if BuildDPSLibrary
@@ -1831,6 +1961,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibDps
 #define ProfileLibDps		NO
 #endif
+#else
+#undef  SharedLibDps
+#define SharedLibDps		NO
+#undef  NormalLibDps
+#define NormalLibDps		NO
+#undef  DebugLibDps
+#define DebugLibDps		NO
+#undef  ProfileLibDps
+#define ProfileLibDps		NO
 #endif
 
 #if BuildDPSTkLibrary
@@ -1846,6 +1985,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibDpsTk
 #define ProfileLibDpsTk		NO
 #endif
+#else
+#undef  SharedLibDpsTk
+#define SharedLibDpsTk		NO
+#undef  NormalLibDpsTk
+#define NormalLibDpsTk		NO
+#undef  DebugLibDpsTk
+#define DebugLibDpsTk		NO
+#undef  ProfileLibDpsTk
+#define ProfileLibDpsTk		NO
 #endif
 
 #if BuildPSResLibrary
@@ -1861,6 +2009,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibPSRes
 #define ProfileLibPSRes		NO
 #endif
+#else
+#undef  SharedLibPSRes
+#define SharedLibPSRes		NO
+#undef  NormalLibPSRes
+#define NormalLibPSRes		NO
+#undef  DebugLibPSRes
+#define DebugLibPSRes		NO
+#undef  ProfileLibPSRes
+#define ProfileLibPSRes		NO
 #endif
 
 #if BuildRenderLibrary
@@ -1876,6 +2033,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXrender
 #define ProfileLibXrender	NO
 #endif
+#else
+#undef  SharedLibXrender
+#define SharedLibXrender	NO
+#undef  NormalLibXrender
+#define NormalLibXrender	NO
+#undef  DebugLibXrender
+#define DebugLibXrender		NO
+#undef  ProfileLibXrender
+#define ProfileLibXrender	NO
 #endif
 
 #if BuildRandRLibrary
@@ -1891,6 +2057,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXrandr
 #define ProfileLibXrandr	NO
 #endif
+#else
+#undef  SharedLibXrandr
+#define SharedLibXrandr		NO
+#undef  NormalLibXrandr
+#define NormalLibXrandr		NO
+#undef  DebugLibXrandr
+#define DebugLibXrandr		NO
+#undef  ProfileLibXrandr
+#define ProfileLibXrandr	NO
 #endif
 
 #if BuildXcursorLibrary
@@ -1906,6 +2081,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibXcursor
 #define ProfileLibXcursor	NO
 #endif
+#else
+#undef  SharedLibXcursor
+#define SharedLibXcursor	NO
+#undef  NormalLibXcursor
+#define NormalLibXcursor	NO
+#undef  DebugLibXcursor
+#define DebugLibXcursor		NO
+#undef  ProfileLibXcursor
+#define ProfileLibXcursor	NO
 #endif
 
 #if BuildGLULibrary
@@ -1921,6 +2105,15 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef ProfileLibGlu
 #define ProfileLibGlu		NO
 #endif
+#else
+#undef  SharedLibGlu
+#define SharedLibGlu		NO
+#undef  NormalLibGlu
+#define NormalLibGlu		NO
+#undef  DebugLibGlu
+#define DebugLibGlu		NO
+#undef  ProfileLibGlu
+#define ProfileLibGlu		NO
 #endif
 
 #if BuildGLXLibrary
@@ -1941,6 +2134,8 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #if BuildLibGlxWithoutPIC && SharedLibGlx
 #define SharedLibGlxWithoutPIC	YES
+#else
+#define SharedLibGlxWithoutPIC	NO
 #endif
 #ifndef LinkGLToUsrLib
 #define LinkGLToUsrLib		NO
@@ -1956,9 +2151,20 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #undef LinkGLToUsrInclude
 #define LinkGLToUsrInclude	NO
 #endif
+#else
+#undef  SharedLibGlx
+#define SharedLibGlx		NO
+#undef  NormalLibGlx
+#define NormalLibGlx		NO
+#undef  DebugLibGlx
+#define DebugLibGlx		NO
+#undef  ProfileLibGlx
+#define ProfileLibGlx		NO
+#endif
 /*
  * Don't make a shared GLw library because is would depend on Motif.
  */
+#if BuildGLwLibrary
 #ifndef SharedLibGLw
 #define SharedLibGLw		NO	/* HasSharedLibraries */
 #endif
@@ -1974,7 +2180,16 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #ifndef GLwUseXmStubs
 #define GLwUseXmStubs		NO	/* create stub (weak) Motif symbols */
 #endif
-#endif /* BuildGLXLibrary */
+#else
+#undef  SharedLibGlw
+#define SharedLibGlw		NO
+#undef  NormalLibGlw
+#define NormalLibGlw		NO
+#undef  DebugLibGlw
+#define DebugLibGlw		NO
+#undef  ProfileLibGlw
+#define ProfileLibGlw		NO
+#endif
 
 #ifndef SharedLibXext
 #define SharedLibXext HasSharedLibraries
@@ -2730,6 +2945,10 @@ SharedLibReferences(XPM,Xpm,$(XPMLIBSRC),SOXPMREV,SharedXpmRev)
 ProjectUnsharedLibReferences(XPM,Xpm,$(XPMLIBSRC),XBuildLibDir)
 #endif
 
+#if UseFreetype2
+
+#if BuildFreetype2Library
+
 #ifndef SharedLibFreetype2
 #define SharedLibFreetype2 HasSharedLibraries
 #endif
@@ -2762,11 +2981,7 @@ SharedLibReferences(FREETYPE2,freetype,$(FREETYPE2LIBSRC),SOFREETYPE2REV,SharedF
 ProjectUnsharedLibReferences(FREETYPE2,freetype,$(FREETYPE2LIBSRC),XBuildLibDir)
 #endif
 
-#if UseFreetype2
-
-#if BuildFreetype2Library
-
-#if UseInstalled
+#ifdef UseInstalled
 FREETYPE2INCDIR=$(INCDIR)/freetype2
 #else
 FREETYPE2INCDIR=$(BUILDINCDIR)/freetype2
@@ -2778,10 +2993,22 @@ FREETYPE2INCDIR=$(BUILDINCDIR)/freetype2
 
 #ifndef Freetype2Dir
 #define Freetype2Dir /usr
+#ifndef Freetype2DirStandard
+# define Freetype2DirStandard YES
+#endif
+#endif
+#ifndef Freetype2DirStandard
+#define Freetype2DirStandard NO
 #endif
 
 #ifndef Freetype2LibDir
-#define Freetype2LibDir Freetype2Dir/lib
+#define Freetype2LibDir Freetype2Dir/LibDirName
+# if Freetype2DirStandard
+#  define Freetype2LibDirStandard YES
+# endif
+#endif
+#ifndef Freetype2LibDirStandard
+# define Freetype2LibDirStandard NO
 #endif
 
 #ifndef Freetype2IncDir
@@ -2791,7 +3018,11 @@ FREETYPE2INCDIR=$(BUILDINCDIR)/freetype2
 FREETYPE2DIR = Freetype2Dir
 FREETYPE2LIBDIR = Freetype2LibDir
 FREETYPE2INCDIR = Freetype2IncDir
+#if Freetype2LibDirStandard
+FREETYPE2LIB = -lfreetype
+#else
 FREETYPE2LIB = -L$(FREETYPE2LIBDIR) -lfreetype
+#endif
 
 #endif /* HasFreetype2 */
 
@@ -2803,74 +3034,6 @@ FREETYPE2DEFINES = -DFREETYPE2
 #endif
 
 #endif /* UseFreetype2 */
-
-#ifndef SharedLibLibxml2
-#define SharedLibLibxml2 HasSharedLibraries
-#endif
-#ifndef NormalLibLibxml2
-#define NormalLibLibxml2 (!SharedLibLibxml2 | ForceNormalLib)
-#endif
-#ifndef DebugLibLibxml2
-#define DebugLibLibxml2		NO
-#endif
-#ifndef ProfileLibLibxml2
-#define ProfileLibLibxml2		NO
-#endif
-          LIBXML2LIBSRC = $(LIBSRC)/libxml2
-
-/* Libxml2 2.4.14, version_info 6:4 */
-#ifndef Libxml2Version
-#define Libxml2Version 2.4.14
-#endif
-
-#if SharedLibLibxml2
-#ifndef SharedLibxml2Rev
-#if LibtoolMinorVersions
-#define SharedLibxml2Rev 2.4
-#else
-#define SharedLibxml2Rev 6.0
-#endif
-#endif
-SharedLibReferences(LIBXML2,xml2,$(LIBXML2LIBSRC),SOLIBXML2REV,SharedLibxml2Rev)
-#else
-ProjectUnsharedLibReferences(LIBXML2,xml2,$(LIBXML2LIBSRC),XBuildLibDir)
-#endif
-
-#if UseLibxml2
-
-#if BuildLibxml2Library
-LIBXML2INCLUDES=$(TOP_X_INCLUDES)/libxml2
-LIBXML2DEFINES=-DLIBXML2
-#else	/* BuildLibxml2Library */
-
-#if HasLibxml2
-
-#ifndef Libxml2Dir
-#define Libxml2Dir /usr
-#endif
-
-#ifndef Libxml2LibDir
-#define Libxml2LibDir Libxml2Dir/lib
-#endif
-
-#ifndef Libxml2IncDir
-#define Libxml2IncDir Libxml2Dir/include/libxml2
-#endif
-
-LIBXML2DIR = Libxml2Dir
-LIBXML2LIBDIR = Libxml2LibDir
-LIBXML2INCDIR = Libxml2IncDir
-LIBXML2INCLUDES = -I$(LIBXML2INCDIR)
-LIBXML2LIB = -L$(LIBXML2LIBDIR) -lxml2
-LIBXML2DEFINES = -DLIBXML2
-#endif /* HasLibxml2 */
-
-#endif /* else BuildLibxml2Library */
-
-#define Libxml2ClientLibs $(LIBXML2LIB) GzipLibrary MathLibrary
-#define Libxml2ClientDepLibs $(DEPLIBXML2LIB)
-
-#endif /* UseLibxml2 */
 
 #ifndef SharedLibExpat
 #define SharedLibExpat HasSharedLibraries
@@ -2911,21 +3074,45 @@ EXPATDEFINES=-DEXPAT
 
 #ifndef ExpatDir
 #define ExpatDir /usr
+#define ExpatDirStandard YES
+#endif
+#ifndef ExpatDirStandard
+#define ExpatDirStandard NO
 #endif
 
 #ifndef ExpatLibDir
-#define ExpatLibDir ExpatDir/lib
+#define ExpatLibDir ExpatDir/LibDirName
+# if ExpatDirStandard
+#  define ExpatLibDirStandard YES
+# endif
+#endif
+#ifndef ExpatLibDirStandard
+#define ExpatLibDirStandard NO
 #endif
 
 #ifndef ExpatIncDir
 #define ExpatIncDir ExpatDir/include
+# if ExpatDirStandard
+#  define ExpatIncDirStandard YES
+# endif
+#endif
+#ifndef ExpatIncDirStandard
+#define ExpatIncDirStandard NO
 #endif
 
 EXPATDIR = ExpatDir
 EXPATLIBDIR = ExpatLibDir
 EXPATINCDIR = ExpatIncDir
+#if ExpatIncDirStandard
+EXPATINCLUDES =
+#else
 EXPATINCLUDES = -I$(EXPATINCDIR)
+#endif
+#if ExpatLibDirStandard
+EXPATLIB = -lexpat
+#else
 EXPATLIB = -L$(EXPATLIBDIR) -lexpat
+#endif
 EXPATDEFINES = -DEXPAT
 #endif /* HasExpat */
 
@@ -2988,7 +3175,7 @@ ProjectUnsharedLibReferences(XFT1,Xft,$(XFT1LIBSRC),XBuildLibDir)
           XFTLIBSRC = $(LIBSRC)/Xft
 #if SharedLibXft
 #ifndef SharedXftRev
-#define SharedXftRev 2.0
+#define SharedXftRev 2.1
 #endif
 SharedLibReferences(XFT,Xft,$(XFTLIBSRC),SOXFTREV,SharedXftRev)
 #else
@@ -3003,6 +3190,10 @@ ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
 #endif
 
 XFTINCLUDES=$(FONTCONFIGINCLUDES) $(FREETYPE2INCLUDES)
+
+#if UseFontconfig
+
+#if BuildFontconfigLibrary
 
 #ifndef SharedLibFontconfig
 #define SharedLibFontconfig HasSharedLibraries
@@ -3026,51 +3217,91 @@ SharedLibReferences(FONTCONFIG,fontconfig,$(FONTCONFIGLIBSRC),SOFONTCONFIGREV,Sh
 ProjectUnsharedLibReferences(FONTCONFIG,fontconfig,$(FONTCONFIGLIBSRC),XBuildLibDir)
 #endif
 
-#ifndef FontconfigClientDepLibs
-#define FontconfigClientDepLibs $(DEPFONTCONFIGLIB) $(DEPFREETYPE2LIB) ExpatClientDepLibs
-#endif
-#ifndef FontconfigClientLibs
-#define FontconfigClientLibs $(FONTCONFIGLIB) $(FREETYPE2LIB) ExpatClientLibs
-#endif
-
-#if UseFontconfig
-
-#if BuildFontconfigLibrary
-
-#if UseInstalled
+#ifdef UseInstalled
 FONTCONFIGINCDIR=$(INCDIR)
 #else
 FONTCONFIGINCDIR=$(BUILDINCDIR)
 #endif
 
+FONTCONFIGINCLUDES = -I$(FONTCONFIGINCDIR)
+
+#if UseInstalledX11
+FCCACHE = $(BINDIR)/fc-cache
+#else
+FCCACHE = set -x; $(CLIENTENVSETUP) $(PRELOADXFTSETUP) FONTCONFIG_PATH=$(FONTCONFIGLIBSRC) $(XBUILDBINDIR)/fc-cache
+#endif
+	  
 #else /* BuildFontconfigLibrary */
 
 #if HasFontconfig
 
 #ifndef FontconfigDir
-#define FontconfigDir /usr
+# define FontconfigDir /usr
+# ifndef FontconfigDirStandard
+#  define FontconfigDirStandard YES
+# endif
+#endif
+
+#ifndef FontconfigDirStandard
+# define FontconfigDirStandard NO
 #endif
 
 #ifndef FontconfigLibDir
-#define FontconfigLibDir FontconfigDir/lib
+# define FontconfigLibDir FontconfigDir/LibDirName
+# if FontconfigDirStandard
+#  define FontconfigLibDirStandard YES
+# endif
+#endif
+#ifndef FontconfigLibDirStandard
+# define FontconfigLibDirStandard NO
+#endif
+
+#ifndef FontconfigBinDir
+# define FontconfigBinDir FontconfigDir/bin
 #endif
 
 #ifndef FontconfigIncDir
-#define FontconfigIncDir FontconfigDir/include
+# define FontconfigIncDir FontconfigDir/include
+# if FontconfigDirStandard
+#  define FontconfigIncDirStandard YES
+# endif
+#endif
+
+#ifndef FontconfigIncDirStandard
+# define FontconfigIncDirStandard NO
 #endif
 
 FONTCONFIGDIR = FontconfigDir
 FONTCONFIGLIBDIR = FontconfigLibDir
 FONTCONFIGINCDIR = FontconfigIncDir
+FONTCONFIGBINDIR = FontconfigBinDir
+#if FontconfigLibDirStandard
+FONTCONFIGLIB = -lfontconfig
+#else
 FONTCONFIGLIB = -L$(FONTCONFIGLIBDIR) -lfontconfig
+#endif
+
+#if FontconfigIncDirStandard
+FONTCONFIGINCLUDES =
+#else
+FONTCONFIGINCLUDES = -I$(FONTCONFIGINCDIR)
+#endif
+
+FCCACHE = $(FONTCONFIGBINDIR)/fc-cache
 
 #endif /* HasFontconfig */
 
 #endif /* else BuildFontconfigLibrary */
 
 #if BuildFontconfigLibrary || HasFontconfig
-FONTCONFIGINCLUDES = -I$(FONTCONFIGINCDIR)
 FONTCONFIGDEFINES = -DFONTCONFIG
+#endif
+
+#ifndef FontconfigClientDepLibs
+#define FontconfigClientDepLibs $(DEPFONTCONFIGLIB) $(DEPFREETYPE2LIB) ExpatClientDepLibs
+#endif
+#ifndef FontconfigClientLibs
+#define FontconfigClientLibs $(FONTCONFIGLIB) $(FREETYPE2LIB) ExpatClientLibs
 #endif
 
 #endif /* UseFontconfig */
@@ -3100,12 +3331,18 @@ FONTCONFIGDEFINES = -DFONTCONFIG
 #define LibpngDir /usr
 #define LibpngDirStandard YES
 #endif
+#ifndef LibpngDirStandard
+#define LibpngDirStandard NO
+#endif
 
 #ifndef LibpngLibDir
-#define LibpngLibDir LibpngDir/lib
+#define LibpngLibDir LibpngDir/LibDirName
 #if LibpngDirStandard
 #define LibpngLibDirStandard YES
 #endif
+#endif
+#ifndef LibpngLibDirStandard
+#define LibpngLibDirStandard NO
 #endif
 
 #ifndef LibpngIncDir
@@ -3113,6 +3350,9 @@ FONTCONFIGDEFINES = -DFONTCONFIG
 #if LibpngDirStandard
 #define LibpngIncDirStandard YES
 #endif
+#endif
+#ifndef LibpngIncDirStandard
+#define LibpngIncDirStandard NO
 #endif
 
 LIBPNGINCDIR = LibpngIncDir

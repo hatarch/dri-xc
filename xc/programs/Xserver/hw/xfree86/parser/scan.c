@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/scan.c,v 1.21 2002/09/17 18:54:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/scan.c,v 1.24 2003/01/04 20:20:23 paulo Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -72,6 +72,7 @@ static char *configBuf, *configRBuf;	/* buffer for lines */
 static char *configPath;		/* path to config file */
 static char *configSection = NULL;	/* name of current section being parsed */
 static int pushToken = LOCK_TOKEN;
+static int eol_seen = 0;		/* private state to handle comments */
 LexRec val;
 
 #ifdef __UNIXOS2__
@@ -144,6 +145,10 @@ xf86getToken (xf86ConfigSymTabRec * tab)
 		return (EOF_TOKEN);
 	else if (pushToken == LOCK_TOKEN)
 	{
+		/*
+		 * eol_seen is only set for the first token after a newline.
+		 */
+		eol_seen = 0;
 
 		c = configBuf[configPos];
 
@@ -161,6 +166,7 @@ again:
 			}
 			configLineNo++;
 			configStart = configPos = 0;
+			eol_seen = 1;
 		}
 
 		i = 0;
@@ -186,13 +192,8 @@ again:
 			do
 			{
 				configRBuf[i++] = (c = configBuf[configPos++]);
-#ifndef __UNIXOS2__
-			}
-			while ((c != '\n') && (c != '\0'));
-#else
 			}
 			while ((c != '\n') && (c != '\r') && (c != '\0'));
-#endif
 			configRBuf[i] = '\0';
 			/* XXX no private copy.
 			 * Use xf86addComment when setting a comment.
@@ -253,13 +254,8 @@ again:
 			do
 			{
 				configRBuf[++i] = (c = configBuf[configPos++]);
-#ifndef __UNIXOS2__
-			}
-			while ((c != '\"') && (c != '\n') && (c != '\0'));
-#else
 			}
 			while ((c != '\"') && (c != '\n') && (c != '\r') && (c != '\0'));
-#endif
 			configRBuf[i] = '\0';
 			val.str = xf86confmalloc (strlen (configRBuf) + 1);
 			strcpy (val.str, configRBuf);	/* private copy ! */
@@ -277,13 +273,9 @@ again:
 			do
 			{
 				configRBuf[++i] = (c = configBuf[configPos++]);;
-#ifndef __UNIXOS2__
 			}
-			while ((c != ' ') && (c != '\t') && (c != '\n') && (c != '\0'));
-#else
-			}
-			while ((c != ' ') && (c != '\t') && (c != '\n') && (c != '\r') && (c != '\0'));
-#endif
+			while ((c != ' ') && (c != '\t') && (c != '\n') && (c != '\r') && (c != '\0') && (c != '#'));
+			--configPos;
 			configRBuf[i] = '\0';
 			i = 0;
 		}
@@ -1046,6 +1038,7 @@ xf86addComment(char *cur, char *add)
 		curlen = strlen(cur);
 		if (curlen)
 		    hasnewline = cur[curlen - 1] == '\n';
+		eol_seen = 0;
 	}
 	else
 		curlen = 0;
@@ -1061,14 +1054,14 @@ xf86addComment(char *cur, char *add)
 
 	len = strlen(add);
 	endnewline = add[len - 1] == '\n';
-	len +=  1 + iscomment + (!hasnewline) + (!endnewline);
+	len +=  1 + iscomment + (!hasnewline) + (!endnewline) + eol_seen;
 
 	if ((str = xf86confrealloc(cur, len + curlen)) == NULL)
 		return (cur);
 
 	cur = str;
 
-	if (curlen && !hasnewline)
+	if (eol_seen || (curlen && !hasnewline))
 		cur[curlen++] = '\n';
 	if (!iscomment)
 		cur[curlen++] = '#';

@@ -70,7 +70,7 @@ SOFTWARE.
 *                                                               *
 *****************************************************************/
 
-/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.26 2002/10/08 23:55:18 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.32 2003/01/12 02:44:26 dawes Exp $ */
 
 #include "misc.h"
 #include "scrnintstr.h"
@@ -320,7 +320,7 @@ MakeRootTile(pWin)
     pWin->backgroundState = BackgroundPixmap;
     pGC = GetScratchGC(pScreen->rootDepth, pScreen);
     if (!pWin->background.pixmap || !pGC)
-	FatalError("cound not create root tile");
+	FatalError("could not create root tile");
 
     {
 	CARD32 attributes[2];
@@ -3325,15 +3325,19 @@ SendVisibilityNotify(pWin)
 
 		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
 
-		if(pWin2->visibility == VisibilityPartiallyObscured)
-		    return;
+		if (pWin2) {
+		    if(pWin2->visibility == VisibilityPartiallyObscured)
+		   	return;
 
-		if(!i) pWin = pWin2;
+		    if(!i) pWin = pWin2;
+		}
 	    }
 	    break;
 	case VisibilityPartiallyObscured:
-	    if(Scrnum)
-	       pWin = (WindowPtr)LookupIDByType(win->info[0].id, RT_WINDOW);
+	    if(Scrnum) {
+	        pWin2 = (WindowPtr)LookupIDByType(win->info[0].id, RT_WINDOW);
+		if (pWin2) pWin = pWin2;
+	    }
 	    break;
 	case VisibilityFullyObscured:
 	    for(i = 0; i < PanoramiXNumScreens; i++) {
@@ -3341,10 +3345,12 @@ SendVisibilityNotify(pWin)
 
 		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
 		
-		if(pWin2->visibility != VisibilityFullyObscured)
-		    return;
+		if (pWin2) {
+		    if(pWin2->visibility != VisibilityFullyObscured)
+		    	return;
 
-		if(!i) pWin = pWin2;
+		    if(!i) pWin = pWin2;
+		}
 	    }
 	    break;
 	}

@@ -1,10 +1,9 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.h,v 1.6 2002/02/22 21:33:03 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.h,v 1.7 2002/10/30 12:51:33 alanh Exp $ */
 
 #ifndef I810_IOCTL_H
 #define I810_IOCTL_H
 
 #include "i810context.h"
-
 
 void i810EmitPrim( i810ContextPtr imesa );
 void i810FlushPrims( i810ContextPtr mmesa ); 

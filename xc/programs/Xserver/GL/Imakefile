@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/Imakefile,v 1.9 2002/08/28 06:41:25 torrey Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/Imakefile,v 1.10 2002/11/14 21:01:20 tsi Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -7,7 +7,7 @@ XCOMM $XFree86: xc/programs/Xserver/GL/Imakefile,v 1.9 2002/08/28 06:41:25 torre
 
 #if GlxUseSGISI
  CORE_SUBDIR = /* opengl */
-#elif GlxUseAqua
+#elif defined(DarwinArchitecture) && GlxUseAqua
  CORE_SUBDIR = aqua mesa
 #else
  CORE_SUBDIR = mesa

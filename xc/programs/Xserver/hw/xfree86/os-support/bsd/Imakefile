@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/10/27 11:06:35 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.53 2002/10/11 01:40:34 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.57 2003/02/17 16:37:19 dawes Exp $
 
 #include <Server.tmpl>
 
@@ -23,29 +23,36 @@ SHARED_CFLAGS = PositionIndependentCFlags
 #endif
 #endif
 
-#if defined(OpenBSDArchitecture) || defined(NetBSDArchitecture) \
+#if defined(NetBSDArchitecture) \
     && ((OSMajorVersion == 1 && OSMinorVersion >= 1) || OSMajorVersion >= 2)
 # if defined(AlphaArchitecture)
- IOPERMDEFINES = -DUSE_ALPHA_PIO
+  IOPERMDEFINES = -DUSE_ALPHA_PIO
 # elif defined(ArcArchitecture)
- IOPERMDEFINES = -DUSE_ARC_MMAP
+  IOPERMDEFINES = -DUSE_ARC_MMAP
 # elif defined(Arm32Architecture)
- IOPERMDEFINES = -DUSE_ARM32_MMAP
+  IOPERMDEFINES = -DUSE_ARM32_MMAP
 # elif defined(PpcArchitecture) || \
 	defined(Sparc64Architecture)
   IOPERM_SRC = ioperm_noop.c
   IOPERM_OBJ = ioperm_noop.o
 # else
- IOPERMDEFINES = -DUSE_I386_IOPL
+  IOPERMDEFINES = -DUSE_I386_IOPL
+# endif
+#elif defined(OpenBSDArchitecture) 
+# if defined(i386Architecture) 
+  IOPERMDEFINES = -DUSE_I386_IOPL
+# elif defined(PpcArchitecture) || defined(Sparc64Architecture) 
+  IOPERM_SRC = ioperm_noop.c
+  IOPERM_OBJ = ioperm_noop.o
 # endif
 #elif defined(FreeBSDArchitecture) && !defined(AlphaBsdArchitecture)
- IOPERMDEFINES = -DUSE_DEV_IO
+  IOPERMDEFINES = -DUSE_DEV_IO
 #else
 # if defined(AlphaBsdArchitecture)
- IOPERMDEFINES = -DUSE_ALPHA_PORTS
+  IOPERMDEFINES = -DUSE_ALPHA_PORTS
 # else
-IOPERM_SRC = ioperm_noop.c
-IOPERM_OBJ = ioperm_noop.o
+  IOPERM_SRC = ioperm_noop.c
+  IOPERM_OBJ = ioperm_noop.o
 # endif
 #endif
 
@@ -66,6 +73,10 @@ MTRRDEFINES = -DHAS_MTRR_SUPPORT
 
 #if defined(NetBSDArchitecture) && defined(HasMTRRBuiltin)
 MTRRDEFINES = -DHAS_MTRR_BUILTIN
+#endif
+
+#if defined(FreeBSDArchitecture)
+SYSVIPCDEFINES = -DHAVE_SYSV_IPC
 #endif
 
 #if UsbMouseSupport
@@ -160,12 +171,12 @@ INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
 CONSDEFINES = XFree86ConsoleDefines
 RESDEFINES = -DUSESTDRES
 
-#if HasNetBSDApertureDriver
+#if defined(HasNetBSDApertureDriver) && HasNetBSDApertureDriver
 APDEFINES = -DHAS_APERTURE_DRV
 #endif
 
 DEFINES = $(CONSDEFINES) $(APDEFINES) $(IOPERMDEFINES) $(RESDEFINES) \
-	  $(MTRRDEFINES) $(USBMOUSEDEFINES)
+	  $(MTRRDEFINES) $(USBMOUSEDEFINES) $(SYSVIPCDEFINES)
 
 #if defined(AlphaArchitecture)
 SpecialObjectRule(bsd_ev56.o, bsd_ev56.c, -mcpu=ev56)

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/tnl_dd/Imakefile,v 1.4 2002/02/28 17:52:17 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/tnl_dd/Imakefile,v 1.7 2002/11/25 14:04:53 eich Exp $
 
 #include <Threads.tmpl>
 
@@ -52,7 +52,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
          SRCS = $(MESA_TNL_DD_SRCS)
          OBJS = $(MESA_TNL_DD_OBJS)
 
-#ifdef i386Architecture
+#if defined(i386Architecture) && MesaUseX86Asm
      ASM_SRCS =
      ASM_OBJS =
 #if MesaUseMMX

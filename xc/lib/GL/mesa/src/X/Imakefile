@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.12 2002/02/28 17:52:15 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.13 2002/11/22 22:55:59 tsi Exp $
 
 #include <Threads.tmpl>
 
@@ -12,7 +12,7 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.12 2002/02/28 17:52:15 dawes 
  * driver modules.
  */
 
-#if GlxDriverUsesMesa || GlxBuiltInXMesa || BuildOSMesaLib
+#if BuildOSMesaLib || (BuildXF86DRI && (GlxDriverUsesMesa || GlxBuiltInXMesa))
 #define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
 #define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
@@ -52,7 +52,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
       MATHDEF = -DCCPML
 #endif
 
-#if GlxBuiltInXMesa
+#if BuildXF86DRI && GlxBuiltInXMesa
   XMESA_DEFINES = -DGLX_BUILT_IN_XMESA
 #endif
 

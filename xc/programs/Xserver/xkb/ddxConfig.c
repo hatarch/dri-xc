@@ -24,7 +24,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH
 THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ********************************************************/
-/* $XFree86: xc/programs/Xserver/xkb/ddxConfig.c,v 3.7 2002/05/31 18:46:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/xkb/ddxConfig.c,v 3.8 2002/12/20 20:18:35 paulo Exp $ */
 
 #include <stdio.h>
 #define	NEED_EVENTS 1
@@ -194,12 +194,12 @@ XkbConfigRtrnPtr	rtrn;
 
 	if (rtrn->keycodes!=NULL) {
 	    if (names->keycodes) _XkbFree(names->keycodes);
-	    names->keycodes= _XkbDupString(rtrn->keycodes);
+	    names->keycodes= rtrn->keycodes;
 	    rtrn->keycodes= NULL;
 	}
 	if (rtrn->geometry!=NULL) {
 	    if (names->geometry) _XkbFree(names->geometry);
-	    names->geometry= _XkbDupString(rtrn->geometry);
+	    names->geometry= rtrn->geometry;
 	    rtrn->geometry= NULL;
 	}
 	if (rtrn->symbols!=NULL) {
@@ -211,12 +211,12 @@ XkbConfigRtrnPtr	rtrn;
 	}
 	if (rtrn->types!=NULL) {
 	    if (names->types) _XkbFree(names->types);
-	    names->types= _XkbDupString(rtrn->types);
+	    names->types= rtrn->types;
 	    rtrn->types= NULL;
 	}
 	if (rtrn->compat!=NULL) {
 	    if (names->compat) _XkbFree(names->compat);
-	    names->compat= _XkbDupString(rtrn->compat);
+	    names->compat= rtrn->compat;
 	    rtrn->compat= NULL;
 	}
     }

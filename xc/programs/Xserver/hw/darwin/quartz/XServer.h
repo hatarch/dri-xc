@@ -3,7 +3,7 @@
 //
 /*
  * Copyright (c) 2001 Andreas Monitzer. All Rights Reserved.
- * Copyright (c) 2002 Torrey T. Lyons. All Rights Reserved.
+ * Copyright (c) 2002-2003 Torrey T. Lyons. All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the
@@ -29,7 +29,7 @@
  * sale, use or other dealings in this Software without prior written
  * authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.h,v 1.4 2002/10/12 00:32:45 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.h,v 1.8 2003/01/23 00:34:26 torrey Exp $ */
 
 #define BOOL xBOOL
 #include "Xproto.h"
@@ -39,10 +39,11 @@
 
 @interface XServer : NSObject {
     // server state
+    int serverState;
     NSRecursiveLock *serverLock;
     BOOL serverVisible;
     BOOL rootlessMenuBarVisible;
-    BOOL appQuitting;
+    BOOL queueShowServer;
     UInt32 mouseState;
     Class windowClass;
 
@@ -63,19 +64,21 @@
 - (id)init;
 
 - (BOOL)translateEvent:(NSEvent *)anEvent;
-- (BOOL)getMousePosition:(xEvent *)xe;
+- (BOOL)getMousePosition:(xEvent *)xe fromEvent:(NSEvent *)anEvent;
 
 + (void)append:(NSString *)value toEnv:(NSString *)name;
 
 - (void)startX;
+- (void)finishStartX;
 - (BOOL)startXClients;
 - (void)run;
 - (void)toggle;
-- (void)show;
-- (void)hide;
-- (void)killServer;
+- (void)showServer:(BOOL)show;
+- (void)forceShowServer:(BOOL)show;
+- (void)setRootClip:(BOOL)enable;
 - (void)readPasteboard;
 - (void)writePasteboard;
+- (void)quitServer;
 - (void)sendXEvent:(xEvent *)xe;
 - (void)sendShowHide:(BOOL)show;
 - (void)clientProcessDone:(int)clientStatus;
@@ -97,4 +100,13 @@
 - (void)handlePortMessage:(NSPortMessage *)portMessage;
 
 @end
+
+// X server states
+enum {
+    server_NotStarted,
+    server_Starting,
+    server_Running,
+    server_Quitting,
+    server_Done
+};
 

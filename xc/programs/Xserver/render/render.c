@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/render.c,v 1.20 2002/10/10 02:29:06 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/render.c,v 1.26 2003/02/14 18:15:21 dawes Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -76,6 +76,7 @@ static int ProcRenderCreateCursor (ClientPtr pClient);
 static int ProcRenderSetPictureTransform (ClientPtr pClient);
 static int ProcRenderQueryFilters (ClientPtr pClient);
 static int ProcRenderSetPictureFilter (ClientPtr pClient);
+static int ProcRenderCreateAnimCursor (ClientPtr pClient);
 
 static int ProcRenderDispatch (ClientPtr pClient);
 
@@ -108,6 +109,7 @@ static int SProcRenderCreateCursor (ClientPtr pClient);
 static int SProcRenderSetPictureTransform (ClientPtr pClient);
 static int SProcRenderQueryFilters (ClientPtr pClient);
 static int SProcRenderSetPictureFilter (ClientPtr pClient);
+static int SProcRenderCreateAnimCursor (ClientPtr pClient);
 
 static int SProcRenderDispatch (ClientPtr pClient);
 
@@ -143,6 +145,7 @@ int	(*ProcRenderVector[RenderNumberRequests])(ClientPtr) = {
     ProcRenderSetPictureTransform,
     ProcRenderQueryFilters,
     ProcRenderSetPictureFilter,
+    ProcRenderCreateAnimCursor,
 };
 
 int	(*SProcRenderVector[RenderNumberRequests])(ClientPtr) = {
@@ -177,6 +180,7 @@ int	(*SProcRenderVector[RenderNumberRequests])(ClientPtr) = {
     SProcRenderSetPictureTransform,
     SProcRenderQueryFilters,
     SProcRenderSetPictureFilter,
+    SProcRenderCreateAnimCursor,
 };
 
 static void
@@ -402,8 +406,8 @@ ProcRenderQueryPictFormats (ClientPtr client)
 		pictForm->direct.blueMask = pFormat->direct.blueMask;
 		pictForm->direct.alpha = pFormat->direct.alpha;
 		pictForm->direct.alphaMask = pFormat->direct.alphaMask;
-		if (pFormat->pColormap)
-		    pictForm->colormap = pFormat->pColormap->mid;
+		if (pFormat->type == PictTypeIndexed && pFormat->index.pColormap)
+		    pictForm->colormap = pFormat->index.pColormap->mid;
 		else
 		    pictForm->colormap = None;
 		if (client->swapped)
@@ -501,6 +505,7 @@ ProcRenderQueryPictFormats (ClientPtr client)
 	swapl (&reply->numScreens, n);
 	swapl (&reply->numDepths, n);
 	swapl (&reply->numVisuals, n);
+	swapl (&reply->numSubpixel, n);
     }
     WriteToClient(client, rlength, (char *) reply);
     xfree (reply);
@@ -510,7 +515,65 @@ ProcRenderQueryPictFormats (ClientPtr client)
 static int
 ProcRenderQueryPictIndexValues (ClientPtr client)
 {
-    return BadImplementation;
+    PictFormatPtr   pFormat;
+    int		    num;
+    int		    rlength;
+    int		    i, n;
+    REQUEST(xRenderQueryPictIndexValuesReq);
+    xRenderQueryPictIndexValuesReply *reply;
+    xIndexValue	    *values;
+
+    REQUEST_AT_LEAST_SIZE(xRenderQueryPictIndexValuesReq);
+
+    pFormat = (PictFormatPtr) SecurityLookupIDByType (client, 
+						      stuff->format,
+						      PictFormatType,
+						      SecurityReadAccess);
+
+    if (!pFormat)
+    {
+	client->errorValue = stuff->format;
+	return RenderErrBase + BadPictFormat;
+    }
+    if (pFormat->type != PictTypeIndexed)
+    {
+	client->errorValue = stuff->format;
+	return BadMatch;
+    }
+    num = pFormat->index.nvalues;
+    rlength = (sizeof (xRenderQueryPictIndexValuesReply) + 
+	       num * sizeof(xIndexValue));
+    reply = (xRenderQueryPictIndexValuesReply *) xalloc (rlength);
+    if (!reply)
+	return BadAlloc;
+
+    reply->type = X_Reply;
+    reply->sequenceNumber = client->sequence;
+    reply->length = (rlength - sizeof(xGenericReply)) >> 2;
+    reply->numIndexValues = num;
+
+    values = (xIndexValue *) (reply + 1);
+    
+    memcpy (reply + 1, pFormat->index.pValues, num * sizeof (xIndexValue));
+    
+    if (client->swapped)
+    {
+	for (i = 0; i < num; i++)
+	{
+	    swapl (&values[i].pixel, n);
+	    swaps (&values[i].red, n);
+	    swaps (&values[i].green, n);
+	    swaps (&values[i].blue, n);
+	    swaps (&values[i].alpha, n);
+	}
+	swaps (&reply->sequenceNumber, n);
+	swapl (&reply->length, n);
+	swapl (&reply->numIndexValues, n);
+    }
+
+    WriteToClient(client, rlength, (char *) reply);
+    xfree(reply);
+    return (client->noClientException);
 }
 
 static int
@@ -1009,7 +1072,7 @@ ProcRenderAddGlyphs (ClientPtr client)
 	    return BadAlloc;
     }
 
-    remain = (stuff->length << 2) - sizeof (xRenderAddGlyphsReq);
+    remain = (client->req_len << 2) - sizeof (xRenderAddGlyphsReq);
 
     glyphs = glyphsBase;
 
@@ -1178,7 +1241,7 @@ ProcRenderCompositeGlyphs (ClientPtr client)
     }
 
     buffer = (CARD8 *) (stuff + 1);
-    end = (CARD8 *) stuff + (stuff->length << 2);
+    end = (CARD8 *) stuff + (client->req_len << 2);
     nglyph = 0;
     nlist = 0;
     while (buffer + sizeof (xGlyphElt) < end)
@@ -1368,9 +1431,11 @@ ProcRenderCreateCursor (ClientPtr client)
     unsigned char   *mskbits, *mskline;
     int		    stride;
     int		    x, y;
-    int		    n;
+    int		    nbytes_mono;
     CursorMetricRec cm;
     CursorPtr	    pCursor;
+    CARD32	    twocolor[3];
+    int		    ncolor;
 
     REQUEST_SIZE_MATCH (xRenderCreateCursorReq);
     LEGAL_NEW_RESOURCE(stuff->cid, client);
@@ -1388,20 +1453,22 @@ ProcRenderCreateCursor (ClientPtr client)
 	return (BadAlloc);
     
     stride = BitmapBytePad(width);
-    n = stride*height;
-    srcbits = (unsigned char *)xalloc(n);
+    nbytes_mono = stride*height;
+    srcbits = (unsigned char *)xalloc(nbytes_mono);
     if (!srcbits)
     {
 	xfree (argbbits);
 	return (BadAlloc);
     }
-    mskbits = (unsigned char *)xalloc(n);
+    mskbits = (unsigned char *)xalloc(nbytes_mono);
     if (!mskbits)
     {
 	xfree(argbbits);
 	xfree(srcbits);
 	return (BadAlloc);
     }
+    bzero ((char *) mskbits, nbytes_mono);
+    bzero ((char *) srcbits, nbytes_mono);
 
     if (pSrc->format == PICT_a8r8g8b8)
     {
@@ -1451,10 +1518,37 @@ ProcRenderCreateCursor (ClientPtr client)
 	FreePicture (pPicture, 0);
     }
     /*
-     * Convert argb image to black/white cursor and mask
+     * Check whether the cursor can be directly supported by 
+     * the core cursor code
      */
-    bzero ((char *) mskbits, n);
-    bzero ((char *) srcbits, n);
+    ncolor = 0;
+    argb = argbbits;
+    for (y = 0; ncolor <= 2 && y < height; y++)
+    {
+	for (x = 0; ncolor <= 2 && x < width; x++)
+	{
+	    CARD32  p = *argb++;
+	    CARD32  a = (p >> 24);
+
+	    if (a == 0)	    /* transparent */
+		continue;
+	    if (a == 0xff)  /* opaque */
+	    {
+		int n;
+		for (n = 0; n < ncolor; n++)
+		    if (p == twocolor[n])
+			break;
+		if (n == ncolor)
+		    twocolor[ncolor++] = p;
+	    }
+	    else
+		ncolor = 3;
+	}
+    }
+    
+    /*
+     * Convert argb image to two plane cursor
+     */
     srcline = srcbits;
     mskline = mskbits;
     argb = argbbits;
@@ -1463,31 +1557,56 @@ ProcRenderCreateCursor (ClientPtr client)
 	for (x = 0; x < width; x++)
 	{
 	    CARD32  p = *argb++;
-	    CARD32  a, i, d;
 
-	    a = ((p >> 24) * DITHER_SIZE + 127) / 255;
-	    i = ((CvtR8G8B8toY15(p) >> 7) * DITHER_SIZE + 127) / 255;
-	    d = orderedDither[y&(DITHER_DIM-1)][x&(DITHER_DIM-1)];
-	    /* Set mask from dithered alpha value */
-	    SetBit(mskline, x, a > d);
-	    /* Set src from dithered intensity value */
-	    SetBit(srcline, x, a > d && i <= d);
+	    if (ncolor <= 2)
+	    {
+		CARD32	a = ((p >> 24));
+
+		SetBit (mskline, x, a != 0);
+		SetBit (srcline, x, a != 0 && p == twocolor[0]);
+	    }
+	    else
+	    {
+		CARD32	a = ((p >> 24) * DITHER_SIZE + 127) / 255;
+		CARD32	i = ((CvtR8G8B8toY15(p) >> 7) * DITHER_SIZE + 127) / 255;
+		CARD32	d = orderedDither[y&(DITHER_DIM-1)][x&(DITHER_DIM-1)];
+		/* Set mask from dithered alpha value */
+		SetBit(mskline, x, a > d);
+		/* Set src from dithered intensity value */
+		SetBit(srcline, x, a > d && i <= d);
+	    }
 	}
 	srcline += stride;
 	mskline += stride;
     }
-#ifdef TEST_CORE_COMPAT
-    /* use this code to test core cursor appearance */
-    xfree (argbbits);
-    argbbits = 0;
-#endif
+    /*
+     * Dither to white and black if the cursor has more than two colors
+     */
+    if (ncolor > 2)
+    {
+	twocolor[0] = 0xff000000;
+	twocolor[1] = 0xffffffff;
+    }
+    else
+    {
+	xfree (argbbits);
+	argbbits = 0;
+    }
+    
+#define GetByte(p,s)	(((p) >> (s)) & 0xff)
+#define GetColor(p,s)	(GetByte(p,s) | (GetByte(p,s) << 8))
+    
     cm.width = width;
     cm.height = height;
     cm.xhot = stuff->x;
     cm.yhot = stuff->y;
     pCursor = AllocCursorARGB (srcbits, mskbits, argbbits, &cm,
-			       0x0000, 0x0000, 0x0000,
-			       0xffff, 0xffff, 0xffff);
+			       GetColor(twocolor[0], 16),
+			       GetColor(twocolor[0], 8),
+			       GetColor(twocolor[0], 0),
+			       GetColor(twocolor[1], 16),
+			       GetColor(twocolor[1], 8),
+			       GetColor(twocolor[1], 0));
     if (pCursor && AddResource(stuff->cid, RT_CURSOR, (pointer)pCursor))
 	return (client->noClientException);
     return BadAlloc;
@@ -1634,9 +1753,54 @@ ProcRenderSetPictureFilter (ClientPtr client)
 		    RenderErrBase + BadPicture);
     name = (char *) (stuff + 1);
     params = (xFixed *) (name + ((stuff->nbytes + 3) & ~3));
-    nparams = ((xFixed *) stuff + stuff->length) - params;
+    nparams = ((xFixed *) stuff + client->req_len) - params;
     result = SetPictureFilter (pPicture, name, stuff->nbytes, params, nparams);
     return result;
+}
+
+static int
+ProcRenderCreateAnimCursor (ClientPtr client)
+{
+    REQUEST(xRenderCreateAnimCursorReq);
+    CursorPtr	    *cursors;
+    CARD32	    *deltas;
+    CursorPtr	    pCursor;
+    int		    ncursor;
+    xAnimCursorElt  *elt;
+    int		    i;
+    int		    ret;
+
+    REQUEST_AT_LEAST_SIZE(xRenderCreateAnimCursorReq);
+    LEGAL_NEW_RESOURCE(stuff->cid, client);
+    if (client->req_len & 1)
+	return BadLength;
+    ncursor = (client->req_len - (SIZEOF(xRenderCreateAnimCursorReq) >> 2)) >> 1;
+    cursors = xalloc (ncursor * (sizeof (CursorPtr) + sizeof (CARD32)));
+    if (!cursors)
+	return BadAlloc;
+    deltas = (CARD32 *) (cursors + ncursor);
+    elt = (xAnimCursorElt *) (stuff + 1);
+    for (i = 0; i < ncursor; i++)
+    {
+	cursors[i] = (CursorPtr)SecurityLookupIDByType(client, elt->cursor,
+						       RT_CURSOR, SecurityReadAccess);
+	if (!cursors[i])
+	{
+	    xfree (cursors);
+	    client->errorValue = elt->cursor;
+	    return BadCursor;
+	}
+	deltas[i] = elt->delay;
+	elt++;
+    }
+    ret = AnimCursorCreate (cursors, deltas, ncursor, &pCursor);
+    xfree (cursors);
+    if (ret != Success)
+	return ret;
+    
+    if (AddResource (stuff->cid, RT_CURSOR, (pointer)pCursor))
+	return client->noClientException;
+    return BadAlloc;
 }
 
 static int
@@ -1674,7 +1838,11 @@ SProcRenderQueryPictFormats (ClientPtr client)
 static int
 SProcRenderQueryPictIndexValues (ClientPtr client)
 {
-    return BadImplementation;
+    register int n;
+    REQUEST(xRenderQueryPictIndexValuesReq);
+    swaps(&stuff->length, n);
+    swapl(&stuff->format, n);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
 
 static int
@@ -1772,25 +1940,69 @@ SProcRenderScale (ClientPtr client)
 static int
 SProcRenderTrapezoids (ClientPtr client)
 {
-    return BadImplementation;
+    register int n;
+    REQUEST(xRenderTrapezoidsReq);
+
+    REQUEST_AT_LEAST_SIZE(xRenderTrapezoidsReq);
+    swaps (&stuff->length, n);
+    swapl (&stuff->src, n);
+    swapl (&stuff->dst, n);
+    swapl (&stuff->maskFormat, n);
+    swaps (&stuff->xSrc, n);
+    swaps (&stuff->ySrc, n);
+    SwapRestL(stuff);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
 
 static int
 SProcRenderTriangles (ClientPtr client)
 {
-    return BadImplementation;
+    register int n;
+    REQUEST(xRenderTrianglesReq);
+
+    REQUEST_AT_LEAST_SIZE(xRenderTrianglesReq);
+    swaps (&stuff->length, n);
+    swapl (&stuff->src, n);
+    swapl (&stuff->dst, n);
+    swapl (&stuff->maskFormat, n);
+    swaps (&stuff->xSrc, n);
+    swaps (&stuff->ySrc, n);
+    SwapRestL(stuff);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
 
 static int
 SProcRenderTriStrip (ClientPtr client)
 {
-    return BadImplementation;
+    register int n;
+    REQUEST(xRenderTriStripReq);
+
+    REQUEST_AT_LEAST_SIZE(xRenderTriStripReq);
+    swaps (&stuff->length, n);
+    swapl (&stuff->src, n);
+    swapl (&stuff->dst, n);
+    swapl (&stuff->maskFormat, n);
+    swaps (&stuff->xSrc, n);
+    swaps (&stuff->ySrc, n);
+    SwapRestL(stuff);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
 
 static int
 SProcRenderTriFan (ClientPtr client)
 {
-    return BadImplementation;
+    register int n;
+    REQUEST(xRenderTriFanReq);
+
+    REQUEST_AT_LEAST_SIZE(xRenderTriFanReq);
+    swaps (&stuff->length, n);
+    swapl (&stuff->src, n);
+    swapl (&stuff->dst, n);
+    swapl (&stuff->maskFormat, n);
+    swaps (&stuff->xSrc, n);
+    swaps (&stuff->ySrc, n);
+    SwapRestL(stuff);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
 
 static int
@@ -1857,7 +2069,7 @@ SProcRenderAddGlyphs (ClientPtr client)
     swapl(&stuff->nglyphs, n);
     if (stuff->nglyphs & 0xe0000000)
 	return BadLength;
-    end = (CARD8 *) stuff + (stuff->length << 2);
+    end = (CARD8 *) stuff + (client->req_len << 2);
     gids = (CARD32 *) (stuff + 1);
     gi = (xGlyphInfo *) (gids + stuff->nglyphs);
     if ((char *) end - (char *) (gids + stuff->nglyphs) < 0)
@@ -1921,7 +2133,7 @@ SProcRenderCompositeGlyphs (ClientPtr client)
     swaps(&stuff->xSrc, n);
     swaps(&stuff->ySrc, n);
     buffer = (CARD8 *) (stuff + 1);
-    end = (CARD8 *) stuff + (stuff->length << 2);
+    end = (CARD8 *) stuff + (client->req_len << 2);
     while (buffer + sizeof (xGlyphElt) < end)
     {
 	elt = (xGlyphElt *) buffer;
@@ -2043,6 +2255,19 @@ SProcRenderSetPictureFilter (ClientPtr client)
     return (*ProcRenderVector[stuff->renderReqType]) (client);
 }
     
+static int
+SProcRenderCreateAnimCursor (ClientPtr client)
+{
+    register int n;
+    REQUEST (xRenderCreateAnimCursorReq);
+    REQUEST_AT_LEAST_SIZE (xRenderCreateAnimCursorReq);
+
+    swaps(&stuff->length, n);
+    swapl(&stuff->cid, n);
+    SwapRestL(stuff);
+    return (*ProcRenderVector[stuff->renderReqType]) (client);
+}
+
 static int
 SProcRenderDispatch (ClientPtr client)
 {
@@ -2252,8 +2477,8 @@ PanoramiXRenderCompositeGlyphs (ClientPtr client)
     VERIFY_XIN_PICTURE (dst, stuff->dst, client, SecurityWriteAccess,
 			RenderErrBase + BadPicture);
 
-    if (stuff->length << 2 >= (sizeof (xRenderCompositeGlyphsReq) +
-			       sizeof (xGlyphElt)))
+    if (client->req_len << 2 >= (sizeof (xRenderCompositeGlyphsReq) +
+				 sizeof (xGlyphElt)))
     {
 	elt = (xGlyphElt *) (stuff + 1);
 	origElt = *elt;
@@ -2292,7 +2517,7 @@ PanoramiXRenderFillRectangles (ClientPtr client)
     REQUEST_AT_LEAST_SIZE (xRenderFillRectanglesReq);
     VERIFY_XIN_PICTURE (dst, stuff->dst, client, SecurityWriteAccess, 
 			RenderErrBase + BadPicture);
-    extra_len = (stuff->length << 2) - sizeof (xRenderFillRectanglesReq);
+    extra_len = (client->req_len << 2) - sizeof (xRenderFillRectanglesReq);
     if (extra_len &&
 	(extra = (char *) ALLOCATE_LOCAL (extra_len)))
     {

@@ -36,7 +36,7 @@
 //
 //=============================================================================
 
-/* $XFree86: xc/programs/Xserver/hw/darwin/darwinKeyboard.c,v 1.16 2002/03/28 02:21:08 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/darwinKeyboard.c,v 1.17 2002/12/10 00:00:38 torrey Exp $ */
 
 /*
 ===========================================================================
@@ -393,7 +393,7 @@ Bool DarwinReadKeymapFile(
 
     // find the keyboard interface and handler id
     size = sizeof( info ) / sizeof( int );
-    if (!NXEventSystemInfo( hid.paramConnect, NX_EVS_DEVICE_INFO,
+    if (!NXEventSystemInfo( darwinParamConnect, NX_EVS_DEVICE_INFO,
                             (NXEventSystemInfoType) info, &size )) {
         ErrorF("Error reading event status driver info.\n");
         return FALSE;
@@ -476,7 +476,7 @@ void DarwinKeyboardInit(
     // Open a shared connection to the HID System.
     // Note that the Event Status Driver is really just a wrapper
     // for a kIOHIDParamConnectType connection.
-    assert( hid.paramConnect = NXOpenEventStatus() );
+    assert( darwinParamConnect = NXOpenEventStatus() );
 
     if (darwinKeymapFile) {
         haveKeymap = DarwinReadKeymapFile(&keyMap);
@@ -491,9 +491,9 @@ void DarwinKeyboardInit(
 
     if (!haveKeymap) {
         // get the Darwin keyboard map
-        keyMap.size = NXKeyMappingLength( hid.paramConnect );
+        keyMap.size = NXKeyMappingLength( darwinParamConnect );
         keyMap.mapping = (char*) xalloc( keyMap.size );
-        if (!NXGetKeyMapping( hid.paramConnect, &keyMap )) {
+        if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
             FatalError("Could not get kernel keymapping! Load keymapping from file instead.\n");
         }
     }

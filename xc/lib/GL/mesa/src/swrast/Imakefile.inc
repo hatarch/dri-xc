@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/swrast/Imakefile.inc,v 1.1 2002/02/23 00:45:52 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/swrast/Imakefile.inc,v 1.2 2002/11/14 21:01:17 tsi Exp $
 
 #ifndef MesaSwrastBuildDir
 #define MesaSwrastBuildDir $(GLXLIBSRC)/mesa/src/swrast/
@@ -101,7 +101,7 @@ LinkSourceFile(s_zoom.c, $(MESASRCDIR)/src/swrast)
 		     $(MESASWRASTBUILDDIR)s_triangle.o \
 		     $(MESASWRASTBUILDDIR)s_zoom.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
  MESA_SWRAST_UOBJS = $(MESASWRASTBUILDDIR)unshared/s_aaline.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_aatriangle.o \
 		     $(MESASWRASTBUILDDIR)unshared/s_accum.o \

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/keyboard/kbd.c,v 1.2 2002/10/16 04:53:16 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/keyboard/kbd.c,v 1.7 2003/02/17 16:08:29 dawes Exp $ */
 
 /*
  * Copyright (c) 2002 by The XFree86 Project, Inc.
@@ -30,6 +30,7 @@
 #endif
 
 #include "xf86Xinput.h"
+#include "xf86_OSproc.h"
 #include "xf86OSKbd.h"
 #include "xf86_ansic.h"
 #include "compiler.h"
@@ -148,12 +149,14 @@ static char *xkb_options;
 static XkbComponentNamesRec xkbnames;
 #endif /* XKB */
 
+#ifdef XFree86LOADER
 /*ARGSUSED*/
 static const OptionInfoRec *
 KeyboardAvailableOptions(void *unused)
 {
     return (KeyboardOptions);
 }
+#endif
 
 static void
 SetXkbOption(InputInfoPtr pInfo, char *name, char **option)
@@ -213,7 +216,7 @@ KbdPreInit(InputDriverPtr drv, IDevPtr dev, int flags)
     pInfo->private = pKbd;
     pKbd->PostEvent = PostKbdEvent;
 
-    if (!xf86OSKbdPreInit(pKbd))
+    if (!xf86OSKbdPreInit(pInfo))
         return pInfo;
 
     if (!pKbd->OpenKeyboard(pInfo)) {
@@ -429,11 +432,14 @@ KbdProc(DeviceIntPtr device, int what)
   KbdDevPtr pKbd = (KbdDevPtr) pInfo->private;
   KeySymsRec           keySyms;
   CARD8                modMap[MAP_LENGTH];
-  int                  kbdFd;
+  int                  ret;
 
   switch (what) {
      case DEVICE_INIT:
-        pKbd->KbdInit(pInfo);
+        ret = pKbd->KbdInit(pInfo, what);
+	if (ret != Success)
+	    return ret;
+
         pKbd->KbdGetMapping(pInfo, &keySyms, modMap);
 
         device->public.on = FALSE;
@@ -462,20 +468,22 @@ KbdProc(DeviceIntPtr device, int what)
     InitKBD(pInfo, TRUE);
     break;
   case DEVICE_ON:
+    if (device->public.on)
+	break;
     /*
      * Set the keyboard into "direct" mode and turn on
      * event translation.
      */
-    kbdFd = pKbd->KbdOn(pInfo);
+    if ((ret = pKbd->KbdOn(pInfo, what)) != Success)
+	return ret;
     /*
      * Discard any pending input after a VT switch to prevent the server
      * passing on parts of the VT switch sequence.
      */
-    sleep(1);
-    if (kbdFd != -1) {
-        char buf[16];
-        read(kbdFd, buf, 16);
-        AddEnabledDevice(kbdFd);
+    if (pInfo->fd >= 0) {
+	sleep(1);
+	xf86FlushInput(pInfo->fd);
+	AddEnabledDevice(pInfo->fd);
     }
 
     device->public.on = TRUE;
@@ -488,9 +496,9 @@ KbdProc(DeviceIntPtr device, int what)
     /*
      * Restore original keyboard directness and translation.
      */
-    kbdFd = pKbd->KbdOff(pInfo);
-    if (kbdFd != -1)
-      RemoveEnabledDevice(kbdFd);
+    if (pInfo->fd != -1)
+      RemoveEnabledDevice(pInfo->fd);
+    pKbd->KbdOff(pInfo, what);
     device->public.on = FALSE;
     break;
   }
@@ -512,6 +520,10 @@ PostKbdEvent(InputInfoPtr pInfo, unsigned int scanCode, Bool down)
   int         keycode;
   unsigned long changeLock = 0;
   static int  lockkeys = 0;
+
+  /* Disable any keyboard processing while in suspend */
+  if (xf86inSuspend)
+      return;
 
   /*
    * First do some special scancode remapping ...
@@ -543,12 +555,24 @@ PostKbdEvent(InputInfoPtr pInfo, unsigned int scanCode, Bool down)
      }
   }
 
-  if (xf86CommonSpecialKey(specialkey, down, keyc->state))
-     return;
-  if (pKbd->SpecialKey != NULL)
-     if (pKbd->SpecialKey(pInfo, specialkey, down, keyc->state))
-        return;
-
+#ifndef TERMINATE_FALLBACK
+#define TERMINATE_FALLBACK 1
+#endif
+#ifdef XKB
+  if (noXkbExtension
+#if TERMINATE_FALLBACK
+      || specialkey == KEY_BackSpace
+#endif
+     )
+#endif
+  {    
+      if (xf86CommonSpecialKey(specialkey, down, keyc->state))
+	  return;
+      if (pKbd->SpecialKey != NULL)
+	  if (pKbd->SpecialKey(pInfo, specialkey, down, keyc->state))
+	      return;
+  }
+  
   /*
    * Now map the scancodes to real X-keycodes ...
    */

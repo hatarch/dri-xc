@@ -27,16 +27,14 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.33 2002/10/08 20:15:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.38 2003/02/26 04:19:36 dawes Exp $ */
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@precisioninsight.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *   David Dawes <dawes@tungstengraphics.com>
  *
  */
-
-#define I830DEBUG
 
 #ifndef _I810_H_
 #define _I810_H_
@@ -69,8 +67,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I810_NAME "I810"
 #define I810_DRIVER_NAME "i810"
 #define I810_MAJOR_VERSION 1
-#define I810_MINOR_VERSION 1
+#define I810_MINOR_VERSION 3
 #define I810_PATCHLEVEL 0
+
 
 /* HWMC Surfaces */
 #define I810_MAX_SURFACES 7
@@ -250,6 +249,9 @@ typedef struct _I810Rec {
    OptionInfoPtr Options;
 
    int configured_device;
+
+   Bool showCache;
+   Bool noAccel;
 } I810Rec;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
