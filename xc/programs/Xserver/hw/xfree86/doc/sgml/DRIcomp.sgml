@@ -38,6 +38,7 @@
           trademarks of 3Dlabs Inc. Ltd.
           3dfx, Voodoo3, Voodoo4, and Voodoo5 are registered trademarks of
           3dfx Interactive, Incorporated.
+	  Matrox is a registered trademark of Matrox Electronic Systems Ltd.
           All other trademarks mentioned are the property of their
           respective owners.
 
@@ -56,27 +57,118 @@
     <sect>Prerequisites
       <p>
         You'll need the following:
-
         <itemize>
           <item>At least 400MB of free disk space.  More is needed if you want
             to build with debugging information or keep several build trees.
           <item>A fast system.  Using a PIII-550 it takes about 1/2 hour to
             build everthing.
+          <item>GCC compiler and related tools.
+          <item>ssh (secure shell) for registed developer downloading of the
+            DRI source tree
+        </itemize>
+
+      <p>
+        For 3dfx Voodoo3 hardware, you'll also need:
+        <itemize>
           <item>Glide3x headers and runtime library if you want to use the
             3dfx driver.
             These can be obtained from
             <htmlurl url="http://linux.3dfx.com/open_source/glide_kit.htm"
             name="linux.3dfx.com">.
-          <item>GCC compiler and related tools.
-          <item>ssh (secure shell)
           <item>Linux kernel 2.2.x.
             The DRI developers have been using stock RedHat 6.1 systems
             (kernel 2.2.12-20).
             Later kernel versions will be supported in the future.
         </itemize>
 
+      <p>
+        For Matrox G400 hardware, you'll also need:
+        <itemize>
+          <item>Linux kernel 2.3.51.  Other kernel versions may work but
+            this one is known to work.
+        </itemize>
 
-    <sect>Downloading the CVS Sources
+
+    <sect>Kernel preparation
+      <p>
+        You may have to upgrade your Linux kernel in order to use the DRI.
+        This is because you need a kernel version which supports AGP.
+        Building a new Linux kernel can be difficult for beginners but
+        there are resouces on the Internet to help.
+        This document assumes experience with configuring, building and
+        installing Linux kernels.
+      <p>
+        Linux kernels can be downloaded from
+        <htmlurl url="http://www.kernel.org/pub/linux/kernel/"
+        name="www.kernel.org">
+      <p>
+        Download the needed kernel and put it in /usr/src.
+        Create a directory for the source and unpack it.
+        For example:
+            <verb>
+            cd /usr/src
+	    rm -f linux
+            mkdir linux-2.3.51
+            ln -s linux-2.3.51 linux
+            bzcat linux-2.3.51.tar.bz2 | tar xf -
+            </verb>
+      <p>
+        Now configure your kernel.
+        You might, for example, use <tt>make menuconfig</tt> and do the
+        following:
+
+        <itemize>
+        <item>Go to <em>Code maturity level options</em>
+	<item>Enable <em>Prompt for development and/or incomplete
+          code/drivers</em>
+	<item>hit ESC
+	<item>Go to <em>Character devices</em>
+	<item>Disable <em>Direct Rendering Manager (XFree86 DRI support)</em>
+          since we'll use the DRI module from the XFree86/DRI tree.
+        <item>Go to <em>/dev/agpgart (AGP Support) (EXPERIMENTAL) (NEW)</em>
+        <item>Hit SPACE twice
+	<item>Enable all chipsets' support for AGP
+	</itemize>
+
+      <p>It's recommended that you turn on MTRRs under <em>Processor type
+        and Features</em>, but not required.
+
+      <p>
+        Configure the rest of the kernel as required for your system
+        (i.e. ethernet, scsi, etc)
+      <p>
+        Exit, saving your kernel configuration.
+      <p>
+        Edit your /etc/lilo.conf file.
+	Make sure you have an image entry as follows (or similar):
+            <verb>
+            image=/boot/vmlinuz
+                  label=linux.2.3.51
+                  read-only
+                  root=/dev/hda1
+            </verb>
+      <p>
+	The important part is that you have /boot/vmlinuz without a
+	trailing version number.
+	If this is the first entry in your /etc/lilo.conf AND you
+	haven't set a default, then this will be your default kernel.
+
+      <p>
+        Now compile the new kernel:
+
+            <verb>
+            cd /usr/src/linux-2.3.51
+            make dep ; make bzImage
+            make modules ; make modules_install
+            make install
+            </verb>
+	Note that the final part, make install, will automatically run
+	lilo for you.
+      <p>
+        Now reboot to use this new kernel.
+
+
+    <sect>Downloading the XFree86/DRI CVS Sources
       <p>
         The DRI project is hosted by VA Linux Systems'
         <htmlurl url="http://sourceforge.net/project/?group_id=387"
@@ -161,7 +253,7 @@
         most recent trunc sources to be fetched, not branch sources.
 
 
-    <sect>Compiling
+    <sect>Compiling the XFree86/DRI tree
       <sect1>Make a build tree
         <p>
           Rather than placing object files and library files right in the
@@ -194,13 +286,14 @@
             #define DefaultGcc2i386Opt -O2
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
-            #define XF86CardDrivers vga tdfx
+            #define XF86CardDrivers vga tdfx mga
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
             #define HasGlide3 YES
             /* Optionally turn these on for debugging */
             /* #define GlxBuiltInTdfx YES */
+            /* #define GlxBuiltInMga YES */
             /* #define DoLoadableServer NO */
             #define SharedLibFont NO
           </verb>
@@ -212,6 +305,9 @@
           <verb>
             #define ProjectRoot /usr/XF86-main
           </verb>
+        <p>
+          Especially note the <em>XF86CardDrivers</em> line to be sure your
+          driver is listed.
         <p>
           If you have 3dfx hardware be sure that the Glide 3x headers are
           installed in <tt>/usr/include/glide3/</tt> and that the Glide 3x
@@ -245,12 +341,15 @@
           Using your text editor, examine <tt>World.LOG</tt> for errors
           by searching for the pattern <tt>***</tt>.
         <p>
-          You should also verify that the DRI kernel module(s) were built.
-          If you're using 3dfx hardware, for example, check that the
-          <tt>tdfx.o</tt> file was built:
+          Verify that the DRI kernel module(s) for your system were built:
           <verb>
-            find . -name tdfx.o
+          cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
+          ls
           </verb>
+        <p>
+          For the 3dfx Voodoo, you should see <em>tdfx.o</em>.
+          For the Matrox G400, you should see <em>mga.o</em>.
+        <p>
           If the DRI kernel module(s) failed to build you should verify
           that you're using the right version of the Linux kernel.
           The most recent kernels are not always supported.
@@ -359,6 +458,12 @@
             insmod tdfx.o
             exit
         </verb>
+      <p>
+        For the Matrox G400:
+        <verb>
+            insmod mga.o
+        </verb>
+      <p>
         You can verify that the module is loaded with <tt>lsmod</tt>.
       <p>
         Now start the X server:
