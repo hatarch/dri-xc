@@ -37,8 +37,10 @@
 #define XF86SmtBufferEmptyEvent         0
 #define XF86SmtNumberEvents		1
 
-#define XF86SmtClientNotLocal		0
-#define XF86SmtNumberErrors		1
+#define XF86SmtClientNotLocal		0 /* Client not on local machine */
+#define XF86SmtNoInit                   1 /* Open called before Init     */
+#define XF86SmtNoMemory                 2 /* Not enough shared memory    */
+#define XF86SmtNumberErrors		3
 
 #ifndef _XF86SMT_SERVER_
 

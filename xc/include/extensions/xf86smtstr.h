@@ -35,6 +35,9 @@
 #define XF86SMT_MAJOR_VERSION	1	/* current version numbers */
 #define XF86SMT_MINOR_VERSION	0
 #define XF86SMT_DEFAULT_SIZE    (256 * 1024)
+#define XF86SMT_CLIENT_MIN      (64 * 1024)
+#define XF86SMT_CLIENT_MAX      XF86SMT_DEFAULT_SIZE
+#define XF86SMT_GLOBAL_MAX      (XF86SMT_DEFAULT_SIZE * 4)
 
 typedef struct _XF86SmtQueryVersion {
     CARD8	reqType;		/* always SmtReqCode */
