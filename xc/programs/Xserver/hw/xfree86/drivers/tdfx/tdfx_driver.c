@@ -174,16 +174,14 @@ typedef enum {
   OPTION_NOACCEL,
   OPTION_SW_CURSOR,
   OPTION_USE_PIO,
-  OPTION_NO_SLI,
-  OPTION_NO_FSAA
+  OPTION_SLIAA_MODE,
 } TDFXOpts;
 
 static OptionInfoRec TDFXOptions[] = {
   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USE_PIO, "UsePIO", OPTV_BOOLEAN, {0}, FALSE},
-  { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
-  { OPTION_NO_FSAA, "NoFSAA", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_SLIAA_MODE, "SLIAAMode", OPTV_ANYSTR, {0}, FALSE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
 
@@ -605,6 +603,20 @@ TDFXFindChips(ScrnInfoPtr pScrn, pciVideoPtr match)
       pTDFX->numChips++;
     }
   }
+  switch (pTDFX->numChips) {
+  case 1:
+      pTDFX->lg2NumChips = 0;
+      break;
+  case 2:
+      pTDFX->lg2NumChips = 1;
+      break;
+  case 4:
+      pTDFX->lg2NumChips = 2;
+      break;
+  case 8:
+      pTDFX->lg2NumChips = 3;
+      break;
+  }
 }
 
 static void
@@ -657,6 +669,7 @@ TDFXInitChips(ScrnInfoPtr pScrn)
  * be running at.
  *
  */
+#define TDFX_SLIAA_MODE_DEBUG
 static Bool
 TDFXPreInit(ScrnInfoPtr pScrn, int flags) 
 {
@@ -667,6 +680,8 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   int flags24;
   rgb defaultWeight = {0, 0, 0};
   pciVideoPtr match;
+  const char *optValue;
+  SLIAAMode mode;
 
   TDFXTRACE("TDFXPreInit start\n");
   if (pScrn->numEntities != 1) return FALSE;
@@ -721,7 +736,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   match=pTDFX->PciInfo=xf86GetPciInfoForEntity(pTDFX->pEnt->index);
   TDFXFindChips(pScrn, match);
-
   if (xf86RegisterResources(pTDFX->pEnt->index, 0, ResNone))
       return FALSE;
   if (pTDFX->usePIO)
@@ -777,16 +791,174 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   xf86CollectOptions(pScrn, NULL);
   xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, TDFXOptions);
 
-  if (xf86ReturnOptValBool(TDFXOptions, OPTION_NO_SLI, FALSE)) {
-    pTDFX->numChips=1;
+ /*
+  * Calculate the SLI/AA Mode.
+  */
+  switch (pTDFX->ChipType) {
+  case PCI_CHIP_VOODOO5:
+      optValue = xf86GetOptValString(TDFXOptions, OPTION_SLIAA_MODE);
+     /*
+      * First, figure out what it should be.
+      */
+      if (optValue) {
+          if (!xf86NameCmp(optValue, "Plain")) {
+              mode = SLIAA_Plain;
+              pTDFX->numChips = 1;
+              pTDFX->lg2NumChips = 0;
+#if	defined(TDFX_SLIAA_MODE_DEBUG)
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "SLIAA Mode Plain selected, %d chips\n",
+                         pTDFX->numChips);
+#endif
+          } else if (!xf86NameCmp(optValue, "SLI")) {
+#if	defined(TDFX_SLIAA_MODE_DEBUG)
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "SLIAA Mode SLI selected, %d chips\n",
+                         pTDFX->numChips);
+#endif
+              pTDFX->numSamples = 1;
+              switch (pTDFX->numChips) {
+              case 1:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Cannot choose SLI with 1 chip - "
+                             "dropping back to Plain.\n");
+                  mode = SLIAA_Plain;
+                  break;
+              case 2:
+                  mode = SLIAA_SLITwoChips;
+                  break;
+              case 4:
+                  mode = SLIAA_SLIFourChips;
+                  break;
+              default:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Bad number of chips (%d) - "
+                             "dropping back to SLIAA Mode Plain\n",
+                             pTDFX->numChips);
+                  mode = SLIAA_Plain;
+                  break;
+              }
+          } else if (!xf86NameCmp(optValue, "TwoSample")) {
+#if	defined(TDFX_SLIAA_MODE_DEBUG)
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "SLIAA Mode TwoSample selected, %d chips\n",
+                         pTDFX->numChips);
+#endif
+              pTDFX->numSamples = 2;
+              switch (pTDFX->numChips) {
+              case 1:
+                  mode = SLIAA_TwoSampleOneChips;
+                  break;
+              case 2:
+                  mode = SLIAA_TwoSampleTwoChips;
+                  break;
+              case 4:
+                  mode = SLIAA_TwoSampleFourChips;
+                  break;
+              default:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Bad number of chips (%d) - "
+                             "dropping back to SLIAA Mode Plain\n",
+                             pTDFX->numChips);
+                  mode = SLIAA_Plain;
+                  break;
+              }
+          } else if (!xf86NameCmp(optValue, "FourSample")) {
+#if	defined(TDFX_SLIAA_MODE_DEBUG)
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "SLIAA Mode FourSample selected, %d chips.\n",
+                         pTDFX->numChips);
+#endif
+              pTDFX->numSamples = 4;
+              switch (pTDFX->numChips) {
+              case 1:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Cannot choose FourSample with only one chip - "
+                             "dropping back to TwoSample\n");
+                  mode = SLIAA_TwoSampleOneChips;
+                  break;
+              case 2:
+                  mode = SLIAA_FourSampleTwoChips;
+                  break;
+              case 4:
+                  mode = SLIAA_FourSampleFourChips;
+                  break;
+              default:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Bad number of chips (%d) - "
+                             "dropping back to SLIAA Mode Plain\n",
+                             pTDFX->numChips);
+                  mode = SLIAA_Plain;
+                  break;
+              }
+#if	defined(TDFX_SLIAA_USE_EIGHT_SAMPLE)
+          } else if (!xf86NameCmp(optValue, "EightSample")) {
+#if	defined(TDFX_SLIAA_MODE_DEBUG)
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "SLIAA Mode EightSample selected, %d Chips.\n",
+                         pTDFX->numChips);
+#endif	/* defined(TDFX_SLIAA_MODE_DEBUG) */
+              pTDFX->numSamples = 8;
+              switch (pTDFX->numChips) {
+              case 1:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Cannot choose EightSample with only one chip - "
+                             "dropping back to TwoSample\n");
+                  mode = SLIAA_TwoSampleOneChips;
+                  break;
+              case 2:
+                  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                             "Cannot choose EightSample with only two chips - "
+                             "dropping back to FourSample\n");
+                  mode = SLIAA_FourSampleTwoChips;
+                  break;
+              case 4:
+                  mode = SLIAA_EightSampleFourChips;
+                  break;
+              }
+#endif	/* defined(TDFX_SLIAA_USE_EIGHT_SAMPLE) */
+          } else {
+              xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
+                         "\"%s\" is not a valid value for Option \"SLIAAMode\"\n",
+                         optValue);
+              switch (pTDFX->numChips) {
+              case 1:
+                  mode = SLIAA_Plain;
+                  break;
+              case 2:
+                  mode = SLIAA_SLITwoChips;
+                  break;
+              case 4:
+                  mode = SLIAA_SLIFourChips;
+                  break;
+              }
+          }
+      } else {
+          pTDFX->numSamples = 1;
+          switch (pTDFX->numChips) {
+          case 1:
+              mode = SLIAA_Plain;
+              break;
+          case 2:
+              mode = SLIAA_SLITwoChips;
+              break;
+          case 4:
+              mode = SLIAA_SLIFourChips;
+              break;
+          }
+      }
+      pTDFX->sliaaMode = mode;
+      break;
+  default:
+     /*
+      * This is actually wrong for Voodoo3,
+      * but probably right for Banshees.
+      */
+      pTDFX->sliaaMode = SLIAA_Plain;
+      pTDFX->numSamples = 1;
+      pTDFX->numChips = 1;
+      break;
   }
-  if (pTDFX->numChips>1 && 
-      !xf86ReturnOptValBool(TDFXOptions, OPTION_NO_SLI, FALSE)) {
-    pTDFX->numSamples=2;
-  } else {
-    pTDFX->numSamples=1;
-  }
-
   /*
    * Set the Chipset and ChipRev, allowing config file entries to
    * override.
@@ -1657,31 +1829,254 @@ calcBufferSize(int xres, int yres, Bool tiled, int cpp)
 
 } /* calcBufferSize */
 
-static void allocateMemory(ScrnInfoPtr pScrn) {
+/*
+ * Allocate memory.  This depends on the rendering mode.
+ *
+ * Memory on the VoodooV is arranged in K 32Mb chunks, one for each
+ * chip.  Memory which is at offsets numerically less than the tile
+ * mark has the same value in all chips.  There is hardware which
+ * snoops writes, and broadcasts them to all the others.  However,
+ * with SLI enabled, since each chip renders only 1/K of the surface,
+ * data, the buffers need to be only 1/K the size.
+ *
+ * The possibilities are:
+ * Plain:      No SLI, No AA.
+ *             o We need to enable only one chip.
+ *             o The one enabled chip renders once.
+ *             o SLI is disabled.
+ *             o We just need one front buffer, one back buffer,
+ *               and one depth buffer.
+ * SLI:        SLI but no AA.
+ *             o We need to enable all chips.
+ *             o For one chip:
+ *               - This is not possible.
+ *             o For more than 1 chip:
+ *               - Each chip renders once, non-jittered, in its
+ *                 own bands.
+ *               - SLI is enabled.
+ *               - We just need one front buffer, one back buffer,
+ *                 and one depth buffer.  The back and depth buffers
+ *                 can be 1/K height.
+ * TwoSample:  Two sample AA.
+ *             o All chips are enabled.
+ *             o For one chip:
+ *               - The chip renders twice.
+ *               - SLI is not enabled.
+ *               - We need one front buffer, two back buffers and
+ *                 two depth buffers.
+ *             o For two chips:
+ *               - Each chip renders once.
+ *               - SLI is not enabled.
+ *               - We need one front buffer, one back buffer, and one
+ *                 depth buffer.
+ *             o For four chips:
+ *               - Each chip renders once, in its own bands.
+ *               - SLI is enabled.
+ *               - We need one front buffer, one back buffer, and one
+ *                 depth buffer.  These may be 1/K size.
+ * FourSample: Four sample AA.
+ *             o All chips are enabled.
+ *             o For one chip:
+ *               - This is not possible.
+ *             o For two chips:
+ *               - Each chip renders twice.
+ *               - SLI is disabled.
+ *               - We must allocate 1 front buffer, two back
+ *                 buffers and 2 depth buffers.
+ *             o For four chips:
+ *               - Each chip renders once.
+ *               - SLI is disabled.
+ *               - We must allocate 1 front buffer, 1 back
+ *                 buffer and 1 depth buffer.
+ * EightSample: Eight Sample AA.
+ *             o All chips are enabled.
+ *             o For one chip:
+ *               - This is not possible.
+ *             o For two chips:
+ *               - This is not possible.
+ *             o For four chips:
+ *               - Each chip renders twice.
+ *               - SLI is disabled.
+ *               - We must allocate 1 front buffer, 2 back
+ *                 buffers and 2 depth buffers.
+ *
+ * Each rendering is done with jittered coordinates, according to
+ * tbuffer mask.
+ *
+ * The memory map if nbuffers <= 1 is:
+ *
+ *     +--------------------------------+
+ *     |          HW cursor             |
+ *     +--------------------------------+
+ *     |          CMD FIFO              |
+ *     +--------------------------------+
+ *     |         Texture Memory         |
+ *     +--------------------------------+
+ *     |         Front Buffer           |
+ *     +--------------------------------+ <-- Tile Mark
+ *     |          Back Buffer           |
+ *     +--------------------------------+
+ *     |         Depth Buffer           |
+ *     +--------------------------------+
+ *
+ * The memory map if nbuffers == 2 is:
+ *     +--------------------------------+
+ *     |          HW cursor             |
+ *     +--------------------------------+
+ *     |          CMD FIFO              |
+ *     +--------------------------------+
+ *     |         Texture Memory         |
+ *     +--------------------------------+
+ *     |         Front Buffer           |
+ *     +--------------------------------+ <-- Tile Mark
+ *     |      Primary Back Buffer       |
+ *     +--------------------------------+
+ *     |      Primary Depth Buffer      |
+ *     +--------------------------------+
+ *     |      Secondary Back Buffer     |
+ *     +--------------------------------+
+ *     |     Secondary Depth Buffer     |
+ *     +--------------------------------+
+ */
+
+/*
+ * This table tells how many buffers we need given
+ * the number of modes and lg2 of the number of chips.
+ */
+static int numBuffers[SLIAA_NumberModes] = {
+    1,      /* SLIAA_Plain                */
+    1,      /* SLIAA_SLITwoChips          */
+    1,      /* SLIAA_SLIFourChips         */
+    2,      /* SLIAA_TwoSampleOneChips    */
+    1,      /* SLIAA_TwoSampleTwoChips    */
+    1,      /* SLIAA_TwoSampleFourChips   */
+    2,      /* SLIAA_FourSampleTwoChips   */
+    1,      /* SLIAA_FourSampleFourChips  */
+    1,      /* SLIAA_EightSampleFourChips */
+};
+
+/*
+ * This table tells what fraction of a buffer is in a
+ * back or depth region.  The values corresponding to
+ * -1 above are replaced by 1 here, since we find any
+ * misconfiguration error using the table above.
+ */
+static int heightDivisor[SLIAA_NumberModes] = {
+    1,      /* SLIAA_Plain                */
+    2,      /* SLIAA_SLITwoChips          */
+    4,      /* SLIAA_SLIFourChips         */
+    1,      /* SLIAA_TwoSampleOneChips    */
+    1,      /* SLIAA_TwoSampleTwoChips    */
+    2,      /* SLIAA_TwoSampleFourChips   */
+    1,      /* SLIAA_FourSampleTwoChips   */
+    1,      /* SLIAA_FourSampleFourChips  */
+    1,      /* SLIAA_EightSampleFourChips */
+};
+
+#define DEBUG_ALLOCMEM
+static Bool allocateMemory(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX;
-  int memRemaining, texSize, fifoSize, screenSizeInTiles;
+  int memRemaining, texSize, fifoSize, screenSizeInBytes;
+  int numBuffs, hd;
 
   pTDFX = TDFXPTR(pScrn);
   pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
 
+ /*
+  * Figure out how many buffers of each type we need,
+  * and where they go.
+  */
+  numBuffs = numBuffers[pTDFX->sliaaMode];
+  hd = heightDivisor[pTDFX->sliaaMode];
+#if	defined(DEBUG_ALLOCMEM)
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "Using %d buffers, each of 1/%d size\n",
+             numBuffs, hd);
+#endif
+  pTDFX->numBuffers = numBuffs;
+  pTDFX->heightDivisor = hd;
   if (pTDFX->cpp!=3) {
-    screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
+    screenSizeInBytes=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
 				     TRUE, pTDFX->cpp);
   }
   else {
     /* cpp==3 needs to bump up to 4 */
-    screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
+    screenSizeInBytes=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
 				     TRUE, 4);
   }
   memRemaining=((pScrn->videoRam<<10) - 1) &~ 0xFFF;
   /* Note that a page is 4096 bytes, and a  */
   /* tile is 32 x 128 = 4096 bytes.  So,    */
   /* page and tile boundaries are the same  */
-  /* Place the depth offset first, forcing  */
+  /*                                        */
+  pTDFX->bufferSize = screenSizeInBytes;
+  if (numBuffs > 1) {
+     /*
+      * Allocate the secondary back and depth buffers.
+      */
+      if (memRemaining < screenSizeInBytes) {
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Cannot allocate secondary depth buffer\n");
+          return(FALSE);
+      }
+      pTDFX->secondaryDepthOffset = (memRemaining - screenSizeInBytes) &~ 0xFFF;
+      if ((pTDFX->secondaryDepthOffset & (0x1 << 12)) == 0) {
+          if (pTDFX->secondaryDepthOffset < (0x1 << 12)) {
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "Cannot align secondary depth buffer on an even page.\n");
+              return(FALSE);
+          }
+#if	defined(DEBUG_ALLOCMEM)
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Changing secondary depth offset from 0x%08x to 0x%08x\n",
+                     pTDFX->secondaryDepthOffset,
+                     pTDFX->secondaryDepthOffset - (0x1 << 12));
+#endif
+          pTDFX->secondaryDepthOffset -= (0x1 << 12);
+      }
+      if (pTDFX->secondaryDepthOffset < screenSizeInBytes) {
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Cannot allocate secondary back buffer\n");
+          return(FALSE);
+      }
+      pTDFX->secondaryBackOffset
+          = (pTDFX->secondaryDepthOffset - screenSizeInBytes) &~ 0xFFF;
+      if ((pTDFX->secondaryBackOffset & (0x1 << 12)) == 0) {
+          if (pTDFX->secondaryBackOffset < (0x1 << 12)) {
+              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                         "Cannot align secondary back buffer on an odd page.\n");
+              return(FALSE);
+          }
+#if	defined(DEBUG_ALLOCMEM)
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Changing seconary depth offset from 0x%08x to 0x%08x\n",
+                     pTDFX->secondaryBackOffset,
+                     pTDFX->secondaryBackOffset - (0x1 << 12));
+#endif
+          pTDFX->secondaryBackOffset -= (0x1 << 12);
+      }
+      memRemaining = pTDFX->secondaryBackOffset;
+  } else {
+      pTDFX->secondaryBackOffset = 0;
+      pTDFX->secondaryDepthOffset = 0;
+  }
+  /*                                        */
+  /* Place the depth region first, forcing  */
   /* it to be on an *odd* page boundary.    */
-  pTDFX->depthOffset = (memRemaining - screenSizeInTiles) &~ 0xFFF;
+  /*                                        */
+  if (memRemaining < screenSizeInBytes) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                 "Cannot allocate primary depth buffer\n");
+      return(FALSE);
+  }
+  pTDFX->depthOffset = (memRemaining - screenSizeInBytes) &~ 0xFFF;
   if ((pTDFX->depthOffset & (0x1 << 12)) == 0) {
-#if	0
+      if (pTDFX->depthOffset < (0x1 << 12)) {
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Cannot align primary depth buffer on an odd page\n");
+          return(FALSE);
+      }
+#if	defined(DEBUG_ALLOCMEM)
       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                  "Changing depth offset from 0x%08x to 0x%08x\n",
                  pTDFX->depthOffset,
@@ -1689,11 +2084,23 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
 #endif
       pTDFX->depthOffset -= (0x1 << 12);
   }
-  /* Now, place the back buffer, forcing it */
+  /*                                        */
+  /* Now, place the back region, forcing it */
   /* to be on an *even* page boundary.      */
-  pTDFX->backOffset = (pTDFX->depthOffset - screenSizeInTiles) &~ 0xFFF;
+  /*                                        */
+  if (pTDFX->depthOffset < screenSizeInBytes) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                 "Cannot allocate primary back buffer\n");
+      return(FALSE);
+  }
+  pTDFX->backOffset = (pTDFX->depthOffset - screenSizeInBytes) &~ 0xFFF;
   if (pTDFX->backOffset & (0x1 << 12)) {
-#if	0
+      if (pTDFX->backOffset < (0x1 << 12)) {
+          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                     "Cannot align primary back buffer on an even page boundary.\n");
+          return(FALSE);
+      }
+#if	defined(DEBUG_ALLOCMEM)
       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                  "Changing back offset from 0x%08x to 0x%08x\n",
                  pTDFX->backOffset,
@@ -1701,15 +2108,22 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
 #endif
       pTDFX->backOffset -= (0x1 << 12);
   }
-  /* Now, place the front buffer, forcing   */
-  /* it to be on a page boundary too, just  */
-  /* for giggles.                           */
-  pTDFX->fbOffset
-      = (pTDFX->backOffset - (pScrn->virtualY+128)*pTDFX->stride) &~ 0xFFF;
   /* Give the cmd fifo at least             */
   /* CMDFIFO_PAGES pages, but no more than  */
   /* 255.                                   */
   fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
+  /*                                        */
+  /* Now, place the front buffer, forcing   */
+  /* it to be on a page boundary too, just  */
+  /* for giggles.                           */
+  /*                                        */
+  if (pTDFX->backOffset < (pScrn->virtualY+128)*pTDFX->stride + fifoSize + 4096) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                 "Cannot allocate front buffer\n");
+      return(FALSE);
+  }
+  pTDFX->fbOffset
+      = (pTDFX->backOffset - (pScrn->virtualY+128)*pTDFX->stride) &~ 0xFFF;
   /* We give 4096 bytes to the cursor, fifoSize to the */
   /* FIFO, and everything to textures.                 */
   texSize = (pTDFX->fbOffset - fifoSize - 4096);
@@ -1718,7 +2132,7 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   pTDFX->fifoOffset = 4096;
   pTDFX->fifoSize = fifoSize;
   pTDFX->cursorOffset = 0;
-#if	1
+#if	defined(DEBUG_ALLOCMEM)
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Cursor Offset: [0x%08X,0x%08X)\n",
              pTDFX->cursorOffset,
@@ -1738,14 +2152,15 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "BackOffset: [0x%08X, 0x%08X)\n",
              pTDFX->backOffset,
-             pTDFX->backOffset+screenSizeInTiles);
+             pTDFX->backOffset+screenSizeInBytes);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "DepthOffset: [0x%08X, 0x%08X)\n",
              pTDFX->depthOffset,
-             pTDFX->depthOffset+screenSizeInTiles);
-#endif	/* 0/1 */
+             pTDFX->depthOffset+screenSizeInBytes);
+#endif	/* defined(DEBUG_ALLOCMEM) */
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Textures Memory %0.02f MB\n",
 	     (float)texSize/1024.0/1024.0);
+  return(TRUE);
 }
 
 static Bool
@@ -1770,7 +2185,12 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   vgaHWGetIOBase(hwp);
   if (!vgaHWMapMem(pScrn)) return FALSE;
 
-  allocateMemory(pScrn);
+  if (!allocateMemory(pScrn)) {
+      xf86DrvMsg(pScrn->scrnIndex,
+                 X_ERROR,
+                 "Cannot Allocate Frame Buffer Memory");
+      return FALSE;
+  }
 
   TDFXCountRam(pScrn, TRUE);
 

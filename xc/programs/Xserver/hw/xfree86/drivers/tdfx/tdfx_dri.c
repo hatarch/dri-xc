@@ -696,8 +696,9 @@ TDFXDRIOpenFullScreen(ScreenPtr pScreen)
   xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
-  if (pTDFX->numChips>1)
-    TDFXSetupSLI(pScrn, TRUE, pTDFX->numSamples);
+  if (pTDFX->numChips>1) {
+    TDFXSetupSLI(pScrn);
+  }
   return TRUE;
 }
 

@@ -34,7 +34,7 @@
 #define TDFX_PATCHLEVEL 0
 
 #define MAXCHIPS 4
-
+#define MAXLG2CHIPS 2
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
@@ -50,7 +50,8 @@ extern Bool TDFXInitFifo(ScreenPtr pScreen);
 extern void TDFXShutdownFifo(ScreenPtr pScreen);
 extern void TDFXSwapContextFifo(ScreenPtr pScreen);
 extern void TDFXLostContext(ScreenPtr pScreen);
-
+extern Bool TDFXSetupSLI(ScrnInfoPtr pScrn);
+extern Bool TDFXDisableSLI(ScrnInfoPtr pScrn);
 #ifdef XF86DRI
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
 #endif
@@ -134,6 +135,22 @@ typedef struct TextureData_t {
   struct TextureData_t *next;
 } TextureData;
 
+typedef enum {
+    SLIAA_Plain,
+    SLIAA_SLITwoChips,
+    SLIAA_SLIFourChips,
+    SLIAA_TwoSampleOneChips,
+    SLIAA_TwoSampleTwoChips,
+    SLIAA_TwoSampleFourChips,
+    SLIAA_FourSampleTwoChips,
+    SLIAA_FourSampleFourChips,
+    SLIAA_EightSampleFourChips,
+   /*
+    * Note: This value *must* be last.
+    */
+    SLIAA_NumberModes,
+} SLIAAMode;
+
 typedef struct _TDFXRec {
   unsigned char *MMIOBase[MAXCHIPS];
   unsigned char *FbBase;
@@ -152,6 +169,7 @@ typedef struct _TDFXRec {
   EntityInfoPtr pEnt;
   int numChips;
   int numSamples;
+  int lg2NumChips;
   PCITAG PciTag[MAXCHIPS];
   int HasSGRAM;
   int PciCnt;
@@ -172,9 +190,24 @@ typedef struct _TDFXRec {
   Bool initDone;
   int DGAViewportStatus;
   int cursorOffset;
+ /*
+  * These are the offsets of the front, back, and depth
+  * buffers.  The back and depth offsets may contain more or
+  * less than one buffer.
+  * o If there are fewer chips than samples, the offsets
+  *   contain more than one buffer.
+  * o If there are more chips than samples, the offsets contain
+  *   fewer than one buffer.  In this case, the offsets contain
+  *   1/heightDivisor buffers.
+  */
   int fbOffset;
   int backOffset;
   int depthOffset;
+  int secondaryBackOffset;
+  int secondaryDepthOffset;
+  int numBuffers;
+  int heightDivisor;
+  int bufferSize;
   int texOffset;
   int texSize;
   TDFXWriteIndexedByteFunc writeControl;
@@ -198,6 +231,7 @@ typedef struct _TDFXRec {
   TDFXConfigPrivPtr pVisualConfigsPriv;
   TDFXRegRec DRContextRegs;
 #endif
+  SLIAAMode sliaaMode;
 } TDFXRec;
 
 typedef struct {

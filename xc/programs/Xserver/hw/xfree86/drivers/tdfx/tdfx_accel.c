@@ -86,7 +86,9 @@ void
 TDFXFirstSync(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
 
+#if	0
   fprintf(stderr, "Locking\n");
+#endif
   if (!pTDFX->syncDone) {
 #ifdef XF86DRI
     if (pTDFX->directRenderingEnabled) {
