@@ -2171,7 +2171,7 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 #ifdef XF86DRI
    if (pMga->directRenderingEnabled) {
-       DRILock(screenInfo.screens[pScrn->scrnIndex]);
+       DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
 /*         MGADRISwapContext(screenInfo.screens[pScrn->scrnIndex]); */
    }
 #endif
@@ -2655,7 +2655,7 @@ MGALeaveVT(int scrnIndex, int flags)
     pMGA = MGAPTR(pScrn);
     if (pMGA->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
-        DRILock(pScreen);
+        DRILock(pScreen, 0);
     }
 #endif
      

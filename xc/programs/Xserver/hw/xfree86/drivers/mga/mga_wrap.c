@@ -73,15 +73,9 @@ static void MGAWakeupHandler(int screenNum,
     /* Disabled: Check contention like the 3d clients do before trying
      *   to restore state.  
      */
-    if (DRILock(pScreen)) {
-       if (0) ErrorF("Contention\n");
-    }
-       MGASwapContext( pScreen );
+    DRILock(pScreen, 0);
+    MGASwapContext( pScreen );
 
-    pScreen->WakeupHandler = pDRIWrap->WakeupHandler;
-    (*pScreen->WakeupHandler)(screenNum, wakeupData, result, pReadmask);
-    pDRIWrap->WakeupHandler = pScreen->WakeupHandler;
-    pScreen->WakeupHandler = MGAWakeupHandler;
 }
 
 static void MGABlockHandler(int screenNum,
@@ -96,13 +90,6 @@ static void MGABlockHandler(int screenNum,
 
    if (0) ErrorF("MGABlockHandler (out)\n");
 
-
-   /* Unhook, call lower layers, rehook.
-    */
-   pScreen->BlockHandler = pDRIWrap->BlockHandler;
-   (*pScreen->BlockHandler)(screenNum, blockData, pTimeout, pReadmask);
-   pDRIWrap->BlockHandler = pScreen->BlockHandler;
-   pScreen->BlockHandler = MGABlockHandler;
 
    /* Examine the cliprects for the most recently used 3d drawable.
     * If they've changed, attempt to push the updated values into the

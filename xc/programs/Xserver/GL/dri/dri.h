@@ -213,16 +213,25 @@ Bool DRIGetDeviceInfo(
 DRIInfoPtr DRICreateInfoRec(void);
 void DRIDestroyInfoRec(DRIInfoPtr DRIInfo);
 Bool DRIFinishScreenInit(ScreenPtr pScreen);
+
 void DRIWakeupHandler(
-    int screenNum,
     pointer wakeupData,
-    unsigned long result,
+    int result,
     pointer pReadmask);
 void DRIBlockHandler(
-    int screenNum,
     pointer blockData,
-    pointer pTimeout,
+    OSTimePtr pTimeout,
     pointer pReadmask);
+void DRIDoWakeupHandler(
+     int screenNum,
+     pointer wakeupData,
+     unsigned long result,
+     pointer pReadmask);
+void DRIDoBlockHandler(
+     int screenNum,
+     pointer blockData,
+     pointer pTimeout,
+     pointer pReadmask);
 void DRISwapContext(
     int drmFD,
     void *oldctx,
@@ -250,7 +259,7 @@ void DRIClipNotify(
     int dy);
 CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
-int DRILock(ScreenPtr pScreen);
+void DRILock(ScreenPtr pScreen, int flags);
 void DRIUnlock(ScreenPtr pScreen);
 
 DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen );

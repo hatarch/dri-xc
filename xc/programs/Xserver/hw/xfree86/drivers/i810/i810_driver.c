@@ -1458,7 +1458,7 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
-      DRILock(screenInfo.screens[pScrn->scrnIndex]);
+      DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
       pI810->LockHeld = 1;
    }
 #endif
@@ -1897,7 +1897,7 @@ I810LeaveVT(int scrnIndex, int flags) {
    if (pI810->directRenderingEnabled) {      
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
 	 ErrorF("calling dri lock\n");
-      DRILock( screenInfo.screens[scrnIndex] );
+      DRILock( screenInfo.screens[scrnIndex], 0 );
       pI810->LockHeld = 1;
    }
 #endif
