@@ -224,11 +224,7 @@ struct __GLdrawableBufferRec {
 
     /* exported */
     void (*freePrivate)(__GLdrawableBuffer *buf, __GLdrawablePrivate *glPriv);
-#ifdef __cplusplus
-    void *privatePtr;
-#else
     void *private;
-#endif
 
     /* private */
     void *other;	/* implementation private data */
@@ -319,12 +315,7 @@ struct __GLdrawablePrivateRec {
     void (*unlockDP)(__GLdrawablePrivate *glPriv);
 
     /* exported */
-    void *wsPriv;	/* pointer to the window system DrawablePrivate */
-#ifdef __cplusplus
-    void *privatePtr;
-#else
     void *private;
-#endif
     void (*freePrivate)(__GLdrawablePrivate *);
 
     /* client data */
@@ -378,9 +369,6 @@ typedef struct __GLimportsRec {
     /* Drawing surface management */
     __GLdrawablePrivate *(*getDrawablePrivate)(__GLcontext *gc);
 
-    /* Pointer to the window system context */
-    void *wscx;
-
     /* Operating system dependent data goes here */
     void *other;
 } __GLimports;
@@ -395,7 +383,8 @@ typedef struct __GLexportsRec {
     /* Context management (return GL_FALSE on failure) */
     GLboolean (*destroyContext)(__GLcontext *gc);
     GLboolean (*loseCurrent)(__GLcontext *gc);
-    GLboolean (*makeCurrent)(__GLcontext *gc);
+    /* oldglPriv isn't used anymore, kept for backwards compatibility */
+    GLboolean (*makeCurrent)(__GLcontext *gc, __GLdrawablePrivate *oldglPriv);
     GLboolean (*shareContext)(__GLcontext *gc, __GLcontext *gcShare);
     GLboolean (*copyContext)(__GLcontext *dst, const __GLcontext *src, GLuint mask);
     GLboolean (*forceCurrent)(__GLcontext *gc);

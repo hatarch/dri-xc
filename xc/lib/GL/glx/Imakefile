@@ -123,6 +123,7 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 		-I$(MESASRCDIR)/src/X86 \
 		-I$(MESASRCDIR)/src/SPARC \
 		-I$(MESASRCDIR)/include \
+		-I$(GLXLIBSRC)/include \
 		$(DRI_INCS)
 
 #include <Library.tmpl>

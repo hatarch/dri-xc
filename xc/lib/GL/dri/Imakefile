@@ -18,6 +18,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
      DRI_INCS = -I. -I$(GLXLIBSRC)/glx -I$(INCLUDESRC) -I$(INCLUDESRC)/GL \
 		-I$(XINCLUDESRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XTOP)/include/GL \
+		-I$(GLXLIBSRC)/include \
 		-I$(MESASRCDIR)/include -I$(MESASRCDIR)/src
 #endif
 

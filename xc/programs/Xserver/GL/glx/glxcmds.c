@@ -515,7 +515,7 @@ int __glXMakeCurrent(__GLXclientState *cl, GLbyte *pc)
 	__glXCacheDrawableSize(glxPriv);
 
 	/* make the context current */
-	if (!(*gc->exports.makeCurrent)((__GLcontext *)gc)) {
+	if (!(*gc->exports.makeCurrent)((__GLcontext *)gc, &glxPriv->glPriv)) {
 	    glxc->glxPriv = NULL;
 	    return __glXBadContext;
 	}

@@ -729,8 +729,9 @@ GLboolean __MESA_loseCurrent(__GLcontext *gc)
     return XMesaLoseCurrent(xmesa);
 }
 
-GLboolean __MESA_makeCurrent(__GLcontext *gc)
+GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *oldglPriv)
 {
+    /* We don't use oldglPriv - kept for backwards compatibility */
     __GLdrawablePrivate *glPriv = gc->imports.getDrawablePrivate( gc );
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
     XMesaContext xmesa = (XMesaContext) gc->DriverCtx;

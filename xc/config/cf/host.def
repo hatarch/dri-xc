@@ -35,7 +35,7 @@
 #endif
 #endif
 
-#define MesaSrcDir /home/keithw/work/Mesa-3.5
+/* #define MesaSrcDir /X11R6/SourceForge/Mesa4.0/Mesa */
 
 
 

@@ -312,7 +312,7 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    }
 #endif
 	    if (h && w) {
-#if 1
+#if 0
 		CHECK_DMA_BUFFER(gmesa, 2);
 		WRITE(gmesa->buf, Rectangle2DMode, ((h & 0xfff)<<12) |
 						   (w & 0xfff) );

@@ -1,7 +1,7 @@
 XCOMM $XFree86$
 
 #ifndef MesaBuildDir
-#define MesaBuildDir $(GLXLIBSRC)/mesa/src/
+#define MesaBuildDir $(GLXLIBSRC)/mesa/src
 #endif
 
 MESABUILDDIR = MesaBuildDir
