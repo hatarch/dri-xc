@@ -107,7 +107,7 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
    &_tnl_texgen_stage,
    &_tnl_texture_transform_stage,
 				/* REMOVE: point attenuation stage */
-#if 1
+#if 0
    &_i810_render_stage,		/* ADD: unclipped rastersetup-to-dma */
 #endif
    &_tnl_render_stage,
@@ -316,18 +316,10 @@ i810UnbindContext(__DRIcontextPrivate *driContextPriv)
 {
    i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
    if (imesa) {
-      if (imesa->primnr) {
-	 imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-	 if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;
-	 if (imesa->state_tex[1][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX1;
-      }
-      else {
-	 imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-	 if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
-	 if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
-      }
+      imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+      if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
+      if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
    }
-
 
    return GL_TRUE;
 }
@@ -385,21 +377,12 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * Note that we don't care about 2d contexts, even if they perform
     * accelerated commands, so the DRI locking in the X server is even
     * more broken than usual.
-    *
-    * KW: now emit full state at start of each buffer anyway
     */
    if (sarea->ctxOwner != me) {
       imesa->upload_cliprects = GL_TRUE;
-      if (imesa->primnr) {
-	 imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-	 if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;
-	 if (imesa->state_tex[1][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX1;
-      }
-      else {
-	 imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-	 if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
-	 if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
-      }
+      imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+      if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
+      if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
       sarea->ctxOwner = me;
    }
 

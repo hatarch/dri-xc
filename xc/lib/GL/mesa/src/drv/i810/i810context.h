@@ -118,14 +118,6 @@ struct i810_context_t {
    GLuint vertex_high;
    GLuint vertex_last_prim;
    
-   /* This will become a per-client shared mapping.  For now it just
-    * lives here.
-    */
-   i810TextureObjectPtr state_tex[2][I810_MAX_STATES];
-   drm_i810_state_t state[I810_MAX_STATES];
-   drm_i810_prim_t prim[I810_MAX_PRIMS];
-   GLuint primnr;
-   GLuint statenr;
    GLboolean upload_cliprects;
 
 

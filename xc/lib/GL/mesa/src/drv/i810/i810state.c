@@ -604,7 +604,6 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
-   int i;
    int x0 = imesa->drawX;
    int y0 = imesa->drawY;
    int x1 = x0 + dPriv->w;
@@ -631,18 +630,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
    dr3 = imesa->BufferSetup[I810_DESTREG_DR3] = (((y1+1)<<16) | (x1+1));
 
 
-   /* Constant over all GL states.
-    */
-   if (imesa->primnr) {
-      imesa->prim[0].dirty |= I810_UPLOAD_BUFFERS;
-      for (i = 0 ; i < imesa->statenr ; i++) {
-	 imesa->state[i].BufferSetup[I810_DESTREG_DR2] = dr2;
-	 imesa->state[i].BufferSetup[I810_DESTREG_DR3] = dr3;
-	 imesa->state[i].BufferSetup[I810_DESTREG_DR4] = dr4;
-      }
-   } else {
-      imesa->dirty |= I810_UPLOAD_BUFFERS;
-   }
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
 }
 
 

@@ -341,29 +341,6 @@ void i810TexturesGone( i810ContextPtr imesa,
       t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);
       insert_at_head( &imesa->TexObjList, t );
    }
-
-   /* Reload any lost textures referenced by current vertex buffer.
-    */
-   if (imesa->vertex_buffer) {
-      int i, j;
-
-      for (i = 0 ; i < imesa->statenr ; i++) {
-	 for (j = 0 ; j < 2 ; j++) {
-	    i810TextureObjectPtr t = imesa->state_tex[j][i];
-	    if (t) {
-	       if (t->MemBlock == 0)
-		  i810UploadTexImages( imesa, t );
-
-	       imesa->state[i].TexSetup[j][I810_TEXREG_MI3] =
-		  imesa->i810Screen->textureOffset + t->MemBlock->ofs;
-	    }
-	 }
-      }
-
-      /* Hard to do this with the lock held:
-       */
-/*        I810_FIREVERTICES( imesa ); */
-   }
 }
 
 

@@ -20,44 +20,28 @@ void i810CopyBuffer( const __DRIdrawablePrivate *dpriv );
 void i810PageFlip( const __DRIdrawablePrivate *dpriv );
 int i810_check_copy(int fd);
 
-/* Can accomodate several state changes and primitive changes without
- * actually firing the buffer.
- */ 
 #define I810_STATECHANGE(imesa, flag)				\
 do {								\
-   if (0) { fprintf(stderr, "I810_STATECHANGE in %s", __FUNCTION__);	\
-            i810PrintDirty("", flag);	}				\
    if (imesa->vertex_low != imesa->vertex_last_prim)		\
-      i810EmitPrim(imesa);					\
+      i810FlushPrims(imesa);					\
    imesa->dirty |= flag;					\
 } while (0)							\
 
 
-/* Fire the buffer no matter what.
- */
 #define I810_FIREVERTICES(imesa)				\
 do {								\
    if (imesa->vertex_buffer) {					\
-      if (0) fprintf(stderr, "I810_FIREVERTICES in %s\n",	\
-		     __FUNCTION__);				\
       i810FlushPrims(imesa);					\
    }								\
 } while (0)
 
 static __inline GLuint *i810AllocDmaLow( i810ContextPtr imesa, int bytes )
 {
-/*     fprintf(stderr, "%s: addr %x low %x high %x bytes %x\n",  */
-/*  	   __FUNCTION__,  */
-/*  	   imesa->vertex_addr, */
-/*  	   imesa->vertex_low, imesa->vertex_high, bytes ); */
-
    if (imesa->vertex_low + bytes > imesa->vertex_high) 
       i810FlushPrimsGetBuffer( imesa );
 
    {
       GLuint *start = (GLuint *)(imesa->vertex_addr + imesa->vertex_low);
-/*        fprintf(stderr, "alloc %d bytes low %d in %s\n", */
-/*  		     bytes, imesa->vertex_low, __FUNCTION__);  */
       imesa->vertex_low += bytes;
       return start;
    }

@@ -23,8 +23,6 @@ static drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
    drmBufPtr buf;
    int retcode, i = 0;
    
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    while (1) {
       retcode = ioctl(imesa->driFd, DRM_IOCTL_I810_GETBUF, &dma);
 
@@ -42,10 +40,6 @@ static drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
    buf->used = 0;
    buf->total = dma.request_size;
    buf->address = (drmAddress)dma.virtual;
-
-/*     fprintf(stderr, "%s, got buf %d, addr %x\n", __FUNCTION__, */
-/*  	   buf->idx, buf->address); */
-   
 
    return buf;
 }
@@ -294,124 +288,54 @@ static int intersect_rect( drm_clip_rect_t *out,
 }
 
 
-static void emit_prim( i810ContextPtr imesa )
+static void emit_state( i810ContextPtr imesa )
 {
-   GLuint prim = imesa->primnr++;
    GLuint dirty = imesa->dirty;   
+   drm_i810_sarea_t *sarea = imesa->sarea;
 
-   /* Make sure we keep a copy of the initial state.  
-    */
+   if (dirty & I810_UPLOAD_BUFFERS) {
+      memcpy( sarea->BufferState, imesa->BufferSetup, 
+	      sizeof(imesa->BufferSetup) );
+   }	 
 
-   imesa->prim[prim].prim = imesa->hw_primitive;
-   imesa->prim[prim].start = imesa->vertex_last_prim;
-   imesa->prim[prim].finish = imesa->vertex_low;   
-   imesa->prim[prim].dirty = dirty;
-
-/*     fprintf(stderr, "emit prim %d\n", prim); */
-
-   /* Copy some extra state, but don't necessarily emit it.
-    */
-   if (prim == 0) {
-      dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-      if (imesa->CurrentTexObj[0]) dirty |= I810_UPLOAD_TEX0;
-      if (imesa->CurrentTexObj[1]) dirty |= I810_UPLOAD_TEX1;
+   if (dirty & I810_UPLOAD_CTX) {
+      memcpy( sarea->ContextState, imesa->Setup, 
+	      sizeof(imesa->Setup) );
    }
 
-
-   if (dirty) 
-   {
-      GLuint state = imesa->statenr++;
-
-      imesa->prim[prim].stateidx = state;
-
-      if (dirty & I810_UPLOAD_BUFFERS) {
-	 memcpy( imesa->state[state].BufferSetup, imesa->BufferSetup, 
-		 sizeof(imesa->BufferSetup) );
-      }	 
-
-      if (dirty & I810_UPLOAD_CTX) {
-	 memcpy( imesa->state[state].Setup, imesa->Setup, 
-		 sizeof(imesa->Setup) );
-      }
-
-      if (dirty & I810_UPLOAD_TEX0) {
-	 memcpy(imesa->state[state].TexSetup[0], 
-		imesa->CurrentTexObj[0]->Setup,
-		sizeof(imesa->CurrentTexObj[0]->Setup));
-      }
-
-      if (dirty & I810_UPLOAD_TEX1) {
-	 GLuint *setup = imesa->state[state].TexSetup[1];
-
-	 memcpy( setup,
-		 imesa->CurrentTexObj[1]->Setup,
-		 sizeof(imesa->CurrentTexObj[1]->Setup));
-
-	 /* Could do better?
-	  */
-	 setup[I810_TEXREG_MI1] ^= (MI1_MAP_0 ^ MI1_MAP_1);
-	 setup[I810_TEXREG_MLC] ^= (MLC_MAP_0 ^ MLC_MAP_1);
-	 setup[I810_TEXREG_MLL] ^= (MLL_MAP_0 ^ MLL_MAP_1);
-	 setup[I810_TEXREG_MCS] ^= (MCS_COORD_0 ^ MCS_COORD_1);
-	 setup[I810_TEXREG_MF]  ^= (MF_MAP_0 ^ MF_MAP_1);
-      }
-      
-      imesa->state_tex[0][state] = imesa->CurrentTexObj[0];
-      imesa->state_tex[1][state] = imesa->CurrentTexObj[1];
-      imesa->dirty = 0;
+   if (dirty & I810_UPLOAD_TEX0) {
+      memcpy(sarea->TexState[0], 
+	     imesa->CurrentTexObj[0]->Setup,
+	     sizeof(imesa->CurrentTexObj[0]->Setup));
    }
 
-   imesa->vertex_last_prim = imesa->vertex_low;
+   if (dirty & I810_UPLOAD_TEX1) {
+      GLuint *setup = sarea->TexState[1];
+
+      memcpy( setup,
+	      imesa->CurrentTexObj[1]->Setup,
+	      sizeof(imesa->CurrentTexObj[1]->Setup));
+
+      /* Need this for the case where both units are bound to the same
+       * texobj.  
+       */
+      setup[I810_TEXREG_MI1] ^= (MI1_MAP_0 ^ MI1_MAP_1);
+      setup[I810_TEXREG_MLC] ^= (MLC_MAP_0 ^ MLC_MAP_1);
+      setup[I810_TEXREG_MLL] ^= (MLL_MAP_0 ^ MLL_MAP_1);
+      setup[I810_TEXREG_MCS] ^= (MCS_COORD_0 ^ MCS_COORD_1);
+      setup[I810_TEXREG_MF]  ^= (MF_MAP_0 ^ MF_MAP_1);
+   }
+    
+   sarea->dirty = dirty;
+   imesa->dirty = 0;
 }
 
 
 static void age_imesa( i810ContextPtr imesa, int age )
 {
-   int i;
-   for (i = 0 ; i < imesa->statenr ; i++) {
-      if (imesa->state_tex[0][i]) imesa->state_tex[0][i]->age = age;
-      if (imesa->state_tex[1][i]) imesa->state_tex[1][i]->age = age;
-   }
+   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->age = age;
+   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->age = age;
 }
-
-static void print_prims( i810ContextPtr imesa )
-{
-   int i;
- 
-   for (i = 0; i < imesa->primnr; i++) {
-      fprintf(stderr, 
-	      "imesa prim %d: hwprim %d start %d finish %d dirty %x\n",
-	      i, 
-	      imesa->prim[i].prim,
-	      imesa->prim[i].start,
-	      imesa->prim[i].finish,
-	      imesa->prim[i].dirty);
-
-      if (imesa->prim[i].dirty) {
-	 int s = imesa->prim[i].stateidx;
-	 int j;
-	 if (imesa->prim[i].dirty & I810_UPLOAD_CTX) 
-	    for (j = 0 ; j < I810_CTX_SETUP_SIZE ; j++) 
-	       fprintf(stderr, "ctx %d: %x\n", j, 
-		       imesa->state[s].Setup[j]);
-	 if (imesa->prim[i].dirty & I810_UPLOAD_TEX0) 
-	    for (j = 0 ; j < I810_DEST_SETUP_SIZE ; j++) 
-	       fprintf(stderr, "buf %d: %x\n", j, 
-		       imesa->state[s].BufferSetup[j]);
-	 if (imesa->prim[i].dirty & I810_UPLOAD_TEX0) 
-	    for (j = 0 ; j < I810_TEX_SETUP_SIZE ; j++) 
-	       fprintf(stderr, "tex0 %d: %x\n", j, 
-		       imesa->state[s].TexSetup[0][j]);
-	 if (imesa->prim[i].dirty & I810_UPLOAD_TEX1) 
-	    for (j = 0 ; j < I810_TEX_SETUP_SIZE ; j++) 
-	       fprintf(stderr, "tex1 %d: %x\n", j, 
-		       imesa->state[s].TexSetup[1][j]);
-      }
-   }
-}
-
-
-
 
 
 void i810FlushPrimsLocked( i810ContextPtr imesa )
@@ -420,34 +344,22 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
    int nbox = imesa->numClipRects;
    drmBufPtr buffer = imesa->vertex_buffer;
    drm_i810_sarea_t *sarea = imesa->sarea;
-   drm_i810_vertex2_t vertex;
+   drm_i810_vertex_t vertex;
    int i;
-
-/*     fprintf(stderr, "prims %d states %d dma %d\n",  */
-/*  	   imesa->primnr, imesa->statenr, imesa->vertex_low); */
 	  
-   if (0) print_prims(imesa);
+   if (imesa->dirty)
+      emit_state( imesa );
 
    vertex.idx = buffer->idx;
+   vertex.used = imesa->vertex_low;
    vertex.discard = 0;
-   vertex.nr_states = imesa->statenr;
-   vertex.nr_prims = imesa->primnr;
-   vertex.state_address = imesa->state;
-   vertex.prim_address = imesa->prim;
+   sarea->vertex_prim = imesa->hw_primitive;
 
    if (!nbox) {
-      vertex.nr_prims = 0;
+      vertex.used = 0;
    }
    else if (nbox > I810_NR_SAREA_CLIPRECTS) {      
       imesa->upload_cliprects = GL_TRUE;
-
-      /* Have already ensured that imesa->state[0] is a full mirror of
-       * the initial state...  This is also needed for recovery from
-       * loss-of-context.
-       */
-      imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-      if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;
-      if (imesa->state_tex[1][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX1;
    }
 
    if (!nbox || !imesa->upload_cliprects) 
@@ -457,8 +369,8 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
       else
 	 sarea->nbox = nbox;
 
-      vertex.discard = 1;	/* always have to discard because of mmap */
-      ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX2, &vertex);
+      vertex.discard = 1;	
+      ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
       age_imesa(imesa, sarea->last_enqueue);
    }  
    else 
@@ -487,7 +399,7 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
 	     */
 	    if (!sarea->nbox) {
 	       if (nr < nbox) continue;
-	       vertex.nr_prims = 0;
+	       vertex.used = 0;
 	    }
 	 } else {
 	    sarea->nbox = nr - i;
@@ -502,10 +414,10 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
 	 /* Finished with the buffer?
 	  */
 	 if (nr == nbox) 
-	    vertex.discard = 1;	/* always have to discard */
+	    vertex.discard = 1;
 
-	 ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX2, &vertex);
-	 age_imesa(imesa, sarea->last_enqueue);
+	 ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
+	 age_imesa(imesa, imesa->sarea->last_enqueue);
       }
    }
 
@@ -516,26 +428,16 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
    imesa->vertex_low = 0;
    imesa->vertex_high = 0;
    imesa->vertex_last_prim = 0;
-   imesa->primnr = 0;
-   imesa->statenr = 0;
+   imesa->dirty = 0;
    imesa->upload_cliprects = GL_FALSE;
 }
 
 void i810FlushPrimsGetBuffer( i810ContextPtr imesa )
 {
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-   if (imesa->vertex_low != imesa->vertex_last_prim)  
-      emit_prim( imesa );
-
    LOCK_HARDWARE(imesa);
 
-   if (imesa->vertex_buffer) {
+   if (imesa->vertex_buffer) 
       i810FlushPrimsLocked( imesa );      
-
-      if (imesa->vertex_buffer)
-	 fprintf(stderr, "Didn't get rid of it\n");
-   }
 
    imesa->vertex_buffer = i810_get_buffer_ioctl( imesa );
    imesa->vertex_high = imesa->vertex_buffer->total;
@@ -543,42 +445,18 @@ void i810FlushPrimsGetBuffer( i810ContextPtr imesa )
    imesa->vertex_low = 4;	/* leave room for instruction header */
    imesa->vertex_last_prim = imesa->vertex_low;
    UNLOCK_HARDWARE(imesa);
-
 }
 
 
 void i810FlushPrims( i810ContextPtr imesa ) 
 {
    if (imesa->vertex_buffer) {
-      if (imesa->vertex_low != imesa->vertex_last_prim)  
-	 emit_prim( imesa );
-
       LOCK_HARDWARE( imesa );
       i810FlushPrimsLocked( imesa );
       UNLOCK_HARDWARE( imesa );
    }
 }
 
-
-void i810EmitPrim( i810ContextPtr imesa )
-{
-   ASSERT(imesa->vertex_buffer);
-   emit_prim( imesa );
-
-   if (imesa->primnr == I810_MAX_PRIMS || imesa->statenr == I810_MAX_STATES) {
-      LOCK_HARDWARE(imesa);
-      i810FlushPrimsLocked(imesa);
-      UNLOCK_HARDWARE(imesa);
-   }
-   else {
-      if (imesa->vertex_low & 0x4) {
-	 (void) i810AllocDmaLow( imesa, 4 );  /* alignment */
-	 imesa->vertex_last_prim = imesa->vertex_low;
-      }
-      (void) i810AllocDmaLow( imesa, 4 );	    /* header */
-      imesa->vertex_last_prim = imesa->vertex_low;
-   }
-}
 
 
 int i810_check_copy(int fd)
