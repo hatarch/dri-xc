@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.17 2001/07/14 19:38:29 paulo Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.19 2001/11/16 19:17:27 dawes Exp $ */
 
 /*
  *                   XFree86 vbe module
@@ -166,6 +166,7 @@ vbeProbeDDC(vbeInfoPtr pVbe)
     xf86ExecX86int10(pVbe->pInt10);
 
     if ((pVbe->pInt10->ax & 0xff) != 0x4f) {
+        xf86DrvMsgVerb(screen,X_INFO,3,"VESA VBE DDC not supported\n");
 	pVbe->ddc = DDC_NONE;
 	return FALSE;
     }
@@ -691,7 +692,7 @@ VBEBankSwitch(vbeInfoPtr pVbe, unsigned int iBank, int window)
     if (pVbe->pInt10->ax != 0x4f)
 	return (FALSE);
 
-    return (0);
+    return (TRUE);
 }
 
 Bool

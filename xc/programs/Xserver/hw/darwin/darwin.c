@@ -4,7 +4,7 @@
  * running with Quartz or the IOKit
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.32 2001/08/12 00:10:01 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.43 2002/01/09 18:01:58 torrey Exp $ */
 
 #include "X.h"
 #include "Xproto.h"
@@ -45,23 +45,26 @@
 #define SCROLLWHEELUPFAKE	4
 #define SCROLLWHEELDOWNFAKE	5
 
-// X server shared global variables
+/*
+ * X server shared global variables
+ */
 int                     darwinScreensFound = 0;
 int                     darwinScreenIndex = 0;
 DarwinInputRec          hid;
 int                     darwinEventFD = -1;
 Bool                    quartz = FALSE;
-int                     quartzEventWriteFD = -1;
-int                     quartzStartClients = 1;
-int                     quartzRootless = -1;
-int                     quartzUseSysBeep = 0;
 int                     quartzMouseAccelChange = 1;
 int                     darwinFakeButtons = 0;
-UInt32                  darwinDesiredWidth = 0, darwinDesiredHeight = 0;
-IOIndex                 darwinDesiredDepth = -1;
-SInt32                  darwinDesiredRefresh = -1;
-UInt32                  darwinScreenNumber = 0;
-char                    *darwinKeymapFile = NULL;
+
+// location of X11's (0,0) point in global screen coordinates
+int                     darwinMainScreenX = 0;
+int                     darwinMainScreenY = 0;
+
+// parameters read from the command line or user preferences
+unsigned int            darwinDesiredWidth = 0, darwinDesiredHeight = 0;
+int                     darwinDesiredDepth = -1;
+int                     darwinDesiredRefresh = -1;
+char                    *darwinKeymapFile = "USA.keymapping";
 
 // modifier masks for faking mouse buttons
 int                     darwinFakeMouse2Mask = NX_COMMANDMASK;
@@ -69,9 +72,6 @@ int                     darwinFakeMouse3Mask = NX_ALTERNATEMASK;
 
 static DeviceIntPtr     darwinPointer;
 static DeviceIntPtr     darwinKeyboard;
-
-// button number of pressed fake button, or 0 if no fake button is pressed
-static int              darwinFakeMouseButtonDown = 0;
 
 // Common pixmap formats
 static PixmapFormatRec formats[] = {
@@ -111,6 +111,12 @@ DarwinPrintBanner()
 #if XF86_VERSION_SNAP > 0
   ErrorF(".%d", XF86_VERSION_SNAP);
 #endif
+
+#if XF86_VERSION_SNAP >= 900
+  ErrorF(" (%d.%d.0 RC %d)", XF86_VERSION_MAJOR, XF86_VERSION_MINOR + 1,
+				XF86_VERSION_SNAP - 900);
+#endif
+
 #ifdef XF86_CUSTOM_VERSION
   ErrorF(" (%s)", XF86_CUSTOM_VERSION);
 #endif
@@ -160,6 +166,9 @@ static Bool DarwinAddScreen(
     ColormapPtr pmap;
     DarwinFramebufferPtr dfb;
 
+    // reset index of found screens for each server generation
+    if (index == 0) foundIndex = 0;
+
     // allocate space for private per screen storage
     dfb = xalloc(sizeof(DarwinFramebufferRec));
     SCREEN_PRIV(pScreen) = dfb;
@@ -180,7 +189,7 @@ static Bool DarwinAddScreen(
     miClearVisualTypes();
 
     // setup a single visual appropriate for our pixel type
-    // Note: Darwin kIORGBDirectPixels = X window TrueColor, not DirectColor
+    // Note: Darwin kIORGBDirectPixels = X TrueColor, not DirectColor
     if (dfb->pixelInfo.pixelType == kIORGBDirectPixels) {
         if (!miSetVisualTypes( dfb->colorBitsPerPixel, TrueColorMask,
                                 bitsPerRGB, TrueColor )) {
@@ -290,7 +299,7 @@ static Bool DarwinAddScreen(
     dixScreenOrigins[index].x = dfb->x;
     dixScreenOrigins[index].y = dfb->y;
 
-    ErrorF("Screen %d added: %dx%d @ %d,%d\n",
+    ErrorF("Screen %d added: %dx%d @ (%d,%d)\n",
             index, dfb->width, dfb->height, dfb->x, dfb->y);
 
     return TRUE;
@@ -553,8 +562,9 @@ static int DarwinParseModifierList(
  *  Send a mouse click to X when multiple mouse buttons are simulated
  *  with modifier-clicks, such as command-click for button 2. The dix
  *  layer is told that the previously pressed modifier key(s) are
- *  released, the simulated click event is sent, and the modifier keys
- *  are reverted to their actual (pressed) state. This is usually
+ *  released, the simulated click event is sent. After the mouse button
+ *  is released, the modifier keys are reverted to their actual state,
+ *  which may or may not be pressed at that point. This is usually
  *  closest to what the user wants. Ie. the user typically wants to
  *  simulate a button 2 press instead of Command-button 2.
  */
@@ -573,9 +583,6 @@ static void DarwinSimulateMouseClick(
     xe.u.u.detail = whichButton;
     (darwinPointer->public.processInputProc)
         ( &xe, darwinPointer, 1 );
-
-    // reset the keys
-    DarwinUpdateModifiers(xe, KeyPress, modifierMask);
 }
 
 
@@ -598,7 +605,12 @@ void ProcessInputEvents(void)
     int r;
     struct timeval tv;
     struct timezone tz;
+
+    // last known modifier state
     static int old_state = 0;
+    // button number and modifier mask of currently pressed fake button
+    static int darwinFakeMouseButtonDown = 0;
+    static int darwinFakeMouseButtonMask = 0;
 
 #if defined(DARWIN_WITH_QUARTZ) && defined(QUARTZ_SAFETY_DELAY)
     static Bool gotread = false;
@@ -645,8 +657,12 @@ void ProcessInputEvents(void)
         // translate it to an X event and post it
         memset(&xe, 0, sizeof(xe));
 
-        xe.u.keyButtonPointer.rootX = ev.location.x;
-        xe.u.keyButtonPointer.rootY = ev.location.y;
+        // Shift from global screen coordinates to coordinates relative to
+        // the origin of the current screen.
+        xe.u.keyButtonPointer.rootX = ev.location.x - darwinMainScreenX -
+                dixScreenOrigins[miPointerCurrentScreen()->myNum].x;
+        xe.u.keyButtonPointer.rootY = ev.location.y - darwinMainScreenY -
+                dixScreenOrigins[miPointerCurrentScreen()->myNum].y;
         //xe.u.keyButtonPointer.time = ev.time;
         xe.u.keyButtonPointer.time = tv.tv_sec * 1000 + tv.tv_usec / 1000;
 
@@ -675,6 +691,7 @@ void ProcessInputEvents(void)
                     DarwinSimulateMouseClick(xe, 2, ButtonPress,
                                              darwinFakeMouse2Mask);
                     darwinFakeMouseButtonDown = 2;
+                    darwinFakeMouseButtonMask = darwinFakeMouse2Mask;
                 }
                 else if (darwinFakeButtons  &&
                     (ev.flags & darwinFakeMouse3Mask) == darwinFakeMouse3Mask)
@@ -682,6 +699,7 @@ void ProcessInputEvents(void)
                     DarwinSimulateMouseClick(xe, 3, ButtonPress,
                                              darwinFakeMouse3Mask);
                     darwinFakeMouseButtonDown = 3;
+                    darwinFakeMouseButtonMask = darwinFakeMouse3Mask;
                 }
                 else {
                     xe.u.u.detail = 1;
@@ -699,15 +717,22 @@ void ProcessInputEvents(void)
                 // If last mousedown was a fake click, don't check for
                 // mouse modifiers here. The user may have released the
                 // modifiers before the mouse button.
+                xe.u.u.type = ButtonRelease;
                 if (darwinFakeMouseButtonDown) {
                     xe.u.u.detail = darwinFakeMouseButtonDown;
                     darwinFakeMouseButtonDown = 0;
+                    (darwinPointer->public.processInputProc)
+                            ( &xe, darwinPointer, 1 );
+
+                    // Bring modifiers back up to date
+                    DarwinUpdateModifiers(xe, KeyPress,
+                            darwinFakeMouseButtonMask & old_state);
+                    darwinFakeMouseButtonMask = 0;
                 } else {
                     xe.u.u.detail = 1;
+                    (darwinPointer->public.processInputProc)
+                            ( &xe, darwinPointer, 1 );
                 }
-                xe.u.u.type = ButtonRelease;
-                (darwinPointer->public.processInputProc)
-                        ( &xe, darwinPointer, 1 );
                 break;
 
             // Button 2 isn't handled correctly by older kernels anyway.
@@ -747,7 +772,7 @@ void ProcessInputEvents(void)
                 old_state = ev.flags;
 
                 // Alphalock is toggled rather than held on,
-                // so we have to press and releasae it every time.
+                // so we have to press and release it every time.
                 if (new_on_flags  ||  new_off_flags & NX_ALPHASHIFTMASK) {
                     DarwinPressKeycode(xe, KeyPress, ev.data.key.keyCode);
                 }
@@ -830,7 +855,8 @@ void ProcessInputEvents(void)
                     break;
 
                 case kXDarwinShow:
-                    QuartzShow(ev.location.x, ev.location.y);
+                    QuartzShow(xe.u.keyButtonPointer.rootX,
+                               xe.u.keyButtonPointer.rootY);
                     // The mouse location will have moved; track it.
                     xe.u.u.type = MotionNotify;
                     (darwinPointer->public.processInputProc)
@@ -877,10 +903,9 @@ void ProcessInputEvents(void)
                 break;
         }
 
-        // why isn't this handled automatically by X???
-        //miPointerAbsoluteCursor( ev.location.x, ev.location.y, ev.time );
-        miPointerAbsoluteCursor( ev.location.x, ev.location.y,
-                                tv.tv_sec * 1000 + tv.tv_usec / 1000 );
+        miPointerAbsoluteCursor( xe.u.keyButtonPointer.rootX,
+                                 xe.u.keyButtonPointer.rootY,
+                                 xe.u.keyButtonPointer.time );
     }
 
     miPointerUpdate();
@@ -893,13 +918,11 @@ void ProcessInputEvents(void)
  */
 void InitInput( int argc, char **argv )
 {
-    if (serverGeneration == 1) {
-        darwinPointer = AddInputDevice(DarwinMouseProc, TRUE);
-        RegisterPointerDevice( darwinPointer );
+    darwinPointer = AddInputDevice(DarwinMouseProc, TRUE);
+    RegisterPointerDevice( darwinPointer );
 
-        darwinKeyboard = AddInputDevice(DarwinKeybdProc, TRUE);
-        RegisterKeyboardDevice( darwinKeyboard );
-    }
+    darwinKeyboard = AddInputDevice(DarwinKeybdProc, TRUE);
+    RegisterKeyboardDevice( darwinKeyboard );
 }
 
 /*
@@ -917,7 +940,7 @@ void InitInput( int argc, char **argv )
  */
 void InitOutput( ScreenInfo *pScreenInfo, int argc, char **argv )
 {
-    int i;
+    int i, left, top;
     static unsigned long generation = 0;
 
     pScreenInfo->imageByteOrder = IMAGE_BYTE_ORDER;
@@ -938,15 +961,53 @@ void InitOutput( ScreenInfo *pScreenInfo, int argc, char **argv )
 
     // Discover screens and do mode specific initialization
     if (quartz) {
-        QuartzInitOutput();
+        QuartzInitOutput(argc, argv);
     } else {
-        XFIOKitInitOutput();
+        XFIOKitInitOutput(argc, argv);
     }
 
     // Add screens
-    // The first is the main screen.
     for (i = 0; i < darwinScreensFound; i++) {
         AddScreen( DarwinAddScreen, argc, argv );
+    }
+
+    // Shift all screens so the X11 (0, 0) coordinate is at the top left
+    // of the global screen coordinates.
+    // Screens can be arranged so the top left isn't on any screen,
+    // so instead use the top left of the leftmost screen as (0,0).
+    // This may mean some screen space is in -y, but it's better
+    // that (0,0) be onscreen, or else default xterms disappear.
+    // It's better that -y be used than -x, because when popup
+    // menus are forced "onscreen" by dumb window managers like twm,
+    // they'll shift the menus down instead of left, which still looks
+    // funny but is an easier target to hit.
+    left = dixScreenOrigins[0].x;
+    top  = dixScreenOrigins[0].y;
+
+    // Find leftmost screen. If there's a tie, take the topmost of the two.
+    for (i = 1; i < pScreenInfo->numScreens; i++) {
+        if (dixScreenOrigins[i].x < left  ||
+            (dixScreenOrigins[i].x == left &&
+             dixScreenOrigins[i].y < top))
+        {
+            left = dixScreenOrigins[i].x;
+            top = dixScreenOrigins[i].y;
+        }
+    }
+
+    darwinMainScreenX = left;
+    darwinMainScreenY = top;
+
+    // Shift all screens so that there is a screen whose top left
+    // is at X11 (0,0) and at global screen coordinate
+    // (darwinMainScreenX, darwinMainScreenY).
+    if (darwinMainScreenX != 0 || darwinMainScreenY != 0) {
+        for (i = 0; i < pScreenInfo->numScreens; i++) {
+            dixScreenOrigins[i].x -= darwinMainScreenX;
+            dixScreenOrigins[i].y -= darwinMainScreenY;
+            ErrorF("Screen %d placed at X11 coordinate (%d,%d).\n",
+                   i, dixScreenOrigins[i].x, dixScreenOrigins[i].y);
+        }
     }
 }
 
@@ -961,11 +1022,24 @@ void OsVendorFatalError( void )
 /*
  * OsVendorInit
  *  Initialization of Darwin OS support.
- *  Nothing special to do here.
  */
 void OsVendorInit(void)
 {
-    DarwinPrintBanner();
+    if (serverGeneration == 1) {
+        DarwinPrintBanner();
+    }
+
+    // Find the full path to the keymapping file.
+    if ( darwinKeymapFile ) {
+        char *tempStr = DarwinFindLibraryFile(darwinKeymapFile, "Keyboards");
+        if ( !tempStr )
+            FatalError("Could not find keymapping file %s.\n",
+                       darwinKeymapFile);
+        darwinKeymapFile = tempStr;
+        ErrorF("Using keymapping provided in %s.\n", darwinKeymapFile);
+    } else {
+        ErrorF("Reading keymapping from the kernel.\n");
+    }
 }
 
 /*
@@ -982,15 +1056,6 @@ int ddxProcessArgument( int argc, char *argv[], int i )
     if ((numDone = QuartzProcessArgument( argc, argv, i )))
         return numDone;
 #endif
-
-    if ( !strcmp( argv[i], "-screen" ) ) {
-        if ( i == argc-1 ) {
-            FatalError( "-screen must be followed by a number\n" );
-        }
-        darwinScreenNumber = atoi( argv[i+1] );
-        ErrorF( "Attempting to use screen number %i\n", darwinScreenNumber );
-        return 2;
-    }
 
     if ( !strcmp( argv[i], "-fakebuttons" ) ) {
         darwinFakeButtons = TRUE;
@@ -1034,11 +1099,13 @@ int ddxProcessArgument( int argc, char *argv[], int i )
         if ( i == argc-1 ) {
             FatalError( "-keymap must be followed by a filename\n" );
         }
-        darwinKeymapFile = DarwinFindLibraryFile(argv[i+1], "Keyboards");
-        if ( !darwinKeymapFile )
-            FatalError( "Could not find keymapping file %s.\n", argv[i+1] );
-        ErrorF( "Using keymapping provided in %s.\n", darwinKeymapFile );
+        darwinKeymapFile = argv[i+1];
         return 2;
+    }
+
+    if ( !strcmp( argv[i], "-nokeymap" ) ) {
+        darwinKeymapFile = NULL;
+        return 1;
     }
 
     if ( !strcmp( argv[i], "-size" ) ) {
@@ -1125,9 +1192,8 @@ void ddxUseMsg( void )
     ErrorF("-rootless : run rootless inside Mac OS X window server.\n");
     ErrorF("-quartz : use default Mac OS X window server mode\n");
     ErrorF("\n");
-    ErrorF("IOKit specific options (ignored in Quartz modes):\n");
+    ErrorF("Options ignored in rootless mode:\n");
 #endif
-    ErrorF("-screen <0,1,...> : use this screen number.\n");
     ErrorF("-size <height> <width> : use a screen resolution of <height> x <width>.\n");
     ErrorF("-depth <8,15,24> : use this bit depth.\n");
     ErrorF("-refresh <rate> : use a monitor refresh rate of <rate> Hz.\n");
@@ -1165,15 +1231,24 @@ void AbortDDX( void )
     ddxGiveUp();
 }
 
+#ifdef DPMSExtension
+/*
+ * DPMS extension stubs
+ */
 Bool DPMSSupported(void)
 {
-    return 0;
+    return FALSE;
 }
 
-void DPMSSet(void)
+void DPMSSet(int level)
 {
-    return;
 }
+
+int DPMSGet(int *level)
+{
+    return -1;
+}
+#endif
 
 
 #include "mivalidate.h" // for union _Validate used by windowstr.h

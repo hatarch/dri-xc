@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.79 2001/08/17 22:08:14 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.83 2002/01/14 18:34:34 dawes Exp $ */
 /*
  * Copyright 1997 by The XFree86 Project, Inc.
  *
@@ -37,6 +37,9 @@
 #endif
 #include <sys/time.h>
 #include <math.h>
+#ifdef sun
+#include <ieeefp.h>
+#endif
 #include <stdarg.h>
 #include <fcntl.h>
 #include "Xfuncproto.h"
@@ -77,11 +80,6 @@ extern int mmapFd;
 #endif
 #if !defined(ISC)
 #include <stdlib.h>
-#endif
-
-#ifdef __CYGWIN__
-#define vsscanf sscanf
-#define vfscanf fscanf
 #endif
 
 #define NEED_XF86_TYPES
@@ -1537,6 +1535,17 @@ double
 xf86fabs(double x)
 {
         return(fabs(x));
+}
+
+int 
+xf86finite(double x)
+{
+#ifndef QNX4
+	return(finite(x));
+#else
+	/* XXX Replace this with something that really works. */
+	return 1;
+#endif
 }
 
 double

@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 alanh Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.34 2001/12/10 16:22:37 alanh Exp $
 
 #ifndef OSName
 #define OSName                  Cygwin
@@ -13,7 +13,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #define OSMinorVersion          3
 #endif
 #ifndef OSTeenyVersion
-#define OSTeenyVersion		2
+#define OSTeenyVersion		6
 #endif
 
 #define ProjectRoot 		/usr/X11R6
@@ -32,6 +32,8 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #if !CrossCompiling
 #define BootstrapCFlags		-L/lib/automode.o
 #endif
+
+#define ExtraLoadFlags		-Wl,--enable-auto-import
 
 #define HasShadowPasswd         NO
 #define HasLibCrypt             YES
@@ -71,7 +73,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #define TermcapLibrary -lncurses.dll
 
 #define AvoidNullMakeCommand    YES
-#define StripInstalledPrograms  NO
+#define StripInstalledPrograms  YES
 #define CompressAllFonts        YES
 #define Malloc0ReturnsNull      NO
 #define NeedConstPrototypes     YES
@@ -84,13 +86,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #define HasDlopen	        NO
 #define HasGnuMake		YES
 #define UseGccMakeDepend	NO
-
-/*
- * This options may depend on the state of POSIX thread
- * support in Cygwin, which is improving as of 2001-04-12.
- */
-#define ThreadedX               NO
-#define HasThreadSafeAPI        NO
+#define ThreadedX               YES
+#define HasThreadSafeAPI        YES
+#define CaseSensitiveFileSystem NO
 
 #define LnCmd                   ln -s
 #ifndef CcCmd
@@ -123,6 +121,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #ifndef PostIncDir
 #define PostIncDir              `CcCmd --print-libgcc-file-name | sed 's,\\\\,/,g' | sed 's,libgcc.a,include,'`
 #endif
+#ifndef ExtraIncDir
+#define ExtraIncDir		/usr/include/w32api
+#endif
 
 #define LdCombineFlags          -r
 
@@ -143,11 +144,19 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 ala
 #define HasWChar32              YES
 #define StandardCppOptions	-traditional
 #if UseCygIPC
-# define StandardCppDefines      -DHAS_SHM StandardDefines
+# if ThreadedX
+#  define StandardCppDefines      -DHAS_THREADS -DHAS_SHM StandardDefines
+# else
+#  define StandardCppDefines      -DHAS_SHM StandardDefines
+# endif
 #else
-# define StandardCppDefines      StandardDefines
+# if ThreadedX
+#  define StandardCppDefines      -DHAS_THREADS StandardDefines
+# else
+#  define StandardCppDefines      StandardDefines
+# endif
 #endif
-#define ServerOSDefines         XFree86ServerDefines -DDDXTIME -DFD_SETSIZE=256 -DDDXOSINIT
+#define ServerOSDefines         XFree86ServerDefines -DDDXTIME -DFD_SETSIZE=256 -DDDXOSINIT -DDDXOSVERRORF -DDDXOSFATALERROR
 #define XkbServerDefines        -DXKB_ALWAYS_USES_SOFT_REPEAT
 #define ServerExtraDefines      -DGCCUSESGAS XFree86ServerDefines
 #define ConnectionFlags         -DTCPCONN -DUNIXCONN

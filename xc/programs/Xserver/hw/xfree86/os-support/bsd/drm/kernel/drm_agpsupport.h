@@ -1,4 +1,4 @@
-/* agpsupport.c -- DRM support for AGP/GART backend
+/* drm_agpsupport.h -- DRM support for AGP/GART backend -*- linux-c -*-
  * Created: Mon Dec 13 09:56:45 1999 by faith@precisioninsight.com
  *
  * Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -11,41 +11,39 @@
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice (including the next
  * paragraph) shall be included in all copies or substantial portions of the
  * Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
- * DEALINGS IN THE SOFTWARE.
- * 
- * Author: Rickard E. (Rik) Faith <faith@valinux.com>
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
  *
+ * Author:
+ *    Rickard E. (Rik) Faith <faith@valinux.com>
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
-#define __NO_VERSION__
 #include "drmP.h"
 
-#ifdef DRM_AGP
+#include <vm/vm.h>
+#include <vm/pmap.h>
+#if __REALLY_HAVE_AGP
+#include <sys/agpio.h>
+#endif
 
-#include <pci/agpvar.h>
-
-MODULE_DEPEND(drm, agp, 1, 1, 1);
-
-int
-drm_agp_info(dev_t kdev, u_long cmd, caddr_t data,
-	     int flags, struct proc *p)
+int DRM(agp_info)(DRM_OS_IOCTL)
 {
 	drm_device_t	*dev	= kdev->si_drv1;
 	struct agp_info *kern;
 	drm_agp_info_t   info;
 
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired) return EINVAL;
 
 	kern                   = &dev->agp->info;
 	agp_get_info(dev->agp->agpdev, kern);
@@ -63,41 +61,45 @@ drm_agp_info(dev_t kdev, u_long cmd, caddr_t data,
 	return 0;
 }
 
-int
-drm_agp_acquire(dev_t kdev, u_long cmd, caddr_t data,
-		int flags, struct proc *p)
+int DRM(agp_acquire)(DRM_OS_IOCTL)
 {
 	drm_device_t *dev = kdev->si_drv1;
 	int          retcode;
 
-	if (dev->agp->acquired) return EINVAL;
+	if (!dev->agp || dev->agp->acquired) return EINVAL;
 	retcode = agp_acquire(dev->agp->agpdev);
 	if (retcode) return retcode;
 	dev->agp->acquired = 1;
 	return 0;
 }
 
-int
-drm_agp_release(dev_t kdev, u_long cmd, caddr_t data,
-		int flags, struct proc *p)
+int DRM(agp_release)(DRM_OS_IOCTL)
 {
 	drm_device_t *dev = kdev->si_drv1;
 
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired)
+		return EINVAL;
 	agp_release(dev->agp->agpdev);
 	dev->agp->acquired = 0;
 	return 0;
 	
 }
 
-int
-drm_agp_enable(dev_t kdev, u_long cmd, caddr_t data,
-	       int flags, struct proc *p)
+void DRM(agp_do_release)(void)
+{
+	device_t agpdev;
+
+	agpdev = agp_find_device();
+	if (agpdev)
+		agp_release(agpdev);
+}
+
+int DRM(agp_enable)(DRM_OS_IOCTL)
 {
 	drm_device_t   *dev = kdev->si_drv1;
 	drm_agp_mode_t mode;
 
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired) return EINVAL;
 
 	mode = *(drm_agp_mode_t *) data;
 	
@@ -108,8 +110,7 @@ drm_agp_enable(dev_t kdev, u_long cmd, caddr_t data,
 	return 0;
 }
 
-int drm_agp_alloc(dev_t kdev, u_long cmd, caddr_t data,
-		  int flags, struct proc *p)
+int DRM(agp_alloc)(DRM_OS_IOCTL)
 {
 	drm_device_t     *dev = kdev->si_drv1;
 	drm_agp_buffer_t request;
@@ -119,20 +120,20 @@ int drm_agp_alloc(dev_t kdev, u_long cmd, caddr_t data,
 	u_int32_t	 type;
 	struct agp_memory_info info;
 
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired) return EINVAL;
 
 	request = *(drm_agp_buffer_t *) data;
 
-	if (!(entry = drm_alloc(sizeof(*entry), DRM_MEM_AGPLISTS)))
+	if (!(entry = DRM(alloc)(sizeof(*entry), DRM_MEM_AGPLISTS)))
 		return ENOMEM;
    
-   	memset(entry, 0, sizeof(*entry));
+   	bzero(entry, sizeof(*entry));
 
 	pages = (request.size + PAGE_SIZE - 1) / PAGE_SIZE;
 	type = (u_int32_t) request.type;
 
-	if (!(handle = drm_alloc_agp(pages, type))) {
-		drm_free(entry, sizeof(*entry), DRM_MEM_AGPLISTS);
+	if (!(handle = DRM(alloc_agp)(pages, type))) {
+		DRM(free)(entry, sizeof(*entry), DRM_MEM_AGPLISTS);
 		return ENOMEM;
 	}
 	
@@ -154,8 +155,7 @@ int drm_agp_alloc(dev_t kdev, u_long cmd, caddr_t data,
 	return 0;
 }
 
-static drm_agp_mem_t *
-drm_agp_lookup_entry(drm_device_t *dev, void *handle)
+static drm_agp_mem_t * DRM(agp_lookup_entry)(drm_device_t *dev, void *handle)
 {
 	drm_agp_mem_t *entry;
 
@@ -165,24 +165,29 @@ drm_agp_lookup_entry(drm_device_t *dev, void *handle)
 	return NULL;
 }
 
-int
-drm_agp_unbind(dev_t kdev, u_long cmd, caddr_t data,
-	       int flags, struct proc *p)
+int DRM(agp_unbind)(DRM_OS_IOCTL)
 {
 	drm_device_t      *dev = kdev->si_drv1;
 	drm_agp_binding_t request;
 	drm_agp_mem_t     *entry;
+	int retcode;
 
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired) return EINVAL;
 	request = *(drm_agp_binding_t *) data;
-	if (!(entry = drm_agp_lookup_entry(dev, (void *) request.handle)))
+	if (!(entry = DRM(agp_lookup_entry)(dev, (void *) request.handle)))
 		return EINVAL;
 	if (!entry->bound) return EINVAL;
-	return drm_unbind_agp(entry->handle);
+	retcode=DRM(unbind_agp)(entry->handle);
+	if (!retcode)
+	{
+		entry->bound=0;
+		return 0;
+	}
+	else
+		return retcode;
 }
 
-int drm_agp_bind(dev_t kdev, u_long cmd, caddr_t data,
-		 int flags, struct proc *p)
+int DRM(agp_bind)(DRM_OS_IOCTL)
 {
 	drm_device_t      *dev = kdev->si_drv1;
 	drm_agp_binding_t request;
@@ -190,39 +195,41 @@ int drm_agp_bind(dev_t kdev, u_long cmd, caddr_t data,
 	int               retcode;
 	int               page;
 	
-	if (!dev->agp->acquired) return EINVAL;
+	DRM_DEBUG("agp_bind, page_size=%x\n", PAGE_SIZE);
+	if (!dev->agp || !dev->agp->acquired)
+		return EINVAL;
 	request = *(drm_agp_binding_t *) data;
-	if (!(entry = drm_agp_lookup_entry(dev, (void *) request.handle)))
+	if (!(entry = DRM(agp_lookup_entry)(dev, (void *) request.handle)))
 		return EINVAL;
 	if (entry->bound) return EINVAL;
 	page = (request.offset + PAGE_SIZE - 1) / PAGE_SIZE;
-	if ((retcode = drm_bind_agp(entry->handle, page))) return retcode;
+	if ((retcode = DRM(bind_agp)(entry->handle, page)))
+		return retcode;
 	entry->bound = dev->agp->base + (page << PAGE_SHIFT);
 	return 0;
 }
 
-int drm_agp_free(dev_t kdev, u_long cmd, caddr_t data,
-		 int flags, struct proc *p)
+int DRM(agp_free)(DRM_OS_IOCTL)
 {
 	drm_device_t     *dev = kdev->si_drv1;
 	drm_agp_buffer_t request;
 	drm_agp_mem_t    *entry;
 	
-	if (!dev->agp->acquired) return EINVAL;
+	if (!dev->agp || !dev->agp->acquired) return EINVAL;
 	request = *(drm_agp_buffer_t *) data;
-	if (!(entry = drm_agp_lookup_entry(dev, (void*) request.handle)))
+	if (!(entry = DRM(agp_lookup_entry)(dev, (void*) request.handle)))
 		return EINVAL;
-	if (entry->bound) drm_unbind_agp(entry->handle);
+	if (entry->bound) DRM(unbind_agp)(entry->handle);
    
 	if (entry->prev) entry->prev->next = entry->next;
 	else             dev->agp->memory  = entry->next;
 	if (entry->next) entry->next->prev = entry->prev;
-	drm_free_agp(entry->handle, entry->pages);
-	drm_free(entry, sizeof(*entry), DRM_MEM_AGPLISTS);
+	DRM(free_agp)(entry->handle, entry->pages);
+	DRM(free)(entry, sizeof(*entry), DRM_MEM_AGPLISTS);
 	return 0;
 }
 
-drm_agp_head_t *drm_agp_init(void)
+drm_agp_head_t *DRM(agp_init)(void)
 {
 	device_t agpdev;
 	drm_agp_head_t *head   = NULL;
@@ -235,9 +242,9 @@ drm_agp_head_t *drm_agp_init(void)
 	DRM_DEBUG("agp_available = %d\n", agp_available);
 
 	if (agp_available) {
-		if (!(head = drm_alloc(sizeof(*head), DRM_MEM_AGPLISTS)))
+		if (!(head = DRM(alloc)(sizeof(*head), DRM_MEM_AGPLISTS)))
 			return NULL;
-		memset((void *)head, 0, sizeof(*head));
+		bzero((void *)head, sizeof(*head));
 		head->agpdev = agpdev;
 		agp_get_info(agpdev, &head->info);
 		head->memory = NULL;
@@ -267,4 +274,53 @@ drm_agp_head_t *drm_agp_init(void)
 	return head;
 }
 
-#endif /* DRM_AGP */
+void DRM(agp_uninit)(void)
+{
+/* FIXME: What goes here */
+}
+
+
+agp_memory *DRM(agp_allocate_memory)(size_t pages, u32 type)
+{
+	device_t agpdev;
+
+	agpdev = agp_find_device();
+	if (!agpdev)
+		return NULL;
+
+	return agp_alloc_memory(agpdev, type, pages << AGP_PAGE_SHIFT);
+}
+
+int DRM(agp_free_memory)(agp_memory *handle)
+{
+	device_t agpdev;
+
+	agpdev = agp_find_device();
+	if (!agpdev || !handle)
+		return 0;
+
+	agp_free_memory(agpdev, handle);
+	return 1;
+}
+
+int DRM(agp_bind_memory)(agp_memory *handle, off_t start)
+{
+	device_t agpdev;
+
+	agpdev = agp_find_device();
+	if (!agpdev || !handle)
+		return EINVAL;
+
+	return agp_bind_memory(agpdev, handle, start * PAGE_SIZE);
+}
+
+int DRM(agp_unbind_memory)(agp_memory *handle)
+{
+	device_t agpdev;
+
+	agpdev = agp_find_device();
+	if (!agpdev || !handle)
+		return EINVAL;
+
+	return agp_unbind_memory(agpdev, handle);
+}

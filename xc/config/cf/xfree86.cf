@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.375 2001/08/18 02:46:53 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.388 2002/01/03 22:51:54 alanh Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -40,9 +40,9 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #ifndef XFree86VersionString
 #ifdef XF86_VERSION_MAJOR
 #if XF86_VERSION_SNAP == 0
-#define XFree86VersionString XF86_VERSION_MAJOR.XF86_VERSION_MINOR.XF86_VERSION_PATCH
+#define XFree86VersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH | sed 's/ /./g'`
 #else
-#define XFree86VersionString XF86_VERSION_MAJOR.XF86_VERSION_MINOR.XF86_VERSION_PATCH.XF86_VERSION_SNAP
+#define XFree86VersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH XF86_VERSION_SNAP | sed 's/ /./g'`
 #endif
 #endif
 #endif
@@ -142,7 +142,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #define XInputDrivers		mouse /* acecad */ calcomp citron \
 				digitaledge dmc dynapro elographics \
 				microtouch mutouch penmount spaceorb summa \
-				wacom void /* magictouch */
+				wacom void /* magictouch */ hyperpen
 #endif
 
 /* <linux/input.h> support mainly for USB support */
@@ -291,10 +291,13 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define AgpGartDrivers	/**/
 # endif
 
-/* Drivers under development, but not ready for binary releases */
+/*
+ * Drivers under development, but not ready for binary releases, or
+ * drivers included on this platform only for build testing.
+ */
 # ifndef DevelDrivers
 #  if XFree86Devel
-#   define DevelDrivers		imstt
+#   define DevelDrivers		imstt newport
 #  else
 #   define DevelDrivers		/**/
 #  endif
@@ -316,7 +319,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define TdfxDriDriver		/**/
 # endif
 # ifndef DriDrivers
-#  define DriDrivers		gamma TdfxDriDriver mga i810 r128 radeon sis
+#  define DriDrivers		gamma TdfxDriDriver mga i810 i830 r128 radeon sis
 # endif
 #endif
 
@@ -546,7 +549,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 # ifndef DevelDrivers
 #  if XFree86Devel
-#   define DevelDrivers		ati
+#   define DevelDrivers		/* */
 #  else
 #   define DevelDrivers		/* */
 #  endif
@@ -554,7 +557,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers	mga tdfx glint s3 s3virge rendition tga \
+#  define XF86CardDrivers	mga tdfx glint s3 s3virge rendition tga ati \
 				savage nv DevelDrivers siliconmotion vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
@@ -570,8 +573,10 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 /*
  * For Motorola 68k and PPC (currently Linux, LynxOS and Net/OpenBSD)
+ * and Intel StrongARM (currently Linux, maybe NetBSD)
  */
-#if defined(PpcArchitecture) || defined(Mc68020Architecture)
+#if defined(PpcArchitecture) || defined(Mc68020Architecture) || \
+    defined(Arm32Architecture) || defined(HPArchitecture)
 # ifndef XF86Server
 #  define XF86Server		YES
 # endif
@@ -639,7 +644,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 # ifndef DevelDrivers
 #  if XFree86Devel
-#   define DevelDrivers		ati imstt
+#   define DevelDrivers		imstt
 #  else
 #   define DevelDrivers		/* */
 #  endif
@@ -647,7 +652,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers	mga glint s3 s3virge sis savage\
+#  define XF86CardDrivers	ati mga glint s3 s3virge sis savage\
 				trident chips tdfx fbdev \
 				DevelDrivers vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
@@ -851,6 +856,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  ifndef GlxBuiltInI810
 #    define GlxBuiltInI810         NO
 #  endif
+#  ifndef GlxBuiltInI830
+#    define GlxBuiltInI830         NO
+#  endif
 #  ifndef GlxBuiltInR128
 #    define GlxBuiltInR128         NO
 #  endif
@@ -867,6 +875,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  if GlxBuiltInTdfx || \
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
+      GlxBuiltInI830 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuildInFfb || \
@@ -878,6 +887,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInTdfx || \
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
+      GlxBuiltInI830 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuiltInFfb || \
@@ -903,6 +913,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    endif
 #    if GlxBuiltInI810
 #      define DriDrivers i810
+#    endif
+#    if GlxBuiltInI830
+#      define DriDrivers i830
 #    endif
 #    if GlxBuiltInR128
 #      define DriDrivers r128
@@ -952,18 +965,14 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 
 #  if defined(SparcArchitecture)  || defined(ia64Architecture) || defined(s390xArchitecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
-#  else
-#    if defined(AlphaArchitecture)
+#  elif defined(AlphaArchitecture)
 /* On the Alpha we need to ensure floating point accuracy for 3D */
-#      define GlxArchDefines -mieee
-#    else
-#      if defined(DarwinArchitecture)
+#    define GlxArchDefines -D__GLX_ALIGN64 -mieee
+#  elif defined(DarwinArchitecture)
 /* GLX contains lots of uninitalized globals, which can upset Darwin */
-#        define GlxArchDefines -fno-common
-#      else
-#        define GlxArchDefines /**/
-#      endif
-#    endif
+#    define GlxArchDefines -fno-common
+#  else
+#    define GlxArchDefines /**/
 #  endif
 
 #  ifndef GlxExtraDefines
@@ -1074,6 +1083,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildXvLibrary
 # define BuildXvLibrary		YES
 #endif
+#ifndef BuildXvMCLibrary
+# define BuildXvMCLibrary	YES
+#endif
 #ifndef BuildGLXLibrary
 # define BuildGLXLibrary	YES
 #endif
@@ -1099,13 +1111,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  */
 #ifndef BuildXF86BigfontExt
 # define BuildXF86BigfontExt		YES
-#endif
-
-/*
- * Build SuperProbe
- */
-#ifndef BuildSuperProbe
-# define BuildSuperProbe 		NO
 #endif
 
 /*
@@ -1151,6 +1156,13 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  */
 #ifndef BuildXvExt
 # define BuildXvExt			YES
+#endif
+
+/*
+ * Build the X Video Motion Compensation Extension
+ */
+#ifndef BuildXvMCExt
+# define BuildXvMCExt			YES
 #endif
 
 
@@ -1231,11 +1243,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildCIDFonts
 # define BuildCIDFonts		YES
 #endif
+#ifndef BuildTrueTypeFonts
+# define BuildTrueTypeFonts	YES
+#endif
 #ifndef BuildCyrillicFonts
 # define BuildCyrillicFonts	YES
-#endif
-#ifndef BuildLatin2Fonts
-# define BuildLatin2Fonts	YES
 #endif
 #ifndef UseKoi8RForCyrillic
 # define UseKoi8RForCyrillic	YES
@@ -1292,6 +1304,12 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define XFree86XvDefines	/**/
 #endif
 
+#if BuildXvMCExt
+# define XFree86XvMCDefines	-DXvMCExtension
+#else
+# define XFree86XvMCDefines	/**/
+#endif
+
 #ifndef DlopenHack
 # define DlopenHack		-DDLOPEN_HACK
 #endif
@@ -1340,6 +1358,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				XFree86DGADefines XFree86XvDefines \
 				XFree86LoaderDefines -DXFree86Server \
 				VidModeExtensionDefines \
+				XFree86XvMCDefines \
 				ServerSnprintfDefines \
 				SmartScheduleDefines \
 				DebugDefines \

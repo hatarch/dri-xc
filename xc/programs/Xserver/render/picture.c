@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picture.c,v 1.18 2001/08/10 22:25:59 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picture.c,v 1.20 2001/12/13 04:35:41 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -159,7 +159,6 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp)
     FormatInitRec   formats[1024];
     CARD32	    format;
     CARD8	    depth;
-    int		    i;
     VisualPtr	    pVisual;
     int		    v;
     int		    bpp;
@@ -170,20 +169,20 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp)
 
     nformats = 0;
     /* formats required by protocol */
+    formats[nformats].format = PICT_a1;
+    formats[nformats].depth = 1;
+    nformats++;
+    formats[nformats].format = PICT_a8;
+    formats[nformats].depth = 8;
+    nformats++;
+    formats[nformats].format = PICT_a4;
+    formats[nformats].depth = 4;
+    nformats++;
     formats[nformats].format = PICT_a8r8g8b8;
     formats[nformats].depth = 32;
     nformats++;
     formats[nformats].format = PICT_x8r8g8b8;
     formats[nformats].depth = 32;
-    nformats++;
-    formats[nformats].format = PICT_a1;
-    formats[nformats].depth = 1;
-    nformats++;
-    formats[nformats].format = PICT_a4;
-    formats[nformats].depth = 4;
-    nformats++;
-    formats[nformats].format = PICT_a8;
-    formats[nformats].depth = 8;
     nformats++;
 
     /* now look through the depths and visuals adding other formats */

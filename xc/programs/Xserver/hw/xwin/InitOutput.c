@@ -3,7 +3,11 @@
 
 Copyright 1993, 1998  The Open Group
 
-All Rights Reserved.
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
 
 The above copyright notice and this permission notice shall be included
 in all copies or substantial portions of the Software.
@@ -22,7 +26,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/programs/Xserver/hw/xwin/InitOutput.c,v 1.17 2001/08/06 11:02:30 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/InitOutput.c,v 1.27 2001/12/14 19:59:53 dawes Exp $ */
 
 #include "win.h"
 
@@ -35,8 +39,10 @@ int		g_iCmapPrivateIndex = -1;
 int		g_iGCPrivateIndex = -1;
 int		g_iPixmapPrivateIndex = -1;
 unsigned long	g_ulServerGeneration = 0;
-HBITMAP		g_hbmpGarbage = NULL;
-static Bool	g_fScreenInfoInitialized = FALSE;
+Bool		g_fInitializedDefaultScreens = FALSE;
+FILE		*g_pfLog = NULL;
+
+extern void OsVendorVErrorF (const char *pszFormat, va_list va_args);
 
 static PixmapFormatRec g_PixmapFormats[] = {
         { 1,    1,      BITMAP_SCANLINE_PAD },
@@ -50,11 +56,26 @@ static PixmapFormatRec g_PixmapFormats[] = {
 
 const int NUMFORMATS = sizeof (g_PixmapFormats) / sizeof (g_PixmapFormats[0]);
 
+
 void
 winInitializeDefaultScreens (void)
 {
   int                   i;
-  
+  DWORD			dwWidth, dwHeight;
+
+  /* Bail out early if default screens have already been initialized */
+  if (g_fInitializedDefaultScreens)
+    return;
+
+  /* Zero the memory used for storing the screen info */
+  ZeroMemory (g_ScreenInfo, MAXSCREENS * sizeof (winScreenInfo));
+
+  /* Get default width and height */
+  dwWidth = GetSystemMetrics (SM_CXSCREEN);
+  dwHeight = GetSystemMetrics (SM_CYSCREEN);
+
+  ErrorF ("winInitializeDefaultScreens () - w %d h %d\n", dwWidth, dwHeight);
+
   /* Set a default DPI, if no parameter was passed */
   if (monitorResolution == 0)
     monitorResolution = WIN_DEFAULT_DPI;
@@ -62,21 +83,26 @@ winInitializeDefaultScreens (void)
   for (i = 0; i < MAXSCREENS; ++i)
     {
       g_ScreenInfo[i].dwScreen = i;
-      g_ScreenInfo[i].dwWidth  = WIN_DEFAULT_WIDTH;
-      g_ScreenInfo[i].dwHeight = WIN_DEFAULT_HEIGHT;
+      g_ScreenInfo[i].dwWidth  = dwWidth;
+      g_ScreenInfo[i].dwHeight = dwHeight;
       g_ScreenInfo[i].dwDepth  = WIN_DEFAULT_DEPTH;
       g_ScreenInfo[i].dwRefreshRate = WIN_DEFAULT_REFRESH;
       g_ScreenInfo[i].pfb = NULL;
       g_ScreenInfo[i].fFullScreen = FALSE;
       g_ScreenInfo[i].iE3BTimeout = WIN_E3B_OFF;
-      g_ScreenInfo[i].dwWidth_mm = (WIN_DEFAULT_WIDTH / WIN_DEFAULT_DPI)
+      g_ScreenInfo[i].dwWidth_mm = (dwWidth / WIN_DEFAULT_DPI)
 	* 25.4;
-      g_ScreenInfo[i].dwHeight_mm = (WIN_DEFAULT_HEIGHT / WIN_DEFAULT_DPI)
+      g_ScreenInfo[i].dwHeight_mm = (dwHeight / WIN_DEFAULT_DPI)
 	* 25.4;
       g_ScreenInfo[i].fUseWinKillKey = WIN_DEFAULT_WIN_KILL;
       g_ScreenInfo[i].fUseUnixKillKey = WIN_DEFAULT_UNIX_KILL;
+      g_ScreenInfo[i].fIgnoreInput = FALSE;
     }
+
+  /* Signal that the default screens have been initialized */
+  g_fInitializedDefaultScreens = TRUE;
 }
+
 
 DWORD
 winBitsPerPixel (DWORD dwDepth)
@@ -86,6 +112,7 @@ winBitsPerPixel (DWORD dwDepth)
   else if (dwDepth <= 16) return 16;
   else return 32;
 }
+
 
 /* See Porting Layer Definition - p. 57 */
 void
@@ -105,9 +132,20 @@ ddxGiveUp()
       g_fdMessageQueue = WIN_FD_INVALID;
     }
 
+  /* Close the log file handle */
+  if (g_pfLog != NULL)
+    {
+      /* Close log file */
+      fclose (g_pfLog);
+      
+      /* Set the file handle to invalid */
+      g_pfLog = NULL;
+    }
+
   /* Tell Windows that we want to end the app */
   PostQuitMessage (0);
 }
+
 
 /* See Porting Layer Definition - p. 57 */
 void
@@ -119,54 +157,76 @@ AbortDDX (void)
   ddxGiveUp ();
 }
 
+
 void
 OsVendorInit (void)
 {
-#if CYGDEBUG
-  ErrorF ("OsVendorInit ()\n");
+#ifdef DDXOSVERRORF
+  if (!OsVendorVErrorFProc)
+    OsVendorVErrorFProc = OsVendorVErrorF;
+
+  /* Open log file if not yet open */
+  if (g_pfLog == NULL)
+    g_pfLog = fopen (WIN_LOG_FNAME, "w");
 #endif
 
   /* Add a default screen if no screens were specified */
   if (g_iNumScreens == 0)
     {
-      if (!g_fScreenInfoInitialized)
-	winInitializeDefaultScreens ();
+      /* 
+       * We need to initialize default screens if no arguments
+       * were processed.  Otherwise, the default screens would
+       * already have been initialized by ddxProcessArgument ().
+       */
+      winInitializeDefaultScreens ();
 
+      /*
+       * Add a screen 0 using the defaults set by 
+       * winInitializeDefaultScreens () and any additional parameters
+       * processed by ddxProcessArgument ().
+       */
       g_iNumScreens = 1;
       g_iLastScreen = 0;
-
-      g_ScreenInfo[0].dwWidth = GetSystemMetrics (SM_CXSCREEN);
-      g_ScreenInfo[0].dwHeight = GetSystemMetrics (SM_CYSCREEN);
     }
 }
+
 
 /* See Porting Layer Definition - p. 57 */
 void
 ddxUseMsg (void)
 {
-  ErrorF ("-screen scr_num width height\n"
-	  "\tSet screen scr_num's width and height\n");
-  ErrorF ("-engine engine_type_id\n"
-	  "\tOverride the server's automatically selected engine type:\n"
-	  "\t\t1 - GDI blitter\t\t1\n"
-	  "\t\t2 - DirectDraw blitter\t2\n"
-	  "\t\t4 - DirectDraw4 blitter\t4\n");
-  ErrorF ("-fullscreen\n"
-	  "\tRun the server in fullscreen mode\n");
   ErrorF ("-depth bits_per_pixel\n"
 	  "\tSpecify an optional bitdepth to use in fullscreen mode\n"
 	  "\twith a DirectDraw engine.\n");
-  ErrorF ("-refresh rate_in_Hz\n"
-	  "\tSpecify an optional refresh rate to use in fullscreen mode\n"
-	  "\twith a DirectDraw engine.\n");
+
   ErrorF ("-emulate3buttons [timeout]\n"
 	  "\tEmulate 3 button mouse with an optional timeout in "
 	  "milliseconds\n");
-  ErrorF ("-[no]winkill\n"
-          "\tAlt+F4 exits the XServer\n");
+
+  ErrorF ("-engine engine_type_id\n"
+	  "\tOverride the server's automatically selected engine type:\n"
+	  "\t\t1 - Shadow GDI\n"
+	  "\t\t2 - Shadow DirectDraw\n"
+	  "\t\t4 - Shadow DirectDraw4\n"
+	  "\t\t16 - Native GDI - experimental\n");
+
+  ErrorF ("-fullscreen\n"
+	  "\tRun the server in fullscreen mode\n");
+  
+  ErrorF ("-refresh rate_in_Hz\n"
+	  "\tSpecify an optional refresh rate to use in fullscreen mode\n"
+	  "\twith a DirectDraw engine.\n");
+
+  ErrorF ("-screen scr_num width height\n"
+	  "\tSet screen scr_num's width and height\n");
+
   ErrorF ("-[no]unixkill\n"
-          "\tCtrl+Alt+Backspace exits the XServer\n");
+          "\tCtrl+Alt+Backspace exits the X Server\n");
+
+  ErrorF ("-[no]winkill\n"
+          "\tAlt+F4 exits the X Server\n");
 }
+
 
 /* See Porting Layer Definition - p. 57 */
 /*
@@ -186,22 +246,45 @@ ddxUseMsg (void)
  *   you may check if i is greater than or equal to argc, in which case
  *   you should display the UseMsg () and return 0.
  */
+
 int
 ddxProcessArgument (int argc, char *argv[], int i)
 {
-  ErrorF ("ddxProcessArgument ()\n");
+  static Bool		beenHere = FALSE;
 
-  /* Run some initialization procedures the first time through */
-  if (!g_fScreenInfoInitialized)
+  /* Initialize once */
+  if (!beenHere)
     {
-      winInitializeDefaultScreens ();
-      g_fScreenInfoInitialized = TRUE;
-    }
-  
-  /* Set a default DPI */
-  if (monitorResolution == 0)
-	monitorResolution = WIN_DEFAULT_DPI;
+#ifdef DDXOSVERRORF
+      /*
+       * This initialises our hook into VErrorF () for catching log messages
+       * that are generated before OsInit () is called.
+       */
+      OsVendorVErrorFProc = OsVendorVErrorF;
 
+      /* Open log file if not yet open */
+      if (g_pfLog == NULL)
+	g_pfLog = fopen (WIN_LOG_FNAME, "w");
+#endif
+
+      beenHere = TRUE;
+
+      /* Detach from any console we are connected to */
+      FreeConsole ();
+
+      /*
+       * Initialize default screen settings.  We have to do this before
+       * OsVendorInit () gets called, otherwise we will overwrite
+       * settings changed by parameters such as -fullscreen, etc.
+       */
+      ErrorF ("ddxProcessArgument () - Initializing default screens\n");
+      winInitializeDefaultScreens ();
+  }
+
+#if CYGDEBUG
+  ErrorF ("ddxProcessArgument ()\n");
+#endif
+  
   /*
    * Look for the '-screen scr_num width height' argument
    */
@@ -346,6 +429,32 @@ ddxProcessArgument (int argc, char *argv[], int i)
 	{
 	  /* Parameter is for a single screen */
 	  g_ScreenInfo[g_iLastScreen].fFullScreen = TRUE;
+	}
+
+      /* Indicate that we have processed this argument */
+      return 1;
+    }
+
+  /*
+   * Look for the '-ignoreinput' argument
+   */
+  if (strcmp(argv[i], "-ignoreinput") == 0)
+    {
+      /* Is this parameter attached to a screen or is it global? */
+      if (-1 == g_iLastScreen)
+	{
+	  int			j;
+
+	  /* Parameter is for all screens */
+	  for (j = 0; j < MAXSCREENS; j++)
+	    {
+	      g_ScreenInfo[j].fIgnoreInput = TRUE;
+	    }
+	}
+      else
+	{
+	  /* Parameter is for a single screen */
+	  g_ScreenInfo[g_iLastScreen].fIgnoreInput = TRUE;
 	}
 
       /* Indicate that we have processed this argument */
@@ -583,6 +692,7 @@ ddxProcessArgument (int argc, char *argv[], int i)
   return 0;
 }
 
+
 #ifdef DDXTIME /* from ServerOSDefines */
 CARD32
 GetTimeInMillis (void)
@@ -590,6 +700,7 @@ GetTimeInMillis (void)
   return GetTickCount ();
 }
 #endif /* DDXTIME */
+
 
 /* See Porting Layer Definition - p. 20 */
 /* We use ddxProcessArgument, so we don't need to touch argc and argv */
