@@ -99,6 +99,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
                               GLint visualCaveat )
 {
    XMesaVisual v;
+   GLint redBits, greenBits, blueBits, alphaBits;
 
    /* Only RGB visuals are supported on the TDFX boards */
    if (!rgb_flag) return 0;
@@ -113,6 +114,11 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
    }
    memcpy(v->visinfo, visinfo, sizeof(*visinfo));
 
+   redBits = count_bits(visinfo->red_mask);
+   greenBits = count_bits(visinfo->green_mask);
+   blueBits = count_bits(visinfo->blue_mask);
+   alphaBits = (redBits == 8 && greenBits == 8 && blueBits == 8 && alpha_flag) ? 8 : 0;
+
    v->display = display;
    v->level = level;
    v->VisualCaveat = visualCaveat;
@@ -120,10 +126,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
                                       GL_FALSE,  /* alpha flag */
                                       db_flag,
                                       stereo_flag,
-                                      count_bits(visinfo->red_mask),
-                                      count_bits(visinfo->green_mask),
-                                      count_bits(visinfo->blue_mask),
-                                      0, /* alpha bits */
+                                      redBits, greenBits, blueBits, alphaBits,
                                       0, /* index bits */
                                       depth_size,
                                       stencil_size,
@@ -180,9 +183,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   cPriv->glVis=v->gl_visual;
   cPriv->glBuffer=gl_create_framebuffer(v->gl_visual,
                                         GL_FALSE,  /* software depth buffer? */
-                                        v->gl_visual->StencilBits > 0,
+                                        v->gl_visual->StencilBits > 0 && v->gl_visual->RedBits < 8,
                                         v->gl_visual->AccumRedBits > 0,
-                                        v->gl_visual->AlphaBits > 0
+                                        GL_FALSE   /* software alpha channel */
                                         );
 
   cPriv->screen_width=sPriv->width;
