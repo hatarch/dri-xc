@@ -46,7 +46,11 @@ Q3 demo crashes after changing display settings
 
 
 
-PERFORMANCE COMPARISON
+PERFORMANCE COMPARISON  (Brian)
+
+  V3/16 is Voodoo3 in 16bpp on a P3/500
+  V5/16 is Voodoo5 in 16bpp on a P3/600
+  V5/32 is Voodoo5 in 32bpp on a P3/600
 
                   tdfx-2-1-branch        tdfx-3-0-0-branch
 demo             V3/16 V5/16 V5/32       V3/16 V5/16 V5/32
@@ -59,3 +63,5 @@ tunnel (no help)  167   142    57         138    152  113
 gears             663   554   540         881   1232  776
 teapot             20                      21
 teapot (no help)   22    14    14          24     30   30
+
+
