@@ -751,9 +751,7 @@ NVdoDDC(ScrnInfoPtr pScrn)
     NVPtr pNv;
     NVRamdacPtr NVdac;
     xf86MonPtr MonInfo = NULL;
-#if 0
-    vbeInfoPtr pVbe;
-#endif
+
     hwp = VGAHWPTR(pScrn);
     pNv = NVPTR(pScrn);
     NVdac = &pNv->Dac;

@@ -1940,9 +1940,6 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
    VGAOUT8(vgaCRIndex, 0x55);
    VGAOUT8(vgaCRReg, restore->CR55);
 
-   /* cep kjb 
-      sleep( 7 );*/
-
    /* Extended mode timings registers */  
    VGAOUT8(vgaCRIndex, 0x53);             
    VGAOUT8(vgaCRReg, restore->CR53); 
@@ -3134,9 +3131,6 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    else {
         new->CR42 = 0x00;
         }
-
-   /* Set display fifo */
-   new->CR34 = 0x10;  
 
    if(S3_ViRGE_GX2_SERIES(ps3v->Chipset) || 
       S3_ViRGE_MX_SERIES(ps3v->Chipset) )

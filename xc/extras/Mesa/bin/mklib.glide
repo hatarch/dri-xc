@@ -7,8 +7,8 @@
 # $Id$
 
 # $Log$
-# Revision 1.1.1.1  2000/11/30 17:31:30  dawes
-# Import of XFree86 4.0.1f
+# Revision 1.1  2000/11/30 17:31:30  dawes
+# Initial revision
 #
 # Revision 1.5  2000/07/10 23:41:18  brianp
 # replace libMesaGL.so with libGL.so

@@ -361,6 +361,7 @@ REQUIREDLIBS += MathLibrary
 REQUIREDLIBS += -L../../../.. -lGL -L../../../../../X11 -lX11
 #endif
 
+
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx
 #undef DoExtraLib SharedLibGlx
