@@ -39,108 +39,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "state.h"
 
 void
-sis_RenderStart (GLcontext * ctx)
-{
-  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-
-  LOCK_HARDWARE ();
-
-  if (hwcx->Primitive & hwcx->swRenderFlag)
-    {
-      WaitEngIdle (hwcx);
-    }
-
-  if (ctx->Texture.ReallyEnabled)
-    {
-      sis_validate_texture (ctx);
-      if (hwcx->swRenderFlag & SIS_SW_TEXTURE)
-        {
-          hwcx->swForceRender = GL_TRUE;
-          gl_update_state(ctx);
-          hwcx->swForceRender = GL_FALSE;
-        }
-      else
-        {
-          if (hwcx->GlobalFlag & GFLAG_TEXTURE_STATES)
-            sis_update_texture_state (hwcx);
-        }
-    }
-
-  if (hwcx->GlobalFlag & GFLAG_RENDER_STATES)
-    {
-      sis_update_render_state (hwcx, 0);
-    }
-
-  if (hwcx->UseAGPCmdMode)
-    {
-      sis_StartAGP (ctx);
-    }
-  
-#if defined(SIS_DUMP)
-   d2f_once (ctx);
-#endif
-}
-
-void
-sis_RenderFinish (GLcontext * ctx)
-{
-  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-
-  if (hwcx->UseAGPCmdMode)
-    {
-      sis_FlushAGP (ctx);
-    }
-
-  UNLOCK_HARDWARE ();
-}
-
-void
-sis_ReducedPrimitiveChange (GLcontext * ctx, GLenum primitive)
-{
-  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-  
-  /* it is possible several primitive types per VB */
-  if (hwcx->UseAGPCmdMode)
-    {
-      sis_FlushAGP (ctx);
-      sis_StartAGP (ctx);
-    }
-  else
-    {
-      mEndPrimitive();
-      
-      /* 
-       * do nothing now because each hw's primitive-type will be set 
-       * per primitive 
-       */
-      
-      /* TODO: if above rule changes, remember to modify */
-    }
-
-  hwcx->AGPParseSet &= ~0xf;
-  switch (primitive)
-    {
-    case GL_POINT:
-    case GL_POINTS:
-      hwcx->Primitive = SIS_SW_POINT;
-      hwcx->AGPParseSet |= 0x0;
-      break;
-    case GL_LINE:
-    case GL_LINES:
-      hwcx->Primitive = SIS_SW_LINE;
-      hwcx->AGPParseSet |= 0x4;
-      break;
-    case GL_POLYGON:
-      hwcx->Primitive = SIS_SW_TRIANGLE;
-      hwcx->AGPParseSet |= 0x8;
-      break;
-    }
-}
-
-void
 sis_init_driver (GLcontext * ctx)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
@@ -218,10 +116,6 @@ sis_init_driver (GLcontext * ctx)
  /* driver-specific */
  hwcx->SwapBuffers = sis_swap_buffers;
 
-#ifdef SIS_USE_HW_CULL
-  /* set capability flag */
-  ctx->Driver.TriangleCaps = DD_TRI_CULL;
-#endif
 }
 
 void
@@ -600,7 +494,6 @@ sis_BlendFuncSeparate (GLcontext * ctx, GLenum sfactorRGB,
 void
 sis_CullFace (GLcontext * ctx, GLenum mode)
 {
-#ifdef SIS_USE_HW_CULL
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
   __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
 
@@ -614,15 +507,12 @@ sis_CullFace (GLcontext * ctx, GLenum mode)
       hwcx->AGPParseSet |= 0x00008000;
       hwcx->dwPrimitiveSet |= 0x08000000;
     }
-#endif
 }
 
 void
 sis_FrontFace (GLcontext * ctx, GLenum mode)
 {
-#ifdef SIS_USE_HW_CULL
   sis_CullFace (ctx, ctx->Polygon.CullFaceMode);
-#endif
 }
 
 void
@@ -776,7 +666,6 @@ sis_Enable (GLcontext * ctx, GLenum cap, GLboolean state)
       break;
 */
     case GL_CULL_FACE:
-#ifdef SIS_USE_HW_CULL
       if (state)
 	{
 	  current->hwCapEnable |= MASK_CullEnable;
@@ -785,7 +674,6 @@ sis_Enable (GLcontext * ctx, GLenum cap, GLboolean state)
 	{
 	  current->hwCapEnable &= ~MASK_CullEnable;
 	}
-#endif
       break;
     case GL_DEPTH_TEST:
       if (state && xmesa->xm_buffer->depthbuffer)
@@ -1573,5 +1461,331 @@ sis_set_scissor (GLcontext * ctx)
       prev->clipTopBottom = current->clipTopBottom;
       prev->clipLeftRight = current->clipLeftRight;
       hwcx->GlobalFlag |= GFLAG_CLIPPING;
+    }
+}
+
+
+static DWORD convertFtToFogFt (DWORD dwInValue);
+
+void
+sis_Fogfv (GLcontext * ctx, GLenum pname, const GLfloat * params)
+{
+  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
+  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  __GLSiSHardware *current = &hwcx->current;
+
+  GLubyte dwFogColor[4];
+  DWORD dwArg;
+  float fArg;
+
+  switch (pname)
+    {
+    case GL_FOG_MODE:
+      current->hwFog &= ~(FOGMODE_LINEAR | FOGMODE_EXP | FOGMODE_EXP2);
+      switch (ctx->Fog.Mode)
+	{
+	case GL_LINEAR:
+	  current->hwFog |= FOGMODE_LINEAR;
+	  break;
+	case GL_EXP:
+	  current->hwFog |= FOGMODE_EXP;
+	  break;
+	case GL_EXP2:
+	  current->hwFog |= FOGMODE_EXP2;
+	  break;
+	}
+      break;
+    case GL_FOG_DENSITY:
+      dwArg = *(DWORD *) (&(ctx->Fog.Density));
+      current->hwFogDensity = 0;
+      current->hwFogDensity |= convertFtToFogFt (dwArg);
+      break;
+    case GL_FOG_START:
+    case GL_FOG_END:
+      fArg = 1.0 / (ctx->Fog.End - ctx->Fog.Start);
+      current->hwFogInverse = doFPtoFixedNoRound (*(DWORD *) (&fArg), 10);
+      if (pname == GL_FOG_END)
+	{
+	  dwArg = *(DWORD *) (&(ctx->Fog.End));
+	  if (hwcx->Chipset == PCI_CHIP_SIS300)
+	    {
+	      current->hwFogFar = doFPtoFixedNoRound (dwArg, 10);
+	    }
+	  else
+	    {
+	      current->hwFogFar = doFPtoFixedNoRound (dwArg, 6);
+	    }
+	}
+      break;
+    case GL_FOG_INDEX:
+      /* TODO */
+      break;
+    case GL_FOG_COLOR:
+      *((DWORD *) dwFogColor) = 0;
+      dwFogColor[2] =  (GLubyte)((ctx->Fog.Color[0]) * 255.0);
+      dwFogColor[1] =  (GLubyte)((ctx->Fog.Color[1]) * 255.0);
+      dwFogColor[0] =  (GLubyte)((ctx->Fog.Color[2]) * 255.0);
+      current->hwFog &= 0xff000000;
+      current->hwFog |= *((DWORD *) dwFogColor);
+      break;
+    }
+}
+
+DWORD
+doFPtoFixedNoRound (DWORD dwInValue, int nFraction)
+{
+  DWORD dwMantissa;
+  int nTemp;
+
+  if (dwInValue == 0)
+    return 0;
+  nTemp = (int) (dwInValue & 0x7F800000) >> 23;
+  nTemp = nTemp - 127 + nFraction - 23;
+  dwMantissa = (dwInValue & 0x007FFFFF) | 0x00800000;
+
+  if (nTemp < -25)
+    return 0;
+  if (nTemp > 0)
+    {
+      dwMantissa <<= nTemp;
+    }
+  else
+    {
+      nTemp = -nTemp;
+      dwMantissa >>= nTemp;
+    }
+  if (dwInValue & 0x80000000)
+    {
+      dwMantissa = ~dwMantissa + 1;
+    }
+  return (dwMantissa);
+}
+
+/* s[8].23->s[7].10 */
+static DWORD
+convertFtToFogFt (DWORD dwInValue)
+{
+  DWORD dwMantissa, dwExp;
+  DWORD dwRet;
+
+  if (dwInValue == 0)
+    return 0;
+
+  /* ----- Standard float Format: s[8].23                          -----
+   * -----     = (-1)^S * 2^(E      - 127) * (1 + M        / 2^23) -----
+   * -----     = (-1)^S * 2^((E-63) -  64) * (1 + (M/2^13) / 2^10) -----
+   * ----- Density float Format:  s[7].10                          -----
+   * -----     New Exponential = E - 63                            -----
+   * -----     New Mantissa    = M / 2^13                          -----
+   * -----                                                         -----
+   */
+
+  dwExp = (dwInValue & 0x7F800000) >> 23;
+  dwExp -= 63;
+
+  if ((LONG) dwExp < 0)
+    return 0;
+
+  if (dwExp <= 0x7F)
+    {
+      dwMantissa = (dwInValue & 0x007FFFFF) >> (23 - 10);
+    }
+  else
+    {
+      /* ----- To Return +Max(or -Max) ----- */
+      dwExp = 0x7F;
+      dwMantissa = 0x3FF;
+    }
+
+  dwRet = (dwInValue & 0x80000000) >> (31 - 17);  /* Shift Sign Bit */
+
+  dwRet |= (dwExp << 10) | dwMantissa;
+
+  return (dwRet);
+}
+
+
+/***********************************************************************
+ *                         Stencil
+ ***********************************************************************/
+
+void
+sis_StencilFunc (GLcontext * ctx, GLenum func, GLint ref, GLuint mask)
+{
+  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
+  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  __GLSiSHardware *prev = &hwcx->prev;
+  __GLSiSHardware *current = &hwcx->current;
+
+  /* set reference */ 
+  current->hwStSetting = ((DWORD) ref << 8) | mask;
+
+  current->hwStSetting &= ~0x07000000;
+  switch (func)
+    {
+    case GL_NEVER:
+      current->hwStSetting |= SiS_STENCIL_NEVER;
+      break;
+    case GL_LESS:
+      current->hwStSetting |= SiS_STENCIL_LESS;
+      break;
+    case GL_EQUAL:
+      current->hwStSetting |= SiS_STENCIL_EQUAL;
+      break;
+    case GL_LEQUAL:
+      current->hwStSetting |= SiS_STENCIL_LEQUAL;
+      break;
+    case GL_GREATER:
+      current->hwStSetting |= SiS_STENCIL_GREATER;
+      break;
+    case GL_NOTEQUAL:
+      current->hwStSetting |= SiS_STENCIL_NOTEQUAL;
+      break;
+    case GL_GEQUAL:
+      current->hwStSetting |= SiS_STENCIL_GEQUAL;
+      break;
+    case GL_ALWAYS:
+      current->hwStSetting |= SiS_STENCIL_ALWAYS;
+      break;
+    }
+
+  if ((current->hwStSetting2 ^ prev->hwStSetting2) ||
+      (current->hwStSetting ^ prev->hwStSetting))
+    {
+      prev->hwStSetting = current->hwStSetting;
+      prev->hwStSetting2 = current->hwStSetting2;
+
+      hwcx->GlobalFlag |= GFLAG_STENCILSETTING;
+    }
+}
+
+void
+sis_StencilMask (GLcontext * ctx, GLuint mask)
+{
+  if (!ctx->Visual->StencilBits)
+    return;
+
+  /* set Z buffer Write Enable */
+  sis_DepthMask (ctx, ctx->Depth.Mask);
+}
+
+void
+sis_StencilOp (GLcontext * ctx, GLenum fail, GLenum zfail, GLenum zpass)
+{
+  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
+  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  __GLSiSHardware *prev = &hwcx->prev;
+  __GLSiSHardware *current = &hwcx->current;
+
+  current->hwStSetting2 &= ~0x00777000;
+
+  switch (fail)
+    {
+    case GL_KEEP:
+      current->hwStSetting2 |= SiS_SFAIL_KEEP;
+      break;
+    case GL_ZERO:
+      current->hwStSetting2 |= SiS_SFAIL_ZERO;
+      break;
+    case GL_REPLACE:
+      current->hwStSetting2 |= SiS_SFAIL_REPLACE;
+      break;
+    case GL_INVERT:
+      current->hwStSetting2 |= SiS_SFAIL_INVERT;
+      break;
+    case GL_INCR:
+      current->hwStSetting2 |= SiS_SFAIL_INCR;
+      break;
+    case GL_DECR:
+      current->hwStSetting2 |= SiS_SFAIL_DECR;
+      break;
+    }
+
+  switch (zfail)
+    {
+    case GL_KEEP:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_KEEP;
+      break;
+    case GL_ZERO:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_ZERO;
+      break;
+    case GL_REPLACE:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_REPLACE;
+      break;
+    case GL_INVERT:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_INVERT;
+      break;
+    case GL_INCR:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_INCR;
+      break;
+    case GL_DECR:
+      current->hwStSetting2 |= SiS_SPASS_ZFAIL_DECR;
+      break;
+    }
+
+  switch (zpass)
+    {
+    case GL_KEEP:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_KEEP;
+      break;
+    case GL_ZERO:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_ZERO;
+      break;
+    case GL_REPLACE:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_REPLACE;
+      break;
+    case GL_INVERT:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_INVERT;
+      break;
+    case GL_INCR:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_INCR;
+      break;
+    case GL_DECR:
+      current->hwStSetting2 |= SiS_SPASS_ZPASS_DECR;
+      break;
+    }
+
+  if ((current->hwStSetting2 ^ prev->hwStSetting2) ||
+      (current->hwStSetting ^ prev->hwStSetting))
+    {
+      prev->hwStSetting = current->hwStSetting;
+      prev->hwStSetting2 = current->hwStSetting2;
+
+      hwcx->GlobalFlag |= GFLAG_STENCILSETTING;
+
+    }
+}
+
+
+void smooth()
+{
+  if (SIS_STATES & (SIS_SMOOTH))
+    {
+      /* 
+       * not move it to UpdateState because maybe optimization can be done
+       * according to FAN and STRIP
+       */
+      hwcx->dwPrimitiveSet &= ~0x07001f07;
+      hwcx->dwPrimitiveSet |=
+	(OP_3D_FIRE_TSARGBc | SHADE_GOURAUD | OP_3D_TRIANGLE_DRAW);      
+    }
+  else
+    {
+      hwcx->dwPrimitiveSet &= ~0x07001f07;
+      hwcx->dwPrimitiveSet |=
+	(OP_3D_FIRE_TSARGBc | SHADE_FLAT_VertexC | OP_3D_TRIANGLE_DRAW);
+    }
+
+  if (SIS_STATES & (SIS_SMOOTH))
+    {
+      hwcx->dwPrimitiveSet &= ~0x07001f07;
+      hwcx->dwPrimitiveSet |= 
+        (OP_3D_FIRE_TSARGBb | SHADE_GOURAUD | OP_3D_LINE_DRAW);
+    }
+  else
+    {
+      hwcx->dwPrimitiveSet &= ~0x07001f07;
+      hwcx->dwPrimitiveSet |= 
+        (OP_3D_FIRE_TSARGBb | SHADE_FLAT_VertexB | OP_3D_LINE_DRAW);
     }
 }

@@ -107,7 +107,8 @@ sis_Clear (GLcontext * ctx, GLbitfield mask, GLboolean all,
 
   UNLOCK_HARDWARE ();
 
-  return mask;
+  if (mask) 
+      _swrast_Clear( ctx, mask, all, x, y, width, height );
 }
 
 void

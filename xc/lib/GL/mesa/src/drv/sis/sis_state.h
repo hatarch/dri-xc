@@ -118,22 +118,6 @@ void sis_PrioritizeTexture (GLcontext * ctx,
 			    struct gl_texture_object *t, GLclampf priority);
 
 /* 
- * Optimization
- */
-void sis_RegisterVB (struct vertex_buffer *VB);
-void sis_UnregisterVB (struct vertex_buffer *VB);
-void sis_ResetVB (struct vertex_buffer *VB);
-void sis_ResetCvaVB (struct vertex_buffer *VB, GLuint stages);
-GLuint sis_RegisterPipelineStages (struct gl_pipeline_stage *out,
-				   const struct gl_pipeline_stage *in,
-				   GLuint nr);
-GLboolean sis_BuildPrecalcPipeline (GLcontext * ctx);
-GLboolean sis_BuildEltPipeline (GLcontext * ctx);
-void sis_OptimizePrecalcPipeline (GLcontext * ctx, struct gl_pipeline *pipe);
-void sis_OptimizeImmediatePipeline (GLcontext * ctx,
-				    struct gl_pipeline *pipe);
-
-/* 
  * State-Change
  */
 void sis_AlphaFunc (GLcontext * ctx, GLenum func, GLclampf ref);
@@ -167,24 +151,13 @@ void sis_Viewport (GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h);
  * Buffer Allocation
  */
 void sis_alloc_z_stencil_buffer (GLcontext * ctx);
-void sis_free_z_stencil_buffer (XMesaBuffer buf);
+/*  void sis_free_z_stencil_buffer (XMesaBuffer buf); */
 void sis_alloc_back_image (GLcontext * ctx, XMesaImage *image, void **free,
                            ENGPACKET *packet);
 void sis_free_back_image (XMesaBuffer buf, XMesaImage *image, void *free);
 void sis_alloc_texture_image (GLcontext * ctx, GLtextureImage * image);
 void sis_free_texture_image (GLtextureImage * image);
 
-/* 
- * Raster-Function Picker
- */
-void sis_set_render_func (GLcontext * ctx);
-
-/* 
- * VB Rendering Function
- */
-void sis_init_vbrender (void);
-void sis_set_render_vb_tabs (GLcontext * ctx);
- 
 /* 
  * Local
  */
@@ -231,5 +204,7 @@ enum _sis_verbose {
 	VERBOSE_SIS_BUFFER  = 0x1,
 	VERBOSE_SIS_MEMORY  = 0x2
 }; 
+
+
 
 #endif

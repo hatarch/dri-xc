@@ -45,7 +45,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "mmath.h"
 #include "vbxform.h"
-#include "types.h"
+#include "mtypes.h"
 
 #if 0
 void *sis_debug_malloc(x){
