@@ -52,6 +52,7 @@
 
 #if defined(FX)
 
+#include <dlfcn.h>
 #include "image.h"
 #include "types.h"
 #include "fxdrv.h"
@@ -163,6 +164,12 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
   /* we can't clear accum buffers */
   mask &= ~(DD_ACCUM_BIT);
 
+  if ((mask & DD_STENCIL_BIT) && !fxMesa->haveHwStencil) {
+    /* software stencil buffer */
+    mask &= ~(DD_STENCIL_BIT);
+    softwareMask |= DD_STENCIL_BIT;
+  }
+
   if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDClear(%d,%d,%d,%d)\n", (int) x, (int) y,
             (int) width, (int) height);
@@ -175,17 +182,19 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
   }
 
 
-  /* disable stencil if enabled (it screws up clearing) */
+  /* disable stencil ops if enabled (it screws up clearing) */
   if (ctx->Stencil.Enabled)
     FX_grDisable(GR_STENCIL_MODE_EXT);
 
-  if (mask & DD_STENCIL_BIT) {
-    FX_grStencilMask(0xff);
-    /* set stencil ref value = desired clear value */
-    FX_grStencilFunc(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
-  }
-  else {
-    FX_grStencilMask(0x00);
+  if (fxMesa->haveHwStencil) {
+    if (mask & DD_STENCIL_BIT) {
+      FX_grStencilMask(0xff);
+      /* set stencil ref value = desired clear value */
+      FX_grStencilFunc(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
+    }
+    else {
+      FX_grStencilMask(0x00);
+    }
   }
 
   /*
@@ -1015,6 +1024,19 @@ static const GLubyte *fxDDGetString(GLcontext *ctx, GLenum name)
 
 int fxDDInitFxMesaContext( fxMesaContext fxMesa )
 {
+  /* Get Glide3vn function pointers */
+  {
+    void *handle;
+    handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
+    if (!handle)
+      return 0;
+    grStencilFuncPtr = dlsym(handle, "grStencilFunc");
+    grStencilMaskPtr = dlsym(handle, "grStencilMask");
+    grStencilOpPtr = dlsym(handle, "grStencilOp");
+    grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
+    /* call dlclose()? */
+  }
+
   
    FX_setupGrVertexLayout();
    
@@ -1297,6 +1319,9 @@ static GLboolean fxIsInHardware(GLcontext *ctx)
     }
   }
 
+  if (ctx->Stencil.Enabled && !fxMesa->haveHwStencil)
+    return GL_FALSE;
+
   return GL_TRUE;
 }
 
@@ -1351,6 +1376,8 @@ static void fxDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 
 void fxSetupDDPointers(GLcontext *ctx)
 {
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+
   if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxSetupDDPointers()\n");
   }
@@ -1404,13 +1431,11 @@ void fxSetupDDPointers(GLcontext *ctx)
 
   ctx->Driver.RectFunc=NULL;
 
-  ctx->Driver.StencilFunc = fxDDStencilFunc;
-  ctx->Driver.StencilMask = fxDDStencilMask;
-  ctx->Driver.StencilOp   = fxDDStencilOp;
-  ctx->Driver.ReadStencilSpan = fxDDReadStencilSpan;
-  ctx->Driver.WriteStencilSpan = fxDDWriteStencilSpan;
-  ctx->Driver.ReadStencilPixels = fxDDReadStencilPixels;
-  ctx->Driver.WriteStencilPixels = fxDDWriteStencilPixels;
+  if (fxMesa->haveHwStencil) {
+    ctx->Driver.StencilFunc = fxDDStencilFunc;
+    ctx->Driver.StencilMask = fxDDStencilMask;
+    ctx->Driver.StencilOp   = fxDDStencilOp;
+  }
 
   ctx->Driver.AlphaFunc=fxDDAlphaFunc;
   ctx->Driver.BlendFunc=fxDDBlendFunc;

@@ -54,6 +54,7 @@
  * defined in glide.h.  They should really be defined in
  * g3ext.h, but they are not.
  */
+#if 0
 FX_ENTRY void FX_CALL 
 grStencilFunc(GrCmpFnc_t fnc, GrStencil_t ref, GrStencil_t mask);
 
@@ -72,6 +73,19 @@ grBufferClearExt(
               GrAlpha_t alpha,
               FxU32     depth,
               GrStencil_t stencil);
+#endif
+
+
+typedef void (*grStencilFunc_t)(GrCmpFnc_t fnc, GrStencil_t ref, GrStencil_t mask);
+typedef void (*grStencilMask_t)(GrStencil_t write_mask);
+typedef void (*grStencilOp_t)(GrStencilOp_t stencil_fail, GrStencilOp_t depth_fail, GrStencilOp_t depth_pass);
+typedef void (*grBufferClearExt_t)(GrColor_t color, GrAlpha_t alpha, FxU32 depth, GrStencil_t stencil);
+
+extern grStencilFunc_t grStencilFuncPtr;
+extern grStencilMask_t grStencilMaskPtr;
+extern grStencilOp_t grStencilOpPtr;
+extern grBufferClearExt_t grBufferClearExtPtr;
+
 
 FX_ENTRY void FX_CALL
 grEnable(GrEnableMode_t mode);
@@ -600,7 +614,7 @@ extern void FX_grDrawPolygonVertexList(int n, GrVertex *v);
 #define FX_grBufferClearExt(c, a, d, s)	\
   do {					\
     BEGIN_CLIP_LOOP();			\
-    grBufferClearExt(c, a, d, s);	\
+    (*grBufferClearExtPtr)(c, a, d, s);	\
     END_CLIP_LOOP();			\
   } while (0)
 
@@ -627,14 +641,14 @@ extern void FX_grDrawPolygonVertexList(int n, GrVertex *v);
 #define FX_grStencilFunc(fnc, ref, mask) \
   do {				         \
     BEGIN_BOARD_LOCK();		         \
-    grStencilFunc((fnc), (ref), (mask)); \
+    (*grStencilFuncPtr)((fnc), (ref), (mask)); \
     END_BOARD_LOCK();		         \
   } while (0)
 
 #define FX_grStencilMask(write_mask)     \
   do {				         \
     BEGIN_BOARD_LOCK();		         \
-    grStencilMask(write_mask);           \
+    (*grStencilMaskPtr)(write_mask);           \
     END_BOARD_LOCK();		         \
   } while (0)
 
@@ -642,7 +656,7 @@ extern void FX_grDrawPolygonVertexList(int n, GrVertex *v);
 #define FX_grStencilOp(stencil_fail, depth_fail, depth_pass) \
   do {				                             \
     BEGIN_BOARD_LOCK();		                             \
-    grStencilOp((stencil_fail), (depth_fail), (depth_pass)); \
+    (*grStencilOpPtr)((stencil_fail), (depth_fail), (depth_pass)); \
     END_BOARD_LOCK();		                             \
   } while (0)
 

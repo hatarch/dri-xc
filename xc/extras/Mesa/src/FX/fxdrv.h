@@ -692,28 +692,4 @@ extern void fxTMMoveInTM_NoLock(fxMesaContext fxMesa,
 				GLint where);
 extern void fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder);
 
-extern void fxDDWriteStencilSpan( GLcontext *ctx, GLuint n, GLint x, GLint y,
-				  const GLstencil stencil[], const GLubyte mask[] );
-/*
- * Read a horizontal span of stencil values from the stencil buffer.
- */
-extern void fxDDReadStencilSpan( GLcontext *ctx, GLuint n, GLint x, GLint y,
-				 GLstencil stencil[] );
-
-/*
- * Write an array of stencil values into the stencil buffer.
- * If mask is NULL, write all stencil values.
- * Else, only write stencil[i] if mask[i] is non-zero.
- */
-extern void fxDDWriteStencilPixels( GLcontext *ctx, GLuint n,
-				    const GLint x[], const GLint y[],
-				    const GLstencil stencil[],
-				    const GLubyte mask[] );
-
-/*
- * Read an array of stencil values from the stencil buffer.
- */
-extern void fxDDReadStencilPixels( GLcontext *ctx, GLuint n,
-				   const GLint x[], const GLint y[],
-				   GLstencil stencil[]);
 #endif

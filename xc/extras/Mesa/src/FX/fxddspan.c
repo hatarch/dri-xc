@@ -1462,6 +1462,7 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
 #define ASSEMBLE_STENCIL_VALUE(os, ns, mask) \
         (((os) &~ (mask)) | ((ns) & (mask)))
 
+#if 00
 /*
  * Read a horizontal span of stencil values from the stencil buffer.
  */
@@ -1626,7 +1627,7 @@ fxDDWriteStencilPixels( GLcontext *ctx,
 	       FBS_WRITE);
   }
 }
-
+#endif /* disable fxddStencil* funcs */
 
 
 #define EXTRACT_S_FROM_ZS(zs) (((zs) >> 24) & 0xFF)
@@ -1731,8 +1732,38 @@ read_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
 }
 
 
+static void
+write_stencil_pixels( GLcontext *ctx, GLuint n,
+                      const GLint x[], const GLint y[],
+                      const GLstencil stencil[], const GLubyte mask[])
+{
+  /* XXX optimize this */
+  GLuint i;
+  for (i = 0; i < n; i++) {
+    if (mask[i]) {
+      write_stencil_span(ctx, 1, x[i], y[i], stencil + i, mask + i);
+    }
+  }
+}
+
+
+static void
+read_stencil_pixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
+                    GLstencil stencil[])
+{
+  /* XXX optimize this */
+  GLuint i;
+  for (i = 0; i < n; i++) {
+    read_stencil_span(ctx, 1, x[i], y[i], stencil + i);
+  }
+}
+
+
+
 void fxSetupDDSpanPointers(GLcontext *ctx)
 {
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+
   if (ctx->Visual->RedBits   == 5 &&
       ctx->Visual->GreenBits == 6 &&
       ctx->Visual->BlueBits  == 5 &&
@@ -1758,8 +1789,6 @@ void fxSetupDDSpanPointers(GLcontext *ctx)
     ctx->Driver.WriteMonoRGBAPixels = write_R8G8B8_mono_pixels;
     ctx->Driver.ReadRGBASpan        = read_R8G8B8_span;
     ctx->Driver.ReadRGBAPixels      = read_R8G8B8_pixels;
-    ctx->Driver.ReadStencilSpan     = read_stencil_span;
-    ctx->Driver.WriteStencilSpan    = write_stencil_span;
   }
   else if (ctx->Visual->RedBits   == 8 &&
            ctx->Visual->GreenBits == 8 &&
@@ -1773,11 +1802,16 @@ void fxSetupDDSpanPointers(GLcontext *ctx)
     ctx->Driver.WriteMonoRGBAPixels = write_R8G8B8A8_mono_pixels;
     ctx->Driver.ReadRGBASpan        = read_R8G8B8A8_span;
     ctx->Driver.ReadRGBAPixels      = read_R8G8B8A8_pixels;
-    ctx->Driver.ReadStencilSpan     = read_stencil_span;
-    ctx->Driver.WriteStencilSpan    = write_stencil_span;
   }
   else {
     abort();
+  }
+
+  if (fxMesa->haveHwStencil) {
+    ctx->Driver.WriteStencilSpan    = write_stencil_span;
+    ctx->Driver.ReadStencilSpan     = read_stencil_span;
+    ctx->Driver.WriteStencilPixels  = write_stencil_pixels;
+    ctx->Driver.ReadStencilPixels   = read_stencil_pixels;
   }
 
   ctx->Driver.WriteCI8Span        = NULL;
