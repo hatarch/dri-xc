@@ -1,5 +1,4 @@
-/* $Id$ */
-
+/* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.15 2002/01/07 17:26:06 alanh Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  4.0
@@ -200,6 +199,7 @@ do {						\
 
 
 #if defined(__i386__) || defined(__sparc__) || defined(__s390x__) || \
+    defined(__ppc__) || defined(__powerpc__) || \
     ( defined(__alpha__) && ( defined( __IEEE_FLOAT ) || !defined( VMS ) ) )
 #define USE_IEEE
 #endif
