@@ -1009,8 +1009,8 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                                 dstStride,
                                 texImage->Width, texImage->Height,
                                 format, type, pixels, packing)) {
-        printf("convert failed\n");
-        return GL_FALSE;
+        /*printf("convert failed\n");*/
+        return GL_FALSE;  /* not necessarily an error */
     }
    /*
     * Now compress it if necessary.
