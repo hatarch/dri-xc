@@ -183,6 +183,11 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf)
     
     *buf        = shmat(rep.shmid, NULL, 0);
     *grant_size = rep.size;
+#if 0
+				/* FIXME: put this in after server-side
+                                   resource tracking is working. */
+    shmctl(rep.shmid, IPC_RMID, NULL);
+#endif
 
     UnlockDisplay(dpy);
     SyncHandle();

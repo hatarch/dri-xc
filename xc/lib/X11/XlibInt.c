@@ -184,6 +184,170 @@ static xReq _dummy_request = {
 	0, 0, 0
 };
 
+#ifdef XF86SMT
+/*
+ * This is an OS dependent routine which:
+ * 1) returns as soon as the connection can be written on....
+ * 2) if the connection can be read, must enqueue events and handle errors,
+ * until the connection is writable.
+ *
+ * This routine waits for being able to write on the non-SMT transport.
+ * The standard _XWaitForWritable waits for space in the SMT transport.
+ */
+static void
+_XWaitForWritableNonSmtTransport(dpy
+#ifdef XTHREADS
+		  , cv
+#endif
+		  )
+    Display *dpy;
+#ifdef XTHREADS
+    xcondition_t cv;		/* our reading condition variable */
+#endif
+{
+#if !defined(AMOEBA)
+
+#ifdef USE_POLL
+    struct pollfd filedes;
+#else
+    fd_set r_mask;
+    fd_set w_mask;
+#endif
+    int nfound;
+
+#ifdef USE_POLL
+    filedes.fd = dpy->fd;
+    filedes.events = 0;
+#else
+    FD_ZERO(&r_mask);
+    FD_ZERO(&w_mask);
+#endif
+
+    for (;;) {
+#ifdef XTHREADS
+	/* We allow only one thread at a time to read, to minimize
+	   passing of read data between threads.
+	   Now, who is it?  If there is a non-NULL reply_awaiters and
+	   we (i.e., our cv) are not at the head of it, then whoever
+	   is at the head is the reader, and we don't read.
+	   Otherwise there is no reply_awaiters or we are at the
+	   head, having just appended ourselves.
+	   In this case, if there is a event_awaiters, then whoever
+	   is at the head of it got there before we did, and they are the
+	   reader.
+
+	   Last cases: no event_awaiters and we are at the head of
+	   reply_awaiters or reply_awaiters is NULL: we are the reader,
+	   since there is obviously no one else involved.
+
+	   XXX - what if cv is NULL and someone else comes along after
+	   us while we are waiting?
+	   */
+	   
+	if (!dpy->lock ||
+	    (!dpy->lock->event_awaiters &&
+	     (!dpy->lock->reply_awaiters ||
+	      dpy->lock->reply_awaiters->cv == cv)))
+#endif
+#ifdef USE_POLL
+	    filedes.events = POLLIN;
+	filedes.events |= POLLOUT;
+#else
+	FD_SET(dpy->fd, &r_mask);
+        FD_SET(dpy->fd, &w_mask);
+#endif
+
+	do {
+	    UnlockDisplay(dpy);
+#ifdef USE_POLL
+	    nfound = poll (&filedes, 1, -1);
+#else
+	    nfound = Select (dpy->fd + 1, &r_mask, &w_mask, NULL, NULL);
+#endif
+	    InternalLockDisplay(dpy, cv != NULL);
+	    if (nfound < 0 && !ECHECK(EINTR))
+		_XIOError(dpy);
+	} while (nfound <= 0);
+
+	if (
+#ifdef USE_POLL
+	    filedes.revents & POLLIN
+#else
+	    FD_ISSET(dpy->fd, &r_mask)
+#endif
+	    )
+	{
+	    _XAlignedBuffer buf;
+	    BytesReadable_t pend;
+	    register BytesReadable_t len;
+	    register xReply *rep;
+
+	    /* find out how much data can be read */
+	    if (_X11TransBytesReadable(dpy->trans_conn, &pend) < 0)
+		_XIOError(dpy);
+	    len = pend;
+
+	    /* must read at least one xEvent; if none is pending, then
+	       we'll just block waiting for it */
+	    if (len < SIZEOF(xReply)
+#ifdef XTHREADS
+		|| dpy->async_handlers
+#endif
+		)
+		len = SIZEOF(xReply);
+		
+	    /* but we won't read more than the max buffer size */
+	    if (len > BUFSIZE) len = BUFSIZE;
+
+	    /* round down to an integral number of XReps */
+	    len = (len / SIZEOF(xReply)) * SIZEOF(xReply);
+
+	    (void) _XRead (dpy, buf.buf, (long) len);
+
+	    STARTITERATE(rep,xReply,buf.buf,len > 0) {
+		if (rep->generic.type == X_Reply) {
+		    pend = len;
+		    RESETITERPTR(rep,xReply,
+				 _XAsyncReply (dpy, rep,
+					       ITERPTR(rep), &pend, True));
+		    len = pend;
+		} else {
+		    if (rep->generic.type == X_Error)
+			_XError (dpy, (xError *)rep);
+		    else	/* must be an event packet */
+			_XEnq (dpy, (xEvent *)rep);
+		    INCITERPTR(rep,xReply);
+		    len -= SIZEOF(xReply);
+		}
+	    } ENDITERATE
+#ifdef XTHREADS
+	    if (dpy->lock && dpy->lock->event_awaiters)
+		ConditionSignal(dpy, dpy->lock->event_awaiters->cv);
+#endif
+	}
+#ifdef USE_POLL
+	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR)
+#else
+	if (FD_ISSET(dpy->fd, &w_mask)
+#endif
+	    )
+	{
+#ifdef XTHREADS
+	    if (dpy->lock) {
+		ConditionBroadcast(dpy, dpy->lock->writers);
+	    }
+#endif
+	    return;
+	}
+    }
+#else  /* AMOEBA */
+    /* Should not happen under Amoeba */
+    printf("_XWaitForWritable called unexpectedly\n");
+    _XIOError(dpy);
+#endif /* AMOEBA */
+}
+#endif /* XF86SMT */
+
 /*
  * This is an OS dependent routine which:
  * 1) returns as soon as the connection can be written on....
@@ -225,21 +389,31 @@ _XWaitForWritable(dpy
 
 #ifdef XF86SMT
     if (uses_smt) {
+	int i;
 				/* The SMT buffer is full, and we may have
                                    quite a bit of time left in our slice.
                                    Instead of doing a complete round-trip
                                    through the pipe, we try to force
                                    another process to be scheduled and then
                                    recheck the SMT buffer status. */
-	int i;
 	for (i = 0; i < 100; i ++) {
  	    sched_yield();
 	    if (_X11TransSmtAvailable(dpy->trans_conn)) return;
 	}
-	if (_X11TransSmtRequestEvent(dpy->trans_conn) < 0) {
+	while (_X11TransSmtRequestEvent(dpy->trans_conn) < 0) {
 	    fprintf(stderr,
-		    "Xlib: write error on non-SMT pipe (errno = %d)\n",
+		    "Xlib: write error on non-SMT transport (errno = %d)\n",
 		    errno);
+	    if (!ECHECK(EAGAIN)) _XIOError(dpy);
+	    if (!ECHECK(EINTR)) {
+		_XWaitForWritableNonSmtTransport(dpy
+#ifdef XTHREADS
+						 , cv
+#endif
+		                                 );
+		fprintf(stderr,"Xlib: wait over (%d)\n",
+			_X11TransSmtAvailable(dpy->trans_conn));
+	    }
 	}
     }
 #endif
@@ -346,7 +520,7 @@ _XWaitForWritable(dpy
 			if (uses_smt
 			    && _X11TransSmtCheckEvent(dpy->trans_conn,
 						      rep->generic.type)) {
-#if 0
+#if 1
 			    fprintf(stderr,
 				    "*** GOT type=%d seq=%d ***\n",
 				    rep->generic.type,
@@ -366,16 +540,15 @@ _XWaitForWritable(dpy
 		ConditionSignal(dpy, dpy->lock->event_awaiters->cv);
 #endif
 	}
-#ifdef XF86SMT
-	if (smt_ready)
-#else
 #ifdef USE_POLL
 	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR)
 #else
 	if (FD_ISSET(dpy->fd, &w_mask)
 #endif
-	    )
+#ifdef XF86SMT
+	    || smt_ready
 #endif
+	    )
 	{
 #ifdef XTHREADS
 	    if (dpy->lock) {
