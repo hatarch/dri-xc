@@ -583,7 +583,7 @@ static void r128RunPipeline( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
-   if (rmesa->new_state)
+   if (rmesa->new_state || rmesa->NewGLState & _NEW_TEXTURE)
       r128DDUpdateHWState( ctx );
 
    if (!rmesa->Fallback && rmesa->NewGLState) {
