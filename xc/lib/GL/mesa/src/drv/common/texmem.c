@@ -119,11 +119,9 @@ driIsTextureResident( GLcontext * ctx,
 
 static void resetGlobalLRU( driTexHeap * heap )
 {
-   driTexRegion * list = heap->global_regions;
+   drmTextureRegionPtr list = heap->global_regions;
    unsigned       sz = 1U << heap->logGranularity;
    unsigned       i;
-
-   heap->local_age = ++heap->global_age[0];
 
    for (i = 0 ; (i+1) * sz <= heap->size ; i++) {
       list[i].prev = i-1;
@@ -140,7 +138,76 @@ static void resetGlobalLRU( driTexHeap * heap )
    heap->global_age[0] = 0;
 }
 
+/**
+ * Print out debugging information about the local texture LRU.
+ *
+ * \param heap Texture heap to be printed
+ */
+static void printLocalLRU( driTexHeap * heap, const char *callername  )
+{
+   driTextureObject *t;
+   unsigned sz = 1U << heap->logGranularity;
 
+   fprintf( stderr, "%s in %s:\nLocal LRU, heap %d:\n", 
+	    __FUNCTION__, callername, heap->heapId );
+
+   foreach ( t, &heap->texture_objects ) {
+      if (!t->memBlock)
+	 continue;
+      if (!t->tObj) {
+	 fprintf( stderr, "Placeholder (%p) %d at 0x%x sz 0x%x\n",
+		  t,
+		  t->memBlock->ofs / sz,
+		  t->memBlock->ofs,
+		  t->memBlock->size );
+      } else {
+	 fprintf( stderr, "Texture (%p) at 0x%x sz 0x%x\n",
+		  t,
+		  t->memBlock->ofs,
+		  t->memBlock->size );
+      }
+   }
+   foreach ( t, heap->swapped_objects ) {
+      if (!t->tObj) {
+	 fprintf( stderr, "Swapped Placeholder (%p)\n", t );
+      } else {
+	 fprintf( stderr, "Swapped Texture (%p)\n", t );
+      }
+   }
+
+   fprintf( stderr, "\n" );
+}
+
+/**
+ * Print out debugging information about the global texture LRU.
+ *
+ * \param heap Texture heap to be printed
+ */
+static void printGlobalLRU( driTexHeap * heap, const char *callername )
+{
+   drmTextureRegionPtr list = heap->global_regions;
+   int i, j;
+
+   fprintf( stderr, "%s in %s:\nGlobal LRU, heap %d list %p:\n", 
+	    __FUNCTION__, callername, heap->heapId, list );
+
+   for ( i = 0, j = heap->nrRegions ; i < heap->nrRegions ; i++ ) {
+      fprintf( stderr, "list[%d] age %d next %d prev %d in_use %d\n",
+	       j, list[j].age, list[j].next, list[j].prev, list[j].in_use );
+      j = list[j].next;
+      if ( j == heap->nrRegions ) break;
+   }
+
+   if ( j != heap->nrRegions ) {
+      fprintf( stderr, "Loop detected in global LRU\n" );
+      for ( i = 0 ; i < heap->nrRegions ; i++ ) {
+	 fprintf( stderr, "list[%d] age %d next %d prev %d in_use %d\n",
+		  i, list[i].age, list[i].next, list[i].prev, list[i].in_use );
+      }
+   }
+
+   fprintf( stderr, "\n" );
+}
 
 
 /**
@@ -152,7 +219,7 @@ static void resetGlobalLRU( driTexHeap * heap )
 void driUpdateTextureLRU( driTextureObject * t )
 {
     driTexHeap   * heap;
-    driTexRegion * list;
+    drmTextureRegionPtr list;
     unsigned   shift;
     unsigned   start;
     unsigned   end;
@@ -194,6 +261,12 @@ void driUpdateTextureLRU( driTextureObject * t )
 	    list[(unsigned)list[heap->nrRegions].next].prev = i;
 	    list[heap->nrRegions].next = i;
 	}
+
+	if ( 0 ) {
+	    printGlobalLRU( heap, __FUNCTION__ );
+	    printLocalLRU( heap, __FUNCTION__ );
+	}
+
     }
 }
 
@@ -326,7 +399,13 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 	    }
 	    else
 	    {
-		driDestroyTextureObject( t );
+		if ( in_use && 
+		     offset == t->memBlock->ofs && size == t->memBlock->size ) {
+		    /* Matching placeholder already exists */
+		    return;
+		} else {
+		    driDestroyTextureObject( t );
+		}
 	    }
 	}
     }
@@ -338,11 +417,12 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 
 	t->memBlock = mmAllocMem( heap->memory_heap, size, 0, offset );
 	if ( t->memBlock == NULL ) {
-	    fprintf( stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
+	    fprintf( stderr, "Couldn't alloc placeholder: heap %u sz %x ofs %x\n", heap->heapId,
 		    (int)size, (int)offset );
 	    mmDumpMemInfo( heap->memory_heap );
 	    return;
 	}
+	t->heap = heap;
 	insert_at_head( & heap->texture_objects, t );
     }
 }
@@ -361,7 +441,7 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 
 void driAgeTextures( driTexHeap * heap )
 {
-    driTexRegion * list = heap->global_regions;
+    drmTextureRegionPtr list = heap->global_regions;
     unsigned       sz = 1U << (heap->logGranularity);
     unsigned       i, nr = 0;
 
@@ -384,9 +464,8 @@ void driAgeTextures( driTexHeap * heap )
 	}
 
 	if (list[i].age > heap->local_age) 
-	    driTexturesGone( heap, i * sz, sz, 1); 
+	    driTexturesGone( heap, i * sz, sz, list[i].in_use); 
     }
-
 
     /* Loop or uninitialized heap detected.  Reset.
      */
@@ -394,6 +473,11 @@ void driAgeTextures( driTexHeap * heap )
     if (nr == heap->nrRegions) {
 	driTexturesGone( heap, 0, heap->size, 0);
 	resetGlobalLRU( heap );
+    }
+
+    if ( 0 ) {
+	printGlobalLRU( heap, __FUNCTION__ );
+	printLocalLRU( heap, __FUNCTION__ );
     }
 
     heap->local_age = heap->global_age[0];
@@ -473,7 +557,12 @@ driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
 			break;
 		    }
 
-		    driSwapOutTextureObject( temp );
+		    /* If this is a placeholder, there's no need to keep it */
+		    if (temp->tObj)
+			driSwapOutTextureObject( temp );
+		    else
+			driDestroyTextureObject( temp );
+
 		    t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
 					      heap->alignmentShift, 0 );
 		}
@@ -534,7 +623,7 @@ driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter )
  *                            would be 12.
  * \param nr_regions          Number of regions into which this texture space
  *                            should be partitioned
- * \param global_regions      Array of \c driTexRegion structures in the SAREA
+ * \param global_regions      Array of \c drmTextureRegion structures in the SAREA
  * \param global_age          Pointer to the global texture age in the SAREA
  * \param swapped_objects     Pointer to the list of texture objects that are
  *                            not in texture memory (i.e., have been swapped
@@ -550,7 +639,7 @@ driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter )
 driTexHeap *
 driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 		      unsigned alignmentShift, unsigned nr_regions,
-		      driTexRegion * global_regions, unsigned * global_age,
+		      drmTextureRegionPtr global_regions, unsigned * global_age,
 		      driTextureObject * swapped_objects, 
 		      unsigned texture_object_size,
 		      destroy_texture_object_t * destroy_tex_obj
@@ -591,7 +680,12 @@ driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 	    heap->texture_object_size = texture_object_size;
 	    heap->destroy_texture_object = destroy_tex_obj;
 
-	    heap->local_age = 0;
+	    /* Force global heap init */
+	    if (heap->global_age == 0)
+		heap->local_age = ~0;
+	    else
+		heap->local_age = 0;
+
 	    make_empty_list( & heap->texture_objects );
 	    driSetTextureSwapCounterLocation( heap, NULL );
 	}
@@ -627,6 +721,10 @@ driDestroyTextureHeap( driTexHeap * heap )
     if ( heap != NULL )
     {
 	foreach_s( t, temp, & heap->texture_objects )
+	{
+	    driDestroyTextureObject( t );
+	}
+	foreach_s( t, temp, heap->swapped_objects )
 	{
 	    driDestroyTextureObject( t );
 	}

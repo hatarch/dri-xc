@@ -279,8 +279,8 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 	    screen->texSize[i],
 	    12,
 	    RADEON_NR_TEX_REGIONS,
-	    (driTexRegion *) & rmesa->sarea->texList,
-	    (unsigned *) & rmesa->sarea->texAge,
+	    rmesa->sarea->texList[i],
+	    & rmesa->sarea->texAge[i],
 	    & rmesa->swapped,
 	    sizeof( radeonTexObj ),
 	    (destroy_texture_object_t *) radeonDestroyTexObj );
@@ -426,7 +426,6 @@ void radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
    if ( rmesa ) {
       GLboolean   release_texture_heaps;
 
-
       release_texture_heaps = (rmesa->glCtx->Shared->RefCount == 1);
       _swsetup_DestroyContext( rmesa->glCtx );
       _tnl_DestroyContext( rmesa->glCtx );
@@ -460,11 +459,9 @@ void radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
           */
          int i;
 
-
 	 assert( is_empty_list( & rmesa->swapped ) );
 
          for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
-	    assert( is_empty_list( & rmesa->texture_heaps[ i ]->texture_objects ) );
 	    driDestroyTextureHeap( rmesa->texture_heaps[ i ] );
 	    rmesa->texture_heaps[ i ] = NULL;
          }

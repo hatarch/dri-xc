@@ -138,8 +138,8 @@ GLboolean r128CreateContext( const __GLcontextModes *glVisual,
 	    r128scrn->texSize[i],
 	    12,
 	    R128_NR_TEX_REGIONS,
-	    (driTexRegion *) & rmesa->sarea->texList,
-	    (unsigned *) & rmesa->sarea->texAge,
+	    rmesa->sarea->texList[i],
+	    & rmesa->sarea->texAge[i],
 	    & rmesa->swapped,
 	    sizeof( r128TexObj ),
 	    (destroy_texture_object_t *) r128DestroyTexObj );
@@ -257,11 +257,9 @@ void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
           */
          int i;
 
-
 	 assert( is_empty_list( & rmesa->swapped ) );
 
          for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
-	    assert( is_empty_list( & rmesa->texture_heaps[ i ]->texture_objects ) );
 	    driDestroyTextureHeap( rmesa->texture_heaps[ i ] );
 	    rmesa->texture_heaps[ i ] = NULL;
          }

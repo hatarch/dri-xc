@@ -41,6 +41,7 @@
 
 #include "mtypes.h"
 #include "mm.h"
+#include "xf86drm.h"
 
 struct dri_tex_heap;
 typedef struct dri_tex_heap driTexHeap;
@@ -48,8 +49,6 @@ typedef struct dri_tex_heap driTexHeap;
 struct dri_texture_object;
 typedef struct dri_texture_object driTextureObject;
 
-struct dri_texture_region;
-typedef struct dri_texture_region driTexRegion;
 
 /**
  * Base texture object type.  Each driver will extend this type with its own
@@ -61,7 +60,12 @@ struct dri_texture_object {
 	struct dri_texture_object * prev;
 
 	driTexHeap * heap;		/**< Texture heap currently stored in */
-	struct gl_texture_object * tObj;
+	struct gl_texture_object * tObj;/**< Pointer to Mesa texture object
+					 * If NULL, this texture object is a
+					 * "placeholder" object representing
+					 * texture memory in use by another context.
+					 * A placeholder should have a heap and a memBlock.
+					 */
 	PMemBlock   memBlock;		/**< Memory block containing texture */
 	unsigned    bound;		/**< Texture unit currently bound to */
 
@@ -76,23 +80,6 @@ struct dri_texture_object {
 					 * textures.
 					 */
 };
-
-
-/**
- * Inter-context texture memory management structure.
- * 
- * Each driver will have an array of driTexRegion structures in its SAREA.
- * Each element in the array corresponds to a specific block of texture
- * memory.
- */
-struct dri_texture_region {
-	unsigned char next;	/**< indices to form a circular LRU  */
-	unsigned char prev;	/**< indices to form a circular LRU  */
-	unsigned char in_use;	/**< owned by a client, or free? */
-	unsigned      age;	/**< tracked by clients to update local LRU's */
-};
-
-
 
 
 typedef void (destroy_texture_object_t)( void * driverContext,
@@ -148,8 +135,8 @@ struct dri_tex_heap {
 
 	/** Pointer to SAREA \a driTexRegion array
 	 */
-	driTexRegion * global_regions;
-    
+	drmTextureRegionPtr global_regions;
+
 	/** Pointer to the texture state age (generation number) in the SAREA
 	 */
 	unsigned     * global_age;
@@ -218,7 +205,7 @@ struct dri_tex_heap {
 #define DRI_AGE_TEXTURES( heap )				\
    do {								\
        if ( ((heap) != NULL)					\
-	    && ((heap)->local_age > (heap)->global_age[0]) )	\
+	    && ((heap)->local_age != (heap)->global_age[0]) )	\
 	   driAgeTextures( heap );				\
    } while( 0 )
 
@@ -243,7 +230,7 @@ GLboolean driIsTextureResident( GLcontext * ctx,
 
 driTexHeap * driCreateTextureHeap( unsigned heap_id, void * context,
     unsigned size, unsigned alignmentShift, unsigned nr_regions,
-    driTexRegion * global_regions, unsigned * global_age,
+    drmTextureRegionPtr global_regions, unsigned * global_age,
     driTextureObject * swapped_objects, unsigned texture_object_size,
     destroy_texture_object_t * destroy_tex_obj );
 void driDestroyTextureHeap( driTexHeap * heap );

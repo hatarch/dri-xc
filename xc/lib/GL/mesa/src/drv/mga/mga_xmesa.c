@@ -327,8 +327,8 @@ mgaCreateContext( const __GLcontextModes *mesaVis,
 	    mgaScreen->textureSize[i],
 	    6,
 	    MGA_NR_TEX_REGIONS,
-	    (driTexRegion *) & mmesa->sarea->texList,
-	    (unsigned *) & mmesa->sarea->texAge,
+	    mmesa->sarea->texList[i],
+	    & mmesa->sarea->texAge[i],
 	    & mmesa->swapped,
 	    sizeof( mgaTextureObject_t ),
 	    (destroy_texture_object_t *) mgaDestroyTexObj );
@@ -491,11 +491,9 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
           */
          int i;
 
-
 	 assert( is_empty_list( & mmesa->swapped ) );
 
          for ( i = 0 ; i < mmesa->nr_heaps ; i++ ) {
-	    assert( is_empty_list( & mmesa->texture_heaps[ i ]->texture_objects ) );
 	    driDestroyTextureHeap( mmesa->texture_heaps[ i ] );
 	    mmesa->texture_heaps[ i ] = NULL;
          }
