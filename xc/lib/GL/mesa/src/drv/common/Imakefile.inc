@@ -17,17 +17,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DX_BYTE_ORDER=$(X_BYTE_ORDER)
- DRI_INCLUDES = -I$(GLXLIBSRC)/dri \
-		-I$(GLXLIBSRC)/glx \
-		-I$(INCLUDESRC) \
-		-I$(INCLUDESRC)/GL \
-		-I$(SERVERSRC)/GL/dri \
-		-I$(XF86OSSRC) \
-		-I$(XF86DRIVERSRC)/ati \
-		-I$(XF86COMSRC) \
-		-I$(GLXLIBSRC)/dri/drm \
-		-I$(GLXLIBSRC)/include \
-		-I$(XTOP)/include
+ DRI_INCLUDES = 
 #endif
 
 MESA_INCLUDES = -I$(MESASRCDIR)/src \
