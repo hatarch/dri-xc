@@ -122,7 +122,7 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_LAST;
       break;
    default:
-      _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
+      _mesa_problem(NULL, "bad T wrap mode in %s", __FUNCTION__);
    }
 
    t->pp_txformat_x &= ~R200_CLAMP_Q_MASK;
