@@ -104,7 +104,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Support multitexture only on the g400.
     */
-   if (1 || !MGA_IS_G400(MGA_CONTEXT(ctx))) 
+   if (!MGA_IS_G400(MGA_CONTEXT(ctx))) 
    {
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
    }
