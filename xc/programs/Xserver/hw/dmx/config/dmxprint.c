@@ -162,6 +162,7 @@ static int dmxConfigPrintQuotedString(const char *s)
 {
     const char *pt;
 
+    if (!s || !s[0]) return 1;  /* Quote empty string */
     for (pt = s; *pt; ++pt) if (isspace(*pt)) return 1;
     return 0;
 }
@@ -173,9 +174,11 @@ static void dmxConfigPrintString(DMXConfigStringPtr p)
     if (!p) return;
     for (pt = p; pt; pt = pt->next) {
         if (dmxConfigPrintQuotedString(pt->string))
-            dmxConfigOutput(1, 0, p->comment, "\"%s\"", pt->string);
+            dmxConfigOutput(1, 0, p->comment, "\"%s\"",
+                            pt->string ? pt->string : "");
         else
-            dmxConfigOutput(1, 0, p->comment, "%s", pt->string);
+            dmxConfigOutput(1, 0, p->comment, "%s",
+                            pt->string ? pt->string : "");
     }
 }
 

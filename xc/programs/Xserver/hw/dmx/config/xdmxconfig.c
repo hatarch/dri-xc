@@ -207,16 +207,21 @@ static void dmxConfigCanvasUpdate(void)
     Window          win      = XtWindow(canvas);
     GContext        gcontext = XGContextFromGC(dmxConfigGC);
     XFontStruct     *fs;
+    int             w, h;
 
-    
     XFillRectangle(dpy, win, dmxConfigGCRev,
                    0, 0, dmxConfigWidgetWidth, dmxConfigWidgetHeight);
     dmxConfigDataUpdate();
     if (!dmxConfigCurrent) return;
-    
+
+    w = scalex(dmxConfigWallWidth);
+    h = scaley(dmxConfigWallHeight);
+    if (w > dmxConfigWidgetWidth - 1)  w = dmxConfigWidgetWidth - 1;
+    if (h > dmxConfigWidgetHeight - 1) h = dmxConfigWidgetHeight - 1;
+    XDrawRectangle(dpy, win, dmxConfigGC, 0, 0, w, h);
     fs = XQueryFont(dpy, gcontext);
     for (pt = dmxConfigCurrent->subentry; pt; pt = pt->next) {
-        int x, y, w, h, len;
+        int x, y, len;
         int xo = 3, yo = fs->ascent + fs->descent + 2;
         GC  gc;
 
@@ -229,7 +234,8 @@ static void dmxConfigCanvasUpdate(void)
         w   = scalex(pt->display->width);
         h   = scaley(pt->display->height);
         len = pt->display->name ? strlen(pt->display->name) : 0;
-        
+        if (x > dmxConfigWidgetWidth - 1)  x = dmxConfigWidgetWidth - 1;
+        if (y > dmxConfigWidgetHeight - 1) y = dmxConfigWidgetHeight - 1;
         XDrawRectangle(dpy, win, gc, x, y, w, h);
         if (fs && len) {
             while (len && XTextWidth(fs, pt->display->name, len) >= w - 2 * xo)
@@ -358,9 +364,12 @@ static void dmxConfigReadFile(void)
             break;
         }
     }
-    dmxConfigCopystrings();
-    dmxConfigSetupCnamemenu();
-    dmxConfigCanvasDraw(NULL);
+    
+    if (XtIsRealized(canvas)) {
+        dmxConfigCopystrings();
+        dmxConfigSetupCnamemenu();
+        dmxConfigCanvasDraw(NULL);
+    }
     dmxConfigVirtualPrint(stdout, dmxConfigCurrent);
 }
 
