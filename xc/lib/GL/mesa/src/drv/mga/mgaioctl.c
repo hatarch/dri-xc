@@ -24,6 +24,7 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				int x1, int y1, int x2, int y2, 
 				unsigned long dest, unsigned int maccess)
 {
+#if 0
    int retcode;
    drm_mga_iload_t iload;
    drmBufPtr buf = mmesa->iload_buffer;
@@ -54,10 +55,33 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    mmesa->iload_buffer = 0;
    if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "finished iload dma put\n");
+#endif
 }
 
-
-
+int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
+{
+   drm_lock_t lock;
+   
+   if (mmesa->sarea->last_quiescent != mmesa->sarea->last_enqueue &&
+       flags & DRM_LOCK_QUIESCENT) {
+      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+	fprintf(stderr, "mgaLockQuiescent\n");
+      lock.flags |= _DRM_LOCK_QUIESCENT;
+   }
+   
+   if (flags & DRM_LOCK_FLUSH)      lock.flags |= _DRM_LOCK_FLUSH;
+   if (flags & DRM_LOCK_FLUSH_ALL)  lock.flags |= _DRM_LOCK_FLUSH_ALL;
+ 
+   if(ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH, &lock)) {
+      printf("Lockupdate failed\n");
+      return -1;
+   }
+   
+   if(flags & DRM_LOCK_QUIESCENT)
+     mmesa->sarea->last_quiescent = mmesa->sarea->last_enqueue;
+ 
+   return 0;
+}
 
 static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 {
@@ -104,8 +128,7 @@ static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 
 /*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  */
 	 fprintf(stderr, "\n\nflush");
-
-      ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
+      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
    }
 
    buf = &(mmesa->mgaScreen->bufs->list[idx]);
@@ -314,21 +337,9 @@ void mgaDDFinish( GLcontext *ctx  )
 	 fprintf(stderr, "mgaRegetLockQuiescent\n");
 
       LOCK_HARDWARE( mmesa );
-      mgaRegetLockQuiescent( mmesa );
+      mgaUpdateLock( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH);
       UNLOCK_HARDWARE( mmesa );
 
-      mmesa->sarea->last_quiescent = mmesa->sarea->last_enqueue;
-   }
-}
-
-void mgaRegetLockQuiescent( mgaContextPtr mmesa  ) 
-{
-   if (mmesa->sarea->last_quiescent != mmesa->sarea->last_enqueue) {
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "mgaRegetLockQuiescent\n");
-
-      drmUnlock(mmesa->driFd, mmesa->hHWContext);
-      mgaGetLock( mmesa, DRM_LOCK_QUIESCENT ); 
       mmesa->sarea->last_quiescent = mmesa->sarea->last_enqueue;
    }
 }
@@ -336,8 +347,8 @@ void mgaRegetLockQuiescent( mgaContextPtr mmesa  )
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age  ) 
 {
    if (GET_DISPATCH_AGE(mmesa) < age) {
-	   fprintf(stderr, "\n\n\nmgaWaitAgeLocked\n");
-      ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
+      fprintf(stderr, "\n\n\nmgaWaitAgeLocked\n");
+      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
    }
 }
 
@@ -347,8 +358,8 @@ void mgaWaitAge( mgaContextPtr mmesa, int age  )
    if (GET_DISPATCH_AGE(mmesa) < age) {
       LOCK_HARDWARE(mmesa);
       if (GET_DISPATCH_AGE(mmesa) < age) {
-	   fprintf(stderr, "\n\n\nmgaWaitAge\n");
-	 ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
+	 fprintf(stderr, "\n\n\nmgaWaitAge\n");
+	 mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
       }
       UNLOCK_HARDWARE(mmesa);
    }
@@ -561,7 +572,8 @@ static void mgaDDFlush( GLcontext *ctx )
     * has actually been sent and processed by the hardware.
     */
    if (GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
-      ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);   
+      
+      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
    }
 }
 

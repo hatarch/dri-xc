@@ -112,12 +112,10 @@ extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
 
 /* 
  */
-#define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	\
-	LOCK_HARDWARE( mmesa );			\
-	mgaRegetLockQuiescent( mmesa );		\
+#define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	                        \
+	LOCK_HARDWARE( mmesa );			                        \
+	mgaUpdateLock( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH );	\
 } while (0)
-	     
-
 
 
 /* Unlock the hardware using the global current context 

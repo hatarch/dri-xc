@@ -22,7 +22,7 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
 
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age );
 void mgaWaitAge( mgaContextPtr mmesa, int age );
-void mgaRegetLockQuiescent( mgaContextPtr mmesa );
+int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags );
 
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
