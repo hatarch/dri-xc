@@ -3413,8 +3413,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    (pScrn->virtualX - info->CurCloneMode->HDisplay) / 2;
 	info->CloneFrameY0 =
 	    (pScrn->virtualY - info->CurCloneMode->VDisplay) / 2;
-	pScrn->AdjustFrame(scrnIndex,
-			   info->CloneFrameX0, info->CloneFrameY0, 1);
+	RADEONDoAdjustFrame(pScrn, info->CloneFrameX0, info->CloneFrameY0, TRUE);
     }
 
 				/* Visual setup */
@@ -4552,6 +4551,12 @@ static void RADEONRestore(ScrnInfoPtr pScrn)
     vgaHWPtr       hwp        = VGAHWPTR(pScrn);
 
     RADEONTRACE(("RADEONRestore\n"));
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    RADEONWaitForFifo(pScrn, 1);
+    OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
+
     if (info->FBDev) {
 	fbdevHWRestore(pScrn);
 	return;
@@ -5386,8 +5391,7 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 	    else if (info->CloneFrameY0 < 0)
 		info->CloneFrameY0 = 0;
 
-	    RADEONAdjustFrame(scrnIndex,
-			      info->CloneFrameX0, info->CloneFrameY0, 1);
+	    RADEONDoAdjustFrame(pScrn, info->CloneFrameX0, info->CloneFrameY0, TRUE);
 	}
 
 	info->IsSwitching = FALSE;
@@ -5422,48 +5426,60 @@ int RADEONValidMode(int scrnIndex, DisplayModePtr mode,
 /* Adjust viewport into virtual desktop such that (0,0) in viewport
  * space is (x,y) in virtual space.
  */
+void RADEONDoAdjustFrame(ScrnInfoPtr pScrn, int x, int y, int clone)
+{
+    RADEONInfoPtr  info       = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO = info->MMIO;
+    int            reg, Base = y * info->CurrentLayout.displayWidth + x;
+
+    switch (info->CurrentLayout.pixel_code) {
+    case 15:
+    case 16: Base *= 2; break;
+    case 24: Base *= 3; break;
+    case 32: Base *= 4; break;
+    }
+
+    Base &= ~7;                 /* 3 lower bits are always 0 */
+
+    if (clone || info->IsSecondary) {
+	Base += pScrn->fbOffset;
+	reg = RADEON_CRTC2_OFFSET;
+    } else {
+	reg = RADEON_CRTC_OFFSET;
+    }
+
+#ifdef XF86DRI
+    if (info->CPStarted) {
+	RING_LOCALS;
+	RADEONCP_REFRESH(pScrn, info);
+	BEGIN_RING(2);
+	OUT_RING_REG(reg, Base);
+	ADVANCE_RING();
+    } else
+#endif
+    {
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(reg, Base);
+    }
+}
+
 void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr    pScrn      = xf86Screens[scrnIndex];
     RADEONInfoPtr  info       = RADEONPTR(pScrn);
 
-#ifdef XF86DRI
-    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
-#endif
-
-    if (info->accelOn) info->accel->Sync(pScrn);
-
     if (info->FBDev) {
-	fbdevHWAdjustFrame(scrnIndex, x, y, flags);
-    } else {
-	unsigned char *RADEONMMIO = info->MMIO;
-	int            Base = y * info->CurrentLayout.displayWidth + x;
-
-	switch (info->CurrentLayout.pixel_code) {
-	case 15:
-	case 16: Base *= 2; break;
-	case 24: Base *= 3; break;
-	case 32: Base *= 4; break;
-	}
-
-	Base &= ~7;                 /* 3 lower bits are always 0 */
-
-	if (info->Clone && (flags == 1)) {
-	    Base += pScrn->fbOffset;
-	    OUTREG(RADEON_CRTC2_OFFSET, Base);
-	} else {
-	    if (info->IsSecondary) {
-		Base += pScrn->fbOffset;
-		OUTREG(RADEON_CRTC2_OFFSET, Base);
-	    } else {
-		OUTREG(RADEON_CRTC_OFFSET, Base);
-	    }
-	}
-    }
-
 #ifdef XF86DRI
-    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+	if (info->CPStarted) DRILock(pScrn->pScreen, 0);
 #endif
+	if (info->accelOn) info->accel->Sync(pScrn);
+	fbdevHWAdjustFrame(scrnIndex, x, y, flags);
+#ifdef XF86DRI
+	if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
+    } else {
+	RADEONDoAdjustFrame(pScrn, x, y, FALSE);
+    }
 }
 
 /* Called when VT switching back to the X server.  Reinitialize the
@@ -5500,10 +5516,9 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
     }
 #endif
 
-    RADEONAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
+    pScrn->AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
     if (info->CurCloneMode) {
-	pScrn->AdjustFrame(scrnIndex,
-			   info->CloneFrameX0, info->CloneFrameY0, 1);
+	RADEONDoAdjustFrame(pScrn, info->CloneFrameX0, info->CloneFrameY0, TRUE);
     }
 
     return TRUE;
@@ -5526,22 +5541,13 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     }
 #endif
 
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-    /* FIXME: This should be handled elsewhere */
-    {
-	unsigned char  *RADEONMMIO = info->MMIO;
-
-	RADEONWaitForFifo(pScrn, 1);
-	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
-    }
-#endif
-
     if (info->FBDev) {
 	RADEONSavePalette(pScrn, save);
 	info->PaletteSavedOnVT = TRUE;
 	fbdevHWLeaveVT(scrnIndex,flags);
-    } else
-	RADEONRestore(pScrn);
+    }
+
+    RADEONRestore(pScrn);
 }
 
 /* Called at the end of each server generation.  Restore the original
@@ -5564,13 +5570,6 @@ static Bool RADEONCloseScreen(int scrnIndex, ScreenPtr pScreen)
 #endif
 
     if (pScrn->vtSema) {
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-	/* FIXME: This should be handled elsewhere */
-	unsigned char  *RADEONMMIO = info->MMIO;
-
-	RADEONWaitForFifo(pScrn, 1);
-	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
-#endif
 	RADEONRestore(pScrn);
 	RADEONUnmapMem(pScrn);
     }

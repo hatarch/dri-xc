@@ -154,7 +154,7 @@ static void RADEONSetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
 
 	if ((X0 >= 0 || Y0 >= 0) &&
 	    ((info->CloneFrameX0 != X0) || (info->CloneFrameY0 != Y0))) {
-	    pScrn->AdjustFrame(pScrn->scrnIndex, X0, Y0, 1);
+	    RADEONDoAdjustFrame(pScrn, X0, Y0, TRUE);
 	    info->CloneFrameX0 = X0;
 	    info->CloneFrameY0 = Y0;
 	}

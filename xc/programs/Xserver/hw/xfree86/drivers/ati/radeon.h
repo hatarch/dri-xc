@@ -543,6 +543,9 @@ extern void        RADEONWaitForIdleMMIO(ScrnInfoPtr pScrn);
 extern void        RADEONWaitForIdleCP(ScrnInfoPtr pScrn);
 #endif
 
+extern void        RADEONDoAdjustFrame(ScrnInfoPtr pScrn, int x, int y,
+				       int clone);
+
 extern void        RADEONEngineReset(ScrnInfoPtr pScrn);
 extern void        RADEONEngineFlush(ScrnInfoPtr pScrn);
 extern void        RADEONEngineRestore(ScrnInfoPtr pScrn);
