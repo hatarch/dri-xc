@@ -726,10 +726,10 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 
    /* Upload any images that are new */
    if ( t->dirty_images ) {
-      int num_levels = ((t->pp_txfilter & RADEON_MAX_MIP_LEVEL_MASK) >>
-			RADEON_MAX_MIP_LEVEL_SHIFT);
+      int levels = ((t->pp_txfilter & RADEON_MAX_MIP_LEVEL_MASK) >>
+		    RADEON_MAX_MIP_LEVEL_SHIFT);
 
-      for ( i = 0 ; i <= num_levels ; i++ ) {
+      for ( i = 0 ; i <= levels ; i++ ) {
 	 if ( t->dirty_images & (1 << i) ) {
 	    radeonUploadSubImage( rmesa, t, i, 0, 0,
 				  t->image[i].width, t->image[i].height );

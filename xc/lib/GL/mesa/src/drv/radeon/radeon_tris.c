@@ -202,7 +202,7 @@ void radeonDDChooseRenderState( GLcontext *ctx )
       }
    }
 
-   if ( 0 ) {
+   if ( 1 ) {
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
       radeonPrintRenderState( "radeon render state", rmesa->RenderIndex );
    }

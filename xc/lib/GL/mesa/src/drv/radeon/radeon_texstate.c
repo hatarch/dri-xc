@@ -1103,10 +1103,13 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    /* Force any texture images to be loaded into the hardware */
    if ( t->dirty_images ) {
       radeonSetTexImages( rmesa, tObj );
+#if 0
       if ( !t->memBlock ) {
+	 fprintf( stderr, "   failed to get memblock!\n" );
 	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
 	 return;
       }
+#endif
       rmesa->dirty |= (RADEON_UPLOAD_TEX0IMAGES << unit);
    }
 
@@ -1147,9 +1150,6 @@ void radeonUpdateTextureState( GLcontext *ctx )
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
-   if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
-      rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
-
    /* Disable all texturing until it is known to be good */
    rmesa->setup.pp_cntl &= ~(RADEON_TEX_ENABLE_MASK |
 			     RADEON_TEX_BLEND_ENABLE_MASK);
@@ -1163,4 +1163,6 @@ void radeonUpdateTextureState( GLcontext *ctx )
    }
 
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+
+   fprintf( stderr, "   fallback = 0x%x\n", rmesa->Fallback );
 }

@@ -445,7 +445,7 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    }
 
    data = (GLubyte *) MALLOC( texSize );
-   if ( data )
+   if ( !data )
       return GL_FALSE;
 
    if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
@@ -480,11 +480,10 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    GLint txformat;
    GLubyte *data;
 
-
    if ( target != GL_TEXTURE_2D )
       return GL_FALSE;
 
-   if ( 1/*RADEON_DEBUG & DEBUG_VERBOSE_API*/ ) {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
    }
 
@@ -512,7 +511,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    }
 
    data = (GLubyte *) MALLOC( texSize );
-   if ( data )
+   if ( !data )
       return GL_FALSE;
 
    if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
@@ -589,7 +588,7 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
    }
 
    data = (GLubyte *) MALLOC( texSize );
-   if ( data )
+   if ( !data )
       return GL_FALSE;
 
    if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
