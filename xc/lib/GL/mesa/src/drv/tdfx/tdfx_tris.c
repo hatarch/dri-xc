@@ -13,7 +13,6 @@
 
 #include "pipeline.h"
 #include "vbindirect.h"
-#include "stages.h"
 
 static struct {
    points_func		points;
@@ -238,11 +237,6 @@ static void tdfxDDRenderEltsRaw( struct vertex_buffer *VB )
    GLuint nr = VB->EltPtr->count;
    render_func func = tdfx_render_tab_elts[prim];
    GLuint p = 0;
-
-   gl_import_client_data( VB, ctx->RenderFlags,
-			  (VB->ClipOrMask 
-			   ? VEC_WRITABLE|VEC_GOOD_STRIDE
-			   : VEC_GOOD_STRIDE));
 
    ctx->VB = VB;
    ctx->Driver.RenderStart( ctx );
