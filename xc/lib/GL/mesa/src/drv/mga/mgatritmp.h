@@ -171,7 +171,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    GLfloat sz = ctx->Point.Size * .5;
    int i;
    
-   for(i=first;i<=last;i++) 
+   for(i=first;i<last;i++) 
       if(VB->ClipMask[i]==0) {
 	 if (IND & (MGA_TWOSIDE_BIT|MGA_OFFSET_BIT)) {	
 	    mgaVertex tmp0 = mgaVB[i];
