@@ -408,15 +408,12 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
 
    mode |= 0x01; /* Gamma only supports AGP 1x */
 
-#if 0
    /* Now enable AGP only on the specified BusID */
-   if ( drmAgpEnable( pGlint->drmSubFD, mode, pGlint->PciInfo->bus,
-		      pGlint->PciInfo->device, pGlint->PciInfo->func) < 0 ) {
+   if ( drmAgpEnable( pGlint->drmSubFD, mode ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n" );
       drmAgpRelease( pGlint->drmSubFD );
       return FALSE;
    }
-#endif
 
    ret = drmAgpAlloc( pGlint->drmSubFD, pGlint->agp.size, 0, NULL, 
 		      &pGlint->agp.handle);
