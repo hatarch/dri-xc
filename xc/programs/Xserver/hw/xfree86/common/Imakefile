@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.124 2000/12/01 00:24:33 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.125 2000/12/06 15:35:06 eich Exp $
 
 
 
@@ -89,6 +89,7 @@ SRCS =	\
 	xf86Bus.c \
 	xf86isaBus.c \
 	xf86pciBus.c \
+	xf86fbBus.c \
 	xf86IniExt.c \
 	xf86Config.c \
 	xf86Cursor.c \
@@ -124,6 +125,7 @@ OBJS = \
 	xf86Bus.o \
 	xf86isaBus.o \
 	xf86pciBus.o \
+	xf86fbBus.o \
 	xf86Config.o \
 	xf86Cursor.o \
 	xf86DGA.o \

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/miext/shadow/shadow.c,v 1.3 2000/09/19 03:33:33 keithp Exp $
+ * $XFree86: xc/programs/Xserver/miext/shadow/shadow.c,v 1.4 2000/12/08 21:42:04 keithp Exp $
  *
  * Copyright © 2000 Keith Packard
  *
@@ -1307,6 +1307,7 @@ shadowGetImage (DrawablePtr pDrawable,
     ScreenPtr pScreen = pDrawable->pScreen;
     shadowScrPriv(pScreen);
 
+    /* Many apps use GetImage to sync with the visable frame buffer */
     if (pDrawable->type == DRAWABLE_WINDOW)
 	shadowRedisplay (pScreen);
     unwrap (pScrPriv, pScreen, GetImage);

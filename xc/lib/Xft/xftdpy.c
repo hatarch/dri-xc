@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftdpy.c,v 1.1 2000/11/29 08:39:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftdpy.c,v 1.4 2000/12/17 08:30:45 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -77,6 +77,7 @@ _XftDisplayInfoGet (Display *dpy)
 	goto bail1;
     (void) XESetCloseDisplay (dpy, info->codes->extension, _XftCloseDisplay);
 
+    info->display = dpy;
     info->defaults = 0;
     info->coreFonts = 0;
     info->hasRender = XRenderFindVisualFormat (dpy, DefaultVisual (dpy, DefaultScreen (dpy))) != 0;
@@ -206,6 +207,8 @@ _XftDefaultInit (Display *dpy)
 	goto bail1;
     if (!_XftDefaultInitInteger (dpy, pat, XFT_RGBA))
 	goto bail1;
+    if (!_XftDefaultInitBool (dpy, pat, XFT_ANTIALIAS))
+	goto bail1;
     
     return pat;
     
@@ -329,6 +332,12 @@ XftDefaultSubstitute (Display *dpy, int screen, XftPattern *pattern)
 			   XftDefaultGetBool (dpy, XFT_CORE, screen, 
 					      !XftDefaultHasRender (dpy)));
     }
+    if (XftPatternGet (pattern, XFT_ANTIALIAS, 0, &v) == XftResultNoMatch)
+    {
+	XftPatternAddBool (pattern, XFT_ANTIALIAS,
+			   XftDefaultGetBool (dpy, XFT_ANTIALIAS, screen,
+					      True));
+    }
     if (XftPatternGet (pattern, XFT_RGBA, 0, &v) == XftResultNoMatch)
     {
 	XftPatternAddInteger (pattern, XFT_RGBA,
@@ -340,7 +349,10 @@ XftDefaultSubstitute (Display *dpy, int screen, XftPattern *pattern)
 	int	pixels, mm;
 
 	if (XftPatternGet (pattern, XFT_SIZE, 0, &v) != XftResultMatch)
+	{
 	    size = 12.0;
+	    XftPatternAddDouble (pattern, XFT_SIZE, size);
+	}
 	else
 	{
 	    switch (v.type) {

@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.51 2000/12/02 15:30:46 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.53 2000/12/14 16:33:09 eich Exp $ */
 
 #include "nv_include.h"
 
@@ -110,6 +110,7 @@ static SymTabRec NVChipsets[] = {
     { NV_CHIP_GEFORCE2MX,   "GeForce2 MX"},
     { NV_CHIP_GEFORCE2MXDDR, "GeForce2 MX DDR"},
     { NV_CHIP_QUADRO2MXR,   "Quadro 2 MXR"},
+    { NV_CHIP_GEFORCE2GO,   "GeForce 2 Go"},
     {-1,                        NULL }
 };
 
@@ -131,6 +132,7 @@ static PciChipsets NVPciChipsets[] = {
     { NV_CHIP_GEFORCE2MX,       NV_CHIP_GEFORCE2MX,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE2MXDDR,    NV_CHIP_GEFORCE2MXDDR,  RES_SHARED_VGA },
     { NV_CHIP_QUADRO2MXR,       NV_CHIP_QUADRO2MXR,     RES_SHARED_VGA },
+    { NV_CHIP_GEFORCE2GO,       NV_CHIP_GEFORCE2GO,     RES_SHARED_VGA },
     { -1,                       -1,                     RES_UNDEFINED  }
 };
 
@@ -762,21 +764,22 @@ NVdoDDC(ScrnInfoPtr pScrn)
 
     /*    if ((MonInfo = nvDoDDCVBE(pScrn))) return MonInfo;      */
 
-    /* Save the current state */
-    NVSave(pScrn);
-
     /* Enable access to extended registers */
     vgaHWUnlock(hwp);
     pNv->riva.LockUnlock(&pNv->riva, 0);
+    /* Save the current state */
+    NVSave(pScrn);
 
-    if ((MonInfo = nvDoDDC2(pScrn))) return MonInfo;
+    if ((MonInfo = nvDoDDC2(pScrn))) goto done;
 #if 0 /* disable for now - causes problems on AXP */
-    if ((MonInfo = nvDoDDC1(pScrn))) return MonInfo;
+    if ((MonInfo = nvDoDDC1(pScrn))) goto done;
 #endif
+
+ done:
     /* Restore previous state */
     NVRestore(pScrn);
-
-    xf86SetDDCproperties(pScrn, MonInfo);
+    pNv->riva.LockUnlock(&pNv->riva, 1);
+    vgaHWLock(hwp);
 
     return MonInfo;
 }
@@ -1163,6 +1166,7 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
         case NV_CHIP_GEFORCE2MX:
         case NV_CHIP_GEFORCE2MXDDR:
         case NV_CHIP_QUADRO2MXR:
+	case NV_CHIP_GEFORCE2GO:
             NV10Setup(pScrn);
             break;
     }
@@ -1504,7 +1508,7 @@ NVModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
         if (!(*pNv->ModeInit)(pScrn, mode))
             return FALSE;
     }
-    
+
     /* Program the registers */
     vgaHWProtect(pScrn, TRUE);
     vgaReg = &hwp->ModeReg;

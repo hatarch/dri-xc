@@ -2,7 +2,7 @@
 
                           The XFree86 Project, Inc
 
-                                30 June 2000
+                              15 December 2000
 
                                   Abstract
 
@@ -12,16 +12,17 @@
 
 1.  What is XFree86 4.0.2?
 
-XFree86 4.0.2 is a the upgrade to the first full release in the new XFree86 4
-series.  Release 4 is a major re-design of the basic architectural underpin-
+XFree86 4.0.2 is the third full release in the new XFree86 4 series.
+
+XFree86 release 4 is a major re-design of the basic architectural underpin-
 nings of XFree86's implementation of the original X Consortium's X Server.
 This re-design allows for a modular interaction between the hardware drivers
-and the XFree86 core X server.  With 4.0, upgrades to the X server with new
+and the XFree86 core X server.  With 4.x, upgrades to the X server with new
 and unsupported hardware can be easily done and installed without undergoing
-the previous process of rebuilding a X server.  All that is required is
+the previous process of rebuilding an X server.  All that is required is
 installing the new driver module and updating the configuration file.
 
-The road to XFree86 Release 4 began as an architectural concept in mid 1997,
+The road to XFree86 release 4 began as an architectural concept in mid 1997,
 with the serious framework being implemented in code the beginning of 1998.
 There were several snapshots on the road to 4.0 which are now part of the 4.0
 base release.  The 4.0.2 version is an upgrade to 4.0.1, which include more
@@ -29,12 +30,13 @@ hardware ports, code enhancements and bug fixes.
 
 Release 4 also included the long-awaited integration of the DRI (Direct Ren-
 dering Infrastructure).  This upgrade into the code base  gives XFree86 the
-abilities of direct 3-D graphics rendering, used widely in games and other
-visualization programs.
+abilities of accelerated direct 3-D graphics rendering, used widely in games
+and other visualization programs.
 
-Many drivers used in the old 3.3.x series have not be converted over to the
-4.0 design and so check first whether your hardware is supported before
-upgrading to the 4.0 series in the Driver Status document.
+While some driver available in the old 3.3.x release series have not been
+converted over to the 4.x series, those required for most modern video hard-
+ware are available.  Please check the Driver Status document first to see
+whether your hardware is supported before upgrading to the 4.x series.
 
 Specific release enhancements can be viewed in the Release Notes.
 
@@ -49,9 +51,9 @@ can be found in the License Document.
 2.1  Development
 
 If you would like to work on the development of XFree86 4, either by helping
-with the conversion of our older drivers to the new 4.0 design, or assisting
+with the conversion of our older drivers to the new 4.x design, or assisting
 in the addition of new drivers or platforms to the code base then send a
-request to to join the XFree86 development team
+request to join the XFree86 development team
 <URL:http://www.xfree86.org:/developer.html>.  This will give you direct
 access to the latest XFree86 related development topics and discussions.
 Include in your note, your name, email address, reason for joining (what you
@@ -97,13 +99,6 @@ tory this is the list that will show you those updates.  This list is updated
 dynamically every time the repository is updated after the the commit hap-
 pens.
 
-A followup to the commit list is the soon to be public, patch archives.  This
-archive will be available on our web-site and will show what patches have
-been submitted and will soon be committed.  This is helpful for people who
-are interested in a specific area and want to know what work is happening
-there.  When this goes public we will announce it on our web site and our
-Announce mailing list, so keep watching.
-
 3.4  Xpert
 
 If instead you are the lone developer who is improving XFree86 on an ad hoc
@@ -134,13 +129,19 @@ for the general X11 documentation.  The third contains the general X11 docu-
 mentation in hardcopy format.
 
 A source patch relative to version 4.0.1 is also available.  Because of its
-size, it is split into two parts.  The patch files are 4.0.1-4.0.2.diff1.gz
-and 4.0.1-4.0.2.diff2.gz.  These patches should be applied to a clean 4.0.1
-source tree, working from the directory containing the xc/ directory.  The
-patches should be applied by running:
+size, it is split into four parts.  The patch files are 4.0.1-4.0.2.diff1.gz,
+4.0.1-4.0.2.diff2.gz, 4.0.1-4.0.2.diff3.gz and 4.0.1-4.0.2.diff4.gz.  There
+is also a tarball that contains some files that have components that can't be
+included in a diff.  It is 4.0.2.tgz.  These patches should be applied to a
+clean 4.0.1 source tree, working from the directory containing the xc/ direc-
+tory.  The patches should be applied by running:
 
-     gunzip < 4.0.1-4.0.2.diff1.gz | patch -p0 -E
-     gunzip < 4.0.1-4.0.2.diff2.gz | patch -p0 -E
+     gzip -d < 4.0.1-4.0.2.diff1.gz | patch -p0 -E
+     gzip -d < 4.0.1-4.0.2.diff2.gz | patch -p0 -E
+     gzip -d < 4.0.1-4.0.2.diff3.gz | patch -p0 -E
+     gzip -d < 4.0.1-4.0.2.diff4.gz | patch -p0 -E
+
+     gzip -d < 4.0.2.tgz | tar vxf -
 
 The contrib part of the distribution has been folded into the main source
 tree, so a separate contrib tarball is no longer required.
@@ -157,7 +158,7 @@ yourself, send the entire log file with your bug report but not the operating
 system core dump.  Do not edit  the log file as our developers use it to
 reproduce and debug your problem.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.107 2000/07/02 16:35:56 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.110 2000/12/15 16:11:57 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.107 2000/12/01 19:47:45 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.109 2000/12/15 18:14:32 dawes Exp $
