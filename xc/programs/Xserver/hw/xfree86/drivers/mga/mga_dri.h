@@ -61,7 +61,7 @@ typedef struct {
    unsigned int depthPitch;
 
    unsigned int textureOffset;
-   unsigned int textureSize;
+   int textureSize;
 
    drmRegion agp;
 
