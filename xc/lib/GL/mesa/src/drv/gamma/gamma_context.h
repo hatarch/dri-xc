@@ -425,4 +425,4 @@ static __inline__ CARD32 gammaPackColor( GLuint cpp,
 
 #define GAMMA_CONTEXT(ctx)		((gammaContextPtr)(ctx->DriverCtx))
 
-#endif _GAMMA_CONTEXT_H_
+#endif /* _GAMMA_CONTEXT_H_ */
