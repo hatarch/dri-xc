@@ -541,7 +541,7 @@ void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
  * SwapBuffers with client-side throttling
  */
 
-#define R200_MAX_OUTSTANDING	8
+#define R200_MAX_OUTSTANDING	2
 
 
 static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
