@@ -451,7 +451,7 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 
    /* Only swap buffers when a back buffer exists.
     */
-   if ( imesa->glCtx->Visual.DBflag ) {
+   if ( imesa->glCtx->Visual.doubleBufferMode ) {
       _mesa_swapbuffers( imesa->glCtx );
       i810SwapBuffers( imesa );
 #if 0

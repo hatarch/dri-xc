@@ -278,9 +278,9 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 {
    return _mesa_create_framebuffer(mesaVis,
 				   GL_FALSE,  /* software depth buffer? */
-				   mesaVis->StencilBits > 0,
-				   mesaVis->AccumRedBits > 0,
-				   mesaVis->AlphaBits > 0);
+				   mesaVis->stencilBits > 0,
+				   mesaVis->accumRedBits > 0,
+				   mesaVis->alphaBits > 0);
 }
 
 

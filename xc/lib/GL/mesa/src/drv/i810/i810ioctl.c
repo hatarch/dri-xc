@@ -7,6 +7,7 @@
 #include "mtypes.h"
 #include "macros.h"
 #include "dd.h"
+#include "swrast/swrast.h"
 
 #include "mm.h"
 #include "i810context.h"
@@ -80,60 +81,59 @@ static void i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_DEPTH_BIT;
    }
 
-   if (!clear.flags)
-      return mask;
+   if (clear.flags) {
+      LOCK_HARDWARE( imesa );
 
-   LOCK_HARDWARE( imesa );
+      /* flip top to bottom */
+      cy = dPriv->h-cy-ch;
+      cx += imesa->drawX;
+      cy += imesa->drawY;
 
-   /* flip top to bottom */
-   cy = dPriv->h-cy-ch;
-   cx += imesa->drawX;
-   cy += imesa->drawY;
+      for (i = 0 ; i < imesa->numClipRects ; ) 
+      { 	 
+	 int nr = MIN2(i + I810_NR_SAREA_CLIPRECTS, imesa->numClipRects);
+	 XF86DRIClipRectRec *box = imesa->pClipRects;	 
+	 drm_clip_rect_t *b = imesa->sarea->boxes;
+	 int n = 0;
 
-   for (i = 0 ; i < imesa->numClipRects ; ) 
-   { 	 
-      int nr = MIN2(i + I810_NR_SAREA_CLIPRECTS, imesa->numClipRects);
-      XF86DRIClipRectRec *box = imesa->pClipRects;	 
-      drm_clip_rect_t *b = imesa->sarea->boxes;
-      int n = 0;
+	 if (!all) {
+	    for ( ; i < nr ; i++) {
+	       GLint x = box[i].x1;
+	       GLint y = box[i].y1;
+	       GLint w = box[i].x2 - x;
+	       GLint h = box[i].y2 - y;
 
-      if (!all) {
-	 for ( ; i < nr ; i++) {
-	    GLint x = box[i].x1;
-	    GLint y = box[i].y1;
-	    GLint w = box[i].x2 - x;
-	    GLint h = box[i].y2 - y;
+	       if (x < cx) w -= cx - x, x = cx; 
+	       if (y < cy) h -= cy - y, y = cy;
+	       if (x + w > cx + cw) w = cx + cw - x;
+	       if (y + h > cy + ch) h = cy + ch - y;
+	       if (w <= 0) continue;
+	       if (h <= 0) continue;
 
-	    if (x < cx) w -= cx - x, x = cx; 
-	    if (y < cy) h -= cy - y, y = cy;
-	    if (x + w > cx + cw) w = cx + cw - x;
-	    if (y + h > cy + ch) h = cy + ch - y;
-	    if (w <= 0) continue;
-	    if (h <= 0) continue;
-
-	    b->x1 = x;
-	    b->y1 = y;
-	    b->x2 = x + w;
-	    b->y2 = y + h;
-	    b++;
-	    n++;
+	       b->x1 = x;
+	       b->y1 = y;
+	       b->x2 = x + w;
+	       b->y2 = y + h;
+	       b++;
+	       n++;
+	    }
+	 } else {
+	    for ( ; i < nr ; i++) {
+	       *b++ = *(drm_clip_rect_t *)&box[i];
+	       n++;
+	    }
 	 }
-      } else {
-	 for ( ; i < nr ; i++) {
-	    *b++ = *(drm_clip_rect_t *)&box[i];
-	    n++;
-	 }
+
+	 imesa->sarea->nbox = n;
+	 ioctl(imesa->driFd, DRM_IOCTL_I810_CLEAR, &clear);
       }
 
-      imesa->sarea->nbox = n;
-      ioctl(imesa->driFd, DRM_IOCTL_I810_CLEAR, &clear);
+      UNLOCK_HARDWARE( imesa );
+      imesa->upload_cliprects = 1;
    }
 
-   UNLOCK_HARDWARE( imesa );
-   imesa->upload_cliprects = 1;
-
    if (mask) 
-      _swrast_Clear( ctx, mask, all, x, y, width, height );
+      _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
 }
 
 
@@ -181,10 +181,6 @@ void i810SwapBuffers( i810ContextPtr imesa )
    imesa->lastSwap = tmp;
    imesa->upload_cliprects = 1;
 }
-
-
-
-
 
 
 /* This waits for *everybody* to finish rendering -- overkill.
@@ -549,9 +545,8 @@ void i810FlushPrims( i810ContextPtr imesa )
 
 void i810EmitPrim( i810ContextPtr imesa )
 {
-   emit_prim( imesa );
-
    ASSERT(imesa->vertex_buffer);
+   emit_prim( imesa );
 
    if (imesa->primnr == I810_MAX_PRIMS || imesa->statenr == I810_MAX_STATES) {
       LOCK_HARDWARE(imesa);
@@ -559,8 +554,10 @@ void i810EmitPrim( i810ContextPtr imesa )
       UNLOCK_HARDWARE(imesa);
    }
    else {
-      if (imesa->vertex_low & 0x4)
+      if (imesa->vertex_low & 0x4) {
 	 (void) i810AllocDwordsInline( imesa, 1 );  /* alignment */
+	 imesa->vertex_last_prim = imesa->vertex_low;
+      }
       (void) i810AllocDwordsInline( imesa, 1 );	    /* header */
       imesa->vertex_last_prim = imesa->vertex_low;
    }

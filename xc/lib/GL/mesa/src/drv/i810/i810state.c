@@ -302,12 +302,12 @@ static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
 
 
-static void i810ClearColor(GLcontext *ctx, 
-			     GLubyte r, GLubyte g,
-			     GLubyte b, GLubyte a )
+static void i810ClearColor(GLcontext *ctx, const GLchan color[4] )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat, r, g, b, a );
+   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat, 
+				      color[0], color[1],
+				      color[2], color[3] );
 }
 
 
