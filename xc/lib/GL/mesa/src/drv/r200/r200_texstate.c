@@ -219,8 +219,12 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       if ( width < blitPitch / 2 ) {
 	 width = blitPitch / 2;
       }
+      
+      if (target == GL_TEXTURE_RECTANGLE_NV) 
+	 size = ((width*baseImage->TexFormat->TexelBytes+63)&~63) * height;
+      else
+	 size = width * height * baseImage->TexFormat->TexelBytes;
 
-      size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
 
       if (target != GL_TEXTURE_RECTANGLE_NV) {
@@ -703,7 +707,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
    GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d )\n", ctx, unit );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, ctx, unit );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -1329,7 +1333,7 @@ static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
    if ( t->dirty_images ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
-      if ( !t->memBlock ) 
+      if ( !t->memBlock && !rmesa->prefer_agp_client_texturing ) 
 	 return GL_FALSE;
    }
 
@@ -1398,7 +1402,6 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 
 static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 {
-   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
    if ( texUnit->_ReallyEnabled & (TEXTURE0_RECT) ) {

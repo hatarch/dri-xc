@@ -803,7 +803,12 @@ struct r200_context {
     */
    GLuint do_usleeps;
    GLuint do_irqs;
+   GLuint irqsEmitted;
    drmRadeonIrqWait iw;
+
+   /* Clientdata textures;
+    */
+   GLuint prefer_agp_client_texturing;
 
    /* Drawable, cliprect and scissor information
     */
@@ -829,7 +834,6 @@ struct r200_context {
    /* VBI
     */
    GLuint vbl_seq;
-   GLboolean vblwait;
 
    /* r200_tcl.c
     */

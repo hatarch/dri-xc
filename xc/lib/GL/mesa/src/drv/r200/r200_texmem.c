@@ -36,6 +36,7 @@ SOFTWARE.
  *
  */
 
+#include "radeon_reg.h" /* gets definition for usleep */
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -50,7 +51,7 @@ SOFTWARE.
 #include "enums.h"
 #include "mem.h"
 
-
+#undef usleep
 
 /* Destroy hardware state associated with texture `t'.
  */
@@ -60,7 +61,7 @@ void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
       return;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
    }
 
    if ( t->memBlock ) {
@@ -95,7 +96,7 @@ void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
 void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
 {
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
    }
 
    if ( t->memBlock ) {
@@ -117,6 +118,8 @@ void r200PrintLocalLRU( r200ContextPtr rmesa, int heap )
    fprintf( stderr, "\nLocal LRU, heap %d:\n", heap );
 
    foreach ( t, &rmesa->texture.objects[heap] ) {
+      if (!t->memBlock)
+	 continue;
       if (!t->tObj) {
 	 fprintf( stderr, "Placeholder %d at 0x%x sz 0x%x\n",
 		  t->memBlock->ofs / sz,
@@ -193,16 +196,15 @@ void r200UpdateTexLRU(r200ContextPtr rmesa, r200TexObjPtr t )
    int heap = t->heap;
    radeon_tex_region_t *list = rmesa->sarea->texList[heap];
    int sz = rmesa->r200Screen->logTexGranularity[heap];
-   int start = t->memBlock->ofs >> sz;
-   int end = (t->memBlock->ofs + t->memBlock->size-1) >> sz;
-   int i;
+   int i, start, end;
 
    rmesa->texture.age[heap] = ++rmesa->sarea->texAge[heap];
 
-   if ( !t->memBlock ) {
-      fprintf( stderr, "no memblock\n\n" );
+   if ( !t->memBlock ) 
       return;
-   }
+
+   start = t->memBlock->ofs >> sz;
+   end = (t->memBlock->ofs + t->memBlock->size-1) >> sz;
 
    /* Update our local LRU */
    move_to_head( &rmesa->texture.objects[heap], t );
@@ -241,7 +243,8 @@ static void r200TexturesGone( r200ContextPtr rmesa, int heap,
    r200TexObjPtr t, tmp;
 
    foreach_s ( t, tmp, &rmesa->texture.objects[heap] ) {
-      if ( t->memBlock->ofs >= offset + size ||
+      if ( !t->memBlock ||
+	   t->memBlock->ofs >= offset + size ||
 	   t->memBlock->ofs + t->memBlock->size <= offset )
 	 continue;
 
@@ -323,7 +326,7 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
 					 GLint width, GLint height )
 {
    const struct gl_texture_format *texFormat = texImage->TexFormat;
-   GLuint pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
+   GLuint pitch = t->image[0].width * texFormat->TexelBytes;
    int blit_format;
    int srcOffset;
 
@@ -352,6 +355,8 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
    width = texImage->Width;
    height = texImage->Height;
 
+   r200EmitWait( rmesa, RADEON_WAIT_3D );
+
    r200EmitBlit( rmesa, blit_format, 
 		 pitch,  
 		 srcOffset,   
@@ -363,6 +368,8 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
 		 t->image[hwlevel].y + y, 
 		 width,
 		 height );
+
+   r200EmitWait( rmesa, RADEON_WAIT_2D );
 }
 
 static void r200UploadRectSubImage( r200ContextPtr rmesa,
@@ -396,12 +403,24 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
    height = texImage->Height;
    blit_pitch = t->pp_txpitch + 32;
 
-   if (0 && texImage->IsClientData) {
+   if (rmesa->prefer_agp_client_texturing && texImage->IsClientData) {
       /* In this case, could also use agp texturing.  This is
        * currently disabled, but has been tested & works.
        */
       t->pp_txoffset = r200AgpOffsetFromVirtual( rmesa, texImage->Data );
       t->pp_txpitch = texImage->RowStride * texFormat->TexelBytes - 32;
+
+      if (R200_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, 
+		 "Using agp texturing for rectangular client texture\n");
+
+      /* Release FB memory allocated for this image:
+       */
+      if ( t->memBlock ) {
+	 mmFreeMem( t->memBlock );
+	 t->memBlock = NULL;
+      }
+
    }
    else if (texImage->IsClientData) {
       /* Data already in agp memory, with usable pitch.
@@ -446,6 +465,8 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 	    }
 	 }
 
+	 r200EmitWait( rmesa, RADEON_WAIT_3D );
+
 	 /* Blit to framebuffer
 	  */
 	 r200EmitBlit( rmesa, 
@@ -456,20 +477,12 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 		       0, done, 
 		       width, lines );
 	 
+	 r200EmitWait( rmesa, RADEON_WAIT_2D );
+
 	 r200ReleaseDmaRegion( rmesa, &region, __FUNCTION__ );
 	 done += lines;
       }
    }
-
-   if (0)
-      r200EmitBlit( rmesa, 
-		    blit_format, 
-		    blit_pitch, t->pp_txoffset,
-		    rmesa->state.color.drawPitch * rmesa->r200Screen->cpp, 0,
-		    0, 0, 
-		    0, 300, 
-		    width, height );
-
 }
 
 
@@ -627,7 +640,7 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    r200TexObjPtr t1 = rmesa->state.texture.unit[1].texobj;
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p ) sz=%d lvls=%d-%d\n",
+      fprintf( stderr, "%s( %p, %p ) sz=%d lvls=%d-%d\n", __FUNCTION__,
 	       rmesa->glCtx, t->tObj, t->totalSize,
 	       t->firstLevel, t->lastLevel );
    }

@@ -337,9 +337,9 @@ void r200ChooseVertexState( GLcontext *ctx )
    if (ctx->Fog.Enabled || (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR))
       ind |= R200_SPEC_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0x0f0)
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
       ind |= R200_TEX0_BIT|R200_TEX1_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0x00f)
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
       ind |= R200_TEX0_BIT;
 
    rmesa->swtcl.SetupIndex = ind;

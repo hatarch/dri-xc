@@ -163,7 +163,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
-	    fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	    return NULL;
 	 }
       }
@@ -175,7 +175,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
-	    fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }
       }

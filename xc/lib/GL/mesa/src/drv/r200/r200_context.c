@@ -168,6 +168,7 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
+   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
@@ -419,15 +420,24 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   if (rmesa->r200Screen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
-      rmesa->vblwait = GL_TRUE;
-
+   rmesa->iw.irq_seq = -1;
+   rmesa->irqsEmitted = 0;
    rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
 		     rmesa->r200Screen->irq);
-   rmesa->iw.irq_seq = -1;
+
+   if (!rmesa->do_irqs)
+      fprintf(stderr, 
+	      "IRQ's not enabled, falling back to busy waits: %d %d %d\n",
+	      rmesa->dri.drmMinor,
+	      !!getenv("R200_NO_IRQS"),
+	      rmesa->r200Screen->irq);
+
 
    rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
+   rmesa->prefer_agp_client_texturing = 
+      (getenv("R200_AGP_CLIENT_TEXTURES") != 0);
+   
    
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))
@@ -466,6 +476,7 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
+      R200_FIREVERTICES( rmesa );
       _mesa_make_current2(NULL, NULL, NULL);
    }
 
@@ -484,6 +495,7 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
                r200DestroyTexObj( rmesa, t );
             }
             mmDestroy( rmesa->texture.heap[i] );
+	    rmesa->texture.heap[i] = NULL;
          }
 
          foreach_s ( t, next_t, &rmesa->texture.swapped ) {
@@ -502,8 +514,6 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
       if (rmesa->dma.current.buf)
 	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
-
-      R200_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("R200_NO_VTXFMT"))
@@ -538,10 +548,6 @@ r200SwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
-
-	 if ( rmesa->vblwait ) {
-	    r200WaitForVBlank( rmesa );
-	 }
 
          if ( rmesa->doPageFlip ) {
             r200PageFlip( dPriv );

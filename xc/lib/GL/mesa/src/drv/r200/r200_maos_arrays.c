@@ -331,6 +331,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       case 3: vfmt0 |= R200_VTX_Z0;
       case 2: 
       default:
+	break;
       }
       component[nr++] = &rmesa->tcl.obj;
    }
