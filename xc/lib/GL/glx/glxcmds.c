@@ -2023,6 +2023,20 @@ Bool GLX_PREFIX(glXSet3DfxModeMESA)( int mode )
 
 
 
+/* strdup() is actually not a standard ANSI C or POSIX routine.
+ * Irix will not define it if ANSI mode is in effect.
+ */
+char *
+__glXstrdup(const char *str)
+{
+   char *copy;
+   copy = (char *) Xmalloc(strlen(str) + 1);
+   if (!copy)
+      return NULL;
+   strcpy(copy, str);
+   return copy;
+}
+
 /*
 ** glXGetProcAddress support
 */
@@ -2172,19 +2186,6 @@ static struct name_address_pair GLX_functions[] = {
 
 static struct name_address_pair *Dynamic_GLX_functions = NULL;
 
-/* strdup() is actually not a standard ANSI C or POSIX routine.
- * Irix will not define it if ANSI mode is in effect.
- */
-static char *
-str_dup(const char *str)
-{
-   char *copy;
-   copy = (char *) Xmalloc(strlen(str) + 1);
-   if (!copy)
-      return NULL;
-   strcpy(copy, str);
-   return copy;
-}
 
 /*
  * Drivers can call this function to append the name of a new GLX
@@ -2241,7 +2242,7 @@ __glXRegisterGLXFunction(const char *funcName, void *funcAddr)
    ext = Xmalloc(sizeof(struct name_address_pair));
    if (!ext)
       return NULL;
-   ext->Name = str_dup(funcName);
+   ext->Name = __glXstrdup(funcName);
    if (!ext->Name) {
       Xfree(ext);
       return NULL;
@@ -2261,8 +2262,9 @@ get_glx_proc_address(const char *funcName)
 
    /* try dynamic functions */
    for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-      if (strcmp(ext->Name, funcName) == 0)
+      if (strcmp(ext->Name, funcName) == 0) {
 	 return ext->Address;
+      }
    }
 
    /* try static functions */

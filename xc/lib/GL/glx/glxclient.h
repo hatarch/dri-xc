@@ -700,4 +700,6 @@ extern void _XSend(Display*, const void*, long);
 #endif
 
 
+extern char *__glXstrdup(const char *str);
+
 #endif /* !__GLX_client_h__ */
