@@ -16,7 +16,10 @@
 #ifdef i386Architecture
 #define MesaUse3DNow
 #if HasKatmaiSupport
-#  define MesaUseKatmai
+/* Disable this until Mesa can determine if SSE is truly supported by
+ * the processor and OS.
+ */
+/* #  define MesaUseKatmai */
 #endif
 #endif
 
