@@ -262,8 +262,10 @@ void r128ChooseRasterSetupFunc(GLcontext *ctx)
     r128ctx->multitex = 0;
 
     if (ctx->Texture.Enabled & ENABLE_TEX0) {
+        /* This doesn't work for non-RGBA textures
 	if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	    funcIndex &= ~R128_RGBA_BIT;
+        */
 	funcIndex |= R128_TEX0_BIT;
     }
 
