@@ -54,7 +54,9 @@ __GLapi *__glXNewIndirectAPI(void)
     /* Have to register dynamic extensions before allocating any
      * dispatch tables.
      */
+#if defined(GLX_DIRECT_RENDERING)
     __glXRegisterExtensions();
+#endif
 
     entries = _glapi_get_dispatch_table_size();
     glAPI = (__GLapi *) Xmalloc(entries * sizeof(void *));
