@@ -1950,16 +1950,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 
 	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
-	    switch (info->agpSize) {
-	    case 4:
-	    case 8:
-	    case 16:
-	    case 32:
-	    case 64:
-	    case 128:
-	    case 256:
-		break;
-	    default:
+	    if (info->agpSize < 4 || info->agpSize > 256) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal AGP size: %d MB\n", info->agpSize);
 		return FALSE;
@@ -2022,7 +2013,8 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 
     if (!xf86LoadSubModule(pScrn, "shadow")) {
        info->allowPageFlip = 0;
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+		  "Couldn't load shadowfb module: disabling page flipping\n");
     }
     else if (info->noBackBuffer) {
        info->allowPageFlip = 0;
