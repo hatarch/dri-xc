@@ -283,6 +283,12 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
 #ifndef BuildXF86RushLibrary
 #define BuildXF86RushLibrary	BuildXF86RushExt
 #endif
+#ifndef BuildXF86SmtExt
+#define BuildXF86SmtExt         NO
+#endif
+#ifndef BuildXF86SmtLibrary
+#define BuildXF86SmtLibrary     BuildXF86SmtExt
+#endif
 
 #ifndef BuildMiscDocs
 #define BuildMiscDocs		NO
@@ -508,8 +514,14 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef ShmDefines
 #if HasShm
 #define ShmDefines -DMITSHM
+#if BuildXF86SmtExt
+#define XF86SmtExtensionDefines -DXF86SMT
+#else
+#define XF86SmtExtensionDefines /**/
+#endif
 #else
 #define ShmDefines /**/
+#define XFree86SmtExtensionDefines /**/
 #endif
 #endif
 #ifndef XInputDefines
@@ -722,7 +734,7 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 	PexDefines ShmDefines XieDefines BigReqDefines VidModeExtensionDefines \
 	XF86MiscExtensionDefines DBEDefines DPMSDefines EVIDefines \
 	ScreenSaverExtensionDefines XvExtensionDefines XantiExtensionDefines \
-	GlxDefines SiteExtensionDefines
+	GlxDefines SiteExtensionDefines XF86SmtExtensionDefines
 #endif
 #define ExtensionDefines BaseExtensionDefines ExtensionOSDefines
 #endif /* ExtensionDefines */
@@ -1268,6 +1280,21 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #endif
 
+#if BuildXF86SmtLibrary
+#ifndef SharedLibXxf86smt
+#define SharedLibXxf86smt	NO
+#endif
+#ifndef NormalLibXxf86smt
+#define NormalLibXxf86smt	YES
+#endif
+#ifndef DebugLibXxf86smt
+#define DebugLibXxf86smt	NO
+#endif
+#ifndef ProfileLibXxf86smt
+#define ProfileLibXxf86smt	NO
+#endif
+#endif
+
 #if BuildXvLibrary
 #ifndef SharedLibXv
 #define SharedLibXv		NO
@@ -1387,7 +1414,6 @@ ProjectUnsharedLibReferences(XXF86DGA,Xxf86dga,$(XXF86DGALIBSRC),XBuildLibDir)
 #endif
 #endif
 
-
 #if BuildXF86RushLibrary
     XXF86RUSHLIBSRC = $(LIBSRC)/Xxf86rush
 #if SharedLibXxf86rush
@@ -1399,7 +1425,6 @@ SharedLibReferences(XXF86RUSH,Xxf86rush,$(XXF86RUSHLIBSRC),SOXXF86RUSHREV,Shared
 ProjectUnsharedLibReferences(XXF86RUSH,Xxf86rush,$(XXF86RUSHLIBSRC),XBuildLibDir)
 #endif
 #endif
-
 
 #if BuildXvLibrary
     XVLIBSRC = $(LIBSRC)/Xv

@@ -1,0 +1,61 @@
+/* $XFree86$ */
+/*
+ * Copyright 2000 Precision Insight, Inc., Cedar Park, Texas.
+ * All rights reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ * 
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ * 
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
+ *
+ * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ */
+
+#ifndef _XF86SMTSTR_H_
+#define _XF86SMTSTR_H_
+
+#include "xf86smt.h"
+
+#define XF86SMTNAME "XFree86-SMT"
+
+#define XF86SMT_MAJOR_VERSION	1	/* current version numbers */
+#define XF86SMT_MINOR_VERSION	0
+
+typedef struct _XF86SmtQueryVersion {
+    CARD8	reqType;		/* always SmtReqCode */
+    CARD8	smtReqType;		/* always X_SmtQueryVersion */
+    CARD16	length B16;
+} xXF86SmtQueryVersionReq;
+#define sz_xXF86SmtQueryVersionReq	4
+
+typedef struct {
+    BYTE	type;			/* X_Reply */
+    BOOL	pad1;
+    CARD16	sequenceNumber B16;
+    CARD32	length B32;
+    CARD16	majorVersion B16;	/* major version of Smt protocol */
+    CARD16	minorVersion B16;	/* minor version of Smt protocol */
+    CARD32	pad2 B32;
+    CARD32	pad3 B32;
+    CARD32	pad4 B32;
+    CARD32	pad5 B32;
+    CARD32	pad6 B32;
+} xXF86SmtQueryVersionReply;
+#define sz_xXF86SmtQueryVersionReply	32
+
+#endif
+

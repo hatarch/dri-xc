@@ -1671,9 +1671,25 @@ TRANS(SocketUNIXConnect) (XtransConnInfo ciptr, char *host, char *port)
     ciptr->peeraddrlen = namelen;
     memcpy (ciptr->addr, &sockname, ciptr->addrlen);
     memcpy (ciptr->peeraddr, &sockname, ciptr->peeraddrlen);
-    
+
     return 0;
 }
+
+#ifdef XF86SMT
+static int
+TRANS(SocketUNIXSmtOpen) (XtransConnInfo ciptr)
+{
+    PRMSG (2,"SocketUNIXSmtOpen(%d)\n", ciptr->fd, 0, 0);
+    return 0;
+}
+
+static int
+TRANS(SocketUNIXSmtClose) (XtransConnInfo ciptr)
+{
+    PRMSG (2,"SocketUNIXSmtClose(%d)\n", ciptr->fd, 0, 0);
+    return 0;
+}
+#endif /* XF86SMT */
 
 #endif /* UNIXCONN */
 
@@ -1992,6 +2008,10 @@ Xtransport	TRANS(SocketUNIXFuncs) = {
 	TRANS(SocketDisconnect),
 	TRANS(SocketUNIXClose),
 	TRANS(SocketUNIXCloseForCloning),
+#ifdef XF86SMT
+	TRANS(SocketUNIXSmtOpen),
+	TRANS(SocketUNIXSmtClose),
+#endif /* XF86SMT */
 	};
 
 #endif /* UNIXCONN */

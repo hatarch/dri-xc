@@ -69,7 +69,7 @@ from The Open Group.
  */
 
 #ifndef __EMX__
-#  define XTRANSDEBUG 1
+#  define XTRANSDEBUG 2
 #else
 #define XTRANSDEBUG 1
 #endif
@@ -351,6 +351,15 @@ typedef struct _Xtransport {
     int	(*CloseForCloning)(
 	XtransConnInfo		/* connection */
     );
+
+#ifdef XF86SMT
+    int (*SmtOpen)(
+	XtransConnInfo		/* connection */
+    );
+    int (*SmtClose)(
+	XtransConnInfo		/* connection */
+    );
+#endif
 
 } Xtransport;
 

@@ -164,6 +164,9 @@ extern void XFree86MiscExtensionInit(INITARGS);
 #ifdef XFreeXDGA
 extern void XFree86DGAExtensionInit(INITARGS);
 #endif
+#ifdef XF86SMT
+extern void XFree86SMTExtensionInit(INITARGS);
+#endif
 #ifdef GLXEXT
 extern void GlxExtensionInit(INITARGS);
 extern void GlxWrapInitVisuals(miInitVisualsProcPtr *);
@@ -307,6 +310,9 @@ InitExtensions(argc, argv)
     DPSExtensionInit();
 #endif
 #endif
+#ifdef XF86SMT
+    XFree86SMTExtensionInit();
+#endif
 }
 
 void
@@ -370,6 +376,7 @@ ExtensionModule extension[] =
     { NULL, "XAnti", NULL, NULL },
     { NULL, "XFree86-DRI", NULL, NULL },
     { NULL, "Adobe-DPS-Extension", NULL, NULL },
+    { NULL, "XFree86-SMT", NULL, NULL },
     { NULL, NULL, NULL, NULL }
 };
 
@@ -443,6 +450,7 @@ InitExtensions(argc, argv)
     /* 31 - XAnti */
     /* 32 - XF86DRI */
     /* 33 - Adobe-DPS-Extension */
+    /* 34 - XF86SMT */
 
 #endif
     for (i = 0; extension[i].name != NULL; i++) 

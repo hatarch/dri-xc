@@ -467,6 +467,17 @@ TRANS(GetHostname) (
     int 	/* maxlen */
 );
 
+#ifdef XF86SMT
+int
+TRANS(SmtOpen)(
+    XtransConnInfo	/* ciptr */
+);
+int
+TRANS(SmtClose)(
+    XtransConnInfo	/* ciptr */
+);
+#endif
+
 #if defined(WIN32) && (defined(TCPCONN) || defined(DNETCONN))
 int TRANS(WSAStartup)();
 #endif

@@ -604,6 +604,9 @@ Display *XOpenDisplay (display)
 #ifdef XKB
 	XkbUseExtension(dpy,NULL,NULL);
 #endif
+#ifdef XF86SMT
+	XF86SmtUseExtension(dpy, NULL, NULL);
+#endif
 /*
  * and return successfully
  */
