@@ -290,6 +290,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       /* Rage 128 Pro and M3 can handle GL_BLEND texturing.
        */
       if ( !R128_IS_PLAIN( rmesa ) ) {
+         /* XXX this hasn't been fully tested, I don't have a Pro card. -BP */
 	 switch ( format ) {
 	 case GL_RGBA:
 	 case GL_LUMINANCE_ALPHA:
@@ -343,6 +344,8 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	    break;
+#if 0
+         /* This isn't right - BP */
 	 case 0x00ffffff:
 	    if ( unit == 0 ) {
 	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
@@ -352,6 +355,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
 	    }
 	    break;
+#endif
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
@@ -366,6 +370,8 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	    break;
+#if 0
+         /* This isn't right - BP */
 	 case 0x00ffffff:
 	    if ( unit == 0 ) {
 	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
@@ -375,6 +381,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
 	    }
 	    break;
+#endif
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_COPY_INPUT);		/* A = fallback      */
@@ -396,6 +403,8 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case 0x00000000:
 	    combine |= COLOR_COMB_MODULATE_NTEX;	/* C = Cf(1-It)      */
 	    break;
+#if 0
+         /* This isn't right - BP */
 	 case 0x00ffffff:
 	    if ( unit == 0 ) {
 	       combine |= COLOR_COMB_MODULATE_NTEX;	/* C = Cf(1-It)      */
@@ -403,6 +412,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	       combine |= COLOR_COMB_ADD;		/* C = Cf+It         */
 	    }
 	    break;
+#endif
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
@@ -413,6 +423,8 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case 0x00000000:
 	    combine |= ALPHA_COMB_MODULATE_NTEX;	/* A = Af(1-It)      */
 	    break;
+#if 0
+         /* This isn't right - BP */
 	 case 0xff000000:
 	    if ( unit == 0 ) {
 	       combine |= ALPHA_COMB_MODULATE_NTEX;	/* A = Af(1-It)      */
@@ -420,6 +432,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	       combine |= ALPHA_COMB_ADD;		/* A = Af+It         */
 	    }
 	    break;
+#endif
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
