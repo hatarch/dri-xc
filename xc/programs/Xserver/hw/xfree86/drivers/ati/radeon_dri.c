@@ -465,6 +465,9 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     drmRadeonClearType clear;
     drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
 
+
+    return;
+
     /* FIXME: This should be based on the __GLXvisualConfig info */
     color = 0;
     switch (pScrn->bitsPerPixel) {
@@ -485,6 +488,7 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     default:
        return;
     }
+
 
     /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
     /* FIXME: Only initialize the back and depth buffers for contexts
