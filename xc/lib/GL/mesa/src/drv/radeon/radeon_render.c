@@ -123,9 +123,9 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define NEW_PRIMITIVE()  RADEON_STATECHANGE( rmesa, 0 )
 #define FIRE_VERTICES()  RADEON_FIREVERTICES( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
-  ((rmesa->vertex_high - rmesa->vertex_low - 20) / 2)
+  (((int)rmesa->vertex_high - (int)rmesa->vertex_low - 20) / 2)
 #define GET_CURRENT_VB_MAX_VERTS() \
-  ((rmesa->vertex_high - rmesa->vertex_low) / (rmesa->vertex_size * 4))
+  (((int)rmesa->vertex_high - (int)rmesa->vertex_low) / (rmesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_ELTS() \
   ((RADEON_BUFFER_SIZE - 20) / 2)
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
