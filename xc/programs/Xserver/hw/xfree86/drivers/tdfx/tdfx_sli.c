@@ -111,8 +111,6 @@ TDFXCopyRegs(ScrnInfoPtr pScrn)
 			 pTDFX->readChipLong(pTDFX, 0, VGAINIT0));
     pTDFX->writeChipLong(pTDFX, i, VGAINIT1, 
 			 pTDFX->readChipLong(pTDFX, 0, VGAINIT1));
-    pTDFX->writeChipLong(pTDFX, i, VIDPROCCFG,
-			 pTDFX->readChipLong(pTDFX, 0, VIDPROCCFG));
   }
 }
 

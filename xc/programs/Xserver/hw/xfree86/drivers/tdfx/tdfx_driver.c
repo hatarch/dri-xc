@@ -817,7 +817,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
                          "SLIAA Mode SLI selected, %d chips\n",
                          pTDFX->numChips);
 #endif
-              pTDFX->numSamples = 0;
+              pTDFX->numSamples = 1;
               switch (pTDFX->numChips) {
               case 1:
                   xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
