@@ -673,7 +673,9 @@ do {									\
 
 static void set_draw_buffer( GLcontext *ctx, GLenum mode )
 {
+   /* A no-op since there's only one color buffer! */
    (void) ctx;
+   (void) mode;
 }
 
 

@@ -2982,7 +2982,7 @@ _swrast_texture_fragments( GLcontext *ctx, GLuint texUnit, GLuint n,
                            const GLfloat r[], GLfloat lambda[],
                            CONST GLchan primary_rgba[][4], GLchan rgba[][4] )
 {
-   const GLuint mask = TEXTURE0_ANY << (texUnit * 4);
+   const GLuint mask = TEXTURE0_ANY << (texUnit * NUM_TEXTURE_TARGETS);
 
    if (ctx->Texture._ReallyEnabled & mask) {
       const struct gl_texture_unit *textureUnit = &ctx->Texture.Unit[texUnit];
