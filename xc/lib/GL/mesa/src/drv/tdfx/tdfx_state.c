@@ -884,7 +884,7 @@ static void tdfxDDViewport( GLcontext *ctx, GLint x, GLint y,
 }
 
 
-static void tdfxDDNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
+static void tdfxDDDepthRange( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    FLUSH_BATCH( fxMesa );
@@ -1378,8 +1378,6 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= tdfxDDColorMask;
 
-   ctx->Driver.DepthRange		= tdfxDDNearFar;
-
    ctx->Driver.AlphaFunc		= tdfxDDAlphaFunc;
    ctx->Driver.BlendEquation		= tdfxDDBlendEquation;
    ctx->Driver.BlendFunc		= tdfxDDBlendFunc;
@@ -1390,7 +1388,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.FrontFace		= tdfxDDFrontFace;
    ctx->Driver.DepthFunc		= tdfxDDDepthFunc;
    ctx->Driver.DepthMask		= tdfxDDDepthMask;
-   ctx->Driver.DepthRange		= NULL;
+   ctx->Driver.DepthRange		= tdfxDDDepthRange;
    ctx->Driver.Enable			= tdfxDDEnable;
    ctx->Driver.Fogfv			= tdfxDDFogfv;
    ctx->Driver.Hint			= NULL;
