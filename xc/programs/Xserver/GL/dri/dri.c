@@ -112,11 +112,12 @@ DRIDrvMsg(int scrnIndex, MessageType type, const char *format, ...)
 Bool
 DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 {
-    DRIScreenPrivPtr 	pDRIPriv;
+    DRIScreenPrivPtr    pDRIPriv;
     drmContextPtr       reserved;
     int                 reserved_count;
-    int	                i, fd, drmWasAvailable;
+    int                 i, fd, drmWasAvailable;
     Bool                xineramaInCore = FALSE;
+    int                 err = 0;
 
     if (DRIGeneration != serverGeneration) {
 	if ((DRIScreenPrivIndex = AllocateScreenPrivateIndex()) < 0)
@@ -148,7 +149,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     drmWasAvailable = drmAvailable();
 
     /* Note that drmOpen will try to load the kernel module, if needed. */
-    fd = drmOpen(pDRIInfo->drmDriverName, NULL /*pDRIInfo->busIdString*/);
+    fd = drmOpen(pDRIInfo->drmDriverName, NULL );
     if (fd < 0) {
         /* failed to open DRM */
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
@@ -180,13 +181,13 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     pDRIPriv->createDummyCtx     = pDRIInfo->createDummyCtx;
     pDRIPriv->createDummyCtxPriv = pDRIInfo->createDummyCtxPriv;
 
-    if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
+    if ((err = drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString)) < 0) {
 	pDRIPriv->directRenderingSupport = FALSE;
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
         DRIDrvMsg(pScreen->myNum, X_INFO,
-                  "[drm] drmSetBusid failed (%d, %s)\n",
-                  pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString);
+                  "[drm] drmSetBusid failed (%d, %s), %s\n",
+                  pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString, strerror(-err));
 	return FALSE;
     }
 

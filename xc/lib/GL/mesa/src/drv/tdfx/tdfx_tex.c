@@ -982,12 +982,12 @@ tdfxDDTestProxyTexImage( GLcontext *ctx, GLenum target,
       /* determine where texture will reside */
       if (t->LODblend && !tss->umaTexMemory) {
 	 /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
-	 memNeeded = FX_grTexTextureMemRequired_NoLock(
+	 memNeeded = fxMesa->Glide.grTexTextureMemRequired(
 	    GR_MIPMAPLEVELMASK_BOTH, &(t->info));
       }
       else {
 	 /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
-	 memNeeded = FX_grTexTextureMemRequired_NoLock(
+	 memNeeded = fxMesa->Glide.grTexTextureMemRequired(
 	    GR_MIPMAPLEVELMASK_BOTH, &(t->info));
       }
       /*

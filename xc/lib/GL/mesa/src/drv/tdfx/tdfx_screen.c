@@ -88,8 +88,9 @@ GLboolean tdfxCreateScreen( __DRIscreenPrivate *sPriv )
    tdfxDDTriangleFuncsInit();
    tdfxDDFastPathInit();
 
+   /***
    tdfxDDGlideExtensionsInit();
-
+   **/
    return GL_TRUE;
 }
 

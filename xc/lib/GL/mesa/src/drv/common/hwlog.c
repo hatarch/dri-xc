@@ -33,6 +33,7 @@ hwlog_t hwlog = { 0,0,0, "[???] "};
 /* Should be shared, but is this a good place for it?
  */
 #include <sys/time.h>
+#include <stdarg.h>
 
 
 int usec( void ) 
