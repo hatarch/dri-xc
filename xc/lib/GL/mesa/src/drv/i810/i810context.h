@@ -30,8 +30,6 @@ typedef struct i810_context_t i810Context;
 typedef struct i810_context_t *i810ContextPtr;
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
-#include <X11/Xlibint.h>
-
 #include "mtypes.h"
 #include "mm.h"
 
@@ -133,7 +131,7 @@ struct i810_context_t {
    GLuint BufferSetup[I810_DEST_SETUP_SIZE];
    int vertex_size;
    int vertex_stride_shift;
-   GLint lastStamp;
+   unsigned int lastStamp;
    GLboolean stipple_in_hw;
 
    GLenum TexEnvImageFmt[2];
@@ -175,7 +173,6 @@ struct i810_context_t {
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
-   Display *display;
 
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;

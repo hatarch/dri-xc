@@ -13,8 +13,8 @@ static void TAG(emit)(GLcontext *ctx, GLuint start, GLuint end)
 #endif
 #endif
 #if (IND & FFB_VB_XYZ_BIT)
-	GLfloat (*proj)[4] = VB->ProjectedClipPtr->data;
-	GLuint proj_stride = VB->ProjectedClipPtr->stride;
+	GLfloat (*proj)[4] = VB->NdcPtr->data;
+	GLuint proj_stride = VB->NdcPtr->stride;
 	const GLubyte *mask = VB->ClipMask;
 #endif
 	ffb_vertex *v = &fmesa->verts[start];

@@ -26,9 +26,9 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgastate.c,v 1.12 2002/02/22 21:44:55 dawes Exp $ */
 
-#include <stdio.h>
 
 #include "mtypes.h"
+#include "colormac.h"
 #include "dd.h"
 
 #include "mm.h"
@@ -46,7 +46,6 @@
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
 #include "swrast_setup/swrast_setup.h"
-
 
 
 /* Some outstanding problems with accelerating logic ops...
@@ -72,11 +71,11 @@ static void mgaUpdateStencil(const GLcontext *ctx)
 
    if (ctx->Stencil.Enabled)
    {
-      stencil = ctx->Stencil.Ref |
-	 ( ctx->Stencil.ValueMask << 8 ) |
-	 ( ctx->Stencil.WriteMask << 16 );
+      stencil = ctx->Stencil.Ref[0] |
+	 ( ctx->Stencil.ValueMask[0] << 8 ) |
+	 ( ctx->Stencil.WriteMask[0] << 16 );
 
-      switch (ctx->Stencil.Function)
+      switch (ctx->Stencil.Function[0])
       {
       case GL_NEVER:
 	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_snever);
@@ -105,7 +104,7 @@ static void mgaUpdateStencil(const GLcontext *ctx)
 	 break;
       }
 
-      switch (ctx->Stencil.FailFunc)
+      switch (ctx->Stencil.FailFunc[0])
       {
       case GL_KEEP:
 	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_keep);
@@ -129,7 +128,7 @@ static void mgaUpdateStencil(const GLcontext *ctx)
 	 break;
       }
 
-      switch (ctx->Stencil.ZFailFunc)
+      switch (ctx->Stencil.ZFailFunc[0])
       {
       case GL_KEEP:
 	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_keep);
@@ -153,7 +152,7 @@ static void mgaUpdateStencil(const GLcontext *ctx)
 	 break;
       }
 
-      switch (ctx->Stencil.ZPassFunc)
+      switch (ctx->Stencil.ZPassFunc[0])
       {
       case GL_KEEP:
 	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_keep);
@@ -269,7 +268,7 @@ static void mgaUpdateZMode(const GLcontext *ctx)
 }
 
 
-static void mgaDDAlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
+static void mgaDDAlphaFunc(GLcontext *ctx, GLenum func, GLfloat ref)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
@@ -380,7 +379,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
    int a = 0;
 
    /* determine source of alpha for blending and testing */
-   if ( !ctx->Texture._ReallyEnabled ) {
+   if (ctx->Texture._EnabledUnits == 0) {
       a |= AC_alphasel_diffused;
    }
    else {
@@ -415,7 +414,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
    /* alpha test control.
     */
    if (ctx->Color.AlphaEnabled) {
-      GLubyte ref = ctx->Color.AlphaRef;
+      GLubyte ref = (GLint) (ctx->Color.AlphaRef * 255.0);
       switch (ctx->Color.AlphaFunc) {
       case GL_NEVER:
 	 a |= AC_atmode_alt;
@@ -575,13 +574,17 @@ static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 
 
 static void mgaDDClearColor(GLcontext *ctx, 
-			    const GLchan color[4] )
+			    const GLfloat color[4] )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLubyte c[4];
+   CLAMPED_FLOAT_TO_UBYTE(c[0], color[0]);
+   CLAMPED_FLOAT_TO_UBYTE(c[1], color[1]);
+   CLAMPED_FLOAT_TO_UBYTE(c[2], color[2]);
+   CLAMPED_FLOAT_TO_UBYTE(c[3], color[3]);
 
    mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp,
-				     color[0], color[1], 
-				     color[2], color[3]);
+				     c[0], c[1], c[2], c[3]);
 }
 
 
@@ -608,7 +611,8 @@ void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
       if (ctx->Polygon.FrontFace != GL_CCW)
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) 
+      if (ctx->Texture.Unit[0]._ReallyEnabled == TEXTURE_2D_BIT &&
+          ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT)
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* warp bug? */
    }
 
@@ -799,7 +803,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    /* This is a bit of a hack but seems to be the best place to ensure
     * that separate specular is disabled when not needed.
     */
-   if (mmesa->glCtx->Texture._ReallyEnabled == 0 ||
+   if (mmesa->glCtx->Texture._EnabledUnits == 0 ||
        !mmesa->glCtx->Light.Enabled ||
        mmesa->glCtx->Light.Model.ColorControl == GL_SINGLE_COLOR) {
       sarea->TexState[0].texctl2 &= ~TMC_specen_enable;
@@ -1001,13 +1005,15 @@ void mgaInitState( mgaContextPtr mmesa )
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
    GLcontext *ctx = mmesa->glCtx;
 
-   if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+   if (ctx->Visual.doubleBufferMode) {
+      /* use back buffer by default */
       mmesa->draw_buffer = MGA_BACK;
       mmesa->read_buffer = MGA_BACK;
       mmesa->drawOffset = mmesa->mgaScreen->backOffset;
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->setup.dstorg = mgaScreen->backOffset;
    } else {
+      /* use front buffer by default */
       mmesa->draw_buffer = MGA_FRONT;
       mmesa->read_buffer = MGA_FRONT;
       mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
@@ -1102,7 +1108,8 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.FrontFace = mgaDDCullFaceFrontFace;
    ctx->Driver.ColorMask = mgaDDColorMask;
 
-   ctx->Driver.SetDrawBuffer = mgaDDSetDrawBuffer;
+   ctx->Driver.DrawBuffer = mgaDDDrawBuffer;
+   ctx->Driver.ReadBuffer = mgaDDReadBuffer;
    ctx->Driver.ClearColor = mgaDDClearColor;
    ctx->Driver.ClearDepth = mgaDDClearDepth;
    ctx->Driver.LogicOpcode = mgaDDLogicOp;

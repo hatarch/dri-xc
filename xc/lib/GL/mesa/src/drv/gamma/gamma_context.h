@@ -58,8 +58,7 @@ typedef union {
 extern void	  gammaDDUpdateHWState(GLcontext *ctx);
 extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
 extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
-extern GLboolean gammaCreateContext( Display *dpy,
-                                     const __GLcontextModes *glVisual,
+extern GLboolean gammaCreateContext( const __GLcontextModes *glVisual,
                                      __DRIcontextPrivate *driContextPriv,
                                      void *sharedContextPrivate);
 
@@ -143,7 +142,7 @@ struct gamma_texture_object_t {
    int bound;
 
    PMemBlock MemBlock;   
-   GLuint BufAddr;
+   char * BufAddr;
    
    GLuint min_level;
    GLuint max_level;
@@ -174,10 +173,12 @@ struct gamma_texture_object_t {
 
 void gammaUpdateTextureState( GLcontext *ctx );
 
-void gammaDestroyTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t);
+void gammaDestroyTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+void gammaSwapOutTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t );
 void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t );
 
 void gammaResetGlobalLRU( gammaContextPtr gmesa );
+void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t );
 void gammaTexturesGone( gammaContextPtr gmesa, 
 		       GLuint start, GLuint end, 
 		       GLuint in_use ); 
@@ -201,6 +202,9 @@ void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 
 extern void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode );
 #define FALLBACK( imesa, bit, mode ) gammaFallback( imesa, bit, mode )
+
+void gammaSwapOutTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t );
 
 /* Use the templated vertex formats.  Only one of these is used in gamma.
  */
@@ -244,8 +248,6 @@ struct gamma_context {
 
    	/* Mirrors of some DRI state
     	 */
-   	Display *display;			/* X server display */
-
    	drmContext hHWContext;
    	drmLock *driHwLock;
    	int driFd;
@@ -296,7 +298,7 @@ struct gamma_context {
 
 	memHeap_t *texHeap;
 
-   	int lastSwap;
+   	unsigned int lastSwap;
    	int texAge;
    	int ctxAge;
    	int dirtyAge;

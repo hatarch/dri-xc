@@ -412,6 +412,7 @@ DRIFinishScreenInit(ScreenPtr pScreen)
 	pDRIPriv->wrap.AdjustFrame      = pScrn->AdjustFrame;
 	pScrn->AdjustFrame              = pDRIInfo->wrap.AdjustFrame;
     }
+    pDRIPriv->wrapped = TRUE;
 
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] installation complete\n");
 
@@ -430,34 +431,37 @@ DRICloseScreen(ScreenPtr pScreen)
 
         pDRIInfo = pDRIPriv->pDriverInfo;
 
-	/* Unwrap DRI Functions */
-	if (pDRIInfo->wrap.ValidateTree) {
-    	    pScreen->ValidateTree           = pDRIPriv->wrap.ValidateTree;
-    	    pDRIPriv->wrap.ValidateTree     = NULL;
-       	}
-	if (pDRIInfo->wrap.PostValidateTree) {
-	    pScreen->PostValidateTree       = pDRIPriv->wrap.PostValidateTree;
-	    pDRIPriv->wrap.PostValidateTree = NULL;
-	}
-	if (pDRIInfo->wrap.WindowExposures) {
-	    pScreen->WindowExposures        = pDRIPriv->wrap.WindowExposures;
-	    pDRIPriv->wrap.WindowExposures  = NULL;
-	}
-	if (pDRIInfo->wrap.CopyWindow) {
-	    pScreen->CopyWindow             = pDRIPriv->wrap.CopyWindow;
-	    pDRIPriv->wrap.CopyWindow       = NULL;
-	}
-	if (pDRIInfo->wrap.ClipNotify) {
-	    pScreen->ClipNotify             = pDRIPriv->wrap.ClipNotify;
-	    pDRIPriv->wrap.ClipNotify       = NULL;
-	}
-	if (pDRIInfo->wrap.AdjustFrame) {
-	    ScrnInfoPtr pScrn               = xf86Screens[pScreen->myNum];
-	    pScrn->AdjustFrame              = pDRIPriv->wrap.AdjustFrame;
-	    pDRIPriv->wrap.AdjustFrame      = NULL;
+	if (pDRIPriv->wrapped) {
+	    /* Unwrap DRI Functions */
+	    if (pDRIInfo->wrap.ValidateTree) {
+		pScreen->ValidateTree           = pDRIPriv->wrap.ValidateTree;
+		pDRIPriv->wrap.ValidateTree     = NULL;
+	    }
+	    if (pDRIInfo->wrap.PostValidateTree) {
+		pScreen->PostValidateTree       = pDRIPriv->wrap.PostValidateTree;
+		pDRIPriv->wrap.PostValidateTree = NULL;
+	    }
+	    if (pDRIInfo->wrap.WindowExposures) {
+		pScreen->WindowExposures        = pDRIPriv->wrap.WindowExposures;
+		pDRIPriv->wrap.WindowExposures  = NULL;
+	    }
+	    if (pDRIInfo->wrap.CopyWindow) {
+		pScreen->CopyWindow             = pDRIPriv->wrap.CopyWindow;
+		pDRIPriv->wrap.CopyWindow       = NULL;
+	    }
+	    if (pDRIInfo->wrap.ClipNotify) {
+		pScreen->ClipNotify             = pDRIPriv->wrap.ClipNotify;
+		pDRIPriv->wrap.ClipNotify       = NULL;
+	    }
+	    if (pDRIInfo->wrap.AdjustFrame) {
+		ScrnInfoPtr pScrn               = xf86Screens[pScreen->myNum];
+		pScrn->AdjustFrame              = pDRIPriv->wrap.AdjustFrame;
+		pDRIPriv->wrap.AdjustFrame      = NULL;
+	    }
+	    pDRIPriv->wrapped = FALSE;
 	}
 
-	if (pDRIInfo->driverSwapMethod != DRI_KERNEL_SWAP) {
+	if (pDRIPriv->drmSIGIOHandlerInstalled) {
 	    if (!drmRemoveSIGIOHandler(pDRIPriv->drmFD)) {
 		DRIDrvMsg(pScreen->myNum, X_ERROR,
 			  "[drm] failed to remove DRM signal handler\n");

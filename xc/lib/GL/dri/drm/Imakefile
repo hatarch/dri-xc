@@ -31,7 +31,8 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 OS_SUBDIR = linux
 OS_SUBDIR2 = linux
 #endif
-#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture) || defined(NetBSDArchitecture)
+#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture) || \
+    defined(NetBSDArchitecture)
 OS_SUBDIR = bsd
 OS_SUBDIR2 = linux
 #endif

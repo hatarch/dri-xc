@@ -32,9 +32,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include <stdio.h>
-#include <assert.h>
-#include "mem.h" 
+#include "glheader.h"
+#include "imports.h"
 #include "mmath.h" 
 #include "simple_list.h" 
 #include "radeon_vtxfmt.h"
@@ -195,7 +194,7 @@ struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
    FIXUP2(dfn->code, i, 0x0, (int)vb.normalptr); 
    FIXUP2(dfn->code, i, 0x4, 4+(int)vb.normalptr); 
    FIXUP2(dfn->code, i, 0x8, 8+(int)vb.normalptr); 
-   fprintf(stderr, "%s done\n", __FUNCTION__);
+   /* fprintf(stderr, "%s done\n", __FUNCTION__); */
    return dfn;
 }
 

@@ -34,11 +34,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "radeon_screen.h"
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
+#include "glheader.h"
+#include "imports.h"
 
-#include "mem.h"
+#include "radeon_screen.h"
+
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -67,17 +67,12 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    radeonScreenPtr radeonScreen;
    RADEONDRIPtr radeonDRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   /* Check the DRI version */
-   {
-      int major, minor, patch;
-      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 4 || minor < 0 ) {
-            __driUtilMessage( "Radeon DRI driver expected DRI version 4.0.x "
-			      "but got version %d.%d.%d",
-			      major, minor, patch );
-            return NULL;
-         }
-      }
+   /* Check the DRI extension version */
+   if ( sPriv->driMajor != 4 || sPriv->driMinor < 0 ) {
+       __driUtilMessage( "Radeon DRI driver expected DRI version 4.0.x "
+                         "but got version %d.%d.%d",
+                         sPriv->driMajor, sPriv->driMinor, sPriv->driPatch );
+       return NULL;
    }
 
    /* Check that the DDX driver version is compatible */
@@ -90,9 +85,13 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 1 ) {
-      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.x.x "
-			"but got version %d.%d.%d", 
+   /* KW:  Check minor number here too -- compatibility mode is broken
+    * atm. 
+    */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor < 3) {
+      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.3.x "
+			"or newer but got version %d.%d.%d", 
 			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
    }
@@ -120,6 +119,36 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
     * not we are using a PCI card.
     */
    radeonScreen->IsPCI = radeonDRIPriv->IsPCI;
+
+   if (sPriv->drmMinor >= 3) {
+      int ret;
+      drmRadeonGetParam gp;
+
+      gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
+      gp.value = &radeonScreen->agp_buffer_offset;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				 &gp, sizeof(gp));
+      if (ret) {
+	 FREE( radeonScreen );
+	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
+	 return NULL;
+      }
+
+      if (sPriv->drmMinor >= 6) {
+	 gp.param = RADEON_PARAM_IRQ_NR;
+	 gp.value = &radeonScreen->irq;
+
+	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				    &gp, sizeof(gp));
+	 if (ret) {
+	    FREE( radeonScreen );
+	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
+	    return NULL;
+	 }
+      }
+
+   }
 
    radeonScreen->mmio.handle = radeonDRIPriv->registerHandle;
    radeonScreen->mmio.size   = radeonDRIPriv->registerSize;

@@ -32,29 +32,30 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_swtcl.h"
-#include "r200_tex.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "colormac.h"
 #include "context.h"
 #include "enums.h"
 #include "image.h"
-#include "mem.h"
 #include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
 #include "texstore.h"
 #include "texutil.h"
 
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_swtcl.h"
+#include "r200_tex.h"
+
 
 /* =============================================================
  * Utility functions:
  */
 
-static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap )
+static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum rwrap )
 {
    t->pp_txfilter &= ~(R200_CLAMP_S_MASK | R200_CLAMP_T_MASK);
 
@@ -68,6 +69,20 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap )
    case GL_CLAMP_TO_EDGE:
       t->pp_txfilter |= R200_CLAMP_S_CLAMP_LAST;
       break;
+   case GL_CLAMP_TO_BORDER:
+      t->pp_txfilter |= R200_CLAMP_S_CLAMP_BORDER;
+      break;
+   case GL_MIRRORED_REPEAT_ARB:
+      t->pp_txfilter |= R200_CLAMP_S_MIRROR;
+      break;
+   case GL_MIRROR_CLAMP_ATI:
+      t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_BORDER;
+      break;
+   case GL_MIRROR_CLAMP_TO_EDGE_ATI:
+      t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_LAST;
+      break;
+   default:
+      _mesa_problem(NULL, "bad S wrap mode in r200SetTexWrap");
    }
 
    switch ( twrap ) {
@@ -80,6 +95,48 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap )
    case GL_CLAMP_TO_EDGE:
       t->pp_txfilter |= R200_CLAMP_T_CLAMP_LAST;
       break;
+   case GL_CLAMP_TO_BORDER:
+      t->pp_txfilter |= R200_CLAMP_T_CLAMP_BORDER;
+      break;
+   case GL_MIRRORED_REPEAT_ARB:
+      t->pp_txfilter |= R200_CLAMP_T_MIRROR;
+      break;
+   case GL_MIRROR_CLAMP_ATI:
+      t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_BORDER;
+      break;
+   case GL_MIRROR_CLAMP_TO_EDGE_ATI:
+      t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_LAST;
+      break;
+   default:
+      _mesa_problem(NULL, "bad S wrap mode in r200SetTexWrap");
+   }
+
+   t->pp_txformat_x &= ~R200_CLAMP_Q_MASK;
+
+   switch ( rwrap ) {
+   case GL_REPEAT:
+      t->pp_txformat_x |= R200_CLAMP_Q_WRAP;
+      break;
+   case GL_CLAMP:
+      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_LAST;
+      break;
+   case GL_CLAMP_TO_EDGE:
+      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_LAST;
+      break;
+   case GL_CLAMP_TO_BORDER:
+      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_BORDER;
+      break;
+   case GL_MIRRORED_REPEAT_ARB:
+      t->pp_txformat_x |= R200_CLAMP_Q_MIRROR;
+      break;
+   case GL_MIRROR_CLAMP_ATI:
+      t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_BORDER;
+      break;
+   case GL_MIRROR_CLAMP_TO_EDGE_ATI:
+      t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_LAST;
+      break;
+   default:
+      _mesa_problem(NULL, "bad R wrap mode in r200SetTexWrap");
    }
 }
 
@@ -105,6 +162,7 @@ static void r200SetTexFilter( r200TexObjPtr t, GLenum minf, GLenum magf )
    GLuint anisotropy = (t->pp_txfilter & R200_MAX_ANISO_MASK);
 
    t->pp_txfilter &= ~(R200_MIN_FILTER_MASK | R200_MAG_FILTER_MASK);
+   t->pp_txformat_x &= ~R200_VOLUME_FILTER_MASK;
 
    if ( anisotropy == R200_MAX_ANISO_1_TO_1 ) {
       switch ( minf ) {
@@ -146,12 +204,17 @@ static void r200SetTexFilter( r200TexObjPtr t, GLenum minf, GLenum magf )
       }
    }
 
+   /* Note we don't have 3D mipmaps so only use the mag filter setting
+    * to set the 3D texture filter mode.
+    */
    switch ( magf ) {
    case GL_NEAREST:
       t->pp_txfilter |= R200_MAG_FILTER_NEAREST;
+      t->pp_txformat_x |= R200_VOLUME_FILTER_NEAREST;
       break;
    case GL_LINEAR:
       t->pp_txfilter |= R200_MAG_FILTER_LINEAR;
+      t->pp_txformat_x |= R200_VOLUME_FILTER_LINEAR;
       break;
    }
 }
@@ -171,7 +234,7 @@ static r200TexObjPtr r200AllocTexObj( struct gl_texture_object *texObj )
       return NULL;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", texObj, t );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, texObj, t );
    }
 
    t->tObj = texObj;
@@ -179,10 +242,10 @@ static r200TexObjPtr r200AllocTexObj( struct gl_texture_object *texObj )
 
    /* Initialize non-image-dependent parts of the state:
     */
-   r200SetTexWrap( t, texObj->WrapS, texObj->WrapT );
+   r200SetTexWrap( t, texObj->WrapS, texObj->WrapT, texObj->WrapR );
    r200SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
    r200SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   r200SetTexBorderColor( t, texObj->BorderColor );
+   r200SetTexBorderColor( t, texObj->_BorderChan );
    return t;
 }
 
@@ -422,7 +485,7 @@ static void r200TexImage1D( GLcontext *ctx, GLenum target, GLint level,
                           width, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -441,7 +504,7 @@ static void r200TexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
    assert( t ); /* this _should_ be true */
    if ( t ) {
       r200SwapOutTexObj( rmesa, t );
-      t->dirty_images |= (1 << level);
+      t->dirty_images[0] |= (1 << level);
    }
    else {
       t = r200AllocTexObj(texObj);
@@ -456,7 +519,7 @@ static void r200TexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 			     format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -470,6 +533,22 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    r200TexObjPtr t = (r200TexObjPtr)texObj->DriverData;
+   GLuint face;
+
+   /* which cube face or ordinary 2D image */
+   switch (target) {
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      face = (GLuint) target - (GLuint) GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+      ASSERT(face < 6);
+      break;
+   default:
+      face = 0;
+   }
 
    if ( t ) {
       r200SwapOutTexObj( rmesa, t );
@@ -507,7 +586,7 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     width, height, border, format, type, pixels,
 			     &ctx->Unpack, texObj, texImage);
       
-      t->dirty_images |= (1 << level);
+      t->dirty_images[face] |= (1 << level);
    }
 }
 
@@ -523,8 +602,24 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    r200TexObjPtr t = (r200TexObjPtr) texObj->DriverData;
+   GLuint face;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   /* which cube face or ordinary 2D image */
+   switch (target) {
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      face = (GLuint) target - (GLuint) GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+      ASSERT(face < 6);
+      break;
+   default:
+      face = 0;
+   }
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
@@ -543,8 +638,102 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[face] |= (1 << level);
 }
+
+
+static void r200TexImage3D( GLcontext *ctx, GLenum target, GLint level,
+                            GLint internalFormat,
+                            GLint width, GLint height, GLint depth,
+                            GLint border,
+                            GLenum format, GLenum type, const GLvoid *pixels,
+                            const struct gl_pixelstore_attrib *packing,
+                            struct gl_texture_object *texObj,
+                            struct gl_texture_image *texImage )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   r200TexObjPtr t = (r200TexObjPtr)texObj->DriverData;
+
+   if ( t ) {
+      r200SwapOutTexObj( rmesa, t );
+   }
+   else {
+      t = r200AllocTexObj( texObj );
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage3D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   texImage->IsClientData = GL_FALSE;
+
+#if 0
+   if (r200ValidateClientStorage( ctx, target, 
+				  internalFormat, 
+				  width, height, 
+				  format, type, pixels, 
+				  packing, texObj, texImage)) {
+      if (R200_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "%s: Using client storage\n", __FUNCTION__); 
+   }
+   else
+#endif
+   {
+      if (R200_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "%s: Using normal storage\n", __FUNCTION__); 
+
+      /* Normal path: copy (to cached memory) and eventually upload
+       * via another copy to agp memory and then a blit...  Could
+       * eliminate one copy by going straight to (permanent) agp.
+       *
+       * Note, this will call r200ChooseTextureFormat.
+       */
+      _mesa_store_teximage3d(ctx, target, level, internalFormat,
+			     width, height, depth, border,
+                             format, type, pixels,
+			     &ctx->Unpack, texObj, texImage);
+      
+      t->dirty_images[0] |= (1 << level);
+   }
+}
+
+
+static void
+r200TexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
+                   GLint xoffset, GLint yoffset, GLint zoffset,
+                   GLsizei width, GLsizei height, GLsizei depth,
+                   GLenum format, GLenum type,
+                   const GLvoid *pixels,
+                   const struct gl_pixelstore_attrib *packing,
+                   struct gl_texture_object *texObj,
+                   struct gl_texture_image *texImage )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   r200TexObjPtr t = (r200TexObjPtr) texObj->DriverData;
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
+      r200SwapOutTexObj( rmesa, t );
+   }
+   else {
+      t = r200AllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage3D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   _mesa_store_texsubimage3d(ctx, target, level, xoffset, yoffset, zoffset,
+                             width, height, depth,
+                             format, type, pixels, packing, texObj, texImage);
+
+   t->dirty_images[0] |= (1 << level);
+}
+
 
 
 static void r200TexEnv( GLcontext *ctx, GLenum target,
@@ -611,7 +800,7 @@ static void r200TexParameter( GLcontext *ctx, GLenum target,
    r200TexObjPtr t = (r200TexObjPtr) texObj->DriverData;
 
    if ( R200_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %s )\n",
+      fprintf( stderr, "%s( %s )\n", __FUNCTION__,
 	       _mesa_lookup_enum_by_nr( pname ) );
    }
 
@@ -628,11 +817,12 @@ static void r200TexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_WRAP_S:
    case GL_TEXTURE_WRAP_T:
-      r200SetTexWrap( t, texObj->WrapS, texObj->WrapT );
+   case GL_TEXTURE_WRAP_R:
+      r200SetTexWrap( t, texObj->WrapS, texObj->WrapT, texObj->WrapR );
       break;
 
    case GL_TEXTURE_BORDER_COLOR:
-      r200SetTexBorderColor( t, texObj->BorderColor );
+      r200SetTexBorderColor( t, texObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -665,7 +855,7 @@ static void r200BindTexture( GLcontext *ctx, GLenum target,
    GLuint unit = ctx->Texture.CurrentUnit;
 
    if ( R200_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p ) unit=%d\n", texObj, unit );
+      fprintf( stderr, "%s( %p ) unit=%d\n", __FUNCTION__, texObj, unit );
    }
 
    if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
@@ -683,7 +873,7 @@ static void r200DeleteTexture( GLcontext *ctx,
    r200TexObjPtr t = (r200TexObjPtr) texObj->DriverData;
 
    if ( R200_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p )\n", texObj );
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, texObj );
    }
 
    if ( t ) {
@@ -763,10 +953,18 @@ void r200InitTextureFuncs( GLcontext *ctx )
    ctx->Driver.ChooseTextureFormat	= r200ChooseTextureFormat;
    ctx->Driver.TexImage1D		= r200TexImage1D;
    ctx->Driver.TexImage2D		= r200TexImage2D;
+#if ENABLE_HW_3D_TEXTURE
+   ctx->Driver.TexImage3D		= r200TexImage3D;
+#else
    ctx->Driver.TexImage3D		= _mesa_store_teximage3d;
+#endif
    ctx->Driver.TexSubImage1D		= r200TexSubImage1D;
    ctx->Driver.TexSubImage2D		= r200TexSubImage2D;
+#if ENABLE_HW_3D_TEXTURE
+   ctx->Driver.TexSubImage3D		= r200TexSubImage3D;
+#else
    ctx->Driver.TexSubImage3D		= _mesa_store_texsubimage3d;
+#endif
    ctx->Driver.CopyTexImage1D		= _swrast_copy_teximage1d;
    ctx->Driver.CopyTexImage2D		= _swrast_copy_teximage2d;
    ctx->Driver.CopyTexSubImage1D	= _swrast_copy_texsubimage1d;

@@ -35,21 +35,25 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "simple_list.h"
+#include "swrast/swrast.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_tcl.h"
 #include "radeon_sanity.h"
 
-#include "mem.h"
-#include "macros.h"
-#include "swrast/swrast.h"
-#include "simple_list.h"
+#include "radeon_macros.h"  /* for INREG() */
+
+#undef usleep
+#include <unistd.h>  /* for usleep() */
 
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
-#undef usleep
 
 static void do_usleep( int nr, const char *caller )
 {
@@ -80,6 +84,25 @@ static void radeon_emit_state_list( radeonContextPtr rmesa,
 {
    struct radeon_state_atom *state, *tmp;
    char *dest;
+
+   /* From Felix Kuhling: similar to some other lockups, glaxium will
+    * lock with what we believe to be a normal command stream, but
+    * sprinkling some magic waits arounds allows it to run
+    * uninterrupted.  This has a slight effect on q3 framerates, but
+    * it might now be possible to remove the zbs hack, below.
+    *
+    * Felix reports that this can be narrowed down to just
+    * tcl,tex0,tex1 state, but that's pretty much every statechange,
+    * so let's just put the wait in always (unless Felix wants to
+    * narrow it down further...)
+    */
+   if (1) {
+      drmRadeonCmdHeader *cmd;
+      cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
+						     __FUNCTION__ );
+      cmd->wait.cmd_type = RADEON_CMD_WAIT;
+      cmd->wait.flags = RADEON_WAIT_3D;
+   }
 
    foreach_s( state, tmp, list ) {
       if (state->check( rmesa->glCtx )) {
@@ -1039,13 +1062,13 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 	return;
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
-	vbl.type = DRM_VBLANK_RELATIVE;
-	vbl.sequence = 1;
+	/* Wait for until the next vertical blank */
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
 	/* Wait for at least one vertical blank since the last call */
-	vbl.type = DRM_VBLANK_ABSOLUTE;
-	vbl.sequence = rmesa->vbl_seq + 1;
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = rmesa->vbl_seq + 1;
     } else {
 	return;
     }
@@ -1060,40 +1083,9 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
     } else if (RADEON_DEBUG & DEBUG_IOCTL)
 	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
 
-    rmesa->vbl_seq = vbl.sequence;
+    rmesa->vbl_seq = vbl.reply.sequence;
 
     LOCK_HARDWARE( rmesa );
-}
-
-
-void radeonGetAllParams( radeonContextPtr rmesa )
-{
-   int ret;
-   drmRadeonGetParam gp;
-
-   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
-   gp.value = &rmesa->dri.agp_buffer_offset;
-
-   ret = drmCommandWriteRead( rmesa->dri.fd,
-			      DRM_RADEON_GETPARAM,
-			      &gp, sizeof(gp));
-   if (ret) {
-      fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
-      exit(1);
-   }
-
-   if ( rmesa->dri.drmMinor >= 6 ) {
-      gp.param = RADEON_PARAM_IRQ_NR;
-      gp.value = &rmesa->radeonScreen->irq;
-
-         ret = drmCommandWriteRead( rmesa->dri.fd,
-				    DRM_RADEON_GETPARAM,
-				    &gp, sizeof(gp));
-	 if (ret) {
-	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ): %d\n", ret);
-	    exit(1);
-	 }
-   }
 }
 
 void radeonFlush( GLcontext *ctx )
@@ -1139,9 +1131,5 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Clear = radeonClear;
     ctx->Driver.Finish = radeonFinish;
     ctx->Driver.Flush = radeonFlush;
-    
-    if (RADEON_CONTEXT(ctx)->dri.drmMinor >= 3) {
-       radeonGetAllParams( RADEON_CONTEXT( ctx ) );
-    }
 }
 

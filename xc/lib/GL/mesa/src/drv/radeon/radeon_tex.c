@@ -29,22 +29,22 @@
  *    Brian Paul <brianp@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "colormac.h"
+#include "context.h"
+#include "enums.h"
+#include "image.h"
+#include "simple_list.h"
+#include "texformat.h"
+#include "texstore.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_swtcl.h"
 #include "radeon_tex.h"
 
-#include "colormac.h"
-#include "context.h"
-#include "enums.h"
-#include "image.h"
-#include "mem.h"
-#include "mmath.h"
-#include "simple_list.h"
-#include "texformat.h"
-#include "texstore.h"
-#include "texutil.h"
 
 
 /* =============================================================
@@ -192,7 +192,7 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
       return NULL;
 
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", texObj, t );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, texObj, t );
    }
 
    t->tObj = texObj;
@@ -203,7 +203,7 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
    radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
    radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
    radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   radeonSetTexBorderColor( t, texObj->BorderColor );
+   radeonSetTexBorderColor( t, texObj->_BorderChan );
    return t;
 }
 
@@ -511,7 +511,7 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
 
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %s )\n",
+      fprintf( stderr, "%s( %s )\n", __FUNCTION__,
 	       _mesa_lookup_enum_by_nr( pname ) );
    }
 
@@ -533,7 +533,7 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_BORDER_COLOR:
-      radeonSetTexBorderColor( t, texObj->BorderColor );
+      radeonSetTexBorderColor( t, texObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -566,7 +566,7 @@ static void radeonBindTexture( GLcontext *ctx, GLenum target,
    GLuint unit = ctx->Texture.CurrentUnit;
 
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p ) unit=%d\n", texObj, unit );
+      fprintf( stderr, "%s( %p ) unit=%d\n", __FUNCTION__, texObj, unit );
    }
 
    if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
@@ -584,7 +584,7 @@ static void radeonDeleteTexture( GLcontext *ctx,
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
 
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p )\n", texObj );
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, texObj );
    }
 
    if ( t ) {

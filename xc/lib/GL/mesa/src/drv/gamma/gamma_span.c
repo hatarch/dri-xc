@@ -156,7 +156,7 @@ do {									\
 
 
 
-
+#if 0 /* Unused */
 /* 32 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d )	\
@@ -167,7 +167,7 @@ do {									\
 
 #define TAG(x) gamma##x##_32
 #include "depthtmp.h"
-
+#endif
 
 
 /* 24/8 bit interleaved depth/stencil functions
@@ -186,6 +186,7 @@ do {									\
 #define TAG(x) gamma##x##_24_8
 #include "depthtmp.h"
 
+#if 0
 #define WRITE_STENCIL( _x, _y, d ) {			\
    GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);	\
    tmp &= 0xffffff00;					\
@@ -199,7 +200,6 @@ do {									\
 #define TAG(x) gamma##x##_24_8
 #include "stenciltmp.h"
 
-#if 0
 static void gammaReadRGBASpan8888( const GLcontext *ctx,
 			       GLuint n, GLint x, GLint y,
 			       GLubyte rgba[][4])
@@ -260,17 +260,17 @@ done:
 }
 #endif
 
-static void gammaSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+static void gammaSetBuffer( GLcontext *ctx,
+                            GLframebuffer *colorBuffer,
+                            GLuint bufferBit )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       gmesa->readOffset = 0;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }
@@ -282,7 +282,7 @@ void gammaDDInitSpanFuncs( GLcontext *ctx )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = gammaSetReadBuffer;
+   swdd->SetBuffer = gammaSetBuffer;
 
    switch ( gmesa->gammaScreen->cpp ) {
    case 2:

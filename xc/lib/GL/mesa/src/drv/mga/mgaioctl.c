@@ -27,8 +27,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaioctl.c,v 1.14 2002/09/18 17:11:40 tsi Exp $ */
 
-#include <stdio.h>
-
 #include "mtypes.h"
 #include "macros.h"
 #include "dd.h"
@@ -43,10 +41,8 @@
 #include "mgaioctl.h"
 #include "mgatris.h"
 #include "mgabuffers.h"
-
-
-#include "xf86drm.h"
 #include "mga_common.h"
+
 
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				unsigned long dest,
@@ -280,13 +276,42 @@ mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 int nrswaps;
 
 
+void mgaWaitForVBlank( mgaContextPtr mmesa )
+{
+    drmVBlank vbl;
+    int ret;
+
+    if ( !mmesa->mgaScreen->irq )
+	return;
+
+    if ( getenv("LIBGL_SYNC_REFRESH") ) {
+	/* Wait for until the next vertical blank */
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
+    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
+	/* Wait for at least one vertical blank since the last call */
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = mmesa->vbl_seq + 1;
+    } else {
+	return;
+    }
+
+    if ((ret = drmWaitVBlank( mmesa->driFd, &vbl ))) {
+	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
+		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
+		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
+	exit(1);
+    }
+
+    mmesa->vbl_seq = vbl.reply.sequence;
+}
+
 
 /*
  * Copy the back buffer to the front buffer.
  */
-void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
+void mgaSwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
    mgaContextPtr mmesa;
    XF86DRIClipRectPtr pbox;
    GLint nbox;
@@ -301,6 +326,8 @@ void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
    mmesa = (mgaContextPtr) dPriv->driContextPriv->driverPrivate;
 
    FLUSH_BATCH( mmesa );
+
+   mgaWaitForVBlank( mmesa );
 
    LOCK_HARDWARE( mmesa );
 

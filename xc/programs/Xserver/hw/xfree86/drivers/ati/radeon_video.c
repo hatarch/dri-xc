@@ -1,6 +1,7 @@
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_video.c,v 1.18 2002/10/12 01:38:08 martin Exp $ */
 
 #include "radeon.h"
+#include "radeon_macros.h"
 #include "radeon_reg.h"
 
 #include "xf86.h"
