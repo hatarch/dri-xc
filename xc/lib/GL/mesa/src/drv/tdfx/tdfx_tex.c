@@ -118,6 +118,7 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     GLint minl, maxl;
+    const GLboolean allow32bpt = (ctx->Visual->RedBits >= 8);
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxTexValidate(...) Start\n");
@@ -151,9 +152,9 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     else
         FX_smallLodLog2(ti->info) = FX_largeLodLog2(ti->info);
 
+    /* XXX this shouldn't really be needed. */
     tdfxTexGetFormat(tObj->Image[minl]->IntFormat, &(ti->info.format),
-                     &(ti->baseLevelInternalFormat), NULL, NULL,
-                     fxMesa->haveHwStencil);
+                     &(ti->baseLevelInternalFormat), NULL, NULL, allow32bpt);
 
     ti->validated = GL_TRUE;
 
@@ -921,7 +922,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLboolean * retainInternalCopy)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    const GLboolean allow32bpt = fxMesa->haveHwStencil;
+    const GLboolean allow32bpt = (ctx->Visual->RedBits >= 8);
     GrTextureFormat_t gldformat;
     tdfxTexInfo *ti;
     tdfxMipMapLevel *mml;

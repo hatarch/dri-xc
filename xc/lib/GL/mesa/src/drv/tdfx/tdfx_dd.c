@@ -215,6 +215,7 @@ void tdfxDDInitExtensions( GLcontext *ctx )
 
    if ( TDFX_IS_VOODOO5( fxMesa ) ) {
       gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
+      gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
       gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
    }
 
