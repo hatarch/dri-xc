@@ -2994,10 +2994,10 @@ xf86EnablePciBusMaster(pciVideoPtr pPci, Bool enable)
     if (!pPci) return;
 
     tag = pciTag(pPci->bus, pPci->device, pPci->func);
-    temp = pciReadLong(pcitag, PCI_CMD_STAT_REG);
+    temp = pciReadLong(tag, PCI_CMD_STAT_REG);
     if (enable)
-	pciWriteLong(pcitag, PCI_CMD_STAT_REG, temp | PCI_CMD_MASTER_ENABLE);
+	pciWriteLong(tag, PCI_CMD_STAT_REG, temp | PCI_CMD_MASTER_ENABLE);
     else
-	pciWriteLong(pcitag, PCI_CMD_STAT_REG, temp & ~PCI_CMD_MASTER_ENABLE);
+	pciWriteLong(tag, PCI_CMD_STAT_REG, temp & ~PCI_CMD_MASTER_ENABLE);
 }
 
