@@ -12,6 +12,10 @@ XCOMM $XFree86$
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
+#ifdef i386Architecture
+  ASM_DEFINES = -DUSE_MMX_ASM -DUSE_X86_ASM
+#endif
+
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri \
@@ -36,7 +40,7 @@ LinkSourceFile(hwlog.h, ../common)
 
 MESA_INCLUDES = -I. -I.. -I../../include
 
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
      R128SRCS = r128_cce.c \
