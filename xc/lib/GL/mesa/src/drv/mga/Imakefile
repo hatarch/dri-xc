@@ -11,6 +11,13 @@
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
+#if defined(LinuxArchitecture)
+OS_SUBDIR = linux
+#endif
+#if defined(FreeBSDArchitecture)
+OS_SUBDIR = bsd
+#endif
+
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
@@ -19,7 +26,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/mga \
 		-I../../../include -I../.. -I../../X -I../common \
-	        -I$(XF86OSSRC)/linux/drm/kernel
+	        -I$(XF86OSSRC)/$(OS_SUBDIR)/drm/kernel
 #endif
 
 MESA_INCLUDES = -I. -I.. -I../../include
