@@ -45,17 +45,6 @@
 
 
 
-#ifdef __i386__
-#define TDFXCOLOR4( c )  (* (int *)c)
-#else
-#define TDFXCOLOR4( c ) (      \
-  ( ((unsigned int)(c[3]))<<24 ) | \
-  ( ((unsigned int)(c[2]))<<16 ) | \
-  ( ((unsigned int)(c[1]))<<8 )  | \
-  (  (unsigned int)(c[0])) )
-#endif
-
-
 /* Mergable items first
  */
 #define SETUP_RGBA		0x1
@@ -696,7 +685,7 @@ extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
     ((a) ? 0x8000 : 0))
 
 #define TDFXPACKCOLOR565( r, g, b )					   \
-   ((((b) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((r) & 0xf8) >> 3))
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
 
 #define TDFXPACKCOLOR888( r, g, b )					   \
    (((b) << 16) | ((g) << 8) | (r))
