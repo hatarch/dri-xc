@@ -653,14 +653,14 @@ void MGASwapContext(ScreenPtr pScreen)
 
 void MGALostContext(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMga = MGAPTR(pScrn);
-/*    MGAFBLayout *pLayout = &pMga->CurrentLayout; */
-   
 /* This will eventually have to figure out if the
  * dma engine needs to sync to get things going again
  */
 #if 0
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAFBLayout *pLayout = &pMga->CurrentLayout;
+   
    MGAStormSync(pScreen);
 #endif
 }
