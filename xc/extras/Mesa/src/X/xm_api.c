@@ -1277,6 +1277,8 @@ static GLboolean initialize_visual_and_buffer( int client,
       get_drawable_size( v->display, window, &w, &h );
       b->width = w;
       b->height = h;
+      b->mesa_buffer.Width = w;
+      b->mesa_buffer.Height = h;
 
       b->frontbuffer = window;
 
