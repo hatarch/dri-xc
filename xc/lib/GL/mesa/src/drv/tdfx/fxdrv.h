@@ -467,7 +467,7 @@ struct tfxMesaContext
 
 
     /* Texture Memory Manager Data */
-
+    GLboolean umaTexMemory;
     GLuint texBindNumber;
     GLint tmuSrc;
     GLuint freeTexMem[FX_NUM_TMU];
@@ -626,6 +626,9 @@ extern void grDRIImportFifo(int fifoPtr, int fifoRead);
 extern void grDRIInvalidateAll(void);
 extern void grDRIResetSAREA(void);
 extern void grDRIBufferSwap(FxU32 swapInterval);
+extern void grDRISwapClipRects(FxU32 swapInterval,
+                               int numClip,
+                               const XF86DRIClipRectPtr pClip);
 
 
 

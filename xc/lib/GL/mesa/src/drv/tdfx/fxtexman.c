@@ -745,18 +745,35 @@ fxTMFreeTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 void
 fxTMInit(fxMesaContext fxMesa)
 {
-    const int numTMUs = fxMesa->haveTwoTMUs ? 2 : 1;
-    int tmu;
+    const char *extensions = FX_grGetString(fxMesa, GR_EXTENSION);
+
+    /* On Voodoo4 and later there's a UMA texture memory instead of
+     * separate TMU0 and TMU1 segments.  We setup UMA mode here if
+     * possible.
+     */
+    if (strstr(extensions, " TEXUMA disabled for now")) {
+        FxU32 start, end;
+        fxMesa->umaTexMemory = GL_TRUE;
+        FX_grEnable(fxMesa, GR_TEXTURE_UMA_EXT);
+        start = FX_grTexMinAddress(fxMesa, 0);
+        end = FX_grTexMaxAddress(fxMesa, 0);
+        fxMesa->freeTexMem[0] = end - start;
+        fxMesa->tmFree[0] = fxTMNewRangeNode(fxMesa, start, end);
+    }
+    else {
+        const int numTMUs = fxMesa->haveTwoTMUs ? 2 : 1;
+        int tmu;
+        fxMesa->umaTexMemory = GL_FALSE;
+        for (tmu = 0; tmu < numTMUs; tmu++) {
+            FxU32 start = FX_grTexMinAddress(fxMesa, tmu);
+            FxU32 end = FX_grTexMaxAddress(fxMesa, tmu);
+            fxMesa->freeTexMem[tmu] = end - start;
+            fxMesa->tmFree[tmu] = fxTMNewRangeNode(fxMesa, start, end);
+        }
+    }
 
     fxMesa->texBindNumber = 0;
     fxMesa->tmPool = NULL;
-
-    for (tmu = 0; tmu < numTMUs; tmu++) {
-        FxU32 start = FX_grTexMinAddress(fxMesa, tmu);
-        FxU32 end = FX_grTexMaxAddress(fxMesa, tmu);
-        fxMesa->freeTexMem[tmu] = end - start;
-        fxMesa->tmFree[tmu] = fxTMNewRangeNode(fxMesa, start, end);
-    }
 }
 
 
