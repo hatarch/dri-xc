@@ -382,7 +382,7 @@ _mesa_strtod( const char *s, char **end )
 #if defined(XFree86LOADER) && defined(IN_MODULE)
    return xf86strtod(s, end);
 #else
-   return (float) strtod(s, end);
+   return strtod(s, end);
 #endif
 }
 
