@@ -419,8 +419,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (rmesa->r200Screen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
       rmesa->vblwait = GL_TRUE;
 
-   rmesa->do_irqs = (0 && 
-		     rmesa->dri.drmMinor >= 6 && 
+   rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
 		     rmesa->r200Screen->irq);
 
