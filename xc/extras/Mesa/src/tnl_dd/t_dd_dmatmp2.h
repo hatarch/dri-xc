@@ -377,7 +377,7 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
 	 currentsz = dmasz;
       }
 
-      for (j = start; j + 2 < count; j += nr - 1 ) {
+      for (j = start; j + 2 < count; j += nr - 2 ) {
 	 GLint i;
 	 ELTS_VARS;
 	 nr = MIN2( currentsz, count - j );
