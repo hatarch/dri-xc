@@ -86,7 +86,6 @@
 #ifdef XF86DRI
 #define _XF86DRI_SERVER_
 #include "r128_dri.h"
-#include "xf86drmR128.h"
 #endif
 
 				/* Line support */

@@ -52,7 +52,6 @@
 #define _XF86DRI_SERVER_
 #include "GL/glxtokens.h"
 #include "sarea.h"
-#include "xf86drmR128.h"
 
 
 /* Initialize the visual configs that are supported by the hardware.
