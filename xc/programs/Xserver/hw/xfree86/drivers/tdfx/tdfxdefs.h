@@ -183,6 +183,8 @@
 #define SST_3D_CHIPMASK			SST_3D_OFFSET+0x214
 
 /* NAPALM REGISTERS */
+#define CFG_MEM0BASE			16
+#define CFG_MEM1BASE			20
 #define CFG_INIT_ENABLE        		64
 #define CFG_PCI_DECODE         		72
 #define CFG_VIDEO_CTRL0        		128
