@@ -525,8 +525,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_DST_Y_SUB                    0x15a8
 #define RADEON_DST_Y_X                      0x1438
 
-#define RADEON_EXT_MEM_CNTL                 0x0144
-
 #define RADEON_FCP_CNTL                     0x0012 /* PLL */
 #define RADEON_FLUSH_1                      0x1704
 #define RADEON_FLUSH_2                      0x1708
@@ -743,6 +741,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_SC_TOP                       0x1648
 #define RADEON_SC_TOP_LEFT                  0x16ec
 #define RADEON_SC_TOP_LEFT_C                0x1c88
+#define RADEON_SDRAM_MODE_REG               0x0158
 #define RADEON_SEQ8_DATA                    0x03c5 /* VGA */
 #define RADEON_SEQ8_IDX                     0x03c4 /* VGA */
 #define RADEON_SNAPSHOT_F_COUNT             0x0244

@@ -233,9 +233,7 @@ static OptionInfoRec RADEONOptions[] = {
 
 RADEONRAMRec RADEONRAM[] = {	/* Memory Specifications
 				   From Radeon Manual */
-    { 4, 4, 3, 3, 1, 3, 1, 16, 12, "128-bit SDR SGRAM 1:1" },
-    { 4, 8, 3, 3, 1, 3, 1, 17, 13, "64-bit SDR SGRAM 1:1" },
-    { 4, 4, 1, 2, 1, 2, 1, 16, 12, "64-bit SDR SGRAM 2:1" },
+    { 4, 4, 1, 2, 1, 2, 1, 16, 12, "64-bit SDR SGRAM" },
     { 4, 4, 3, 3, 2, 3, 1, 16, 12, "64-bit DDR SGRAM" },
 };
 
@@ -869,30 +867,16 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 	pScrn->videoRam      = fbdevHWGetVidmem(pScrn) / 1024;
     else
 	pScrn->videoRam      = INREG(RADEON_CONFIG_MEMSIZE) / 1024;
-    info->MemCntl            = INREG(RADEON_MEM_CNTL);
+    info->MemCntl            = INREG(RADEON_SDRAM_MODE_REG);
     info->BusCntl            = INREG(RADEON_BUS_CNTL);
     RADEONMMIO               = NULL;
     RADEONUnmapMMIO(pScrn);
 
 				/* RAM */
-    switch (info->MemCntl & 0x3) {
-    case 0:			/* SDR SGRAM 1:1 */
-	/* !!!! FIXME !!!! */
-	switch (info->Chipset) {
-	case PCI_CHIP_RAGE128LE:
-	case PCI_CHIP_RAGE128LF:
-	case PCI_CHIP_RAGE128MF:
-	case PCI_CHIP_RAGE128ML:
-	case PCI_CHIP_RAGE128RE:
-	case PCI_CHIP_RAGE128RF: offset = 0; break; /* 128-bit SDR SGRAM 1:1 */
-	case PCI_CHIP_RAGE128RK:
-	case PCI_CHIP_RAGE128RL:
-	default:                 offset = 1; break; /*  64-bit SDR SGRAM 1:1 */
-	}
-	break;
-    case 1:                      offset = 2; break; /*  64-bit SDR SGRAM 2:1 */
-    case 2:                      offset = 3; break; /*  64-bit DDR SGRAM     */
-    default:                     offset = 1; break; /*  64-bit SDR SGRAM 1:1 */
+    switch (info->MemCntl >> 30) {
+    case 0:            offset = 0; break; /*  64-bit SDR SGRAM */
+    case 1:            offset = 1; break; /*  64-bit DDR SGRAM */
+    default:	       offset = 0;
     }
     info->ram = &RADEONRAM[offset];
 
@@ -2269,10 +2253,11 @@ static void RADEONInitCommonRegisters(RADEONSavePtr save, DisplayModePtr mode,
     save->cap1_trig_cntl     = 0;
     save->bus_cntl	     = info->BusCntl;
     /*
-     * If bursts are enabled, turn on discards and aborts
+     * If bursts are enabled, turn on discards
+     * Radeon doesn't have write bursts
      */
-    if (save->bus_cntl & (RADEON_BUS_WRT_BURST|RADEON_BUS_READ_BURST))
-	save->bus_cntl |= RADEON_BUS_RD_DISCARD_EN | RADEON_BUS_RD_ABORT_EN;
+    if (save->bus_cntl & (RADEON_BUS_READ_BURST))
+	save->bus_cntl |= RADEON_BUS_RD_DISCARD_EN;
 }
 
 /* Define CRTC registers for requested video mode. */
