@@ -4,7 +4,7 @@
     <!-- Title information -->
       <title>Distributed multihead X design
       <author>Kevin E. Martin, David H. Dawes, and Rickard E. Faith
-      <date>31 May 2002 (created 25 July 2001)
+      <date>16 September 2002 (created 25 July 2001)
       <abstract>
         This document covers the motivation, background, design and
         implementation of the distributed multihead X (DMX) system.  It
@@ -1396,6 +1396,506 @@ rendering code that draws to windows can be used to draw to pixmaps on
 the back-end server, and no large image transfers are required to copy
 from pixmap to window.
 
+<!-- ============================================================ -->
+<sect1>Phase II
+
+<p>The second phase of development concentrates on performance
+optimizations.  These optimizations are documented here, with
+<tt/x11perf/ data to show how the optimizations improve performance.
+
+<p>All benchmarks were performed by running Xdmx on a dual processor
+1.4GHz AMD Athlon machine with 1GB of RAM connecting over 100baseT to
+two single-processor 1GHz Pentium III machines with 256MB of RAM and ATI
+Rage 128 (RF) video cards, running version 4.2.99.1 of XFree86 pulled
+from the XFree86 CVS repository on August 7, 2002.
+          
+<sect2>Moving from XFree86 4.1.99.1 to 4.2.0.0
+
+<p>For phase II, the working source tree was moved to the branch tagged
+with dmx-1-0-branch and was updated from version 4.1.99.1 (20 August
+2001) of the XFree86 sources to version 4.2.0.0 (18 January 2002).
+After this update, the following tests were noted to be more than 10%
+faster:
+            <verb>
+1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple) 
+1.16   Fill 1x1 tiled trapezoid (161x145 tile) 
+1.13   Fill 10x10 tiled trapezoid (161x145 tile) 
+1.17   Fill 100x100 tiled trapezoid (161x145 tile) 
+1.16   Fill 1x1 tiled trapezoid (216x208 tile) 
+1.20   Fill 10x10 tiled trapezoid (216x208 tile) 
+1.15   Fill 100x100 tiled trapezoid (216x208 tile) 
+1.37   Circulate Unmapped window (200 kids) 
+            </verb>
+And the following tests were noted to be more than 10% slower:
+            <verb>
+0.88   Unmap window via parent (25 kids) 
+0.75   Circulate Unmapped window (4 kids) 
+0.79   Circulate Unmapped window (16 kids) 
+0.80   Circulate Unmapped window (25 kids) 
+0.82   Circulate Unmapped window (50 kids) 
+0.85   Circulate Unmapped window (75 kids) 
+            </verb>
+<p>These changes were not caused by any changes in the DMX system, and
+may point to changes in the XFree86 tree or to tests that have more
+"jitter" than most other <tt/x11perf/ tests.
+
+<sect2>Global changes
+
+<p>During the development of the Phase II DMX server, several global
+changes were made.  These changes were also compared with the Phase I
+server.  The following tests were ntoed to be more than 10% faster:
+            <verb>
+1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple) 
+1.15   Fill 1x1 tiled trapezoid (161x145 tile) 
+1.13   Fill 10x10 tiled trapezoid (161x145 tile) 
+1.17   Fill 100x100 tiled trapezoid (161x145 tile) 
+1.16   Fill 1x1 tiled trapezoid (216x208 tile) 
+1.19   Fill 10x10 tiled trapezoid (216x208 tile) 
+1.15   Fill 100x100 tiled trapezoid (216x208 tile) 
+1.15   Circulate Unmapped window (4 kids) 
+            </verb>
+
+<p>The following tests were ntoed to be more than 10% slower:
+            <verb>
+0.69   Scroll 10x10 pixels 
+0.68   Scroll 100x100 pixels 
+0.68   Copy 10x10 from window to window 
+0.68   Copy 100x100 from window to window 
+0.76   Circulate Unmapped window (75 kids) 
+0.83   Circulate Unmapped window (100 kids) 
+            </verb>
+
+<p>For the remainder of this analysis, the baseline of comparison will
+be the Phase II deliverable with all optimizations disabled (unless
+otherwise noted).  This will highlight how the optimizations in
+isolation impact performance.
+
+<sect2>XSync() Batching
+
+<p>During the Phase I implementation, XSync() was called after every
+protocol request made by the DMX server.  This provided the DMX server
+with an interactive feel, but defeated X11's protocol buffering system
+and introduced round-trip wire latency into every operation.  During
+Phase II, DMX was changed so that protocol requests are no longer
+followed by calls to XSync().  Instead, the need for an XSync() is
+noted, and XSync() calls are only made every 100mS or when the DMX
+server specifically needs to make a call to guarantee interactivity.
+With this new system, X11 buffers protocol as much as possible during a
+100mS interval, and many unnecessary XSync() calls are avoided.
+
+<p>Out of more than 300 x11perf tests, 8 tests became more than 100
+times faster, with 68 more than 50X faster, 114 more than 10X faster,
+and 181 more than 2X faster.  See table below for summary.
+
+<p>The following tests were noted to be more than 10% slower with
+XSync() batching on:
+            <verb>
+0.88   500x500 tiled rectangle (161x145 tile) 
+0.89   Copy 500x500 from window to window 
+            </verb>
+<sect2>Offscreen Optimization
+
+<p>DESCRIPTION OF OFFSCREEN OPTIMIZATION
+
+<p>Out of more than 300 x11perf tests, 3 tests were at least twice as
+fast, and 146 tests were at least 10% faster.  Two tests were more than
+10% slower with the offscreen optimization:
+            <verb>
+0.88   Hide/expose window via popup (4 kids) 
+0.89   Resize unmapped window (75 kids) 
+            </verb>
+
+<sect2>Window Optimization
+
+<p>DESCRIPTION OF WINDOW OPTIMIZATION
+            
+<p>This optimization improved the following x11perf tests by more than
+10%:
+            <verb>
+1.10   500x500 rectangle outline 
+1.12   Fill 100x100 stippled trapezoid (161x145 stipple) 
+1.20   Circulate Unmapped window (50 kids) 
+1.19   Circulate Unmapped window (75 kids) 
+            </verb>
+            
+<sect2>Subdivprims
+
+<p>DESCRIPTION OF SUBDIVPRIMS
+
+<p>This optimization improved the following x11perf tests by more than
+10%:
+            <verb>
+1.12   Fill 100x100 stippled trapezoid (161x145 stipple) 
+1.26   PutImage 10x10 square 
+1.83   PutImage 100x100 square 
+1.91   PutImage 500x500 square 
+1.40   PutImage XY 10x10 square 
+1.48   PutImage XY 100x100 square 
+1.50   PutImage XY 500x500 square 
+1.45   Circulate Unmapped window (75 kids) 
+1.74   Circulate Unmapped window (100 kids) 
+            </verb>
+
+<p>The following test was noted to be more than 10% slower with this
+optimization:
+            <verb>
+0.88   10-pixel fill chord partial circle 
+            </verb>
+
+<sect2>Summary
+
+<p>With all of the optimizations on, 53 x11perf tests are more than 100X
+faster than the unoptimized Phase II deliverable, with 69 more than 50X
+faster, 73 more than 10X faster, and 199 more than twice as fast.  No
+tests were more than 10% slower than the unoptimized Phase II
+deliverable.  (Compared with the Phase I deliverable, only Circulate
+Unmapped window (100 kids) was more than 10% slower than the Phase II
+deliverable.  As noted above, this test seems to have wider variability
+than other x11perf tests.)
+
+<p>The following table summarizes relative x11perf test changes for all
+optimizations individually and collectively.  Note that some of the
+optimizations have a synergistic effect when used together.
+            <verb>
+
+2: XSync() batching only
+3: Off screen optimizations only
+4: Window optimizations only
+5: Subdivprims only
+6: All optimizations
+
+    2     3    4    5      6 Operation
+------ ---- ---- ---- ------ ---------
+  2.14 1.85 1.00 1.00   4.13 Dot 
+  1.67 1.80 1.00 1.00   3.31 1x1 rectangle 
+  2.38 1.43 1.00 1.00   2.44 10x10 rectangle 
+  1.00 1.00 0.92 0.98   1.00 100x100 rectangle 
+  1.00 1.00 1.00 1.00   1.00 500x500 rectangle 
+  1.83 1.85 1.05 1.06   3.54 1x1 stippled rectangle (8x8 stipple) 
+  2.43 1.43 1.00 1.00   2.41 10x10 stippled rectangle (8x8 stipple) 
+  0.98 1.00 1.00 1.00   1.00 100x100 stippled rectangle (8x8 stipple) 
+  1.00 1.00 1.00 1.00   0.98 500x500 stippled rectangle (8x8 stipple) 
+  1.75 1.75 1.00 1.00   3.40 1x1 opaque stippled rectangle (8x8 stipple) 
+  2.38 1.42 1.00 1.00   2.34 10x10 opaque stippled rectangle (8x8 stipple) 
+  1.00 1.00 0.97 0.97   1.00 100x100 opaque stippled rectangle (8x8 stipple) 
+  1.00 1.00 1.00 1.00   0.99 500x500 opaque stippled rectangle (8x8 stipple) 
+  1.82 1.82 1.04 1.04   3.56 1x1 tiled rectangle (4x4 tile) 
+  2.33 1.42 1.00 1.00   2.37 10x10 tiled rectangle (4x4 tile) 
+  1.00 0.92 1.00 1.00   1.00 100x100 tiled rectangle (4x4 tile) 
+  1.00 1.00 1.00 1.00   1.00 500x500 tiled rectangle (4x4 tile) 
+  1.94 1.62 1.00 1.00   3.66 1x1 stippled rectangle (17x15 stipple) 
+  1.74 1.28 1.00 1.00   1.73 10x10 stippled rectangle (17x15 stipple) 
+  1.00 1.00 1.00 0.89   0.98 100x100 stippled rectangle (17x15 stipple) 
+  1.00 1.00 1.00 1.00   0.98 500x500 stippled rectangle (17x15 stipple) 
+  1.94 1.62 1.00 1.00   3.67 1x1 opaque stippled rectangle (17x15 stipple) 
+  1.69 1.26 1.00 1.00   1.66 10x10 opaque stippled rectangle (17x15 stipple) 
+  1.00 0.95 1.00 1.00   1.00 100x100 opaque stippled rectangle (17x15 stipple) 
+  1.00 1.00 1.00 1.00   0.97 500x500 opaque stippled rectangle (17x15 stipple) 
+  1.93 1.61 0.99 0.99   3.69 1x1 tiled rectangle (17x15 tile) 
+  1.73 1.27 1.00 1.00   1.72 10x10 tiled rectangle (17x15 tile) 
+  1.00 1.00 1.00 1.00   0.98 100x100 tiled rectangle (17x15 tile) 
+  1.00 1.00 0.97 0.97   1.00 500x500 tiled rectangle (17x15 tile) 
+  1.95 1.63 1.00 1.00   3.83 1x1 stippled rectangle (161x145 stipple) 
+  1.80 1.30 1.00 1.00   1.83 10x10 stippled rectangle (161x145 stipple) 
+  0.97 1.00 1.00 1.00   1.01 100x100 stippled rectangle (161x145 stipple) 
+  1.00 1.00 1.00 1.00   0.98 500x500 stippled rectangle (161x145 stipple) 
+  1.95 1.63 1.00 1.00   3.56 1x1 opaque stippled rectangle (161x145 stipple) 
+  1.65 1.25 1.00 1.00   1.68 10x10 opaque stippled rectangle (161x145 stipple) 
+  1.00 1.00 1.00 1.00   1.01 100x100 opaque stippled rectangle (161x145...
+  1.00 1.00 1.00 1.00   0.97 500x500 opaque stippled rectangle (161x145...
+  1.95 1.63 0.98 0.99   3.80 1x1 tiled rectangle (161x145 tile) 
+  1.67 1.26 1.00 1.00   1.67 10x10 tiled rectangle (161x145 tile) 
+  1.13 1.14 1.14 1.14   1.14 100x100 tiled rectangle (161x145 tile) 
+  0.88 1.00 1.00 1.00   0.99 500x500 tiled rectangle (161x145 tile) 
+  1.93 1.63 1.00 1.00   3.53 1x1 tiled rectangle (216x208 tile) 
+  1.69 1.26 1.00 1.00   1.66 10x10 tiled rectangle (216x208 tile) 
+  1.00 1.00 1.00 1.00   1.00 100x100 tiled rectangle (216x208 tile) 
+  1.00 1.00 1.00 1.00   1.00 500x500 tiled rectangle (216x208 tile) 
+  1.82 1.70 1.00 1.00   3.38 1-pixel line segment 
+  2.07 1.56 0.90 1.00   3.31 10-pixel line segment 
+  1.29 1.10 1.00 1.00   1.27 100-pixel line segment 
+  1.05 1.06 1.03 1.03   1.09 500-pixel line segment 
+  1.30 1.13 1.00 1.00   1.29 100-pixel line segment (1 kid) 
+  1.32 1.15 1.00 1.00   1.32 100-pixel line segment (2 kids) 
+  1.33 1.16 1.00 1.00   1.33 100-pixel line segment (3 kids) 
+  1.92 1.64 1.00 1.00   3.73 10-pixel dashed segment 
+  1.34 1.16 1.00 1.00   1.34 100-pixel dashed segment 
+  1.24 1.11 0.99 0.97   1.23 100-pixel double-dashed segment 
+  1.72 1.77 1.00 1.00   3.25 10-pixel horizontal line segment 
+  1.83 1.66 1.01 1.00   3.54 100-pixel horizontal line segment 
+  1.86 1.30 1.00 1.00   1.84 500-pixel horizontal line segment 
+  2.11 1.52 1.00 0.99   3.02 10-pixel vertical line segment 
+  1.21 1.10 1.00 1.00   1.20 100-pixel vertical line segment 
+  1.03 1.03 1.00 1.00   1.02 500-pixel vertical line segment 
+  4.42 1.68 1.00 1.01   4.64 10x1 wide horizontal line segment 
+  1.83 1.31 1.00 1.00   1.83 100x10 wide horizontal line segment 
+  1.07 1.00 0.96 1.00   1.07 500x50 wide horizontal line segment 
+  4.10 1.67 1.00 1.00   4.62 10x1 wide vertical line segment 
+  1.50 1.24 1.06 1.06   1.48 100x10 wide vertical line segment 
+  1.06 1.03 1.00 1.00   1.05 500x50 wide vertical line segment 
+  2.54 1.61 1.00 1.00   3.61 1-pixel line 
+  2.71 1.48 1.00 1.00   2.67 10-pixel line 
+  1.19 1.09 1.00 1.00   1.19 100-pixel line 
+  1.04 1.02 1.00 1.00   1.03 500-pixel line 
+  2.68 1.51 0.98 1.00   3.17 10-pixel dashed line 
+  1.23 1.11 0.99 0.99   1.23 100-pixel dashed line 
+  1.15 1.08 1.00 1.00   1.15 100-pixel double-dashed line 
+  2.27 1.39 1.00 1.00   2.23 10x1 wide line 
+  1.20 1.09 1.00 1.00   1.20 100x10 wide line 
+  1.04 1.02 1.00 1.00   1.04 500x50 wide line 
+  1.52 1.45 1.00 1.00   1.52 100x10 wide dashed line 
+  1.54 1.47 1.00 1.00   1.54 100x10 wide double-dashed line 
+  1.97 1.30 0.96 0.95   1.95 10x10 rectangle outline 
+  1.44 1.27 1.00 1.00   1.43 100x100 rectangle outline 
+  3.22 2.16 1.10 1.09   3.61 500x500 rectangle outline 
+  1.95 1.34 1.00 1.00   1.90 10x10 wide rectangle outline 
+  1.14 1.14 1.00 1.00   1.13 100x100 wide rectangle outline 
+  1.00 1.00 1.00 1.00   1.00 500x500 wide rectangle outline 
+  1.57 1.72 1.00 1.00   3.03 1-pixel circle 
+  1.96 1.35 1.00 1.00   1.92 10-pixel circle 
+  1.21 1.07 0.86 0.97   1.20 100-pixel circle 
+  1.08 1.04 1.00 1.00   1.08 500-pixel circle 
+  1.39 1.19 1.03 1.03   1.38 100-pixel dashed circle 
+  1.21 1.11 1.00 1.00   1.23 100-pixel double-dashed circle 
+  1.59 1.28 1.00 1.00   1.58 10-pixel wide circle 
+  1.22 1.12 0.99 1.00   1.22 100-pixel wide circle 
+  1.06 1.04 1.00 1.00   1.05 500-pixel wide circle 
+  1.87 1.84 1.00 1.00   1.85 100-pixel wide dashed circle 
+  1.90 1.93 1.01 1.01   1.90 100-pixel wide double-dashed circle 
+  2.13 1.43 1.00 1.00   2.32 10-pixel partial circle 
+  1.42 1.18 1.00 1.00   1.42 100-pixel partial circle 
+  1.92 1.85 1.01 1.01   1.89 10-pixel wide partial circle 
+  1.73 1.67 1.00 1.00   1.73 100-pixel wide partial circle 
+  1.36 1.95 1.00 1.00   2.64 1-pixel solid circle 
+  2.02 1.37 1.00 1.00   2.03 10-pixel solid circle 
+  1.19 1.09 1.00 1.00   1.19 100-pixel solid circle 
+  1.02 0.99 1.00 1.00   1.01 500-pixel solid circle 
+  1.74 1.28 1.00 0.88   1.73 10-pixel fill chord partial circle 
+  1.31 1.13 1.00 1.00   1.31 100-pixel fill chord partial circle 
+  1.67 1.31 1.03 1.03   1.72 10-pixel fill slice partial circle 
+  1.30 1.13 1.00 1.00   1.28 100-pixel fill slice partial circle 
+  2.45 1.49 1.01 1.00   2.71 10-pixel ellipse 
+  1.22 1.10 1.00 1.00   1.22 100-pixel ellipse 
+  1.09 1.04 1.00 1.00   1.09 500-pixel ellipse 
+  1.90 1.28 1.00 1.00   1.89 100-pixel dashed ellipse 
+  1.62 1.24 0.96 0.97   1.61 100-pixel double-dashed ellipse 
+  2.43 1.50 1.00 1.00   2.42 10-pixel wide ellipse 
+  1.61 1.28 1.03 1.03   1.60 100-pixel wide ellipse 
+  1.08 1.05 1.00 1.00   1.08 500-pixel wide ellipse 
+  1.93 1.88 1.00 1.00   1.88 100-pixel wide dashed ellipse 
+  1.94 1.89 1.01 1.00   1.94 100-pixel wide double-dashed ellipse 
+  2.31 1.48 1.00 1.00   2.67 10-pixel partial ellipse 
+  1.38 1.17 1.00 1.00   1.38 100-pixel partial ellipse 
+  2.00 1.85 0.98 0.97   1.98 10-pixel wide partial ellipse 
+  1.89 1.86 1.00 1.00   1.89 100-pixel wide partial ellipse 
+  3.49 1.60 1.00 1.00   3.65 10-pixel filled ellipse 
+  1.67 1.26 1.00 1.00   1.67 100-pixel filled ellipse 
+  1.06 1.04 1.00 1.00   1.06 500-pixel filled ellipse 
+  2.38 1.43 1.01 1.00   2.32 10-pixel fill chord partial ellipse 
+  2.06 1.30 1.00 1.00   2.05 100-pixel fill chord partial ellipse 
+  2.27 1.41 1.00 1.00   2.27 10-pixel fill slice partial ellipse 
+  1.98 1.33 1.00 0.97   1.97 100-pixel fill slice partial ellipse 
+ 57.46 1.99 1.01 1.00 114.92 Fill 1x1 equivalent triangle 
+ 56.94 1.98 1.01 1.00  73.89 Fill 10x10 equivalent triangle 
+  6.07 1.75 1.00 1.00   6.07 Fill 100x100 equivalent triangle 
+ 51.12 1.98 1.00 1.00 102.81 Fill 1x1 trapezoid 
+ 51.42 1.82 1.01 1.00  94.89 Fill 10x10 trapezoid 
+  6.47 1.80 1.00 1.00   6.44 Fill 100x100 trapezoid 
+  1.56 1.28 1.00 0.99   1.56 Fill 300x300 trapezoid 
+ 51.27 1.97 0.96 0.97 102.54 Fill 1x1 stippled trapezoid (8x8 stipple) 
+ 51.73 2.00 1.02 1.02  67.92 Fill 10x10 stippled trapezoid (8x8 stipple) 
+  5.36 1.72 1.00 1.00   5.36 Fill 100x100 stippled trapezoid (8x8 stipple) 
+  1.54 1.26 1.00 1.00   1.59 Fill 300x300 stippled trapezoid (8x8 stipple) 
+ 51.41 1.94 1.01 1.00 102.82 Fill 1x1 opaque stippled trapezoid (8x8 stipple) 
+ 50.71 1.95 0.99 1.00  65.44 Fill 10x10 opaque stippled trapezoid (8x8...
+  5.33 1.73 1.00 1.00   5.36 Fill 100x100 opaque stippled trapezoid (8x8...
+  1.58 1.25 1.00 1.00   1.58 Fill 300x300 opaque stippled trapezoid (8x8...
+ 51.56 1.96 0.99 0.90 103.68 Fill 1x1 tiled trapezoid (4x4 tile) 
+ 51.59 1.99 1.01 1.01  62.25 Fill 10x10 tiled trapezoid (4x4 tile) 
+  5.38 1.72 1.00 1.00   5.38 Fill 100x100 tiled trapezoid (4x4 tile) 
+  1.54 1.25 1.00 0.99   1.58 Fill 300x300 tiled trapezoid (4x4 tile) 
+ 51.70 1.98 1.01 1.01 103.98 Fill 1x1 stippled trapezoid (17x15 stipple) 
+ 44.86 1.97 1.00 1.00  44.86 Fill 10x10 stippled trapezoid (17x15 stipple) 
+  2.74 1.56 1.00 1.00   2.73 Fill 100x100 stippled trapezoid (17x15 stipple) 
+  1.29 1.14 1.00 1.00   1.27 Fill 300x300 stippled trapezoid (17x15 stipple) 
+ 51.41 1.96 0.96 0.95 103.39 Fill 1x1 opaque stippled trapezoid (17x15...
+ 45.14 1.96 1.01 1.00  45.14 Fill 10x10 opaque stippled trapezoid (17x15...
+  2.68 1.56 1.00 1.00   2.68 Fill 100x100 opaque stippled trapezoid (17x15...
+  1.26 1.10 1.00 1.00   1.28 Fill 300x300 opaque stippled trapezoid (17x15...
+ 51.13 1.97 1.00 0.99 103.39 Fill 1x1 tiled trapezoid (17x15 tile) 
+ 47.58 1.96 1.00 1.00  47.86 Fill 10x10 tiled trapezoid (17x15 tile) 
+  2.74 1.56 1.00 1.00   2.74 Fill 100x100 tiled trapezoid (17x15 tile) 
+  1.29 1.14 1.00 1.00   1.28 Fill 300x300 tiled trapezoid (17x15 tile) 
+ 51.13 1.97 0.99 0.97 103.39 Fill 1x1 stippled trapezoid (161x145 stipple) 
+ 45.14 1.97 1.00 1.00  44.29 Fill 10x10 stippled trapezoid (161x145 stipple) 
+  3.02 1.77 1.12 1.12   3.38 Fill 100x100 stippled trapezoid (161x145 stipple) 
+  1.31 1.13 1.00 1.00   1.30 Fill 300x300 stippled trapezoid (161x145 stipple) 
+ 51.27 1.97 1.00 1.00 103.10 Fill 1x1 opaque stippled trapezoid (161x145...
+ 45.01 1.97 1.00 1.00  45.01 Fill 10x10 opaque stippled trapezoid (161x145...
+  2.67 1.56 1.00 1.00   2.69 Fill 100x100 opaque stippled trapezoid (161x145..
+  1.29 1.13 1.00 1.01   1.27 Fill 300x300 opaque stippled trapezoid (161x145..
+ 51.41 1.96 1.00 0.99 103.39 Fill 1x1 tiled trapezoid (161x145 tile) 
+ 45.01 1.96 0.98 1.00  45.01 Fill 10x10 tiled trapezoid (161x145 tile) 
+  2.62 1.36 1.00 1.00   2.69 Fill 100x100 tiled trapezoid (161x145 tile) 
+  1.27 1.13 1.00 1.00   1.22 Fill 300x300 tiled trapezoid (161x145 tile) 
+ 51.13 1.98 1.00 1.00 103.39 Fill 1x1 tiled trapezoid (216x208 tile) 
+ 45.14 1.97 1.01 0.99  45.14 Fill 10x10 tiled trapezoid (216x208 tile) 
+  2.62 1.55 1.00 1.00   2.71 Fill 100x100 tiled trapezoid (216x208 tile) 
+  1.28 1.13 1.00 1.00   1.20 Fill 300x300 tiled trapezoid (216x208 tile) 
+ 50.71 1.95 1.00 1.00  54.70 Fill 10x10 equivalent complex polygon 
+  5.51 1.71 0.96 0.98   5.47 Fill 100x100 equivalent complex polygons 
+  8.39 1.97 1.00 1.00  16.75 Fill 10x10 64-gon (Convex) 
+  8.38 1.83 1.00 1.00   8.43 Fill 100x100 64-gon (Convex) 
+  8.50 1.96 1.00 1.00  16.64 Fill 10x10 64-gon (Complex) 
+  8.26 1.83 1.00 1.00   8.35 Fill 100x100 64-gon (Complex) 
+ 14.09 1.87 1.00 1.00  14.05 Char in 80-char line (6x13) 
+ 11.91 1.87 1.00 1.00  11.95 Char in 70-char line (8x13) 
+ 11.16 1.85 1.01 1.00  11.10 Char in 60-char line (9x15) 
+ 10.09 1.78 1.00 1.00  10.09 Char16 in 40-char line (k14) 
+  6.15 1.75 1.00 1.00   6.31 Char16 in 23-char line (k24) 
+ 11.92 1.90 1.03 1.03  11.88 Char in 80-char line (TR 10) 
+  8.18 1.78 1.00 0.99   8.17 Char in 30-char line (TR 24) 
+ 42.83 1.44 1.01 1.00  42.11 Char in 20/40/20 line (6x13, TR 10) 
+ 27.45 1.43 1.01 1.01  27.45 Char16 in 7/14/7 line (k14, k24) 
+ 12.13 1.85 1.00 1.00  12.05 Char in 80-char image line (6x13) 
+ 10.00 1.84 1.00 1.00  10.00 Char in 70-char image line (8x13) 
+  9.18 1.83 1.00 1.00   9.12 Char in 60-char image line (9x15) 
+  9.66 1.82 0.98 0.95   9.66 Char16 in 40-char image line (k14) 
+  5.82 1.72 1.00 1.00   5.99 Char16 in 23-char image line (k24) 
+  8.70 1.80 1.00 1.00   8.65 Char in 80-char image line (TR 10) 
+  4.67 1.66 1.00 1.00   4.67 Char in 30-char image line (TR 24) 
+ 84.43 1.47 1.00 1.00 124.18 Scroll 10x10 pixels 
+  3.73 1.50 1.00 0.98   3.73 Scroll 100x100 pixels 
+  1.00 1.00 1.00 1.00   1.00 Scroll 500x500 pixels 
+ 84.43 1.51 1.00 1.00 134.02 Copy 10x10 from window to window 
+  3.62 1.51 0.98 0.98   3.62 Copy 100x100 from window to window 
+  0.89 1.00 1.00 1.00   1.00 Copy 500x500 from window to window 
+ 57.06 1.99 1.00 1.00  88.64 Copy 10x10 from pixmap to window 
+  2.49 2.00 1.00 1.00   2.48 Copy 100x100 from pixmap to window 
+  1.00 0.91 1.00 1.00   0.98 Copy 500x500 from pixmap to window 
+  2.04 1.01 1.00 1.00   2.03 Copy 10x10 from window to pixmap 
+  1.05 1.00 1.00 1.00   1.05 Copy 100x100 from window to pixmap 
+  1.00 1.00 0.93 1.00   1.04 Copy 500x500 from window to pixmap 
+ 58.52 1.03 1.03 1.02  57.95 Copy 10x10 from pixmap to pixmap 
+  2.40 1.00 1.00 1.00   2.45 Copy 100x100 from pixmap to pixmap 
+  1.00 1.00 1.00 1.00   1.00 Copy 500x500 from pixmap to pixmap 
+ 51.57 1.92 1.00 1.00  85.75 Copy 10x10 1-bit deep plane 
+  6.37 1.75 1.01 1.01   6.37 Copy 100x100 1-bit deep plane 
+  1.26 1.11 1.00 1.00   1.24 Copy 500x500 1-bit deep plane 
+  4.23 1.63 0.98 0.97   4.38 Copy 10x10 n-bit deep plane 
+  1.04 1.02 1.00 1.00   1.04 Copy 100x100 n-bit deep plane 
+  1.00 1.00 1.00 1.00   1.00 Copy 500x500 n-bit deep plane 
+  6.45 1.98 1.00 1.26  12.80 PutImage 10x10 square 
+  1.10 1.87 1.00 1.83   2.11 PutImage 100x100 square 
+  1.02 1.93 1.00 1.91   1.91 PutImage 500x500 square 
+  4.17 1.78 1.00 1.40   7.18 PutImage XY 10x10 square 
+  1.27 1.49 0.97 1.48   2.10 PutImage XY 100x100 square 
+  1.00 1.50 1.00 1.50   1.52 PutImage XY 500x500 square 
+  1.07 1.01 1.00 1.00   1.06 GetImage 10x10 square 
+  1.01 1.00 1.00 1.00   1.01 GetImage 100x100 square 
+  1.00 1.00 1.00 1.00   1.00 GetImage 500x500 square 
+  1.56 1.00 0.99 0.97   1.56 GetImage XY 10x10 square 
+  1.02 1.00 1.00 1.00   1.02 GetImage XY 100x100 square 
+  1.00 1.00 1.00 1.00   1.00 GetImage XY 500x500 square 
+  1.00 1.00 1.01 0.98   0.95 X protocol NoOperation 
+  1.02 1.03 1.04 1.03   1.00 QueryPointer 
+  1.03 1.02 1.04 1.03   1.00 GetProperty 
+100.41 1.51 1.00 1.00 198.76 Change graphics context 
+ 45.81 1.00 0.99 0.97  57.10 Create and map subwindows (4 kids) 
+ 78.45 1.01 1.02 1.02  63.07 Create and map subwindows (16 kids) 
+ 73.91 1.01 1.00 1.00  56.37 Create and map subwindows (25 kids) 
+ 73.22 1.00 1.00 1.00  49.07 Create and map subwindows (50 kids) 
+ 72.36 1.01 0.99 1.00  32.14 Create and map subwindows (75 kids) 
+ 70.34 1.00 1.00 1.00  30.12 Create and map subwindows (100 kids) 
+ 55.00 1.00 1.00 0.99  23.75 Create and map subwindows (200 kids) 
+ 55.30 1.01 1.00 1.00 141.03 Create unmapped window (4 kids) 
+ 55.38 1.01 1.01 1.00 163.25 Create unmapped window (16 kids) 
+ 54.75 0.96 1.00 0.99 166.95 Create unmapped window (25 kids) 
+ 54.83 1.00 1.00 0.99 178.81 Create unmapped window (50 kids) 
+ 55.38 1.01 1.01 1.00 181.20 Create unmapped window (75 kids) 
+ 55.38 1.01 1.01 1.00 181.20 Create unmapped window (100 kids) 
+ 54.87 1.01 1.01 1.00 182.05 Create unmapped window (200 kids) 
+ 28.13 1.00 1.00 1.00  30.75 Map window via parent (4 kids) 
+ 36.14 1.01 1.01 1.01  32.58 Map window via parent (16 kids) 
+ 26.13 1.00 0.98 0.95  29.85 Map window via parent (25 kids) 
+ 40.07 1.00 1.01 1.00  27.57 Map window via parent (50 kids) 
+ 23.26 0.99 1.00 1.00  18.23 Map window via parent (75 kids) 
+ 22.91 0.99 1.00 0.99  16.52 Map window via parent (100 kids) 
+ 27.79 1.00 1.00 0.99  12.50 Map window via parent (200 kids) 
+ 22.35 1.00 1.00 1.00  56.19 Unmap window via parent (4 kids) 
+  9.57 1.00 0.99 1.00  89.78 Unmap window via parent (16 kids) 
+ 80.77 1.01 1.00 1.00 103.85 Unmap window via parent (25 kids) 
+ 96.34 1.00 1.00 1.00 116.06 Unmap window via parent (50 kids) 
+ 99.72 1.00 1.00 1.00 124.93 Unmap window via parent (75 kids) 
+112.36 1.00 1.00 1.00 125.27 Unmap window via parent (100 kids) 
+105.41 1.00 1.00 0.99 120.00 Unmap window via parent (200 kids) 
+ 51.29 1.03 1.02 1.02  74.19 Destroy window via parent (4 kids) 
+ 86.75 0.99 0.99 0.99 116.87 Destroy window via parent (16 kids) 
+106.43 1.01 1.01 1.01 127.49 Destroy window via parent (25 kids) 
+120.34 1.01 1.01 1.00 140.11 Destroy window via parent (50 kids) 
+126.67 1.00 0.99 0.99 145.00 Destroy window via parent (75 kids) 
+126.11 1.01 1.01 1.00 140.56 Destroy window via parent (100 kids) 
+128.57 1.01 1.00 1.00 137.91 Destroy window via parent (200 kids) 
+ 16.04 0.88 1.00 1.00  20.36 Hide/expose window via popup (4 kids) 
+ 19.04 1.01 1.00 1.00  23.48 Hide/expose window via popup (16 kids) 
+ 19.22 1.00 1.00 1.00  20.44 Hide/expose window via popup (25 kids) 
+ 17.41 1.00 0.91 0.97  17.68 Hide/expose window via popup (50 kids) 
+ 17.29 1.01 1.00 1.01  17.07 Hide/expose window via popup (75 kids) 
+ 16.74 1.00 1.00 1.00  16.17 Hide/expose window via popup (100 kids) 
+ 10.30 1.00 1.00 1.00  10.51 Hide/expose window via popup (200 kids) 
+ 16.48 1.01 1.00 1.00  26.05 Move window (4 kids) 
+ 17.01 0.95 1.00 1.00  23.97 Move window (16 kids) 
+ 16.95 1.00 1.00 1.00  22.90 Move window (25 kids) 
+ 16.05 1.01 1.00 1.00  21.32 Move window (50 kids) 
+ 15.58 1.00 0.98 0.98  19.44 Move window (75 kids) 
+ 14.98 1.02 1.03 1.03  18.17 Move window (100 kids) 
+ 10.90 1.01 1.01 1.00  12.68 Move window (200 kids) 
+ 49.42 1.00 1.00 1.00 198.27 Moved unmapped window (4 kids) 
+ 50.72 0.97 1.00 1.00 193.66 Moved unmapped window (16 kids) 
+ 50.87 1.00 0.99 1.00 195.09 Moved unmapped window (25 kids) 
+ 50.72 1.00 1.00 1.00 189.34 Moved unmapped window (50 kids) 
+ 50.87 1.00 1.00 1.00 191.33 Moved unmapped window (75 kids) 
+ 50.87 1.00 1.00 0.90 186.71 Moved unmapped window (100 kids) 
+ 50.87 1.00 1.00 1.00 179.19 Moved unmapped window (200 kids) 
+ 41.04 1.00 1.00 1.00  56.61 Move window via parent (4 kids) 
+ 69.81 1.00 1.00 1.00 130.82 Move window via parent (16 kids) 
+ 95.81 1.00 1.00 1.00 141.92 Move window via parent (25 kids) 
+ 95.98 1.00 1.00 1.00 149.43 Move window via parent (50 kids) 
+ 96.59 1.01 1.01 1.00 153.98 Move window via parent (75 kids) 
+ 97.19 1.00 1.00 1.00 157.30 Move window via parent (100 kids) 
+ 96.67 1.00 0.99 0.96 159.44 Move window via parent (200 kids) 
+ 17.75 1.01 1.00 1.00  27.61 Resize window (4 kids) 
+ 17.94 1.00 1.00 0.99  25.42 Resize window (16 kids) 
+ 17.92 1.01 1.00 1.00  24.47 Resize window (25 kids) 
+ 17.24 0.97 1.00 1.00  24.14 Resize window (50 kids) 
+ 16.81 1.00 1.00 0.99  22.75 Resize window (75 kids) 
+ 16.08 1.00 1.00 1.00  21.20 Resize window (100 kids) 
+ 12.92 1.00 0.99 1.00  16.26 Resize window (200 kids) 
+ 52.94 1.01 1.00 1.00 327.12 Resize unmapped window (4 kids) 
+ 53.60 1.01 1.01 1.01 333.71 Resize unmapped window (16 kids) 
+ 52.99 1.00 1.00 1.00 337.29 Resize unmapped window (25 kids) 
+ 51.98 1.00 1.00 1.00 329.38 Resize unmapped window (50 kids) 
+ 53.05 0.89 1.00 1.00 322.60 Resize unmapped window (75 kids) 
+ 53.05 1.00 1.00 1.00 318.08 Resize unmapped window (100 kids) 
+ 53.11 1.00 1.00 0.99 306.21 Resize unmapped window (200 kids) 
+ 16.76 1.00 0.96 1.00  19.46 Circulate window (4 kids) 
+ 17.24 1.00 1.00 0.97  16.24 Circulate window (16 kids) 
+ 16.30 1.03 1.03 1.03  15.85 Circulate window (25 kids) 
+ 13.45 1.00 1.00 1.00  14.90 Circulate window (50 kids) 
+ 12.91 1.00 1.00 1.00  13.06 Circulate window (75 kids) 
+ 11.30 0.98 1.00 1.00  11.03 Circulate window (100 kids) 
+  7.58 1.01 1.01 0.99   7.47 Circulate window (200 kids) 
+  1.01 1.01 0.98 1.00   0.95 Circulate Unmapped window (4 kids) 
+  1.07 1.07 1.01 1.07   1.02 Circulate Unmapped window (16 kids) 
+  1.04 1.09 1.06 1.05   0.97 Circulate Unmapped window (25 kids) 
+  1.04 1.23 1.20 1.18   1.05 Circulate Unmapped window (50 kids) 
+  1.18 1.53 1.19 1.45   1.24 Circulate Unmapped window (75 kids) 
+  1.08 1.02 1.01 1.74   1.01 Circulate Unmapped window (100 kids) 
+  1.01 1.12 0.98 0.91   0.97 Circulate Unmapped window (200 kids) 
+            </verb>
+
+
+            
 <!-- ============================================================ -->
 <sect>Current issues
 
