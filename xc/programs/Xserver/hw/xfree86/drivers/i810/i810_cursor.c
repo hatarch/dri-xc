@@ -79,12 +79,9 @@ I810CursorInit(ScreenPtr pScreen)
   infoPtr->ShowCursor = I810ShowCursor;
   infoPtr->UseHWCursor = I810UseHWCursor;
 
-  /* Alloc memory after the frame buffer and pixcache.
-   */
-  if (!I810AllocLow( &(pI810->Cursor), &(pI810->SysMem), 4096 ) )
+  if (!pI810->CursorPhysical)
      return FALSE;
 
-  pI810->CursorPhysical = I810LocalToPhysical( pScrn, pI810->Cursor.Start );
   return xf86InitCursor(pScreen, infoPtr);
 }
 
@@ -103,9 +100,9 @@ I810UseHWCursor(ScreenPtr pScreen, CursorPtr pCurs) {
 static void
 I810LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *src) {
   I810Ptr pI810 = I810PTR(pScrn);
-  CARD8 *pcurs = (CARD8 *)(pI810->FbBase + pI810->Cursor.Start);
+  CARD8 *pcurs = (CARD8 *)(pI810->FbBase + pI810->CursorStart);
   int x, y;
-
+  
   for (y = 0; y < 64; y++) {
     for (x = 0; x < 64 / 4; x++) {
       *pcurs++ = *src++;
