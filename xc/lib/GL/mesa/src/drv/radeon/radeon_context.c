@@ -54,7 +54,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "simple_list.h"
 #include "mem.h"
-
+#include "matrix.h"
 #include "extensions.h"
 #if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
 #include "X86/common_x86_asm.h"
@@ -73,6 +73,13 @@ int RADEON_DEBUG = (0
 /*		    | DEBUG_VERBOSE_2D */
    );
 #endif
+
+
+/*
+ * Current context pointer (remove someday, threadsafety)
+ */
+static radeonContextPtr radeonCtx = NULL;
+
 
 
 /* Return the width and height of the current color buffer.
@@ -202,9 +209,7 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
    &_tnl_texgen_stage, 
    &_tnl_texture_transform_stage, 
 				/* REMOVE: point attenuation stage */
-#if 1
    &_radeon_render_stage,	/* ADD: unclipped rastersetup-to-dma */
-#endif
    &_tnl_render_stage,		
    0,
 };
@@ -227,8 +232,9 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 
 /* Create the device specific context.
  */
-GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
-			       __DRIcontextPrivate *driContextPriv )
+static GLboolean
+radeonCreateContext( Display *dpy, GLvisual *glVisual,
+                     __DRIcontextPrivate *driContextPriv )
 {
    GLcontext *ctx = driContextPriv->mesaContext;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
@@ -338,8 +344,16 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 
 /* Destroy the device specific context.
  */
-void radeonDestroyContext( radeonContextPtr rmesa )
+/* Destroy the Mesa and driver specific context data.
+ */
+static void
+radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+
+   if (rmesa == (void *)radeonCtx)
+      radeonCtx = NULL;
+
    if ( rmesa ) {
       radeonTexObjPtr t, next_t;
       int i;
@@ -365,4 +379,223 @@ void radeonDestroyContext( radeonContextPtr rmesa )
 }
 
 
+
+/* Initialize the driver specific screen private data.
+ */
+static GLboolean
+radeonInitDriver( __DRIscreenPrivate *sPriv )
+{
+   sPriv->private = (void *) radeonCreateScreen( sPriv );
+   if ( !sPriv->private ) {
+      radeonDestroyScreen( sPriv );
+      return GL_FALSE;
+   }
+
+   return GL_TRUE;
+}
+
+/* Create and initialize the Mesa and driver specific pixmap buffer
+ * data.
+ */
+static GLframebuffer *
+radeonCreateWindowBuffer( Display *dpy,
+                          __DRIscreenPrivate *driScrnPriv,
+                          __DRIdrawablePrivate *driDrawPriv,
+                          GLvisual *mesaVis )
+{
+   return _mesa_create_framebuffer( mesaVis,
+				    GL_FALSE, /* software depth buffer? */
+				    mesaVis->stencilBits > 0,
+				    mesaVis->accumRedBits > 0,
+				    GL_FALSE  /* software alpha buffer? */ );
+}
+
+/* Create and initialize the Mesa and driver specific pixmap buffer
+ * data.
+ */
+static GLframebuffer *
+radeonCreatePixmapBuffer( Display *dpy,
+                          __DRIscreenPrivate *driScrnPriv,
+                          __DRIdrawablePrivate *driDrawPriv,
+                          GLvisual *mesaVis )
+{
+#if 0
+   /* Different drivers may have different combinations of hardware and
+    * software ancillary buffers.
+    */
+   return gl_create_framebuffer( mesaVis,
+				 GL_FALSE,  /* software depth buffer? */
+				 mesaVis->StencilBits > 0,
+				 mesaVis->AccumRedBits > 0,
+				 mesaVis->AlphaBits > 0 );
+#else
+   return NULL;  /* not implemented yet */
+#endif
+}
+
+
+static void
+radeonSwapBuffers(Display *dpy, void *drawablePrivate)
+{
+   /*__DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *) drawablePrivate;*/
+   /*__DRIscreenPrivate *psp = pdp->driScreenPriv;*/
+
+   /* FIXME: This assumes buffer is currently bound to a context.  This
+    * needs to be able to swap buffers when not currently bound.  Also,
+    * this needs to swap according to buffer, and NOT according to
+    * context!
+    */
+   if ( radeonCtx == NULL )
+      return;
+
+   /* Only swap buffers when a back buffer exists.
+     */
+   if ( radeonCtx->glCtx->Visual.doubleBufferMode ) {
+      _mesa_swapbuffers( radeonCtx->glCtx );
+      if ( !radeonCtx->doPageFlip ) {
+	 radeonSwapBuffer( radeonCtx );
+      } else {
+	 radeonPageFlip( radeonCtx );
+      }
+   }
+}
+
+
+/* Force the context `c' to be the current context and associate with it
+ * buffer `b'.
+ */
+static GLboolean
+radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
+                   __DRIdrawablePrivate *driDrawPriv,
+                   __DRIdrawablePrivate *driReadPriv )
+{
+   if ( driContextPriv ) {
+      if ( radeonCtx != (radeonContextPtr)driContextPriv->driverPrivate) {
+	 radeonCtx = (radeonContextPtr)driContextPriv->driverPrivate;
+	 radeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if (radeonCtx->texunit[0].texobj)
+	    radeonCtx->dirty |= RADEON_UPLOAD_TEX0;
+	 if (radeonCtx->texunit[1].texobj) 
+	    radeonCtx->dirty |= RADEON_UPLOAD_TEX1;
+      }
+
+      if ( radeonCtx->driDrawable != driDrawPriv ) {
+	 radeonCtx->driDrawable = driDrawPriv;
+	 radeonCtx->upload_cliprects = 1;
+	 radeonUpdateWindow( radeonCtx->glCtx );
+	 radeonUpdateViewportOffset( radeonCtx->glCtx );
+      }
+
+      _mesa_make_current2( radeonCtx->glCtx,
+			   driDrawPriv->mesaBuffer,
+			   driReadPriv->mesaBuffer );
+
+      if ( !radeonCtx->glCtx->Viewport.Width ) {
+	 _mesa_set_viewport( radeonCtx->glCtx, 0, 0, 
+			     driDrawPriv->w, driDrawPriv->h );
+      }
+   } else {
+      _mesa_make_current( 0, 0 );
+      radeonCtx = NULL;
+   }
+
+   return GL_TRUE;
+}
+
+/* Force the context `c' to be unbound from its buffer.
+ */
+static GLboolean
+radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
+{
+   return GL_TRUE;
+}
+
+/* Initialize the fullscreen mode.
+ */
+static GLboolean
+radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   GLint ret;
+
+   /* FIXME: Do we need to check this?
+    */
+   if ( !radeonCtx->glCtx->Visual.doubleBufferMode )
+      return GL_TRUE;
+
+   LOCK_HARDWARE( rmesa );
+   radeonWaitForIdleLocked( rmesa );
+
+   /* Ignore errors.  If this fails, we simply don't do page flipping.
+    */
+   ret = drmRadeonFullScreen( rmesa->driFd, GL_TRUE );
+
+   UNLOCK_HARDWARE( rmesa );
+
+   rmesa->doPageFlip = ( ret == 0 );
+
+   return GL_TRUE;
+}
+
+/* Shut down the fullscreen mode.
+ */
+static GLboolean
+radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+
+   LOCK_HARDWARE( rmesa );
+   radeonWaitForIdleLocked( rmesa );
+
+   /* Don't care if this fails, we're not page flipping anymore.
+    */
+   drmRadeonFullScreen( rmesa->driFd, GL_FALSE );
+
+   UNLOCK_HARDWARE( rmesa );
+
+   rmesa->doPageFlip = GL_FALSE;
+   rmesa->currentPage = 0;
+
+   return GL_TRUE;
+}
+
+
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the dispatcher.
+ */
+void
+__driRegisterExtensions( void )
+{
+}
+
+
+
+static struct __DriverAPIRec radeonAPI = {
+   radeonInitDriver,
+   radeonDestroyScreen,
+   radeonCreateContext,
+   radeonDestroyContext,
+   radeonCreateWindowBuffer,
+   radeonCreatePixmapBuffer,
+   radeonSwapBuffers,
+   radeonMakeCurrent,
+   radeonUnbindContext,
+   radeonOpenFullScreen,
+   radeonCloseFullScreen
+};
+
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &radeonAPI);
+   return (void *) psp;
+}
 

@@ -225,13 +225,6 @@ struct radeon_context {
 
 #define RADEON_CONTEXT(ctx)		((radeonContextPtr)(ctx->DriverCtx))
 
-extern GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
-				      __DRIcontextPrivate *driContextPriv );
-extern void radeonDestroyContext( radeonContextPtr rmesa );
-extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
-					   radeonContextPtr newCtx,
-					   __DRIdrawablePrivate *dPriv );
-
 
 /* ================================================================
  * Debugging:
