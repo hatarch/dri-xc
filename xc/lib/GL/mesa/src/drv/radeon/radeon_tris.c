@@ -589,15 +589,17 @@ static void radeonPipelineStart( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   if (rmesa->NewGLState) {
-      if (rmesa->NewGLState & _RADEON_NEW_VERTEX_STATE)
-	 radeonChooseVertexState( ctx );
-
-      if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
-	 radeonChooseRenderState( ctx );
-
+   if (rmesa->NewGLState) { 
       if (rmesa->NewGLState & _NEW_TEXTURE)
-	 radeonUpdateTextureState( ctx ); /* do last -- fallbacks */
+	 radeonUpdateTextureState( ctx ); 
+
+      if (!rmesa->Fallback) {
+	 if (rmesa->NewGLState & _RADEON_NEW_VERTEX_STATE)
+	    radeonChooseVertexState( ctx );
+	 
+	 if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
+	    radeonChooseRenderState( ctx );
+      }
 
       rmesa->NewGLState = 0;
    }
@@ -675,7 +677,6 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-         tnl->Driver.PipelineStart = NULL;
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -691,13 +692,12 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-         tnl->Driver.PipelineStart = radeonPipelineStart;
 	 tnl->Driver.RenderStart = radeonRenderStart;
 	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
 	 tnl->Driver.RenderFinish = radeonRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices;
-	 radeonChooseVertexState( ctx );
-	 radeonChooseRenderState( ctx );
+	 rmesa->NewGLState |= (_RADEON_NEW_RENDER_STATE|
+			       _RADEON_NEW_VERTEX_STATE);
       }
    }
 }

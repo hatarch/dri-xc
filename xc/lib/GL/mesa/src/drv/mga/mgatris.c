@@ -763,7 +763,11 @@ static void mgaPipelineStart( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   if (mmesa->new_gl_state) {
+   if (mmesa->new_state) {
+      mgaDDUpdateHwState( ctx );
+   }
+
+   if (!mmesa->Fallback && mmesa->new_gl_state) {
       if (mmesa->new_gl_state & _MGA_NEW_RASTERSETUP)
 	 mgaChooseVertexState( ctx );
       
@@ -771,10 +775,6 @@ static void mgaPipelineStart( GLcontext *ctx )
 	 mgaChooseRenderState( ctx );
       
       mmesa->new_gl_state = 0;
-   }
-
-   if (mmesa->new_state) {
-      mgaDDUpdateHwState( ctx );
    }
 }
 
@@ -880,7 +880,6 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 tnl->Driver.PipelineStart = 0;
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -896,7 +895,6 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       mmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 tnl->Driver.PipelineStart = mgaPipelineStart;
 	 tnl->Driver.RenderStart = mgaRenderStart;
 	 tnl->Driver.RenderPrimitive = mgaRenderPrimitive;
 	 tnl->Driver.RenderFinish = mgaRenderFinish;

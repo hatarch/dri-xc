@@ -443,7 +443,7 @@ static void gammaPipelineStart( GLcontext *ctx )
       gammaDDUpdateHWState( ctx );
    }
 
-   if (gmesa->new_gl_state) {
+   if (!gmesa->Fallback && gmesa->new_gl_state) {
       if (gmesa->new_gl_state & _GAMMA_NEW_VERTEX)
 	 gammaChooseVertexState( ctx );
       
@@ -501,7 +501,6 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.PipelineStart = 0;
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -516,7 +515,6 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
       gmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 ctx->Driver.PipelineStart = gammaPipelineStart;
 	 ctx->Driver.RenderStart = gammaRenderStart;
 	 ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
 	 ctx->Driver.RenderFinish = gammaRenderFinish;

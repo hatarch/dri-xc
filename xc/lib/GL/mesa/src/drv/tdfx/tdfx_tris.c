@@ -1133,7 +1133,7 @@ static void tdfxPipelineStart( GLcontext *ctx )
       tdfxDDUpdateHwState( ctx );
    }
 
-   if (fxMesa->new_gl_state) {
+   if (!fxMesa->Fallback && fxMesa->new_gl_state) {
       if (fxMesa->new_gl_state & _TDFX_NEW_RASTERSETUP)
 	 tdfxChooseVertexState( ctx );
       
@@ -1267,7 +1267,6 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 tnl->Driver.PipelineStart = 0;
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -1283,7 +1282,6 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       fxMesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 tnl->Driver.PipelineStart = tdfxPipelineStart;
 	 tnl->Driver.RenderStart = tdfxRenderStart;
 	 tnl->Driver.RenderPrimitive = tdfxRenderPrimitive;
 	 tnl->Driver.RenderFinish = tdfxRenderFinish;

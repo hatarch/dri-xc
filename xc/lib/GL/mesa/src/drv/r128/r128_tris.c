@@ -592,7 +592,7 @@ static void r128PipelineStart( GLcontext *ctx )
    if (rmesa->new_state) 
       r128DDUpdateHWState( ctx );
 
-   if (rmesa->NewGLState) {
+   if (!rmesa->Fallback && rmesa->NewGLState) {
       if (rmesa->NewGLState & _R128_NEW_VERTEX_STATE)
 	 r128ChooseVertexState( ctx );
 
@@ -690,7 +690,6 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-         tnl->Driver.PipelineStart = NULL;
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -705,13 +704,12 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-         tnl->Driver.PipelineStart = r128PipelineStart;
 	 tnl->Driver.RenderStart = r128RenderStart;
 	 tnl->Driver.RenderPrimitive = r128RenderPrimitive;
 	 tnl->Driver.RenderFinish = r128RenderFinish;
 	 tnl->Driver.BuildProjectedVertices = r128BuildVertices; 
-	 r128ChooseVertexState( ctx );
-	 r128ChooseRenderState( ctx );
+	 rmesa->NewGLState |= (_R128_NEW_RENDER_STATE|
+			       _R128_NEW_VERTEX_STATE);
       }
    }
 }
