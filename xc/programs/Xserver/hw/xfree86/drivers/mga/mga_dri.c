@@ -366,6 +366,7 @@ void MGAGetQuiescence( ScrnInfoPtr pScrn )
 {
    MGAPtr pMga = MGAPTR(pScrn);
 
+   DRILock( screenInfo.screens[pScrn->scrnIndex], 0 );
    pMga->haveQuiescense = 1;
 
    if ( pMga->directRenderingEnabled ) {
@@ -403,12 +404,14 @@ void MGAGetQuiescenceShared( ScrnInfoPtr pScrn )
    MGAEntPtr pMGAEnt = pMga->entityPrivate;
    MGAPtr pMGA2 = MGAPTR(pMGAEnt->pScrn_2);
 
+   DRILock( screenInfo.screens[pMGAEnt->pScrn_1->scrnIndex], 0 );
+
    pMga = MGAPTR(pMGAEnt->pScrn_1);
    pMga->haveQuiescense = 1;
    pMGA2->haveQuiescense = 1;
 
    if ( pMGAEnt->directRenderingEnabled ) {
-      MGAWaitForIdleDMA( pScrn );
+      MGAWaitForIdleDMA( pMGAEnt->pScrn_1 );
       pMga->RestoreAccelState( pScrn );
       xf86SetLastScrnFlag( pScrn->entityList[0], pScrn->scrnIndex );
    }
@@ -510,13 +513,24 @@ static void MGABlockHandler( int screenNum, pointer blockData,
    ScreenPtr pScreen = screenInfo.screens[screenNum];
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
+   MGAEntPtr pMGAEnt;
 
    if ( pMga->haveQuiescense ) {
-      pMga->haveQuiescense = 0;
+      if ( xf86IsEntityShared( pScrn->entityList[0] ) ) {
+	 /* Restore to first screen */
+	 pMga->RestoreAccelState( pScrn );
+	 xf86SetLastScrnFlag( pScrn->entityList[0], pScrn->scrnIndex );
+	 pMGAEnt = pMga->entityPrivate;
 
-      if ( pMga->directRenderingEnabled ) {
-	 DRIUnlock( pScreen );
+	 if ( pMGAEnt->directRenderingEnabled ) {
+	    DRIUnlock( screenInfo.screens[pMGAEnt->pScrn_1->scrnIndex] );
+	 }
+      } else {
+	 if ( pMga->directRenderingEnabled ) {
+	    DRIUnlock( pScreen );
+	 }
       }
+      pMga->haveQuiescense = 0;
    }
 }
 
