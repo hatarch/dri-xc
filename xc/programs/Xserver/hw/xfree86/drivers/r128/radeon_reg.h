@@ -677,6 +677,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_HSYNC_DELAY_MASK      (0xf << 28)
 
 #define RADEON_MAX_LATENCY                  0x0f3f /* PCI */
+#define RADEON_MC_AGP_LOCATION              0x014c
+#define RADEON_MC_FB_LOCATION               0x0148
 #define RADEON_MCLK_CNTL                    0x0012 /* PLL */
 #       define RADEON_FORCE_GCP             (1 << 16)
 #       define RADEON_FORCE_PIPE3D_CP       (1 << 17)
@@ -828,6 +830,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_CP_RB_RPTR                   0x0710
 #define RADEON_CP_RB_WPTR                   0x0714
 #       define RADEON_PM4_BUFFER_DL_DONE    (1 << 31)
+
+#define RADEON_CP_IB_BASE                   0x0738
+#define RADEON_CP_IB_BUFSZ                  0x073c
+
 #define RADEON_CP_CSQ_CNTL                  0x0740
 #       define RADEON_CSQ_PRIDIS_INDDIS     (0  << 28)
 #       define RADEON_CSQ_PRIPIO_INDDIS     (1  << 28)

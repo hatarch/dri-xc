@@ -560,11 +560,15 @@ static void RADEONDRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg,
    initialize the Radeon registers to point to that memory. */
 static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
+#if 0
     unsigned char *RADEONMMIO = info->MMIO;
+#endif
     unsigned long mode;
     unsigned int  vendor, device;
     int           ret;
+#if 0
     unsigned long cntl;
+#endif
     int           s, l;
     int           flags;
 
@@ -746,6 +750,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       "[agp] AGP Texture map mapped at 0x%08lx\n",
 	       (unsigned long)info->agpTex);
 
+#if 0
 				/* Initialize Radeon's AGP registers */
     cntl  = INREG(RADEON_AGP_CNTL);
     cntl &= ~RADEON_AGP_APER_SIZE_MASK;
@@ -763,9 +768,11 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 		   info->agpSize*1024);
 	return FALSE;
     }
+
     /* Ring buffer is at AGP offset 0 */
     OUTREG(RADEON_AGP_BASE, info->ringHandle);
     OUTREG(RADEON_AGP_CNTL, cntl);
+#endif
 
     return TRUE;
 }
@@ -809,6 +816,14 @@ static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
 #if 0
     unsigned long addr;
 #endif
+    unsigned long agp_vm_start;
+
+    agp_vm_start = INREG(RADEON_CONFIG_APER_SIZE);
+
+				/* Initialize the memory controller */
+    OUTREG(RADEON_MC_FB_LOCATION,  (agp_vm_start-1) & 0xffff0000);
+    OUTREG(RADEON_MC_AGP_LOCATION, (((agp_vm_start-1+info->agpSize*1024*1024)
+				     & 0xffff0000) | (agp_vm_start >> 16)));
 
     /* FIXME: When we use the CP for the X server, we should move this
        function (and the support functions above) to radeon_accel.c */
@@ -817,14 +832,13 @@ static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
 				/* The manual (p. 2) says this address is
                                    in "VM space".  This means it's an
                                    offset from the start of AGP space. */
-#if 1
-    OUTREG(RADEON_CP_RB_BASE, info->ringStart | 0x04000000);
-#else
-    OUTREG(RADEON_CP_RB_BASE, info->ringStart | 0x02000000);
-#endif
+    OUTREG(RADEON_CP_RB_BASE, info->ringStart + agp_vm_start);
 
-    /* FIXME: Initialize the indirect buffer base */
-    /* OUTREG(RADEON_CP_IB_BASE, info->indStart | 0x04000000); */
+#if 0
+				/* Initialize the indirect buffer */
+    OUTREG(RADEON_CP_IB_BASE, info->indStart + agp_vm_start);
+    OUTREG(RADEON_CP_IB_BASE, (info->indSize*1024*1024) >> 2); /* in dwords */
+#endif
 
 				/* Set the write pointer delay */
     OUTREG(RADEON_CP_RB_WPTR_DELAY, 0);
@@ -855,9 +869,11 @@ static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
 				/* Turn off PCI GART */
     OUTREGP(RADEON_AIC_CNTL, 0, ~RADEON_PCIGART_TRANSLATE_EN);
 
+#if 0
 				/* Turn on bus mastering */
     info->BusCntl &= ~RADEON_BUS_MASTER_DIS;
     OUTREGP(RADEON_BUS_CNTL, 0, ~RADEON_BUS_MASTER_DIS);
+#endif
 }
 
 /* Initialize the kernel data structures. */
@@ -1190,9 +1206,9 @@ static void RADEONDRILoadMicrocode(ScrnInfoPtr pScrn)
     RADEONWaitForIdle(pScrn);
 
     OUTREG(RADEON_CP_ME_RAM_ADDR, 0);
-    for (i = 0; i < 256; i += 1) {
-        OUTREG(RADEON_CP_ME_RAM_DATAH, RADEONMicrocode[i][1]);
-        OUTREG(RADEON_CP_ME_RAM_DATAL, RADEONMicrocode[i][0]);
+    for (i = 0; i < 256; i++) {
+	OUTREG(RADEON_CP_ME_RAM_DATAH, RADEONMicrocode[i][1]);
+	OUTREG(RADEON_CP_ME_RAM_DATAL, RADEONMicrocode[i][0]);
     }
 }
 
@@ -1384,6 +1400,9 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+				/* Load the CP Microcode */
+    RADEONDRILoadMicrocode(pScrn);
+
 				/* Initialize the ring buffer */
     if (!info->IsPCI) RADEONDRICPInitRingBuffer(pScrn);
 
@@ -1406,9 +1425,6 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Visual configs initialized\n");
-
-				/* Load the CP Microcode */
-    RADEONDRILoadMicrocode(pScrn);
 
 				/* Reset the Graphics Engine */
     RADEONEngineReset(pScrn);
