@@ -274,12 +274,12 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    struct vertex_buffer *VB = &tnl->vb;
    GLuint i,flags = 0,length;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-
    /* TODO: separate this from the swtnl pipeline 
     */
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
+
+   fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (VB->Count == 0)
       return GL_FALSE;
