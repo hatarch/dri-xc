@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.167 2000/10/24 22:45:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.170 2000/11/06 19:24:08 dawes Exp $ */
 
 /*
  *
@@ -122,38 +122,6 @@ extern void _outl(int val, unsigned short port);
 extern unsigned int _inb(unsigned short port);
 extern unsigned int _inw(unsigned short port);
 extern unsigned int _inl(unsigned short port);
-#endif
-
-#if defined(__sparc__) && defined(__GNUC__)
-# define SYMFUNCDOT(func) { "." #func, (funcptr)&__sparc_dot_ ## func },
-# define SYMFUNCDOT89(func) { "." #func, (funcptr)&func ## _sparcv89 },
-# define DEFFUNCDOT(func) 					\
-extern void __sparc_dot_ ## func (void) __asm__ ("." #func);	\
-extern void func ## _sparcv89 (void);
-DEFFUNCDOT(rem)
-DEFFUNCDOT(urem)
-DEFFUNCDOT(mul)
-DEFFUNCDOT(umul)
-DEFFUNCDOT(div)
-DEFFUNCDOT(udiv)
-LOOKUP SparcV89LookupTab[] = {
-   SYMFUNCDOT89(rem)
-   SYMFUNCDOT89(urem)
-   SYMFUNCDOT89(mul)
-   SYMFUNCDOT89(umul)
-   SYMFUNCDOT89(div)
-   SYMFUNCDOT89(udiv)
-   { 0, 0 }
-};
-LOOKUP SparcLookupTab[] = {
-   SYMFUNCDOT(rem)
-   SYMFUNCDOT(urem)
-   SYMFUNCDOT(mul)
-   SYMFUNCDOT(umul)
-   SYMFUNCDOT(div)
-   SYMFUNCDOT(udiv)
-   { 0, 0 }
-};
 #endif
 
 #if defined(__powerpc__) && (defined(Lynx) || defined(linux))
@@ -436,6 +404,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86GetFlipPixels)
    SYMFUNC(xf86GetServerName)
    SYMFUNC(xf86ServerIsExiting)
+   SYMFUNC(xf86ServerIsOnlyDetecting)
    SYMFUNC(xf86ServerIsOnlyProbing)
    SYMFUNC(xf86ServerIsResetting)
    SYMFUNC(xf86CaughtSignal)
@@ -449,6 +418,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86SetPriority)
    SYMFUNC(xf86LoadDrvSubModule)
    SYMFUNC(xf86LoadSubModule)
+   SYMFUNC(xf86LoadOneModule)
    SYMFUNC(xf86UnloadSubModule)
    SYMFUNC(xf86LoaderCheckSymbol)
    SYMFUNC(xf86LoaderReqSymLists)
@@ -953,7 +923,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(outw)
    SYMFUNC(outl)
 #endif
-#if defined(__powerpc__)
+#if defined(__powerpc__) && !defined(__OpenBSD__)
    SYMFUNC(inb)
    SYMFUNC(inw)
    SYMFUNC(inl)
@@ -1077,7 +1047,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMVAR(res8514Shared)
    SYMVAR(PciAvoid)
 
-#if defined(__powerpc__) && (!defined(NO_INLINE) || defined(Lynx))
+#if defined(__powerpc__) && (!defined(NO_INLINE) || defined(Lynx)) && !defined(__OpenBSD__)
    SYMVAR(ioBase)
 #endif
 
