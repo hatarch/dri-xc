@@ -217,6 +217,19 @@ static struct {
 #define VERTEX            i810Vertex
 #define TAB               rast_tab
 
+#define I810_COLOR(to, from) {			\
+   to[0] = from[2];				\
+   to[1] = from[1];				\
+   to[2] = from[0];				\
+   to[3] = from[3];				\
+}
+
+#define I810_SPEC(to, from) {			\
+   to[0] = from[2];				\
+   to[1] = from[1];				\
+   to[2] = from[0];				\
+}
+
 #define DEPTH_SCALE (1.0/0xffff)
 #define UNFILLED_TRI unfilled_tri
 #define UNFILLED_QUAD unfilled_quad
@@ -226,21 +239,22 @@ static struct {
 #define AREA_IS_CCW( a ) (a > 0)
 #define GET_VERTEX(e) (imesa->verts + (e<<imesa->vertex_stride_shift))
 
-#define VERT_SET_RGBA( v, c )    v->ui[coloroffset] = *(GLuint *)c
+#define VERT_SET_RGBA( v, c )    I810_COLOR( v->ub4[coloroffset], c ) 
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
 
-#define VERT_SET_SPEC( v, c )    COPY_3V( v->ub4[5], c )
-#define VERT_COPY_SPEC( v0, v1 ) COPY_3V(v0->ub4[5], v1->ub4[5])
-#define VERT_SAVE_SPEC( idx )    spec[idx] = v[idx]->ui[5]
-#define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]   
+#define VERT_SET_SPEC( v, c )    if (havespec) I810_SPEC( v->ub4[5], c )
+#define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V(v0->ub4[5], v1->ub4[5])
+#define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = v[idx]->ui[5]
+#define VERT_RESTORE_SPEC( idx ) if (havespec) v[idx]->ui[5] = spec[idx]
 
-#define LOCAL_VARS(n)					\
-   i810ContextPtr imesa = I810_CONTEXT(ctx);	\
-   GLuint color[n], spec[n];				\
-   GLuint coloroffset = (imesa->vertex_size == 4 ? 3 : 4); \
-   (void) color; (void) spec; (void) coloroffset;
+#define LOCAL_VARS(n)							\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);				\
+   GLuint color[n], spec[n];						\
+   GLuint coloroffset = (imesa->vertex_size == 4 ? 3 : 4);		\
+   GLboolean havespec = (imesa->vertex_size > 4);			\
+   (void) color; (void) spec; (void) coloroffset; (void) havespec;
 
 
 /***********************************************************************

@@ -253,17 +253,17 @@ static struct {
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
-#define VERT_SET_SPEC( v, c )    COPY_3V( v->ub4[5], c )
-#define VERT_COPY_SPEC( v0, v1 ) if (specoffset) v0->ui[specoffset] = v1->ui[specoffset];
-#define VERT_SAVE_SPEC( idx )    spec[idx] = v[idx]->ui[5]
-#define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]
+#define VERT_SET_SPEC( v, c )    if (havespec) COPY_3V( v->ub4[5], c )
+#define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V(v0->ub4[5], v1->ub4[5])
+#define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = v[idx]->ui[5]
+#define VERT_RESTORE_SPEC( idx ) if (havespec) v[idx]->ui[5] = spec[idx]
 
-#define LOCAL_VARS(n)						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
-   GLuint color[n], spec[n];					\
-   GLuint coloroffset = (rmesa->vertex_size == 4 ? 3 : 4);	\
-   GLuint specoffset = (rmesa->vertex_size == 4 ? 0 : 5);	\
-   (void) color; (void) spec; (void) coloroffset; (void) specoffset;
+#define LOCAL_VARS(n)							\
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
+   GLuint color[n], spec[n];						\
+   GLuint coloroffset = (rmesa->vertex_size == 4 ? 3 : 4);		\
+   GLboolean havespec = (rmesa->vertex_size > 4);			\
+   (void) color; (void) spec; (void) coloroffset; (void) havespec;
 
 /***********************************************************************
  *                Helpers for rendering unfilled primitives            *

@@ -376,9 +376,10 @@ static struct {
 #define VERT_Z(_v) _v->v.z
 #define AREA_IS_CCW( a ) (a < 0)
 #define GET_VERTEX(e) (fxMesa->verts + (e<<fxMesa->vertex_stride_shift))
-#define VERT_SET_RGBA( v, c )  TDFX_COLOR( v->ub4[coloroffset], c )
+
+#define VERT_SET_RGBA( v, c )    TDFX_COLOR( v->ub4[coloroffset], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
-#define VERT_SAVE_RGBA( idx )  color[idx] = v[idx]->ui[coloroffset]
+#define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
 
 #define LOCAL_VARS(n)					\
