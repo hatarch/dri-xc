@@ -1,10 +1,9 @@
 XCOMM $XFree86$
 
 #include <Server.tmpl>
-#include <lnxdoc.rules>
 
 #define IHaveSubdirs
-SUBDIRS= input config
+SUBDIRS= input config doc
 
 SRCS =	dmxinit.c \
 	dmxscrinit.c \
@@ -68,9 +67,5 @@ NormalLibraryObjectRule()
 NormalLibraryTarget(dmx,$(OBJS))
 
 InstallManPage(Xdmx,$(MANDIR))
-
-LinkSourceFile(dmx.sgml,$(XF86SRC)/doc/sgml)
-
-LinuxDocReadmeTarget(dmx)
 
 DependTarget()
