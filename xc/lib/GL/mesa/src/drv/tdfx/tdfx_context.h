@@ -666,9 +666,11 @@ struct tdfx_context {
    GLuint vertex_stride_shift;
    void *layout[TDFX_NUM_LAYOUTS];
    char *verts;			   /* tdfxVertices, arbitarily packed */
-
+   
+   GLfloat hw_viewport[16];
+   
    GLuint SetupIndex;
-   GLuint SetupDone;
+   GLuint SetupNewInputs;
    GLuint RenderIndex;
    GLuint Fallback;
    GLenum render_primitive;	/* what GL thinks */

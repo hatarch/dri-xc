@@ -209,6 +209,33 @@ tdfx_fallback_point( tdfxContextPtr fxMesa,
  *                 Functions to draw basic primitives                  *
  ***********************************************************************/
 
+static void tdfx_print_vertex( GLcontext *ctx, const tdfxVertex *v )
+{
+   tdfxContextPtr imesa = TDFX_CONTEXT( ctx );
+
+   fprintf(stderr, "vertex at %p\n", v);
+
+   if (imesa->vertexFormat == TDFX_LAYOUT_TINY) {
+      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->tv.color.red,
+	      v->tv.color.green,
+	      v->tv.color.blue,
+	      v->tv.color.alpha);
+   } 
+   else {
+      fprintf(stderr, "x %f y %f z %f oow %f\n", 
+	      v->v.x, v->v.y, v->v.z, v->v.rhw);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->v.color.red,
+	      v->v.color.green,
+	      v->v.color.blue,
+	      v->v.color.alpha);
+   }
+   
+   fprintf(stderr, "\n");
+}
+
 #define DO_FALLBACK 0
 
 /* Need to do clip loop at each triangle when mixing swrast and hw
@@ -231,6 +258,12 @@ static void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 				tdfxVertexPtr v1,
 				tdfxVertexPtr v2 )
 {
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+/*     tdfx_print_vertex( fxMesa->glCtx, v0 ); */
+/*     tdfx_print_vertex( fxMesa->glCtx, v1 ); */
+/*     tdfx_print_vertex( fxMesa->glCtx, v2 ); */
+
    BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       TRI( v0, v1, v2 );
    } END_CLIP_LOOP_LOCKED(fxMesa);
@@ -298,7 +331,7 @@ static struct {
 #define VERT_Y(_v) _v->v.y
 #define VERT_Z(_v) _v->v.z
 #define AREA_IS_CCW( a ) (a < 0)
-#define GET_VERTEX(e) fxMesa->verts + (e<<fxMesa->vertex_stride_shift)
+#define GET_VERTEX(e) (fxMesa->verts + (e<<fxMesa->vertex_stride_shift))
 #define VERT_SET_RGBA( v, c )  TDFX_COLOR( v->ub4[coloroffset], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
 #define VERT_SAVE_RGBA( idx )  color[idx] = v[idx]->ui[coloroffset]
@@ -932,6 +965,13 @@ static void tdfxChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+/*        fxMesa->draw_point = tdfx_draw_point; */
+/*        fxMesa->draw_line = tdfx_draw_line; */
+/*        fxMesa->draw_triangle = tdfx_draw_triangle; */
+/*        index = TDFX_FALLBACK_BIT; */
+
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {
 	 if (flags & DD_TRI_LIGHT_TWOSIDE)    index |= TDFX_TWOSIDE_BIT;
@@ -1027,6 +1067,7 @@ static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 static void tdfxRenderStart( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (fxMesa->new_state) {
       tdfxDDUpdateHwState( ctx );
@@ -1087,6 +1128,7 @@ static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    FLUSH_BATCH( fxMesa );
 
    fxMesa->raster_primitive = prim;
@@ -1120,6 +1162,7 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint rprim = reduced_prim[prim];
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    fxMesa->render_primitive = prim;
 
    if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
@@ -1134,6 +1177,7 @@ static void tdfxRenderFinish( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    _swrast_flush( ctx );
    UNLOCK_HARDWARE(fxMesa);
 }
@@ -1148,6 +1192,9 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint oldfallback = fxMesa->Fallback;
+
+/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
+/*  	   fxMesa->Fallback, bit, mode ); */
 
    if (mode) {
       fxMesa->Fallback |= bit;
@@ -1187,11 +1234,16 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void tdfxDDInitTriFuncs( GLcontext *ctx )
 {
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    static int firsttime = 1;
    if (firsttime) {
       init_rast_tab();
       firsttime = 0;
    }
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   fxMesa->RenderIndex = ~0;
 	
    ctx->Driver.RenderStart              = tdfxRenderStart;
    ctx->Driver.RenderFinish             = tdfxRenderFinish; 

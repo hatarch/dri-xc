@@ -181,8 +181,8 @@ static void tdfxBuildProjVerts( GLcontext *ctx,
    GLubyte *v = ((GLubyte *)fxMesa->verts + (start<<fxMesa->vertex_stride_shift));
    GLuint stride = 1<<fxMesa->vertex_stride_shift;
 
-/*     newinputs |= fxMesa->SetupNewInputs; */
-/*     fxMesa->SetupNewInputs = 0; */
+   newinputs |= fxMesa->SetupNewInputs;
+   fxMesa->SetupNewInputs = 0;
 
    if (!newinputs)
       return;
@@ -221,6 +221,8 @@ void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
 
+/*     fprintf(stderr, "%s before %x\n", __FUNCTION__, fxMesa->SetupIndex); */
+
    if (ctx->Texture._ReallyEnabled & 0xf0) 
       ind |= TDFX_TEX1_BIT|TDFX_TEX0_BIT;
    else if (ctx->Texture._ReallyEnabled & 0xf) 
@@ -246,6 +248,8 @@ void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 
    if (count)
       ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
+
+/*     fprintf(stderr, "%s after %x\n", __FUNCTION__, fxMesa->SetupIndex); */
 }
 
 
@@ -254,16 +258,17 @@ void tdfxInitVB( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
+   static int firsttime = 1;
+   if (firsttime) {
+      init_setup_tab();
+      firsttime = 0;
+   }
 
    fxMesa->verts = (char *)ALIGN_MALLOC(size * sizeof(tdfxVertex), 32);
-
-   {
-      static int firsttime = 1;
-      if (firsttime) {
-	 init_setup_tab();
-	 firsttime = 0;
-      }
-   }
+   fxMesa->vertexFormat = setup_tab[TDFX_XYZW_BIT|TDFX_RGBA_BIT].vertex_format;
+   fxMesa->vertex_stride_shift = setup_tab[(TDFX_XYZW_BIT|
+					    TDFX_RGBA_BIT)].vertex_stride_shift;
+   fxMesa->SetupIndex = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
 }
 
 

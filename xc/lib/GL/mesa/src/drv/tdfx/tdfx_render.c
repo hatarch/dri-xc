@@ -792,10 +792,10 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_COLOR_MASK;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_CONSTANT_COLOR ) {
-      grConstantColorValue( fxMesa->Color.MonoColor );
-      fxMesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR;
-   }
+/*     if ( fxMesa->dirty & TDFX_UPLOAD_CONSTANT_COLOR ) { */
+/*        grConstantColorValue( fxMesa->Color.MonoColor ); */
+/*        fxMesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR; */
+/*     } */
 
    if ( fxMesa->dirty & TDFX_UPLOAD_LINE ) {
       if (fxMesa->glCtx->Line.SmoothFlag && fxMesa->glCtx->Line.Width == 1.0)

@@ -36,7 +36,6 @@
 #define TDFX_TRIS_INC
 
 #include "mtypes.h"
-#include "tdfx_vb.h"
 
 extern void tdfxDDInitTriFuncs( GLcontext *ctx );
 

@@ -40,6 +40,7 @@
 #include "tdfx_dd.h"
 #include "tdfx_state.h"
 #include "tdfx_vb.h"
+#include "tdfx_tris.h"
 #include "tdfx_render.h"
 #include "tdfx_span.h"
 #include "tdfx_texman.h"
@@ -167,9 +168,9 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->screen_width = fxScreen->width;
    fxMesa->screen_height = fxScreen->height;
 
+   fxMesa->new_gl_state = ~0;
    fxMesa->new_state = ~0;
    fxMesa->dirty = ~0;
-   fxMesa->vertexFormat = 0;
 
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
@@ -246,7 +247,8 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    tdfxDDInitDriverFuncs( ctx );
    tdfxDDInitStateFuncs( ctx );
    tdfxDDInitRenderFuncs( ctx );
-   tdfxDDInitSpanFuncs( ctx );
+   tdfxDDInitSpanFuncs( ctx ); 
+   tdfxDDInitTriFuncs( ctx );
    tdfxInitVB( ctx );
    tdfxInitState( fxMesa );
 

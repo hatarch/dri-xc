@@ -57,6 +57,8 @@ extern void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 
 extern void tdfxUpdateCull( GLcontext *ctx );
 extern void tdfxUpdateStipple( GLcontext *ctx );
+extern void tdfxUpdateViewport( GLcontext *ctx );
+
 
 #endif
 #endif
