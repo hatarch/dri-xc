@@ -64,8 +64,30 @@ DependSubdirs($(SUBDIRS))
 
 LinkSourceFile(stubs.c,$(SERVERSRC)/Xi)
 /* SpecialCObjectRule(Init,$(ICONFIGFILES),$(_NOOP_)) */
+
+EXTENSIONS_NOT_SUPPORTED = \
+	-UDPMSExtension \
+	-UBEZIER \
+	-UPEXEXT \
+	-UMULTIBUFFER \
+	-UXIDLE \
+	-UXV \
+	-UXIE \
+	-UDBE \
+	-UXF86VIDMODE \
+	-UXF86MISC \
+	-UXFreeXDGA \
+	-UGLXEXT \
+	-UXF86DRI \
+	-UTOGCUP \
+	-UDPMSExtension \
+	-UDPSEXT \
+	-URANDR
+
+# MITSHM -- works but doesn't quite do what people think it should
+
 LinkSourceFile(miinitext.c,$(SERVERSRC)/mi)
-SpecialCObjectRule(miinitext,$(ICONFIGFILES),-UDPMSExtension)
+SpecialCObjectRule(miinitext,$(ICONFIGFILES),$(EXTENSIONS_NOT_SUPPORTED))
 
 NormalLibraryObjectRule()
 NormalLibraryTarget(dmx,$(OBJS))

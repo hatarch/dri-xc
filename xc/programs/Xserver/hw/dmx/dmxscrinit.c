@@ -319,6 +319,11 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	DMX_WRAP(InstallColormap, dmxInstallColormap, dmxScreen, pScreen);
 	DMX_WRAP(StoreColors, dmxStoreColors, dmxScreen, pScreen);
 
+#ifdef SHAPE
+	/* Wrap Shape functions */
+	DMX_WRAP(SetShape, dmxSetShape, dmxScreen, pScreen);
+#endif
+
 	/* Create default drawables (used during GC creation) */
 	for (i = 0; i < dmxScreen->numPixmapFormats; i++) 
 	    for (j = 0; j < dmxScreen->numDepths; j++)
@@ -365,6 +370,11 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 	/* Free the default drawables */
 	for (i = 0; i < dmxScreen->numPixmapFormats; i++)
 	    XFreePixmap(dmxScreen->display, dmxScreen->defDrawables[i]);
+
+#ifdef SHAPE
+	/* Unwrap Shape functions */
+	DMX_UNWRAP(SetShape, dmxScreen, pScreen);
+#endif
 
 	/* Unwrap the pScreen functions */
 	DMX_UNWRAP(CreateGC, dmxScreen, pScreen);

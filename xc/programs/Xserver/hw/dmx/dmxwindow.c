@@ -46,6 +46,10 @@ static void dmxDoChangeWindowAttributes(WindowPtr pWindow,
 					unsigned long *mask,
 					XSetWindowAttributes *attribs);
 
+#ifdef SHAPE
+static void dmxDoSetShape(WindowPtr pWindow);
+#endif
+
 Bool dmxInitWindow(ScreenPtr pScreen)
 {
     if (!AllocateWindowPrivate(pScreen, dmxWinPrivateIndex,
@@ -141,9 +145,8 @@ static Window dmxCreateNonRootWindow(WindowPtr pWindow)
        from ReparentWindow and the grandparent window has not yet been
        created */
     if (!parent) {
-	parent = pParentPriv->window = dmxCreateNonRootWindow(pWindow->parent);
-	if (pParentPriv->restacked) dmxDoRestackWindow(pWindow->parent);
-	if (pParentPriv->mapped) XMapWindow(dmxScreen->display, parent);
+	DMX_CREATE_AND_REALIZE_WINDOW(pWindow->parent, FALSE);
+	parent = pParentPriv->window;
     }
 
     /* Incorporate new attributes, if needed */
@@ -200,6 +203,9 @@ Bool dmxCreateWindow(WindowPtr pWindow)
     pWinPriv->mapped     = FALSE;
     pWinPriv->restacked  = FALSE;
     pWinPriv->attribMask = 0;
+#ifdef SHAPE
+    pWinPriv->isShaped   = FALSE;
+#endif
 
     /* Only create the root window at this stage -- non-root windows are
        created when they are mapped and are on-screen */
@@ -276,10 +282,7 @@ Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	pWinPriv->window = dmxCreateNonRootWindow(pWindow);
-	if (pWinPriv->restacked) dmxDoRestackWindow(pWindow);
-	XMapWindow(dmxScreen->display, pWinPriv->window);
-	dmxSync(dmxScreen, False);
+	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Position window on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -443,8 +446,7 @@ Bool dmxRealizeWindow(WindowPtr pWindow)
     /* If the window hasn't been created and it's not offscreen, then
        create it */
     if (!pWinPriv->window && !pWinPriv->offscreen) {
-	pWinPriv->window = dmxCreateNonRootWindow(pWindow);
-	if (pWinPriv->restacked) dmxDoRestackWindow(pWindow);
+	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, FALSE);
     }
 
     if (pWinPriv->window) {
@@ -670,10 +672,7 @@ void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	pWinPriv->window = dmxCreateNonRootWindow(pWindow);
-	if (pWinPriv->restacked) dmxDoRestackWindow(pWindow);
-	XMapWindow(dmxScreen->display, pWinPriv->window);
-	dmxSync(dmxScreen, False);
+	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Move window on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -715,10 +714,7 @@ void dmxResizeWindow(WindowPtr pWindow, int x, int y,
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	pWinPriv->window = dmxCreateNonRootWindow(pWindow);
-	if (pWinPriv->restacked) dmxDoRestackWindow(pWindow);
-	XMapWindow(dmxScreen->display, pWinPriv->window);
-	dmxSync(dmxScreen, False);
+	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Handle resizing on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -749,10 +745,7 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
 
     if (pWinPriv->window) {
 	if (!pParentPriv->window) {
-	    pParentPriv->window = dmxCreateNonRootWindow(pWindow->parent);
-	    if (pParentPriv->restacked) dmxDoRestackWindow(pWindow->parent);
-	    if (pParentPriv->mapped) XMapWindow(dmxScreen->display,
-						pParentPriv->window);
+	    DMX_CREATE_AND_REALIZE_WINDOW(pWindow->parent, FALSE);
 	}
 
 	/* Handle reparenting on back-end server */
@@ -793,6 +786,94 @@ void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width)
 
     DMX_WRAP(ChangeBorderWidth, dmxChangeBorderWidth, dmxScreen, pScreen);
 }
+
+#ifdef SHAPE
+void dmxDoSetShape(WindowPtr pWindow)
+{
+    ScreenPtr       pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    int             nBox;
+    BoxPtr          pBox;
+    int             nRect;
+    XRectangle     *pRect;
+    XRectangle     *pRectFirst;
+
+    /* First, set the bounding shape */
+    if (wBoundingShape(pWindow)) {
+	pBox = REGION_RECTS(wBoundingShape(pWindow));
+	nRect = nBox = REGION_NUM_RECTS(wBoundingShape(pWindow));
+	pRectFirst = pRect = xalloc(nRect * sizeof(*pRect));
+	while (nBox--) {
+	    pRect->x      = pBox->x1;
+	    pRect->y      = pBox->y1;
+	    pRect->width  = pBox->x2 - pBox->x1;
+	    pRect->height = pBox->y2 - pBox->y1;
+	    pBox++;
+	    pRect++;
+	}
+	XShapeCombineRectangles(dmxScreen->display, pWinPriv->window,
+				ShapeBounding, 0, 0,
+				pRectFirst, nRect,
+				ShapeSet, YXBanded);
+	xfree(pRectFirst);
+    } else {
+	XShapeCombineMask(dmxScreen->display, pWinPriv->window,
+			  ShapeBounding, 0, 0, None, ShapeSet);
+    }
+
+    /* Next, set the clip shape */
+    if (wClipShape(pWindow)) {
+	pBox = REGION_RECTS(wClipShape(pWindow));
+	nRect = nBox = REGION_NUM_RECTS(wClipShape(pWindow));
+	pRectFirst = pRect = xalloc(nRect * sizeof(*pRect));
+	while (nBox--) {
+	    pRect->x      = pBox->x1;
+	    pRect->y      = pBox->y1;
+	    pRect->width  = pBox->x2 - pBox->x1;
+	    pRect->height = pBox->y2 - pBox->y1;
+	    pBox++;
+	    pRect++;
+	}
+	XShapeCombineRectangles(dmxScreen->display, pWinPriv->window,
+				ShapeClip, 0, 0,
+				pRectFirst, nRect,
+				ShapeSet, YXBanded);
+	xfree(pRectFirst);
+    } else {
+	XShapeCombineMask(dmxScreen->display, pWinPriv->window,
+			  ShapeClip, 0, 0, None, ShapeSet);
+    }
+
+    if (XShapeInputSelected(dmxScreen->display, pWinPriv->window)) {
+	ErrorF("Input selected for window %x on Screen %d\n",
+	       pWinPriv->window, pScreen->myNum);
+    }
+}
+
+void dmxSetShape(WindowPtr pWindow)
+{
+    ScreenPtr       pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+
+    DMX_UNWRAP(SetShape, dmxScreen, pScreen);
+#if 1
+    if (pScreen->SetShape)
+	pScreen->SetShape(pWindow);
+#endif
+
+    if (pWinPriv->window) {
+	/* Handle setting the current shape on the back-end server */
+	dmxDoSetShape(pWindow);
+	dmxSync(dmxScreen, False);
+    } else {
+	pWinPriv->isShaped = TRUE;
+    }
+
+    DMX_WRAP(SetShape, dmxSetShape, dmxScreen, pScreen);
+}
+#endif
 
 Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
                              xRectangle *pos, xRectangle *vis)

@@ -42,6 +42,9 @@
 #define GC XlibGC
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#ifdef SHAPE
+#include <X11/extensions/shape.h>
+#endif
 #undef GC
 
 #define DMX_MAX_SIGIO_FDS 4
@@ -165,6 +168,10 @@ typedef struct _DMXScreenInfo {
     DestroyColormapProcPtr         DestroyColormap;
     InstallColormapProcPtr         InstallColormap;
     StoreColorsProcPtr             StoreColors;
+
+#ifdef SHAPE
+    SetShapeProcPtr                SetShape;
+#endif
 } DMXScreenInfo;
 
 /* Global variables available to all Xserver/hw/dmx routines. */

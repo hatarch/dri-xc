@@ -45,6 +45,9 @@ typedef struct _dmxWinPriv {
     unsigned long  attribMask;
     Colormap       cmap;
     Visual        *visual;
+#ifdef SHAPE
+    Bool           isShaped;
+#endif
 } dmxWinPrivRec, *dmxWinPrivPtr;
 
 
@@ -71,6 +74,11 @@ extern void dmxResizeWindow(WindowPtr pWindow, int x, int y,
 extern void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent);
 
 extern void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width);
+
+#ifdef SHAPE
+/* Support for shape extension */
+extern void dmxSetShape(WindowPtr pWindow);
+#endif
 
 /* Support for DMX protocol extension */
 extern Bool dmxGetWindowInformation(WindowPtr pWindow,
@@ -113,5 +121,34 @@ do {									\
      DMX_WINDOW_Y1(_pWin) >= (_pWin)->drawable.pScreen->height ||	\
      DMX_WINDOW_X2(_pWin) <= 0                                 ||	\
      DMX_WINDOW_Y2(_pWin) <= 0)
+
+#ifdef SHAPE
+#define DMX_CREATE_AND_REALIZE_WINDOW(_pWin, _doSync)			\
+do {									\
+    ScreenPtr      _pScreen = (_pWin)->drawable.pScreen;		\
+    DMXScreenInfo *_dmxScreen = &dmxScreens[_pScreen->myNum];		\
+    dmxWinPrivPtr  _pWinPriv = DMX_GET_WINDOW_PRIV(_pWin);		\
+									\
+    _pWinPriv->window = dmxCreateNonRootWindow(_pWin);			\
+    if (_pWinPriv->restacked) dmxDoRestackWindow(_pWin);		\
+    if (_pWinPriv->isShaped) dmxDoSetShape(_pWin);			\
+    if (_pWinPriv->mapped) XMapWindow(_dmxScreen->display,		\
+				      _pWinPriv->window);		\
+    if (_doSync) dmxSync(_dmxScreen, False);				\
+} while (0)
+#else
+#define DMX_CREATE_AND_REALIZE_WINDOW(_pWin, _doSync)			\
+do {									\
+    ScreenPtr      _pScreen = (_pWin)->drawable.pScreen;		\
+    DMXScreenInfo *_dmxScreen = &dmxScreens[_pScreen->myNum];		\
+    dmxWinPrivPtr  _pWinPriv = DMX_GET_WINDOW_PRIV(_pWin);		\
+									\
+    _pWinPriv->window = dmxCreateNonRootWindow(_pWin);			\
+    if (_pWinPriv->restacked) dmxDoRestackWindow(_pWin);		\
+    if (_pWinPriv->mapped) XMapWindow(_dmxScreen->display,		\
+				      _pWinPriv->window);		\
+    if (_doSync) dmxSync(_dmxScreen, False);				\
+} while (0)
+#endif
 
 #endif /* DMXWINDOW_H */
