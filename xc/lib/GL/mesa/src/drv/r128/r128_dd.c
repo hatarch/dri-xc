@@ -173,6 +173,7 @@ void r128DDInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
+   _mesa_enable_imaging_extensions( ctx );
 }
 
 /* Initialize the driver's misc functions.
