@@ -1887,6 +1887,14 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->pixmapCacheLinesMin = ((720*480*pTDFX->cpp) + 
 					pTDFX->stride - 1)/pTDFX->stride;
 
+  if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
+  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 4095)
+		pTDFX->pixmapCacheLinesMin = 4095 - pScrn->virtualY;
+  } else {
+  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 2047)
+		pTDFX->pixmapCacheLinesMin = 2047 - pScrn->virtualY;
+  }
+
   allocateMemory(pScrn);
 
 #if 0
