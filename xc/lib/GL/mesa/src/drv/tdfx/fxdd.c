@@ -575,7 +575,6 @@ static GLboolean
 inClipRects(fxMesaContext fxMesa, int px, int py)
 {
     int i;
-    return GL_FALSE;
     for (i = 0; i < fxMesa->numClipRects; i++) {
         if ((px >= fxMesa->pClipRects[i].x1) &&
             (px < fxMesa->pClipRects[i].x2) &&
