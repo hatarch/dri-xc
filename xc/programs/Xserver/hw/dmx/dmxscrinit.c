@@ -381,6 +381,9 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 
     DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);
 
+    if (dmxScreen->display) XCloseDisplay(dmxScreen->display);
+    dmxScreen->display = NULL;
+
     DMX_UNWRAP(CloseScreen, dmxScreen, pScreen);
     return pScreen->CloseScreen(index, pScreen);
 }
