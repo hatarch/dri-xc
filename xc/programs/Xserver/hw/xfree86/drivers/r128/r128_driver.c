@@ -204,6 +204,8 @@ typedef enum {
   OPTION_USE_CCE_2D,
 #endif
   OPTION_ENABLE_FP,
+  OPTION_FP_X,
+  OPTION_FP_Y,
   OPTION_CRT,
   OPTION_FBDEV
 } R128Opts;
@@ -227,6 +229,8 @@ static OptionInfoRec R128Options[] = {
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_ENABLE_FP,    "EnableFP",         OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_FP_X,         "PanelX",           OPTV_INTEGER, {0}, FALSE },
+  { OPTION_FP_Y,         "PanelY",           OPTV_INTEGER, {0}, FALSE },
   { OPTION_CRT,          "CRTOnly",          OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
   { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
@@ -1034,12 +1038,21 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     if (info->HasPanelRegs) {
 	int tmp;
 
-	info->PanelXRes  =
-	    (fp_horz_stretch & R128_HORZ_PANEL_SIZE) >> R128_HORZ_PANEL_SHIFT;
-	info->PanelXRes  = (info->PanelXRes + 1) * 8;
-	info->PanelYRes  =
-	    (fp_vert_stretch & R128_VERT_PANEL_SIZE) >> R128_VERT_PANEL_SHIFT;
-	info->PanelYRes += 1;
+	/* Let options override Panel dimensions */
+	if (!xf86GetOptValInteger(R128Options,
+				 OPTION_FP_X, &(info->PanelXRes))) {
+		info->PanelXRes  =
+		    (fp_horz_stretch & R128_HORZ_PANEL_SIZE) >> R128_HORZ_PANEL_SHIFT;
+		info->PanelXRes  = (info->PanelXRes + 1) * 8;
+	}
+
+	if (!xf86GetOptValInteger(R128Options,
+				 OPTION_FP_Y, &(info->PanelYRes))) {
+		info->PanelYRes  =
+		    (fp_vert_stretch & R128_VERT_PANEL_SIZE) >> R128_VERT_PANEL_SHIFT;
+		info->PanelYRes += 1;
+	}
+
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel dimensions: %dx%d\n",
 		   info->PanelXRes, info->PanelYRes);
 
@@ -1936,7 +1949,7 @@ static void R128RestoreCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
 {
     R128MMIO_VARS();
 
-    OUTREG(R128_CONFIG_CNTL, restore->config_cntl);
+    OUTREG(R128_CONFIG_CNTL,          restore->config_cntl);
     OUTREG(R128_CRTC_GEN_CNTL,        restore->crtc_gen_cntl);
 
     OUTREGP(R128_CRTC_EXT_CNTL, restore->crtc_ext_cntl,
@@ -2091,7 +2104,7 @@ static void R128SaveCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
 {
     R128MMIO_VARS();
 
-    save->config_cntl               = INREG(R128_CONFIG_CNTL) & ~3;
+    save->config_cntl          = INREG(R128_CONFIG_CNTL) & ~3;
     save->crtc_gen_cntl        = INREG(R128_CRTC_GEN_CNTL);
     save->crtc_ext_cntl        = INREG(R128_CRTC_EXT_CNTL);
     save->dac_cntl             = INREG(R128_DAC_CNTL);
@@ -2281,7 +2294,11 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     case 16: format = 4; bytpp = 2; hsync_fudge =  9; save->config_cntl |= 1; break;	/*  565 */
 #endif
     case 24: format = 5; bytpp = 3; hsync_fudge =  6; break;	/*  RGB */
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
     case 32: format = 6; bytpp = 4; hsync_fudge =  5; break;	/* xRGB */
+#else
+    case 32: format = 6; bytpp = 4; hsync_fudge =  5; save->config_cntl |= 2; break;	/* xRGB */
+#endif
     default:
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "Unsupported pixel depth (%d)\n", info->CurrentLayout.bitsPerPixel);
