@@ -59,9 +59,9 @@ struct __DRIdrawablePrivateRec {
     drmDrawable hHWDrawable;
 
     /*
-    ** Mesa's private context information.  This structure is opaque.
+    ** Mesa's private frame buffer information.  This structure is opaque.
     */
-    XMesaBuffer xm_buf;
+    GLframebuffer *mesaBuffer;
 
     /*
     ** X's drawable ID associated with this private drawable.
@@ -155,7 +155,7 @@ struct __DRIvisualPrivateRec {
     /*
     ** Mesa's private visual information.  This structure is opaque.
     */
-    XMesaVisual xm_vis;
+    GLvisual *mesaVisual;
 
     /*
     ** X's visual ID associated with this private visual.
@@ -179,7 +179,7 @@ struct __DRIscreenPrivateRec {
     /*
     ** Function pointers associated with Mesa's GLX functions.
     */
-    __XMESAapi XMesaAPI;
+    __MesaAPI MesaAPI;
 
     /*
     ** Core rendering library's driver version information.

@@ -43,7 +43,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "sarea.h"
 #include "dri_mesaint.h"
 #include "dri_xmesaapi.h"
-
+#include "../src/context.h"
+#include "../src/mmath.h"
 
 
 /* Context binding */
@@ -120,20 +121,18 @@ static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
 
 /*****************************************************************/
 
-static void driMesaInitAPI(__XMESAapi *XMesaAPI)
+static void driMesaInitAPI(__MesaAPI *MesaAPI)
 {
-    XMesaAPI->InitDriver = XMesaInitDriver;
-    XMesaAPI->ResetDriver = XMesaResetDriver;
-    XMesaAPI->CreateVisual = XMesaCreateVisual;
-    XMesaAPI->DestroyVisual = XMesaDestroyVisual;
-    XMesaAPI->CreateContext = XMesaCreateContext;
-    XMesaAPI->DestroyContext = XMesaDestroyContext;
-    XMesaAPI->CreateWindowBuffer = XMesaCreateWindowBuffer;
-    XMesaAPI->CreatePixmapBuffer = XMesaCreatePixmapBuffer;
-    XMesaAPI->DestroyBuffer = XMesaDestroyBuffer;
-    XMesaAPI->SwapBuffers = XMesaSwapBuffers;
-    XMesaAPI->MakeCurrent = XMesaMakeCurrent;
-    XMesaAPI->UnbindContext = XMesaUnbindContext;
+    MesaAPI->InitDriver = XMesaInitDriver;
+    MesaAPI->ResetDriver = XMesaResetDriver;
+    MesaAPI->CreateVisual = XMesaCreateVisual;
+    MesaAPI->CreateContext = XMesaCreateContext;
+    MesaAPI->DestroyContext = XMesaDestroyContext;
+    MesaAPI->CreateWindowBuffer = XMesaCreateWindowBuffer;
+    MesaAPI->CreatePixmapBuffer = XMesaCreatePixmapBuffer;
+    MesaAPI->SwapBuffers = XMesaSwapBuffers;
+    MesaAPI->MakeCurrent = XMesaMakeCurrent;
+    MesaAPI->UnbindContext = XMesaUnbindContext;
 }
 
 /*****************************************************************/
@@ -171,7 +170,7 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
     }
 
     /* Unbind Mesa's drawable from Mesa's context */
-    (*psp->XMesaAPI.UnbindContext)(pcp->xm_ctx);
+    (*psp->MesaAPI.UnbindContext)(pcp->xm_ctx);
 
     if (pdp->refcount == 0) {
 	/* ERROR!!! */
@@ -274,7 +273,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     }
 
     /* Bind Mesa's drawable to Mesa's context */
-    (*psp->XMesaAPI.MakeCurrent)(pcp->xm_ctx, pdp->xm_buf);
+    (*psp->MesaAPI.MakeCurrent)(pcp->xm_ctx, pdp, pdp);
 
     return GL_TRUE;
 }
@@ -339,7 +338,7 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     __DRIscreenPrivate *psp;
     __DRIdrawablePrivate *pdp;
     int i;
-    XMesaVisual xm_vis = NULL;
+    GLvisual *mesaVis = NULL;
 
     pdp = (__DRIdrawablePrivate *)Xmalloc(sizeof(__DRIdrawablePrivate));
     if (!pdp) {
@@ -372,20 +371,19 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 
     for (i = 0; i < psp->numVisuals; i++) {
 	if (vid == psp->visuals[i].vid) {
-	    xm_vis = psp->visuals[i].xm_vis;
+	    mesaVis = psp->visuals[i].mesaVisual;
 	    break;
 	}
     }
 
-    if (1 /* NOT_DONE: Determine if it is a pixmap or not */) {
-	pdp->xm_buf = (*psp->XMesaAPI.CreateWindowBuffer)(xm_vis, draw, pdp);
-    } else {
-	XMesaVisual xm_vis = NULL;
-	Colormap cmap = 0;
-	pdp->xm_buf = (*psp->XMesaAPI.CreatePixmapBuffer)(xm_vis, draw, cmap,
-							  pdp);
+    /* XXX pixmap rendering not implemented yet */
+    if (1) {
+       pdp->mesaBuffer = (*psp->MesaAPI.CreateWindowBuffer)(dpy, psp, pdp, mesaVis);
     }
-    if (!pdp->xm_buf) {
+    else {
+       pdp->mesaBuffer = (*psp->MesaAPI.CreatePixmapBuffer)(dpy, psp, pdp, mesaVis);
+    }
+    if (!pdp->mesaBuffer) {
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
 	Xfree(pdp);
 	return NULL;
@@ -411,7 +409,7 @@ static void driMesaSwapBuffers(Display *dpy, void *private)
     __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)private;
     __DRIscreenPrivate *psp = pdp->driScreenPriv;
 
-    (*psp->XMesaAPI.SwapBuffers)(pdp->xm_buf);
+    (*psp->MesaAPI.SwapBuffers)(pdp);
 }
 
 static void driMesaDestroyDrawable(Display *dpy, void *private)
@@ -421,7 +419,7 @@ static void driMesaDestroyDrawable(Display *dpy, void *private)
     int scrn = psp->myNum;
 
     if (pdp) {
-	(*psp->XMesaAPI.DestroyBuffer)(pdp->xm_buf);
+        gl_destroy_framebuffer(pdp->mesaBuffer);
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
 	if (pdp->pClipRects)
 	    Xfree(pdp->pClipRects);
@@ -474,8 +472,8 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 
     for (i = 0; i < psp->numVisuals; i++)
 	if (psp->visuals[i].vid == vis->visualid)
-	    pcp->xm_ctx = (*psp->XMesaAPI.CreateContext)
-		(psp->visuals[i].xm_vis, shared_xm_ctx, pcp);
+	    pcp->xm_ctx = (*psp->MesaAPI.CreateContext)
+		(dpy, psp->visuals[i].mesaVisual, shared_xm_ctx, pcp);
 
     if (!pcp->xm_ctx) {
 	(void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
@@ -496,7 +494,7 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 
     if (pcp) {
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
-	(*pcp->driScreenPriv->XMesaAPI.DestroyContext)(pcp->xm_ctx);
+	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp->xm_ctx);
 	Xfree(pcp);
     }
 }
@@ -574,7 +572,7 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
-    driMesaInitAPI(&psp->XMesaAPI);
+    driMesaInitAPI(&psp->MesaAPI);
 
     if (!XF86DRIGetDeviceInfo(dpy, scrn,
 			      &hFB,
@@ -636,27 +634,13 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
     for (i = 0; i < numConfigs; i++, config++) {
 	psp->visuals[i].vid = visinfo[i].visualid;
-	psp->visuals[i].xm_vis =
-	    (*psp->XMesaAPI.CreateVisual)(dpy,
-					  &visinfo[i],
-					  config->rgba,
-					  (config->alphaSize > 0),
-					  config->doubleBuffer,
-					  config->stereo,
-					  GL_TRUE, /* ximage_flag */
-					  config->depthSize,
-					  config->stencilSize,
-					  config->accumRedSize,
-					  config->accumGreenSize,
-					  config->accumBlueSize,
-					  config->accumAlphaSize,
-                                          0, /* num samples */
-					  config->level,
-                                          GLX_NONE_EXT /* caveat */);
-	if (!psp->visuals[i].xm_vis) {
+        psp->visuals[i].mesaVisual =
+                 (*psp->MesaAPI.CreateVisual) (dpy, psp, &visinfo[i], config);
+
+	if (!psp->visuals[i].mesaVisual) {
 	    /* Free the visuals so far created */
 	    while (--i >= 0) {
-		(*psp->XMesaAPI.DestroyVisual)(psp->visuals[i].xm_vis);
+               _mesa_destroy_visual(psp->visuals[i].mesaVisual);
 	    }
 	    Xfree(psp->visuals);
 	    XFree(visinfo);
@@ -672,11 +656,10 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     XFree(visinfo);
 
     /* Initialize the screen specific GLX driver */
-    if (psp->XMesaAPI.InitDriver) {
-	if (!(*psp->XMesaAPI.InitDriver)(psp)) {
+    if (psp->MesaAPI.InitDriver) {
+	if (!(*psp->MesaAPI.InitDriver)(psp)) {
 	    while (--psp->numVisuals >= 0) {
-		(*psp->XMesaAPI.DestroyVisual)
-		    (psp->visuals[psp->numVisuals].xm_vis);
+               _mesa_destroy_visual(psp->visuals[psp->numVisuals].mesaVisual);
 	    }
 	    Xfree(psp->visuals);
 	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
@@ -713,11 +696,10 @@ static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
 	    (void)XF86DRIDestroyContext(dpy, scrn,
 					psp->dummyContextPriv.contextID);
 	}
-	if (psp->XMesaAPI.ResetDriver)
-	    (*psp->XMesaAPI.ResetDriver)(psp);
+	if (psp->MesaAPI.ResetDriver)
+	    (*psp->MesaAPI.ResetDriver)(psp);
 	while (--psp->numVisuals >= 0) {
-	    (*psp->XMesaAPI.DestroyVisual)
-		(psp->visuals[psp->numVisuals].xm_vis);
+           _mesa_destroy_visual(psp->visuals[psp->numVisuals].mesaVisual);
 	}
 	Xfree(psp->visuals);
 	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);

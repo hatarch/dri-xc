@@ -41,6 +41,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "vbxform.h"
 #include "matrix.h"
+#include "mmath.h"
 #include "simple_list.h"
 
 #include "mgadd.h"
@@ -76,38 +77,6 @@ int MGA_DEBUG = (0
 static mgaContextPtr      mgaCtx = 0;
 
 mgaGlx_t	mgaglx;
-
-static int count_bits(unsigned int n)
-{
-   int bits = 0;
-
-   while (n > 0) {
-      if (n & 1) bits++;
-      n >>= 1;
-   }
-   return bits;
-}
-
-/* These functions are accessed by dlsym from dri_mesa_init.c:
- *
- * XMesaInitDriver
- * XMesaResetDriver
- * XMesaCreateVisual
- * XMesaDestroyVisual
- * XMesaCreateContext 
- * XMesaDestroyContext
- * XMesaCreateWindowBuffer
- * XMesaCreatePixmapBuffer
- * XMesaDestroyBuffer
- * XMesaSwapBuffers
- * XMesaMakeCurrent
- *
- * So this is kind of the public interface to the driver.  The driver
- * uses the X11 mesa driver context as a kind of wrapper around its
- * own driver context - but there isn't much justificiation for doing
- * it that way - the DRI might as well use a (void *) to refer to the
- * driver contexts.  Nothing in the X context really gets used.
- */
 
 
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
@@ -209,67 +178,37 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
    Xfree(sPriv->private);
 }
 
-/* Accessed by dlsym from dri_mesa_init.c
- */
-XMesaVisual XMesaCreateVisual(Display *display,
-			      XVisualInfo *visinfo,
-			      GLboolean rgb_flag,
-			      GLboolean alpha_flag,
-			      GLboolean db_flag,
-			      GLboolean stereo_flag,
-			      GLboolean ximage_flag,
-			      GLint depth_size,
-			      GLint stencil_size,
-                              GLint accum_red_size,
-                              GLint accum_green_size,
-                              GLint accum_blue_size,
-                              GLint accum_alpha_size,
-                              GLint num_samples,
-                              GLint level,
-                              GLint visualCaveat )
+
+GLvisual *XMesaCreateVisual(Display *dpy,
+                            __DRIscreenPrivate *driScrnPriv,
+                            const XVisualInfo *visinfo,
+                            const __GLXvisualConfig *config)
 {
-   XMesaVisual v;
-
-   /* Only RGB visuals are supported on the MGA boards */
-   if (!rgb_flag) return 0;
-
-   v = (XMesaVisual)Xmalloc(sizeof(struct xmesa_visual));
-   if (!v) return 0;
-
-   v->display = display;
-   v->level = level;  
-   v->VisualCaveat = visualCaveat;
-   v->gl_visual = _mesa_create_visual(rgb_flag,
-                                      GL_FALSE,  /* alpha flag */
-                                      db_flag,
-                                      stereo_flag,
-                                      count_bits(visinfo->red_mask),
-                                      count_bits(visinfo->green_mask),
-                                      count_bits(visinfo->blue_mask),
-                                      0, /* alpha bits */
-                                      0, /* index bits */
-                                      depth_size,
-                                      stencil_size,
-                                      accum_red_size,
-                                      accum_green_size,
-                                      accum_blue_size,
-                                      accum_alpha_size,
-                                      0 /* num samples */ );
-   if (!v->gl_visual) {
-      Xfree(v);
-      return NULL;
-   }
-   else
-      return v;
+   /* Drivers may change the args to _mesa_create_visual() in order to
+    * setup special visuals.
+    */
+   return _mesa_create_visual( config->rgba,
+                               config->alphaSize > 0,  /* sw alpha flag */
+                               config->doubleBuffer,
+                               config->stereo,
+                               _mesa_bitcount(visinfo->red_mask),
+                               _mesa_bitcount(visinfo->green_mask),
+                               _mesa_bitcount(visinfo->blue_mask),
+                               config->alphaSize,
+                               0, /* index bits */
+                               config->depthSize,
+                               config->stencilSize,
+                               config->accumRedSize,
+                               config->accumGreenSize,
+                               config->accumBlueSize,
+                               config->accumAlphaSize,
+                               0 /* num samples */ );
 }
 
-void XMesaDestroyVisual(XMesaVisual v)
-{
-   _mesa_destroy_visual(v->gl_visual);
-   Xfree(v);
-}
 
-XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
+XMesaContext XMesaCreateContext(Display *display,
+                                GLvisual *mesaVis,
+                                XMesaContext share_list,
 				__DRIcontextPrivate *driContextPriv)
 {
    int i;
@@ -296,16 +235,16 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    }
 
    c->driContextPriv = driContextPriv;
-   c->display = v->display;
+   c->display = display;
    c->private = (void *)mmesa;
 
    if (share_list)
       shareCtx=((mgaContextPtr)(share_list->private))->glCtx;
 
-   ctx = mmesa->glCtx = gl_create_context(v->gl_visual, shareCtx, 
+   ctx = mmesa->glCtx = gl_create_context(mesaVis, shareCtx, 
 					  (void*)mmesa, GL_TRUE);
 
-   mmesa->display = v->display;
+   mmesa->display = display;
    mmesa->hHWContext = driContextPriv->hHWContext;
    mmesa->driFd = sPriv->fd;
    mmesa->driHwLock = &sPriv->pSAREA->lock;
@@ -391,47 +330,49 @@ void XMesaDestroyContext(XMesaContext c)
    }
 }
 
-XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, GLXDrawable w,
-				    __DRIdrawablePrivate *driDrawPriv)
-{
-   XMesaBuffer xmb = Xmalloc(sizeof(struct xmesa_buffer));
-   if (xmb) {
-      xmb->gl_buffer = gl_create_framebuffer(v->gl_visual,
-                                        GL_FALSE,  /* software depth buffer? */
-                                        v->gl_visual->StencilBits > 0,
-                                        v->gl_visual->AccumRedBits > 0,
-                                        v->gl_visual->AlphaBits > 0
-                                        );
-      xmb->driDrawPriv = driDrawPriv;
 
-      if (!xmb->gl_buffer) {
-         XFree(xmb);
-      }
-   }
-   return xmb;
+GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
+                                        __DRIscreenPrivate *driScrnPriv,
+                                        __DRIdrawablePrivate *driDrawPriv,
+                                        GLvisual *mesaVis)
+{
+   return gl_create_framebuffer(mesaVis,
+                                GL_FALSE,  /* software depth buffer? */
+                                mesaVis->StencilBits > 0,
+                                mesaVis->AccumRedBits > 0,
+                                mesaVis->AlphaBits > 0
+                                );
 }
 
-XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, GLXDrawable p,
-				    Colormap c, 
-				    __DRIdrawablePrivate *driDrawPriv)
+
+GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
+                                        __DRIscreenPrivate *driScrnPriv,
+                                        __DRIdrawablePrivate *driDrawPriv,
+                                        GLvisual *mesaVis)
 {
+#if 0
+   /* Different drivers may have different combinations of hardware and
+    * software ancillary buffers.
+    */
+   return gl_create_framebuffer(mesaVis,
+                                GL_FALSE,  /* software depth buffer? */
+                                mesaVis->StencilBits > 0,
+                                mesaVis->AccumRedBits > 0,
+                                mesaVis->AlphaBits > 0
+                                );
+#else
    return NULL;  /* not implemented yet */
+#endif
 }
 
-void XMesaDestroyBuffer(XMesaBuffer b)
-{
-   gl_destroy_framebuffer(b->gl_buffer);
-   Xfree(b);
-}
 
-void XMesaSwapBuffers(XMesaBuffer bogus_value_do_not_use)
+void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 {
+   /* XXX should do swap according to the buffer, not the context! */
    mgaContextPtr mmesa = mgaCtx;    
    FLUSH_VB( mmesa->glCtx, "swap buffers" );
    mgaSwapBuffers(mmesa);
 }
-
-
 
 
 GLboolean XMesaUnbindContext(XMesaContext c)
@@ -449,24 +390,24 @@ GLboolean XMesaUnbindContext(XMesaContext c)
  *
  * But why are we doing context initialization here???
  */
-GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
+GLboolean XMesaMakeCurrent(XMesaContext c,
+                           __DRIdrawablePrivate *driDrawPriv,
+                           __DRIdrawablePrivate *driReadPriv)
 {
    if (c->private==(void *)mgaCtx)
       return GL_TRUE;
 
    if (c) {
-      __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
-
       mgaCtx = (mgaContextPtr)c->private;
 
-      gl_make_current(mgaCtx->glCtx, b->gl_buffer);
+      gl_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 
-      mgaCtx->driDrawable = dPriv;
+      mgaCtx->driDrawable = driDrawPriv;
       mgaCtx->dirty = ~0;
       mgaCtx->dirty_cliprects = (MGA_FRONT|MGA_BACK);
 
       if (!mgaCtx->glCtx->Viewport.Width)
-	 gl_Viewport(mgaCtx->glCtx, 0, 0, dPriv->w, dPriv->h);
+	 gl_Viewport(mgaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
 
    }
    else {
