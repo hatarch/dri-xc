@@ -571,8 +571,6 @@ void MGASwapContext(ScreenPtr pScreen)
   MGAPtr pMga = MGAPTR(pScrn);
   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
-#define MGA_DMA_TAG         	     0x423f4200
-#define MGAREG_STATUS 				0x1e14
    /* The reason this works is b/c the client handles
     * context switching not the server.
     */
