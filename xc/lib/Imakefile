@@ -28,7 +28,7 @@ XKBLIBDIR = xkbfile
 XKBUILIBDIR = xkbui
 #endif
 
-#if BuildThreadStubLibrary && BuildLibraries
+#if BuildThreadStubLibrary
 THRSTUBLIBDIR = XThrStub
 #endif
 
