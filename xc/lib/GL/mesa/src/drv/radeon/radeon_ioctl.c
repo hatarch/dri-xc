@@ -321,6 +321,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
 			   GLint offset, GLint pitch, GLint format,
 			   GLint x, GLint y, GLint width, GLint height )
 {
+#if 0
    GLint ret;
 
    ret = drmRadeonTextureBlit( rmesa->driFd, buffer->idx,
@@ -332,6 +333,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
       fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
       exit( 1 );
    }
+#endif
 }
 
 
@@ -613,12 +615,6 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
       for ( i = 0 ; i < 1024 ; i++ ) {
 	 delay();
       }
-   }
-#endif
-
-#if 0
-   if ( rmesa->dirty & ~RADEON_UPLOAD_CLIPRECTS ) {
-      radeonEmitHwStateLocked( rmesa );
    }
 #endif
 

@@ -43,26 +43,34 @@
 #define DRM_RADEON_DEPTH	0x4
 
 typedef struct {
-    int sarea_priv_offset;
-    int is_pci;
-    int cp_mode;
-    int agp_size;
-    int ring_size;
-    int usec_timeout;
+   int sarea_priv_offset;
+   int is_pci;
+   int cp_mode;
+   int agp_size;
+   int ring_size;
+   int usec_timeout;
 
-    unsigned int fb_bpp;
-    unsigned int front_offset, front_pitch;
-    unsigned int back_offset, back_pitch;
-    unsigned int depth_bpp;
-    unsigned int depth_offset, depth_pitch;
+   unsigned int fb_bpp;
+   unsigned int front_offset, front_pitch;
+   unsigned int back_offset, back_pitch;
+   unsigned int depth_bpp;
+   unsigned int depth_offset, depth_pitch;
 
-    unsigned int fb_offset;
-    unsigned int mmio_offset;
-    unsigned int ring_offset;
-    unsigned int ring_rptr_offset;
-    unsigned int buffers_offset;
-    unsigned int agp_textures_offset;
+   unsigned int fb_offset;
+   unsigned int mmio_offset;
+   unsigned int ring_offset;
+   unsigned int ring_rptr_offset;
+   unsigned int buffers_offset;
+   unsigned int agp_textures_offset;
 } drmRadeonInit;
+
+typedef struct {
+   unsigned int x;
+   unsigned int y;
+   unsigned int width;
+   unsigned int height;
+   void *data;
+} drmRadeonTexImage;
 
 extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
 extern int drmRadeonCleanupCP( int fd );
@@ -87,9 +95,9 @@ extern int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
 extern int drmRadeonFlushIndices( int fd, int prim, int index,
 				  int start, int end, int discard );
 
-extern int drmRadeonTextureBlit( int fd, int index,
-				 int offset, int pitch, int format,
-				 int x, int y, int width, int height );
+extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
+				 int width, int height,
+				 drmRadeonTexImage *image );
 
 extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
 

@@ -41,6 +41,7 @@
 #include "enums.h"
 #include "simple_list.h"
 #include "mem.h"
+#include "texutil.h"
 
 #define TEX_0 1
 #define TEX_1 2
@@ -145,6 +146,169 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4])
 }
 
 
+static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
+				 struct gl_texture_image *texImage,
+				 GLenum format, GLenum type )
+{
+   const GLboolean do32bpt = mmesa->default32BitTextures;
+   const struct gl_texture_format *texFormat;
+   GLint ret;
+
+   if ( 0 )
+      fprintf( stderr, "internal=%s format=%s type=%s\n",
+	       texImage->IntFormat == 3 ? "GL_RGB (3)" :
+	       texImage->IntFormat == 4 ? "GL_RGBA (4)" :
+	       gl_lookup_enum_by_nr( texImage->IntFormat ),
+	       gl_lookup_enum_by_nr( format ),
+	       gl_lookup_enum_by_nr( type ) );
+
+#define SET_FORMAT( r, gl )						\
+   do {									\
+      ret = (r);							\
+      texFormat = &(gl);						\
+   } while (0)
+
+#define SET_FORMAT_32BPT( r32, gl32, r16, gl16 )			\
+   do {									\
+      if ( do32bpt ) {							\
+	 ret = (r32);							\
+	 texFormat = &(gl32);						\
+      } else {								\
+	 ret = (r16);							\
+	 texFormat = &(gl16);						\
+      }									\
+   } while (0)
+
+   switch ( texImage->IntFormat ) {
+      /* GH: Bias towards GL_RGB, GL_RGBA texture formats.  This has
+       * got to be better than sticking them way down the end of this
+       * huge list.
+       */
+   case GL_RGBA:
+   case 4:
+      if ( format == GL_BGRA ) {
+	 if ( type == GL_UNSIGNED_INT_8_8_8_8_REV ) {
+	    SET_FORMAT( TMC_tformat_tw32, _mesa_texformat_argb8888 );
+	    break;
+	 } else if ( type == GL_UNSIGNED_SHORT_4_4_4_4_REV ) {
+	    SET_FORMAT( TMC_tformat_tw12, _mesa_texformat_argb4444 );
+	    break;
+	 } else if ( type == GL_UNSIGNED_SHORT_1_5_5_5_REV ) {
+	    SET_FORMAT( TMC_tformat_tw15, _mesa_texformat_argb1555 );
+	    break;
+	 }
+      }
+      SET_FORMAT_32BPT( TMC_tformat_tw32, _mesa_texformat_argb8888,
+			TMC_tformat_tw12, _mesa_texformat_argb4444 );
+      break;
+
+   case GL_RGB:
+   case 3:
+      if ( format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5 ) {
+	 SET_FORMAT( TMC_tformat_tw16, _mesa_texformat_rgb565 );
+	 break;
+      }
+      SET_FORMAT_32BPT( TMC_tformat_tw32, _mesa_texformat_argb8888,
+			TMC_tformat_tw16, _mesa_texformat_rgb565 );
+      break;
+
+      /* GH: Okay, keep checking as normal.  Still test for GL_RGB,
+       * GL_RGBA formats first.
+       */
+   case GL_RGBA8:
+   case GL_RGB10_A2:
+   case GL_RGBA12:
+   case GL_RGBA16:
+      SET_FORMAT_32BPT( TMC_tformat_tw32, _mesa_texformat_argb8888,
+			TMC_tformat_tw12, _mesa_texformat_argb4444 );
+      break;
+
+   case GL_RGBA4:
+   case GL_RGBA2:
+      SET_FORMAT( TMC_tformat_tw12, _mesa_texformat_argb4444 );
+      break;
+
+   case GL_RGB5_A1:
+      SET_FORMAT( TMC_tformat_tw15, _mesa_texformat_argb1555 );
+      break;
+
+   case GL_RGB8:
+   case GL_RGB10:
+   case GL_RGB12:
+   case GL_RGB16:
+      SET_FORMAT_32BPT( TMC_tformat_tw32, _mesa_texformat_argb8888,
+			TMC_tformat_tw16, _mesa_texformat_rgb565 );
+      break;
+
+   case GL_RGB5:
+   case GL_RGB4:
+   case GL_R3_G3_B2:
+      SET_FORMAT( TMC_tformat_tw16, _mesa_texformat_rgb565 );
+      break;
+
+   case GL_ALPHA:
+   case GL_ALPHA4:
+   case GL_ALPHA8:
+   case GL_ALPHA12:
+   case GL_ALPHA16:
+      /* FIXME: This breaks the G200... */
+      SET_FORMAT( TMC_tformat_tw8a, _mesa_texformat_a8 );
+      break;
+
+   case 1:
+   case GL_LUMINANCE:
+   case GL_LUMINANCE4:
+   case GL_LUMINANCE8:
+   case GL_LUMINANCE12:
+   case GL_LUMINANCE16:
+      /* FIXME: This breaks the G200... */
+      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      break;
+
+   case 2:
+   case GL_LUMINANCE_ALPHA:
+   case GL_LUMINANCE4_ALPHA4:
+   case GL_LUMINANCE6_ALPHA2:
+   case GL_LUMINANCE8_ALPHA8:
+   case GL_LUMINANCE12_ALPHA4:
+   case GL_LUMINANCE12_ALPHA12:
+   case GL_LUMINANCE16_ALPHA16:
+      /* FIXME: This breaks the G200... */
+      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      break;
+
+   case GL_INTENSITY:
+   case GL_INTENSITY4:
+   case GL_INTENSITY8:
+   case GL_INTENSITY12:
+   case GL_INTENSITY16:
+      /* FIXME: This breaks the G200... */
+      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      break;
+
+   case GL_COLOR_INDEX:
+   case GL_COLOR_INDEX1_EXT:
+   case GL_COLOR_INDEX2_EXT:
+   case GL_COLOR_INDEX4_EXT:
+   case GL_COLOR_INDEX8_EXT:
+   case GL_COLOR_INDEX12_EXT:
+   case GL_COLOR_INDEX16_EXT:
+      SET_FORMAT( TMC_tformat_tw8, _mesa_texformat_ci8 );
+      break;
+
+   default:
+      fprintf( stderr, "bad texture format in mgaChooseTexFormat() %d",
+	       texImage->IntFormat );
+      return -1;
+   }
+
+   texImage->TexFormat = texFormat;
+
+   return ret;
+}
+
+
+#if 0
 /*
  * Input:
  *   baseFormat - base texture format
@@ -270,6 +434,7 @@ static void mgaChooseTexelFormat(GLenum baseFormat, GLenum intFormat,
       return;
    }
 }
+#endif
 
 
 /*
@@ -282,14 +447,12 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
 			    struct gl_texture_object *tObj)
 {
    const GLint baseLevel = tObj->BaseLevel;
-   const struct gl_texture_image *image = tObj->Image[baseLevel];
+   struct gl_texture_image *image = tObj->Image[baseLevel];
    mgaTextureObjectPtr t;
    int i, ofs;
    int LastLevel;
    int s, s2;
-   int textureFormat;
-   GLubyte redBits, greenBits, blueBits, alphaBits;
-   GLubyte intensityBits, luminanceBits, indexBits;
+   int tformat;
 
    if (!image) return;
 
@@ -299,11 +462,10 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
       return;
    }
 
-   mgaChooseTexelFormat(image->Format, image->IntFormat,
-                        mmesa->default32BitTextures,
-                        &t->texelBytes, &textureFormat,
-                        &redBits, &greenBits, &blueBits, &alphaBits,
-                        &luminanceBits, &intensityBits, &indexBits);
+   /* FIXME: Use the real DD interface...
+    */
+   tformat = mgaChooseTexFormat( mmesa, image, image->Format,
+				 GL_UNSIGNED_BYTE );
 
    /* We are going to upload all levels that are present, even if
     * later levels wouldn't be used by the current filtering mode.  This
@@ -333,14 +495,13 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
    t->age = 0;
    t->bound = 0;
    t->MemBlock = 0;
+   t->texelBytes = image->TexFormat->TexelBytes;
 
    insert_at_tail(&(mmesa->SwappedOut), t);
 
 
    /* setup hardware register values */
-   t->setup.texctl = (TMC_takey_1 |
-		      TMC_tamask_0 |
-		      textureFormat );
+   t->setup.texctl = TMC_takey_1 | TMC_tamask_0 | tformat;
 
    if (image->WidthLog2 >= 3)
       t->setup.texctl |= ((image->WidthLog2 - 3) << TMC_tpitch_SHIFT);
@@ -767,7 +928,7 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaTextureObjectPtr t;
-   int texelBytes, mgaFormat;
+   GLint tformat;
    /* hack: cast-away const */
    struct gl_texture_image *img = (struct gl_texture_image *) image;
 
@@ -781,11 +942,8 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
       mmesa->new_state |= MGA_NEW_TEXTURE;
    }
 
-   mgaChooseTexelFormat(image->Format, image->IntFormat, GL_FALSE,
-                        &texelBytes, &mgaFormat,
-                        &img->RedBits, &img->GreenBits, &img->BlueBits,
-                        &img->AlphaBits, &img->LuminanceBits,
-                        &img->IntensityBits, &img->IndexBits);
+   tformat = mgaChooseTexFormat( mmesa, img, img->Format,
+				 GL_UNSIGNED_BYTE );
 
    if (0)
       fprintf(stderr, "mgaDDTexImage tObj %p, level %d, image %p\n",

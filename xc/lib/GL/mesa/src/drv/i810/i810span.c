@@ -30,7 +30,7 @@
 			dPriv->x * 2 +			\
 			dPriv->y * pitch)
 
-#define INIT_MONO_PIXEL(p) 
+#define INIT_MONO_PIXEL(p)
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
@@ -130,7 +130,7 @@ do {								\
    *(GLushort *)(buf + _x*2 + _y*pitch)  = d;
 
 #define READ_DEPTH( d, _x, _y )	\
-   d = *(GLushort *)(buf + _x*2 + _y*pitch);	 
+   d = *(GLushort *)(buf + _x*2 + _y*pitch);
 
 /*     d = 0xffff; */
 
@@ -146,7 +146,7 @@ void i810DDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.WriteRGBSpan = i810WriteRGBSpan_565;
       ctx->Driver.WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
       ctx->Driver.WriteRGBAPixels = i810WriteRGBAPixels_565;
-      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565; 
+      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565;
       ctx->Driver.ReadRGBASpan = i810ReadRGBASpan_565;
       ctx->Driver.ReadRGBAPixels = i810ReadRGBAPixels_565;
    } else {
