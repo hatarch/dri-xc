@@ -1,4 +1,3 @@
-$Id$
 
 
 Mesa Version History
@@ -926,10 +925,13 @@ Mesa Version History
 	- fixed bug in normal length caching (ParaView lighting bug)
 	- fixed separate_specular color bug found in Chimera (18 Dec 2001)
 
-4.0.2  February ??, 2002
+4.0.2  April 2, 2002
     New:
 	- New DOS (DJGPP) driver written by Daniel Borca
 	- New driver interface functions for TCL drivers (such as Radeon DRI)
+	- GL_RENDERER string returns "Mesa Offscreen16" or "Mesa Offscreen32"
+	  if using deep color channels
+	- latest GL/glext.h and GL/glxext.h headers from SGI
     Bug fixes:
 	- GL_BLEND with non-black texture env color wasn't always correct
 	- GL_REPLACE with GL_RGB texture format wasn't always correct (alpha)
@@ -941,3 +943,10 @@ Mesa Version History
 	- Fixed 1-bit float->int conversion bug in glDrawPixels(GL_DEPTH_COMP)
 	- glColorMask as sometimes effecting glXSwapBuffers()
 	- fixed a potential bug in XMesaGarbageCollect()
+	- N threads rendering into one window didn't work reliably
+	- glCopyPixels didn't work for deep color channels
+	- improved 8 -> 16bit/channel texture image conversion (Gerk Huisma)
+	- glPopAttrib() didn't correctly restore user clip planes
+	- user clip planes failed for some perspective projections (Chromium)
+    Known bugs:
+	- mipmap LOD computation

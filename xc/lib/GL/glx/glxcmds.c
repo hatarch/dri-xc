@@ -87,6 +87,9 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
     __GLXdisplayPrivate *priv;
 #endif
 
+    if (!dpy || !vis)
+       return NULL;
+
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
 	return NULL;
