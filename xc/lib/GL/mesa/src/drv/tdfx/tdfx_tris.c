@@ -115,14 +115,19 @@ static void tdfx_render_vb_points( struct vertex_buffer *VB,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
    GLint i;
-   for (i = start; i < count ; i++) {
-      tdfx_draw_point(fxMesa, fxVB + i, ctx->Point.Size);
+   (void) parity;
+   /* Adjust point coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x += PNT_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
    }
-   /* need to add point x/y offsets
    grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB+start,
 				sizeof(*fxVB));
-   */
-   (void) parity;
+   /* restore point coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x -= PNT_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;
+   }
 }
 
 static void tdfx_render_vb_line_strip( struct vertex_buffer *VB,
@@ -131,9 +136,20 @@ static void tdfx_render_vb_line_strip( struct vertex_buffer *VB,
 				      GLuint parity )
 {
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   GLint i;
+   (void) parity;
+   /* adjust line coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+   }
    grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start, fxVB+start,
 				sizeof(*fxVB));
-   (void) parity;
+   /* restore line coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
+   }
 }
 
 static void tdfx_render_vb_lines( struct vertex_buffer *VB,
@@ -142,9 +158,20 @@ static void tdfx_render_vb_lines( struct vertex_buffer *VB,
 				      GLuint parity )
 {
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   GLint i;
+   (void) parity;
+   /* adjust line coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+   }
    grDrawVertexArrayContiguous( GR_LINES, count-start, fxVB+start,
 				sizeof(*fxVB));
-   (void) parity;
+   /* restore line coords */
+   for (i = start; i < count; i++) {
+      fxVB[i].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
+      fxVB[i].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;
+   }
 }
 
 static void tdfx_render_vb_triangles( struct vertex_buffer *VB,
@@ -195,15 +222,30 @@ static void tdfx_render_vb_poly( struct vertex_buffer *VB,
 }
 
 
-#define RENDER_POINTS( start, count ) 		\
-do {						\
-   int i;					\
-   for(i = start ; i < count ; i++) {		\
-      grDrawPoint(&v[elt[i]]);			\
-   }						\
+#define RENDER_POINTS( start, count ) 			\
+do {							\
+   int i;						\
+   for (i = start ; i < count ; i++) {			\
+      v[elt[i]].v.x += PNT_X_OFFSET - TRI_X_OFFSET;	\
+      v[elt[i]].v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;	\
+      grDrawPoint(&v[elt[i]]);				\
+      v[elt[i]].v.x -= PNT_X_OFFSET - TRI_X_OFFSET;	\
+      v[elt[i]].v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;	\
+   }							\
 } while (0)
 
-#define RENDER_LINE( i1, i ) grDrawLine( &v[elt[i1]], &v[elt[i]] )
+#define RENDER_LINE( i0, i1 )				\
+do {							\
+   v[elt[i0]].v.x += LINE_X_OFFSET - TRI_X_OFFSET;	\
+   v[elt[i0]].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
+   v[elt[i1]].v.x += LINE_X_OFFSET - TRI_X_OFFSET;	\
+   v[elt[i1]].v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
+   grDrawLine( &v[elt[i0]], &v[elt[i1]] );		\
+   v[elt[i0]].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;	\
+   v[elt[i0]].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;	\
+   v[elt[i1]].v.x -= LINE_X_OFFSET - TRI_X_OFFSET;	\
+   v[elt[i1]].v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;	\
+} while (0)
 
 #define RENDER_TRI( i2, i1, i, pv, parity )				\
 do {									\
