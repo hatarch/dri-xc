@@ -34,6 +34,7 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include "mtypes.h"
 #include "drm.h"
+#include "i810_drm.h"
 #include "mm.h"
 
 #include "i810screen.h"

@@ -21,6 +21,7 @@
  */
 #define I810_NR_TEX_REGIONS 64
 #define I810_LOG_MIN_TEX_REGION_SIZE 16
+
 #endif
 
 typedef struct _drmI810Init {

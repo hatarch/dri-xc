@@ -34,6 +34,7 @@
 #include "macros.h"
 #include "mtypes.h"
 #include "drm.h"
+#include "gamma_drm.h"
 #include "mm.h"
 
 typedef union {
