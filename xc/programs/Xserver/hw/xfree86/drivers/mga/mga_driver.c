@@ -43,7 +43,7 @@
  *		Fixed 32bpp hires 8MB horizontal line glitch at middle right
  */
  
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.165 2000/07/11 01:46:36 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.178 2000/11/03 18:46:10 eich Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -174,6 +174,7 @@ static SymTabRec MGAChipsets[] = {
     { PCI_CHIP_MGA2164,		"mga2164w" },
     { PCI_CHIP_MGA2164_AGP,	"mga2164w AGP" },
     { PCI_CHIP_MGAG100,		"mgag100" },
+    { PCI_CHIP_MGAG100_PCI,	"mgag100 PCI" },
     { PCI_CHIP_MGAG200,		"mgag200" },
     { PCI_CHIP_MGAG200_PCI,	"mgag200 PCI" },
     { PCI_CHIP_MGAG400,		"mgag400" },
@@ -186,6 +187,7 @@ static PciChipsets MGAPciChipsets[] = {
     { PCI_CHIP_MGA2164,		PCI_CHIP_MGA2164,	RES_SHARED_VGA },
     { PCI_CHIP_MGA2164_AGP,	PCI_CHIP_MGA2164_AGP,	RES_SHARED_VGA },
     { PCI_CHIP_MGAG100,		PCI_CHIP_MGAG100,	RES_SHARED_VGA },
+    { PCI_CHIP_MGAG100_PCI,	PCI_CHIP_MGAG100_PCI,	RES_SHARED_VGA },
     { PCI_CHIP_MGAG200,		PCI_CHIP_MGAG200,	RES_SHARED_VGA },
     { PCI_CHIP_MGAG200_PCI,	PCI_CHIP_MGAG200_PCI,	RES_SHARED_VGA },
     { PCI_CHIP_MGAG400,		PCI_CHIP_MGAG400,	RES_SHARED_VGA },
@@ -211,8 +213,13 @@ typedef enum {
     OPTION_TEXTURED_VIDEO,
     OPTION_XAALINES,
     OPTION_CRTC2HALF,
+    OPTION_INT10,
     OPTION_AGP_MODE_2X,
-    OPTION_AGP_MODE_4X
+    OPTION_AGP_MODE_4X,
+    OPTION_DIGITAL,
+    OPTION_TV,
+    OPTION_TVSTANDARD,
+    OPTION_CABLETYPE
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -234,8 +241,13 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_TEXTURED_VIDEO,	"TexturedVideo",OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_XAALINES,		"XAALines",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_CRTC2HALF,		"Crtc2Half",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_INT10,		"Int10",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_AGP_MODE_2X,	"AGPMode2x",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_AGP_MODE_4X,	"AGPMode4x",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_DIGITAL,		"DigitalScreen",OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_TV,		"TV",		OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_TVSTANDARD,	"TVStandard",	OPTV_ANYSTR,	{0}, FALSE },
+    { OPTION_CABLETYPE,		"CableType",	OPTV_ANYSTR,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -287,6 +299,9 @@ static const char *xaaSymbols[] = {
     "XAAOverlayFBfuncs",
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
+    "XAAFallbackOps",
+    "XAAFillSolidRects",
+    "XAAMoveDWORDS",
     NULL
 };
 
@@ -368,6 +383,12 @@ static const char *vbeSymbols[] = {
     NULL
 };
 
+static const char *int10Symbols[] = {
+    "xf86InitInt10",
+    "xf86FreeInt10",
+    NULL
+};
+
 static const char *fbdevHWSymbols[] = {
 	"fbdevHWInit",
 	"fbdevHWUseBuildinMode",
@@ -441,7 +462,7 @@ mgaSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 			  xf8_32bppSymbols, ramdacSymbols,
 			  ddcSymbols, i2cSymbols, shadowSymbols,
 			  fbdevHWSymbols, vbeSymbols,
-			  fbSymbols,
+			  fbSymbols, int10Symbols,
 #ifdef XF86DRI 
 			  drmSymbols, driSymbols,
 #endif
@@ -824,7 +845,6 @@ MGASoftReset(ScrnInfoPtr pScrn)
 {
 	MGAPtr pMga = MGAPTR(pScrn);
 
-   	ErrorF("SoftReset called!!!\n");
 	pMga->FbMapSize = 8192 * 1024;
 	MGAMapMem(pScrn);
 
@@ -913,6 +933,7 @@ MGACountRam(ScrnInfoPtr pScrn)
 	ProbeSize = 16384;
 	break;
     case PCI_CHIP_MGAG100:
+    case PCI_CHIP_MGAG100_PCI:
 	if(biosInfo) /* I'm not sure if the docs are correct */
 	    return (biosInfo & (1 << 12)) ? 16384 : 8192;
     case PCI_CHIP_MGA1064:
@@ -1119,9 +1140,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     MGAEntPtr pMgaEnt = NULL;
 #ifdef USEMGAHAL
     MGAMODEINFO mgaModeInfo = {0};
-    ULONG ulBOARDHANDLESize;
-    UCHAR ucMgaBase2;
-    ULONG ulOrgFBuffer;
+    Bool digital = FALSE;
+    Bool tv = FALSE;
 #endif
 
     /*
@@ -1183,20 +1203,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      */
     if (!vgaHWGetHWRec(pScrn))
 	return FALSE;
-
-#if 0
-    /* This is causing problems with restoring the card to it's
-       original state.  If this is to be done, it needs to happen
-       after we've saved the original state */
-    /* Initialize the card through int10 interface if needed */
-    if ( xf86LoadSubModule(pScrn, "int10")){
-        xf86Int10InfoPtr pInt;
-
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
-        pInt = xf86InitInt10(pMga->pEnt->index);
-        xf86FreeInt10(pInt);
-    }
-#endif
 
     /* Find the PCI info for this screen */
     pMga->PciInfo = xf86GetPciInfoForEntity(pMga->pEnt->index);
@@ -1350,6 +1356,16 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     /* Process the options */
     xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, MGAOptions);
 
+   if(xf86ReturnOptValBool(MGAOptions, OPTION_INT10, FALSE) &&
+      xf86LoadSubModule(pScrn, "int10"))
+   {
+        xf86Int10InfoPtr pInt;
+
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
+        pInt = xf86InitInt10(pMga->pEnt->index);
+        xf86FreeInt10(pInt);
+    }
+
     /* Set the bits per RGB for 8bpp mode */
     if (pScrn->depth == 8) 
 	pScrn->rgbBits = 8;
@@ -1453,13 +1469,17 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     if (xf86GetOptValBool(MGAOptions, OPTION_HW_CURSOR, &pMga->HWCursor)) {
 	from = X_CONFIG;
     }
-    /* For compatibility, accept this too (as an override) */
-    if (xf86ReturnOptValBool(MGAOptions, OPTION_SW_CURSOR, FALSE)) {
-	from = X_CONFIG;
-	pMga->HWCursor = FALSE;
+#ifdef USEMGAHAL
+    xf86GetOptValBool(MGAOptions, OPTION_TV, &tv);
+    if (tv == TRUE) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "TV Support\n");
     }
-    xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
-		pMga->HWCursor ? "HW" : "SW");
+    xf86GetOptValBool(MGAOptions, OPTION_DIGITAL, &digital);
+    if (digital == TRUE) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Digital Screen Support\n");
+    }
+#endif
+    /* For compatibility, accept this too (as an override) */
     if (xf86ReturnOptValBool(MGAOptions, OPTION_NOACCEL, FALSE)) {
 	pMga->NoAccel = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
@@ -1594,6 +1614,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
     case PCI_CHIP_MGA1064:
     case PCI_CHIP_MGAG100:
+    case PCI_CHIP_MGAG100_PCI:
     case PCI_CHIP_MGAG200:
     case PCI_CHIP_MGAG200_PCI:
     case PCI_CHIP_MGAG400:
@@ -1906,16 +1927,15 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     clockRanges->minClock = pMga->MinClock;
     clockRanges->maxClock = pMga->MaxClock;
     clockRanges->clockIndex = -1;		/* programmable */
+    clockRanges->interlaceAllowed = TRUE;
+    clockRanges->doubleScanAllowed = TRUE;
 #ifdef USEMGAHAL
-    clockRanges->interlaceAllowed = FALSE;
-    clockRanges->doubleScanAllowed = FALSE;
-#else
+    MGA_HAL(clockRanges->interlaceAllowed = FALSE);
+    MGA_HAL(clockRanges->doubleScanAllowed = FALSE);
+#endif
     if (pMga->SecondCrtc == TRUE)
 	clockRanges->interlaceAllowed = FALSE;
-    else
-	clockRanges->interlaceAllowed = TRUE;
-    clockRanges->doubleScanAllowed = TRUE;
-#endif
+
     clockRanges->ClockMulFactor = 1;
     clockRanges->ClockDivFactor = 1;
     
@@ -1964,6 +1984,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	   }
 	   break;
 	case PCI_CHIP_MGAG100:
+	case PCI_CHIP_MGAG100_PCI:
 	   maxPitch = 2048;
 	   break;
 	case PCI_CHIP_MGAG200:
@@ -2007,41 +2028,19 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	MGAFreeRec(pScrn);
 	return FALSE;
     }
-    /*******************/
-    /* ADDED BY MATROX */
-    /*******************/    
 #ifdef USEMGAHAL
+    MGA_HAL(
     if(pMga->SecondCrtc == FALSE) {
-        ulBOARDHANDLESize = MGAGetBOARDHANDLESize();
-        pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + ulBOARDHANDLESize);
+        pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + MGAGetBOARDHANDLESize());
         pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
-        /* Fill the client part */
         pMga->pClientStruct->pMga = (MGAPtr) pMga;
-      
-        /* Determine the Frame buffer limit size */
-        if((pMga->Chipset == PCI_CHIP_MGA1064 && pMga->ChipRev < 3) ||
-	   (pMga->Chipset == PCI_CHIP_MGA2064)) {
-	    ucMgaBase2 = 0x14;
-	} else {
-	    ucMgaBase2 = 0x10;
-	}
-#if 0
-	/*
-	 * This is bad for cards where there is less physical memory than
-	 * the PCI map size.
-	 */
-        ulOrgFBuffer = pciReadLong(pMga->PciTag,ucMgaBase2);
-        pciWriteLong(pMga->PciTag,ucMgaBase2,0xffffffff);
-        pMga->FbMapSize = pciReadLong(pMga->PciTag,ucMgaBase2);
-        pciWriteLong(pMga->PciTag,ucMgaBase2,ulOrgFBuffer);
-        pMga->FbMapSize = ~(pMga->FbMapSize & 0xfffffff0) + 1;
-#endif
-        /* Open the matrox low level library */
+
         MGAMapMem(pScrn);    
         MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
         MGAUnmapMem(pScrn);    
         pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
         MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
+
         /* copy the board handles */
         if(xf86IsEntityShared(pScrn->entityList[0])) {
 	    pMgaEnt->pClientStruct = pMga->pClientStruct;
@@ -2049,27 +2048,25 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
 	} 
         mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;
-#if 1
         mgaModeInfo.ulDispWidth = pScrn->virtualX;
         mgaModeInfo.ulDispHeight = pScrn->virtualY;
-#else
-        mgaModeInfo.ulDispWidth = pScrn->modes->HDisplay;
-        mgaModeInfo.ulDispHeight = pScrn->modes->VDisplay;
-#endif
         mgaModeInfo.ulDeskWidth = pScrn->virtualX;
         mgaModeInfo.ulDeskHeight = pScrn->virtualY;
         mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
         mgaModeInfo.ulZoom = 1;
     } else { /* Second CRTC && entity is shared */
-        mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2 |
-	  MGAMODEINFO_SECOND_CRTC;
-#if 1
+        if (digital == TRUE) {
+            mgaModeInfo.flOutput = MGAMODEINFO_DIGITAL2 |
+            			   MGAMODEINFO_SECOND_CRTC;
+        } else if (tv == TRUE) {
+            mgaModeInfo.flOutput = MGAMODEINFO_TV |
+            			   MGAMODEINFO_SECOND_CRTC;
+        } else {
+            mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2 |
+            			   MGAMODEINFO_SECOND_CRTC;
+        }
         mgaModeInfo.ulDispWidth = pScrn->virtualX;
         mgaModeInfo.ulDispHeight = pScrn->virtualY;
-#else
-        mgaModeInfo.ulDispWidth = pScrn->modes->HDisplay;
-        mgaModeInfo.ulDispHeight = pScrn->modes->VDisplay;
-#endif
         mgaModeInfo.ulDeskWidth = pScrn->virtualX;
         mgaModeInfo.ulDeskHeight = pScrn->virtualY;
         mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
@@ -2080,13 +2077,12 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
     if(MGAValidateMode(pMga->pBoard,&mgaModeInfo) != 0) {
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "MGAValidateMode found the mode to be invalid\n");
+		   "MGAValidateMode from HALlib found the mode to be invalid\n");
         return FALSE;
     }
-
     pScrn->displayWidth = mgaModeInfo.ulFBPitch;
-
-#endif /* USEMGAHAL */
+    );	/* MGA_HAL */
+#endif
 
     /*
      * Set the CRTC parameters for all of the modes based on the type
@@ -2097,10 +2093,12 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * are not pre-initialised at all.
      */
 #ifdef USEMGAHAL
-    xf86SetCrtcForModes(pScrn, 0);
+    MGA_HAL(xf86SetCrtcForModes(pScrn, 0));
+    MGA_NOT_HAL(xf86SetCrtcForModes(pScrn, INTERLACE_HALVE_V));
 #else
-    xf86SetCrtcForModes(pScrn, INTERLACE_HALVE_V);   
+    xf86SetCrtcForModes(pScrn, INTERLACE_HALVE_V);
 #endif
+
     /* Set the current mode to the first in the list */
     pScrn->currentMode = pScrn->modes;
 
@@ -2263,6 +2261,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     pMga->CurrentLayout.Overlay8Plus24 = pMga->Overlay8Plus24;
     pMga->CurrentLayout.mode = pScrn->currentMode;
 #ifdef USEMGAHAL
+    MGA_HAL(
     /* Close the library after preinit */
     /* This needs to only happen after this board has completed preinit
      * both times
@@ -2296,6 +2295,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	  if (pMga->pMgaHwInfo)
 	    xfree(pMga->pMgaHwInfo);
       }
+    );	/* MGA_HAL */
 #endif
 
     xf86SetPrimInitDone(pScrn->entityList[0]);
@@ -2445,12 +2445,9 @@ MGASave(ScrnInfoPtr pScrn)
     MGAPtr pMga = MGAPTR(pScrn);
     MGARegPtr mgaReg = &pMga->SavedReg;
 
-#ifdef USEMGAHAL
     if(pMga->SecondCrtc == TRUE) return;
-
-    if(pMga->pBoard != NULL) {
-       MGASaveVgaState(pMga->pBoard);
-    }
+#ifdef USEMGAHAL
+    MGA_HAL(if (pMga->pBoard != NULL) MGASaveVgaState(pMga->pBoard));
 #endif
 
     /* Only save text mode fonts/text for the primary card */
@@ -2461,9 +2458,10 @@ MGASave(ScrnInfoPtr pScrn)
 /* Convert DisplayModeRec parameters in MGAMODEINFO parameters. */
 static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
+    const char *s;
     MGAPtr pMga = MGAPTR(pScrn);
+
     pMga->pMgaModeInfo = (LPMGAMODEINFO) xalloc (sizeof(MGAMODEINFO));
-      
     pMga->pMgaModeInfo->flOutput = 0;
     pMga->pMgaModeInfo->ulDispWidth = mode->HDisplay;
     pMga->pMgaModeInfo->ulDispHeight = mode->VDisplay;
@@ -2472,8 +2470,38 @@ static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pMga->pMgaModeInfo->ulFBPitch = 0;
     pMga->pMgaModeInfo->ulBpp = pScrn->bitsPerPixel;    
     pMga->pMgaModeInfo->ulZoom = 1;
-    pMga->pMgaModeInfo->flSignalMode = 0;
-    pMga->pMgaModeInfo->ulRefreshRate = 0;    
+    pMga->pMgaModeInfo->flSignalMode = 0x10;
+
+    /* Set TV standard */
+    if ((s = xf86GetOptValString(MGAOptions, OPTION_TVSTANDARD))) {
+    	if (!xf86NameCmp(s, "PAL")) {
+    		pMga->pMgaModeInfo->flSignalMode = 0x00;
+    		pMga->pMgaModeInfo->ulRefreshRate = 50;
+    		pMga->pMgaModeInfo->ulTVStandard = TV_PAL;
+    	} else {
+    		pMga->pMgaModeInfo->ulRefreshRate = 60;
+    		pMga->pMgaModeInfo->ulTVStandard = TV_NTSC;
+    	}
+    } else {
+    	pMga->pMgaModeInfo->ulRefreshRate = 60;
+    	pMga->pMgaModeInfo->ulTVStandard = TV_NTSC;
+    }
+
+    /* Set Cable Type */
+    if ((s = xf86GetOptValString(MGAOptions, OPTION_CABLETYPE))) {
+    	if (!xf86NameCmp(s, "SCART_RGB")) {
+    		pMga->pMgaModeInfo->ulCableType = TV_SCART_RGB;
+    	} else if (!xf86NameCmp(s, "SCART_COMPOSITE")) {
+    		pMga->pMgaModeInfo->ulCableType = TV_SCART_COMPOSITE;
+    	} else if (!xf86NameCmp(s, "SCART_TYPE2")) {
+    		pMga->pMgaModeInfo->ulCableType = TV_SCART_TYPE2;
+    	} else {
+    		pMga->pMgaModeInfo->ulCableType = TV_YC_COMPOSITE;
+    	}
+    } else {
+    	pMga->pMgaModeInfo->ulCableType = TV_YC_COMPOSITE;
+    }
+
     pMga->pMgaModeInfo->ulHorizRate = 0;
     pMga->pMgaModeInfo->ulPixClock = mode->Clock;
     pMga->pMgaModeInfo->ulHFPorch = mode->HSyncStart - mode->HDisplay;
@@ -2489,7 +2517,7 @@ static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pMga->pMgaModeInfo->ulPanXGran = 0;
     pMga->pMgaModeInfo->ulPanYGran = 0;
 }
-#endif /* USEMGAHAL */
+#endif
 
 /*
  * Initialise a new mode.  This is currently still using the old
@@ -2504,6 +2532,16 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     vgaRegPtr vgaReg;
     MGAPtr pMga = MGAPTR(pScrn);
     MGARegPtr mgaReg;
+#ifdef USEMGAHAL
+    Bool digital = FALSE;
+    Bool tv = FALSE;
+    ULONG status;
+
+    /* Verify if user wants digital screen output */
+    xf86GetOptValBool(MGAOptions, OPTION_DIGITAL, &digital);
+    /* Verify if user wants TV output */
+    xf86GetOptValBool(MGAOptions, OPTION_TV, &tv);
+#endif
 
     vgaHWUnlock(hwp);
 
@@ -2521,29 +2559,45 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     mgaReg = &pMga->ModeReg;
 
 #ifdef USEMGAHAL
+    MGA_HAL(
     FillModeInfoStruct(pScrn,mode);
 
     if(pMga->SecondCrtc == TRUE) {
-	pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG2 |
-					MGAMODEINFO_SECOND_CRTC |
-					MGAMODEINFO_FORCE_PITCH |
-					MGAMODEINFO_FORCE_DISPLAYORG;
+	if (digital == TRUE) {
+	    pMga->pMgaModeInfo->flOutput = MGAMODEINFO_DIGITAL2 |
+	    				   MGAMODEINFO_SECOND_CRTC |
+	    				   MGAMODEINFO_FORCE_PITCH |
+	    				   MGAMODEINFO_FORCE_DISPLAYORG;
+	} else if (tv == TRUE) {
+	    pMga->pMgaModeInfo->flOutput = MGAMODEINFO_TV |
+	    				   MGAMODEINFO_SECOND_CRTC |
+	    				   MGAMODEINFO_FORCE_PITCH |
+	    				   MGAMODEINFO_FORCE_DISPLAYORG;
+	} else {
+	    pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG2 |
+	    				   MGAMODEINFO_SECOND_CRTC |
+	    				   MGAMODEINFO_FORCE_PITCH |
+	    				   MGAMODEINFO_FORCE_DISPLAYORG;
+	}
     } else {
 	pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG1 |
 					MGAMODEINFO_FORCE_PITCH;
     }
 
     pMga->pMgaModeInfo->ulFBPitch = pScrn->displayWidth;
-    if(MGAValidateMode(pMga->pBoard,pMga->pMgaModeInfo) != 0) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,"Invalid parameters\n");
+    /* Validate the parameters */
+    if ((status = MGAValidateMode(pMga->pBoard, pMga->pMgaModeInfo)) != 0) {
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "MGAValidateMode from HALlib found the mode to be invalid. Error: %lx\n", status);
 	return FALSE;
     }
 
-    if(MGAValidateVideoParameters(pMga->pBoard,pMga->pMgaModeInfo) != 0) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,"Invalid parameters\n");
+    /* Validates the Video parameters */
+    if ((status = MGAValidateVideoParameters(pMga->pBoard, pMga->pMgaModeInfo)) != 0) {
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "MGAValidateVideoParameters from HALlib found the mode to be invalid. Error: %lx\n", status);
 	return FALSE;
     }
-#endif /* USEMGAHAL */
+    );	/* MGA_HAL */
+#endif
 
 #ifdef XF86DRI
    if (pMga->directRenderingEnabled) {
@@ -2552,23 +2606,26 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #endif
 
 #ifdef USEMGAHAL
+    MGA_HAL(
+    /* Initialize the board */
     if(MGASetMode(pMga->pBoard,pMga->pMgaModeInfo) != 0) {
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	"MGASetMode returned an error. Make sure to validate the mode before.\n");
 	return FALSE;
     }
+    );	/* MGA_HAL */
 
 #define outMGAdreg(reg, val) OUTREG8(RAMDAC_OFFSET + (reg), val)
+#define outMGAdac(reg, val) (outMGAdreg(MGA1064_INDEX, reg), outMGAdreg(MGA1064_DATA, val))
 
-#define outMGAdac(reg, val) \
-	(outMGAdreg(MGA1064_INDEX, reg), outMGAdreg(MGA1064_DATA, val))
-
+    MGA_HAL(
     if(pMga->SecondCrtc == FALSE && pMga->HWCursor == TRUE) {
 	outMGAdac(MGA1064_CURSOR_BASE_ADR_LOW, pMga->FbCursorOffset >> 10);
 	outMGAdac(MGA1064_CURSOR_BASE_ADR_HI, pMga->FbCursorOffset >> 18);
     }
-#endif /* USEMGAHAL */
-
-     
-#ifndef USEMGAHAL
+    );	/* MGA_HAL */
+    MGA_NOT_HAL((*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE));
+#else
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
 #endif
 
@@ -2613,10 +2670,12 @@ MGARestore(ScrnInfoPtr pScrn)
     vgaHWProtect(pScrn, TRUE);
     if (pMga->Primary) {
 #ifdef USEMGAHAL
+	MGA_HAL(
 	if(pMga->pBoard != NULL) {
 	    MGASetVgaMode(pMga->pBoard);
 	    MGARestoreVgaState(pMga->pBoard);
 	}
+	);	/* MGA_HAL */
 #endif
         (*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
     } else {
@@ -2639,7 +2698,7 @@ MGACrtc2FillStrip(ScrnInfoPtr pScrn)
     } else {
 	xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
 	pMga->RestoreAccelState(pScrn);
-	pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0xFFFFFFFF);
+	pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0x00000000);
 	pMga->SubsequentSolidFillRect(pScrn, pScrn->virtualX, 0,
 				  pScrn->displayWidth - pScrn->virtualX,
 				  pScrn->virtualY);
@@ -2691,18 +2750,24 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
        pMgaEnt = pPriv->ptr;
        pMgaEnt->refCount++;
 #ifdef USEMGAHAL
+       MGA_HAL(
        if(pMgaEnt->refCount == 1) {
-	  pMga->pBoard = 
-	    (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + 
-				    MGAGetBOARDHANDLESize());
+	  pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + MGAGetBOARDHANDLESize());
 	  pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
-	  /* Fill the client part */
 	  pMga->pClientStruct->pMga = (MGAPtr) pMga;
-	  
+
 	  MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
-	  
 	  pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
 	  MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
+
+	  /* Detecting for type of display */
+	  if (pMga->pMgaHwInfo->ulCapsSecondOutput & MGAHWINFOCAPS_OUTPUT_TV) {
+	  	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "TV detected\n");
+	  }
+	  if (pMga->pMgaHwInfo->ulCapsSecondOutput & MGAHWINFOCAPS_OUTPUT_DIGITAL) {
+	  	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Digital Screen detected\n");
+	  }
+
 	  /* Now copy these to the entitystructure */
 	  pMgaEnt->pClientStruct = pMga->pClientStruct;
 	  pMgaEnt->pBoard = pMga->pBoard;
@@ -2712,23 +2777,21 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	  pMga->pBoard = pMgaEnt->pBoard;
 	  pMga->pMgaHwInfo = pMgaEnt->pMgaHwInfo;
        }
-#endif /* USEMGAHAL */
+       );	/* MGA_HAL */
+#endif
     } else {
 #ifdef USEMGAHAL
-       	  pMga->pBoard = 
-	    (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + 
-				    MGAGetBOARDHANDLESize());
+	  MGA_HAL(
+	  pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + MGAGetBOARDHANDLESize());
 	  pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
-	  /* Fill the client part */
 	  pMga->pClientStruct->pMga = (MGAPtr) pMga;
-	  
+
 	  MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
-	  
 	  pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
 	  MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
-#endif /* USEMGAHAL */
+	  );	/* MGA_HAL */
+#endif
     }
-
 
     /* Initialise the MMIO vgahw functions */
     vgaHWSetMmioFuncs(hwp, pMga->IOBase, PORT_OFFSET);
@@ -2982,8 +3045,8 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	pScreen->SaveScreen = MGASaveScreenCrtc2;
     } else {
 	pScreen->SaveScreen = MGASaveScreen;
-	MGAInitVideo(pScreen);
     }
+    MGAInitVideo(pScreen);
 
     /* Wrap the current CloseScreen function */
     pMga->CloseScreen = pScreen->CloseScreen;
@@ -3219,6 +3282,7 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
    }
 
 #ifdef USEMGAHAL
+   MGA_HAL(
    if(xf86IsEntityShared(pScrn->entityList[0])) {
       if(pMgaEnt->refCount == 0) {
 	 /* Both boards have closed there screen */
@@ -3245,7 +3309,8 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
       if (pMga->pMgaHwInfo)
 	xfree(pMga->pMgaHwInfo);
    }   
-#endif /* USEMGAHAL */
+   );	/* MGA_HAL */
+#endif
 
     if (pMga->AccelInfoRec)
 	XAADestroyInfoRec(pMga->AccelInfoRec);
@@ -3440,6 +3505,9 @@ MGABlockHandler (
 	UpdateCurrentTime();
 	(*pMga->VideoTimerCallback)(pScrn, currentTime.milliseconds);
     }
+
+    if(pMga->RenderCallback) 
+	(*pMga->RenderCallback)(pScrn);
 }
 
 #if defined (DEBUG)

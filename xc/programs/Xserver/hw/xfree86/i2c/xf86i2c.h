@@ -2,7 +2,7 @@
  *  Copyright (C) 1998 Itai Nahshon, Michael Schimek
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/i2c/xf86i2c.h,v 1.5 2000/04/14 12:16:06 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/i2c/xf86i2c.h,v 1.6 2000/11/03 18:46:16 eich Exp $ */
 #ifndef _XF86I2C_H
 #define _XF86I2C_H
 
@@ -40,6 +40,7 @@ typedef struct _I2CBusRec {
     int 		ByteTimeout;	/* usec */
     int			AcknTimeout;    /* usec */
     int 		StartTimeout;	/* usec */
+    int                 RiseFallTime;   /* usec */
 
     I2CDevPtr		FirstDev;
     I2CBusPtr		NextBus;

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.32 2000/09/19 12:46:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.34 2000/09/26 15:57:11 tsi Exp $ */
 
 /*
  * Authors:
@@ -359,7 +359,7 @@ static Bool
 I810Probe(DriverPtr drv, int flags) {
    int i, numUsed, numDevSections, *usedChips;
    GDevPtr *devSections;
-   Bool foundScreen = 0;
+   Bool foundScreen = FALSE;
     
    /*
      Find the config file Device sections that match this
@@ -381,9 +381,10 @@ I810Probe(DriverPtr drv, int flags) {
 				   devSections, numDevSections,
 				   drv, &usedChips);
 
-   if (flags & PROBE_DETECT)
-	foundScreen = TRUE;
-   else
+   if (flags & PROBE_DETECT) {
+	if (numUsed > 0)
+	    foundScreen = TRUE;
+   } else
    for (i=0; i<numUsed; i++) {
        ScrnInfoPtr pScrn = NULL;
        /* Allocate new ScrnInfoRec and claim the slot */
@@ -1645,7 +1646,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    
    if (!I810MapMem(pScrn)) return FALSE;
 
-   pScrn->memPhysBase = (int)pI810->FbBase;
+   pScrn->memPhysBase = (unsigned long)pI810->FbBase;
    pScrn->fbOffset = 0;
 
    vgaHWSetMmioFuncs(hwp, pI810->MMIOBase, 0);

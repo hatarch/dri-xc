@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.20 2000/09/22 05:58:00 keithp Exp $
+ * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.22 2000/11/02 16:33:26 tsi Exp $
  *
  * Copyright © 1998 Keith Packard
  *
@@ -152,19 +152,7 @@ extern void fbSetBits (FbStip *bits, int stride, FbStip data);
 #define FbPatternOffsetBits	(sizeof (FbBits) - 1)
 #endif
 
-#define GetHighWord(x) (((int) (x)) >> 16)
-
-#if IMAGE_BYTE_ORDER == MSBFirst
-#define intToCoord(i,x,y)   (((x) = GetHighWord(i)), ((y) = (int) ((short) (i))))
-#define coordToInt(x,y)	(((x) << 16) | (y))
-#define intToX(i)	(GetHighWord(i))
-#define intToY(i)	((int) ((short) i))
-#else
-#define intToCoord(i,x,y)   (((x) = (int) ((short) (i))), ((y) = GetHighWord(i)))
-#define coordToInt(x,y)	(((y) << 16) | (x))
-#define intToX(i)	((int) ((short) (i)))
-#define intToY(i)	(GetHighWord(i))
-#endif
+#include "micoord.h"
 
 #define FbStipLeft(x,n)	FbScrLeft(x,n)
 #define FbStipRight(x,n) FbScrRight(x,n)
@@ -746,8 +734,8 @@ fbBresSolid8(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -760,8 +748,8 @@ fbBresDash8 (DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -818,8 +806,8 @@ fbBresSolid16(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -832,8 +820,8 @@ fbBresDash16(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -891,8 +879,8 @@ fbBresSolid24(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -905,8 +893,8 @@ fbBresDash24(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -964,8 +952,8 @@ fbBresSolid32(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -978,8 +966,8 @@ fbBresDash32(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -1322,10 +1310,10 @@ fbFill (DrawablePtr pDrawable,
 void
 fbSolidBoxClipped (DrawablePtr	pDrawable,
 		   RegionPtr	pClip,
-		   int		x1,
-		   int		y1,
-		   int		x2,
-		   int		y2,
+		   int		xa,
+		   int		ya,
+		   int		xb,
+		   int		yb,
 		   FbBits	and,
 		   FbBits	xor);
 
@@ -1631,7 +1619,7 @@ fbPushPixels (GCPtr	    pGC,
  */
 
 Bool
-fbCloseScreen (int index, ScreenPtr pScreen);
+fbCloseScreen (int indx, ScreenPtr pScreen);
 
 Bool
 fbRealizeFont(ScreenPtr pScreen, FontPtr pFont);
@@ -1686,8 +1674,8 @@ typedef void	FbBres (DrawablePtr	pDrawable,
 			int		signdx,
 			int		signdy,
 			int		axis,
-			int		x1,
-			int		y1,
+			int		x,
+			int		y,
 			int		e,
 			int		e1,
 			int		e3,
@@ -1718,8 +1706,8 @@ fbBres (DrawablePtr	pDrawable,
 	int		signdx,
 	int		signdy,
 	int		axis,
-	int		x1,
-	int		y1,
+	int		x,
+	int		y,
 	int		e,
 	int		e1,
 	int		e3,
@@ -1728,10 +1716,10 @@ fbBres (DrawablePtr	pDrawable,
 void
 fbSegment (DrawablePtr	pDrawable,
 	   GCPtr	pGC,
-	   int		x1,
-	   int		y1,
-	   int		x2,
-	   int		y2,
+	   int		xa,
+	   int		ya,
+	   int		xb,
+	   int		yb,
 	   Bool		drawLast,
 	   int		*dashOffset);
 

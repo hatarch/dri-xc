@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.30 2000/08/08 08:58:06 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.32 2000/11/03 18:46:15 eich Exp $ */
 
 
 
@@ -40,18 +40,7 @@
 /* Needed for the 1 and 4 bpp framebuffers */
 #include "xf1bpp.h"
 #include "xf4bpp.h"
-
-/* Drivers using cfb need this */
-
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-
-/* Drivers supporting bpp 16, 24 or 32 with cfb need these */
-
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
+#include "fb.h"
 
 /* Drivers using the XAA interface ... */
 #include "xaa.h"
@@ -240,9 +229,9 @@ typedef struct {
     unsigned char * XAAScanlineColorExpandBuffers[1];
     CARD32* ColExpLUT;
     EntityInfoPtr       pEnt;
-    memType   MMioBase;
-    memType scratchMemBase;
-    memType tsengCPU2ACLBase;
+    char * MMioBase;
+    pointer scratchMemBase;
+    pointer tsengCPU2ACLBase;
     /* These will hold the ping-pong registers. */
     int tsengFg;
     int tsengBg;

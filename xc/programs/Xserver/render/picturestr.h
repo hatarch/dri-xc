@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picturestr.h,v 1.3 2000/09/20 00:09:17 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picturestr.h,v 1.7 2000/11/02 16:33:28 tsi Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -39,7 +39,8 @@ typedef struct _DirectFormat {
 } DirectFormatRec;
 
 typedef struct _PictFormat {
-    unsigned long   id;
+    CARD32	    id;
+    CARD32	    format;	    /* except bpp */
     unsigned char   type;
     unsigned char   depth;
     DirectFormatRec direct;
@@ -49,6 +50,7 @@ typedef struct _PictFormat {
 typedef struct _Picture {
     DrawablePtr	    pDrawable;
     PictFormatPtr   pFormat;
+    CARD32	    format;	    /* PICT_FORMAT */
     int		    refcnt;
     CARD32	    id;
     PicturePtr	    pNext;	    /* chain on same drawable */
@@ -169,7 +171,7 @@ Bool
 PictureDestroyWindow (WindowPtr pWindow);
 
 Bool
-PictureCloseScreen (int index, ScreenPtr pScreen);
+PictureCloseScreen (int Index, ScreenPtr pScreen);
 
 PictFormatPtr
 PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp);
@@ -177,14 +179,14 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp);
 PictFormatPtr
 PictureMatchVisual (ScreenPtr pScreen, int depth, VisualPtr pVisual);
 
+PictFormatPtr
+PictureMatchFormat (ScreenPtr pScreen, int depth, CARD32 format);
+    
 Bool
 PictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats);
 
 Bool
 miPictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats);
-
-Bool
-fbPictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats);
 
 
 PicturePtr
@@ -213,11 +215,6 @@ FreePicture (pointer	pPicture,
 int
 FreePictFormat (pointer	pPictFormat,
 		XID     pid);
-
-int
-FreeGlyphSet (pointer	pGlyphset,
-	      XID       gid);
-
 
 void
 CompositePicture (CARD8		op,

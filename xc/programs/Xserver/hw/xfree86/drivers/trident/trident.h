@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.25 2000/08/04 16:13:34 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.28 2000/11/03 18:46:13 eich Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
@@ -33,6 +33,7 @@
 #include "vgaHW.h"
 #include "xf86i2c.h"
 #include "xf86int10.h"
+#include "shadowfb.h"
 
 typedef struct {
 	unsigned char tridentRegs3x4[0x100];
@@ -57,7 +58,7 @@ typedef struct {
     int			HwBpp;
     int			BppShift;
     CARD32		IOAddress;
-    CARD32		FbAddress;
+    unsigned long	FbAddress;
     unsigned char *     IOBase;
 #ifdef __alpha__
     unsigned char *     IOBaseDense;
@@ -91,6 +92,9 @@ typedef struct {
     int			DGAViewportStatus;
     unsigned char *	ShadowPtr;
     int			ShadowPitch;
+    RefreshAreaFuncPtr  RefreshArea;
+    void	        (*PointerMoved)(int index, int x, int y);
+    int                 Rotate;
     float		frequency;
     unsigned char	REGPCIReg;
     unsigned char	REGNewMode1;
@@ -103,7 +107,10 @@ typedef struct {
     int                 currentClock;
     int			MCLK;
     int			dwords;
-    int			height;
+    int			h;
+    int			x;
+    int			w;
+    int			y;
     int                 lcdMode;
 #ifdef READOUT
     Bool                DontSetClock;
@@ -126,6 +133,7 @@ typedef struct {
     unsigned int	(*ddc1Read)(ScrnInfoPtr);
     CARD8*		XAAScanlineColorExpandBuffers[2];
     CARD8*		XAAImageScanlineBuffer[1];
+    void                (*InitializeAccelerator)(ScrnInfoPtr);
 } TRIDENTRec, *TRIDENTPtr;
 
 typedef struct {
@@ -190,6 +198,14 @@ int TVGA8900SetWrite(ScreenPtr pScreen, int bank);
 int TVGA8900SetReadWrite(ScreenPtr pScreen, int bank);
 void TridentFindClock(ScrnInfoPtr pScrn, int clock);
 float CalculateMCLK(ScrnInfoPtr pScrn);
+void TRIDENTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void TRIDENTShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, 
+			  RegionPtr damage);
+void TRIDENTPointerMoved(int index, int x, int y);
+void TRIDENTRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void TRIDENTRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void TRIDENTRefreshArea24(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void TRIDENTRefreshArea32(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 
 /*
  * Trident Chipset Definitions

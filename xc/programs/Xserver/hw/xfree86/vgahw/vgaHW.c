@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.40 2000/08/11 17:27:17 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.41 2000/11/03 18:46:17 eich Exp $ */
 
 /*
  *
@@ -1697,6 +1697,9 @@ vgaHWMapMem(ScrnInfoPtr scrp)
      * XXX This is not correct but we do it
      * for now.
      */
+#ifdef DEBUG
+    ErrorF("Mapping VGAMem\n");
+#endif
     hwp->Base = xf86MapVidMem(scr_index, VIDMEM_MMIO_32BIT,
 			      hwp->MapPhys, hwp->MapSize);
     return hwp->Base != NULL;
@@ -1711,7 +1714,10 @@ vgaHWUnmapMem(ScrnInfoPtr scrp)
 
     if (hwp->Base == NULL)
 	return;
-
+    
+#ifdef DEBUG
+    ErrorF("Unmapping VGAMem\n");
+#endif
     xf86UnMapVidMem(scr_index, hwp->Base, hwp->MapSize);
     hwp->Base = NULL;
 }

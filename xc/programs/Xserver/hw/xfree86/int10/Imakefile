@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/int10/Imakefile,v 1.10 2000/08/09 02:33:49 tsi Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/int10/Imakefile,v 1.11 2000/09/29 08:59:47 eich Exp $
 
 /* An OS-independent INT10 module/library */
 
@@ -35,8 +35,10 @@ X86EMUOBJS = x86emu.o
 
 X86EMUDEFINES = -D__DRIVER__ -DFORCE_POST -D_CEXPORT= -DNO_LONG_LONG
 
-# if defined(i386Architecture) || defined(ia64Architecture)
+# if defined(i386Architecture)
 ARCHDEFINES = -D_PC
+#else if  defined(ia64Architecture)
+ARCHDEFINES = -D_PC_IO -DPC_PCI
 # endif
 
 INT10DEFINES = -D_X86EMU $(ARCHDEFINES)

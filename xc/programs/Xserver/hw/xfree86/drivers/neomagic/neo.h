@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.14 2000/09/19 12:46:17 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.17 2000/11/03 18:46:11 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -47,6 +47,8 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "xaa.h"
 #include "xaalocal.h"		/* XAA internals as we replace some of XAA */
 #include "xf86Cursor.h"
+
+#include "shadowfb.h"
 
 #include "vbe.h"
 
@@ -105,6 +107,7 @@ int NEOSetRead(ScreenPtr pScreen, int bank);
 extern Bool neo_I2CInit(ScrnInfoPtr pScrn);
 
 /* in neo_shadow.c */
+void neoShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, RegionPtr damage);
 void neoPointerMoved(int index, int x, int y);
 void neoRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void neoRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
@@ -160,6 +163,7 @@ typedef struct {
     /* Hardware cursor address */
     unsigned int CursorAddress;
     Bool UseHWCursor;
+    Bool NoCursorMode;
     unsigned char CursTemp[1024];
     /* Boundaries of the pixmap cache */
     unsigned int cacheStart;
@@ -189,12 +193,12 @@ typedef struct neoRec
     EntityInfoPtr pEnt;
     XAAInfoRecPtr	AccelInfoRec;
     NEOACLRec Accel;
-    unsigned int NeoMMIOAddr;
-    unsigned int NeoLinearAddr;
+    unsigned long NeoMMIOAddr;
+    unsigned long NeoLinearAddr;
     unsigned char* NeoMMIOBase;
     unsigned char* NeoFbBase;
     long NeoFbMapSize;
-    unsigned int vgaIOBase;
+    unsigned long vgaIOBase;
     DGAModePtr		DGAModes;
     int			numDGAModes;
     Bool		DGAactive;
@@ -238,6 +242,7 @@ typedef struct neoRec
     vbeInfoPtr          pVbe;
     unsigned char * ShadowPtr;
     int ShadowPitch;
+    RefreshAreaFuncPtr refreshArea;
     void	(*PointerMoved)(int index, int x, int y);
     int rotate;
 } NEORec, *NEOPtr;

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_macros.h,v 1.14 2000/06/17 00:03:20 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_macros.h,v 1.17 2000/11/02 02:51:20 dawes Exp $ */
 
 #ifndef _MGA_MACROS_H_
 #define _MGA_MACROS_H_
@@ -17,7 +17,7 @@
 #define REPLICATE(r) /* */
 #endif
 
-#define RGBEQUAL(c) (!((((c) >> 8) ^ (c)) & 0xffff)) 
+#define RGBEQUAL(c) (!((((c) >> 8) ^ (c)) & 0xffff))
 
 #ifdef XF86DRI
 #define MGA_SYNC_XTAG                 0x275f4200
@@ -49,8 +49,7 @@ while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_XTAG) ; \
 	( MAKEDMAINDEX(one) | \
 	 (MAKEDMAINDEX(two) << 8) | \
 	 (MAKEDMAINDEX(three) << 16) | \
- 	 (MAKEDMAINDEX(four) << 24) ) 
-
+ 	 (MAKEDMAINDEX(four) << 24) )
 
 #if PSZ == 24
 #define SET_PLANEMASK(p) /**/
@@ -62,7 +61,6 @@ while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_XTAG) ; \
 	   OUTREG(MGAREG_PLNWT,(p)); \
 	}
 #endif
-
 
 #define SET_FOREGROUND(c) \
 	if((c) != pMga->FgColor) { \
@@ -84,8 +82,6 @@ while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_XTAG) ; \
 	OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); }
 
 #ifdef XF86DRI
-extern void mgaGetQuiescence( ScrnInfoPtr pScrn );
-
 #define CHECK_DMA_QUIESCENT(pMGA, pScrn) {	\
    if (!pMGA->have_quiescense) {		\
       pMGA->GetQuiescence( pScrn );		\
@@ -95,5 +91,20 @@ extern void mgaGetQuiescence( ScrnInfoPtr pScrn );
 #define CHECK_DMA_QUIESCENT(pMGA, pScrn)
 #endif
 
+#ifdef USEMGAHAL
+#define HAL_CHIPSETS ((pMga->Chipset == PCI_CHIP_MGAG200_PCI) || \
+		  (pMga->Chipset == PCI_CHIP_MGAG200) || \
+		  (pMga->Chipset == PCI_CHIP_MGAG400))
+#define MGA_HAL(x) { \
+	MGAPtr pMga = MGAPTR(pScrn); \
+	if (HAL_CHIPSETS) { x; } \
+}
+#define MGA_NOT_HAL(x) { \
+	MGAPtr pMga = MGAPTR(pScrn); \
+	if (!HAL_CHIPSETS) { x; } \
+}
+#else
+#define MGA_NOT_HAL(x) { x; }
+#endif
 
 #endif /* _MGA_MACROS_H_ */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.5 2000/06/23 23:43:44 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.10 2000/11/02 19:10:51 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -101,12 +101,10 @@ Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
       init.chipset = MGA_CARD_TYPE_G400;
       break;
    case PCI_CHIP_MGAG200:
+   case PCI_CHIP_MGAG200_PCI:
       init.chipset = MGA_CARD_TYPE_G200;
       break;
-   case PCI_CHIP_MGAG200_PCI:
    default:
-      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                 "[drm] Direct rendering not supported on this card/chipset\n");
       return FALSE;
    }
 
@@ -181,6 +179,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].redSize = 5;
                pConfigs[i].greenSize = 6;
                pConfigs[i].blueSize = 5;
+               pConfigs[i].alphaSize = 0;
                pConfigs[i].redMask = 0x0000F800;
                pConfigs[i].greenMask = 0x000007E0;
                pConfigs[i].blueMask = 0x0000001F;
@@ -262,9 +261,10 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
                pConfigs[i].rgba = TRUE;
-               pConfigs[i].redSize = 5;
-               pConfigs[i].greenSize = 6;
-               pConfigs[i].blueSize = 5;
+               pConfigs[i].redSize = 8;
+               pConfigs[i].greenSize = 8;
+               pConfigs[i].blueSize = 8;
+               pConfigs[i].alphaSize = 0;
                pConfigs[i].redMask   = 0x00FF0000;
                pConfigs[i].greenMask = 0x0000FF00;
                pConfigs[i].blueMask  = 0x000000FF;
@@ -384,6 +384,18 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    int i;
    unsigned long mode_mask;
 
+   switch(pMGA->Chipset) {
+   case PCI_CHIP_MGAG400:
+   case PCI_CHIP_MGAG200:
+#if 0
+   case PCI_CHIP_MGAG200_PCI:
+#endif
+      break;
+   default:
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[drm] Direct rendering only supported with G200/G400 AGP\n");
+      return FALSE;
+   }
+
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
     * for canonical symbols in each module. */
    if (!xf86LoaderCheckSymbol("GlxSetVisualConfigs")) return FALSE;
@@ -391,7 +403,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    if (!xf86LoaderCheckSymbol("drmAvailable"))        return FALSE;
    if (!xf86LoaderCheckSymbol("DRIQueryVersion")) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "TDFXDRIScreenInit failed (libdri.a too old)\n");
+                 "MGADRIScreenInit failed (libdri.a too old)\n");
       return FALSE;
    }
      
@@ -407,15 +419,12 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       }
    }
 
-      xf86DrvMsg(pScreen->myNum, X_INFO,
-                 "[drm] bpp: %d depth: %d\n", pScrn->bitsPerPixel, 
-		 pScrn->depth);
-   
+   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] bpp: %d depth: %d\n", pScrn->bitsPerPixel, pScrn->depth);
 
    if ((pScrn->bitsPerPixel / 8) != 2 &&
        (pScrn->bitsPerPixel / 8) != 4) {
       xf86DrvMsg(pScreen->myNum, X_INFO,
-                 "[drm] Direct Rendering only supported in 16 and 32 bpp modes\n");
+                 "[drm] Direct rendering only supported in 16 and 32 bpp modes\n");
       return FALSE;
    }
    
@@ -642,12 +651,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       pMGADRI->chipset = MGA_CARD_TYPE_G400;
       break;
    case PCI_CHIP_MGAG200:
+   case PCI_CHIP_MGAG200_PCI:
       pMGADRI->chipset = MGA_CARD_TYPE_G200;
       break;
-   case PCI_CHIP_MGAG200_PCI:
    default:
-      xf86DrvMsg(pScreen->myNum, X_ERROR,
-                "[drm] Direct rendering not supported on this card/chipset\n");
       return FALSE;
    }
    

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.53 2000/06/07 02:13:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.56 2000/11/03 18:46:16 eich Exp $ */
 
 /*
  *
@@ -28,7 +28,7 @@
 #include "os.h"
 /* For stat() and related stuff */
 #define NO_OSLIB_PROTOTYPES
-#define NO_COMPILER_H
+/* #define NO_COMPILER_H */
 #include "xf86_OSlib.h"
 #if defined(SVR4)
 #include <sys/stat.h>
@@ -994,6 +994,16 @@ LoadModule (const char *module, const char *path, const char **subdirlist,
 	TestFree (found);
 	TestFree (name);
 	TestFree (p);
+
+	/*
+	 * If you need to do something to keep the
+	 * instruction cache in sync with the main
+	 * memory before jumping to that code, you may
+	 * do it here.
+	 */
+#ifdef __alpha__
+	istream_mem_barrier();
+#endif
 	return ret;
 }
 
@@ -1035,6 +1045,9 @@ UnloadModuleOrDriver (ModuleDescPtr mod)
     TestFree (mod->name);
     TestFree (mod->filename);
     xfree (mod);
+#ifdef __alpha__
+	istream_mem_barrier();
+#endif
 }
 
 void
