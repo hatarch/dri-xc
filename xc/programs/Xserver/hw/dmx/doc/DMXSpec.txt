@@ -191,7 +191,59 @@
         4           CARD32          DMX_patch_version
         12                          unused
 
-8. Changes to existing requrests/replies/events
+    DMXGetScreenCount
+        1           CARD8           opcode (X assigned)
+        1           1               DMX opcode
+        2           1               request length
+    ==>
+        1           1               Reply
+        1                           unused
+        2           CARD16          sequence number
+        4           0               reply length
+        2           CARD16          screen_count
+        22                          unused
+
+    DMXGetScreenInformation
+        1           CARD8           opcode (X assigned)
+        1           2               DMX opcode
+        2           2               request length         FIXME???
+        2           CARD16          physical_screen
+    ==>
+        1           1               Reply
+        1                           unused
+        2           CARD16          sequence number
+        4           n/4             reply length
+        2           n               display_name_length
+        2           CARD16          width
+        2           CARD16          height
+        2           INT16           xoffset
+        2           INT16           yoffset
+        2           CARD16          logical_screen
+        2           INT16           xorigin
+        2           INT16           yorigin
+        8                           unused
+        n                           display_name
+
+    DMXGetPerformanceMetrics
+        1           CARD8           opcode (X assigned)
+        1           3               DMX opcode
+        2           1               request length
+    ==>
+        1           1               Reply
+        1           BOOL            valid
+        2           CARD16          sequence number
+        4           5*n/4           reply length
+        24                          unused
+        2n          LISTofCARD16    screens
+        0 or 2      CARD8           pad                 FIXME
+        4n          LISTofCARD32    delay
+        4n          LISTofCARD32    syncs
+
+
+8. Changes to existing requests/replies/events
+
+    No changes to existing requests, replies, or events are necessitated
+    by this extension.
 
 9. Acknowledgments
 
