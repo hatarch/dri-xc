@@ -37,6 +37,7 @@
 #include "dmxevents.h"
 #include "keysym.h"
 #include "opaque.h"
+#include "inputstr.h"
 
 /* For debugging -- FIXME */
 #include "mi.h"
@@ -100,7 +101,7 @@ int dmxCheckSpecialKeys(pointer p,
     return 0;                   /* Do nothing */
 }
 
-void dmxEnqueueEvent(xEvent *xE)
+void dmxEnqueueRawEvent(xEvent *xE)
 {
     int x, y;
     
@@ -118,5 +119,62 @@ void dmxEnqueueEvent(xEvent *xE)
         break;
     default:
         mieqEnqueue(xE);
+    }
+}
+
+static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
+{
+    ButtonClassPtr b = dmxInput->pPointer->button;
+
+    if (button > b->numButtons) { /* This shouldn't happen. */
+        dmxLog(dmxWarning, "Button %d pressed, but only %d buttons?!?\n",
+               button, b->numButtons);
+        return button;
+    }
+    return b->map[button];
+}
+
+void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
+{
+    xEvent x;
+
+    switch (X->type) {
+    case KeyPress:
+        x.u.u.type                = KeyPress;
+        x.u.u.detail              = X->xkey.keycode;
+        x.u.keyButtonPointer.time = GetTimeInMillis();
+        mieqEnqueue(&x);
+        break;
+    case KeyRelease:
+        x.u.u.type                = KeyRelease;
+        x.u.u.detail              = X->xkey.keycode;
+        x.u.keyButtonPointer.time = GetTimeInMillis();
+        mieqEnqueue(&x);
+        break;
+    case ButtonPress:
+        x.u.u.type                = ButtonPress;
+        x.u.u.detail              = dmxGetButtonMapping(dmxInput,
+                                                        X->xbutton.button);
+        x.u.keyButtonPointer.time = GetTimeInMillis();
+        mieqEnqueue(&x);
+        break;
+    case ButtonRelease:
+        x.u.u.type                = ButtonRelease;
+        x.u.u.detail              = dmxGetButtonMapping(dmxInput,
+                                                        X->xbutton.button);
+        x.u.keyButtonPointer.time = GetTimeInMillis();
+        mieqEnqueue(&x);
+        break;
+
+                                /* Always ignore these events */
+    case EnterNotify:
+    case LeaveNotify:
+    case KeymapNotify:
+        break;
+        
+    default:
+        dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
+                    X->type, dmxEventName(X->type));
+        break;
     }
 }

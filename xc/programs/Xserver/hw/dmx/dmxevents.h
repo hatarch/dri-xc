@@ -34,7 +34,8 @@
 
 #ifndef _DMXEVENTS_H_
 #define _DMXEVENTS_H_
-extern void dmxEnqueueEvent(xEvent *xE);
+extern void dmxEnqueueRawEvent(xEvent *xE);
+extern void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X);
 extern int  dmxCheckSpecialKeys(pointer dmxInput,
                                 xEvent *xE,
                                 KeySym keySym,

@@ -51,6 +51,7 @@ is" without express or implied warranty.
  * Based on xnest/Pointer.c
  *
  * Modified for Xdmx.  This version assumes a single back end.
+ * This code is also used by the dmxconsole.c support.
  */
 
 #include "X.h"
@@ -66,15 +67,21 @@ is" without express or implied warranty.
 #include "dmx.h"
 #include "dmxinput.h"
 #include "dmxbepointer.h"
-
+#include "dmxlog.h"
 
 static void dmxChangePointerControl(DeviceIntPtr pDev, PtrCtrl *ctrl)
 {
     DMXInputInfo *dmxInput = pDev->public.devicePrivate;
     Display      *dsp      = dmxInput->display;
-    
-    XChangePointerControl(dsp, True, True, 
-			  ctrl->num, ctrl->den, ctrl->threshold); 
+
+    dmxLogInput(dmxInput, "dmxChangePointerControl\n");
+
+                                /* FIXME: need to add support for
+                                 * console mode */
+    if (!dmxInput->dmxConsole) {
+        XChangePointerControl(dsp, True, True, 
+                              ctrl->num, ctrl->den, ctrl->threshold);
+    }
 }
 
 int dmxPointerProc(DeviceIntPtr pDevice, int onoff)

@@ -433,6 +433,33 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     /* Create reasonable defaults when some command-line parameters are
      * not specified. */
 
+    for (i = 0; i < dmxNumInputs; i++) {
+        int j, found;
+        if (!strcmp(dmxInputs[i].name, "console")) continue;
+        for (found = 0, j = 0; j < dmxNumScreens; j++) {
+            if (!strcmp(dmxInputs[i].name, dmxScreens[j].name)) {
+                ++found;
+                break;
+            }
+        }
+        if (!found) {           /* Couldn't find input as a back-end screen */
+            for (found = 0, j = 0; j < dmxNumConsoles; j++) {
+                if (!strcmp(dmxInputs[i].name, dmxConsoles[j].name)) {
+                    ++found;
+                    break;
+                }
+            }
+            if (!found) {       /* Input wasn't a back-end screen or a
+                                 * console, so make it a console. */
+                dmxLog(dmxInfo,
+                       "%s is not a back-end server; assuming console\n",
+                       dmxInputs[i].name);
+                dmxAddConsoleName(dmxInputs[i].name);
+                dmxInputs[i].name = "console";
+            }
+        }
+    }
+
     if (dmxNumConsoles) {       /* If console, use that as default input. */
         if (dmxOpenConsole(&dmxConsoles[0])) {
             if (!dmxNumInputs) dmxAddInputName("console");

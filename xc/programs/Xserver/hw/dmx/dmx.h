@@ -117,25 +117,28 @@ typedef struct _DMXScreenInfo {
     RestackWindowProcPtr           RestackWindow;
 } DMXScreenInfo;
 
+struct _DMXInputInfo;
+
 typedef struct _DMXConsoleInfo {
-    const char *name;           /* Name from command line or config file */
-    int         index;          /* Index into dmxScreens global          */
+    const char           *name; /* Name from command line or config file */
+    int                  index; /* Index into dmxConsoles global         */
 
-    Display    *display;
-    Window      window;
-    XlibGC      gc;
-    long        eventMask;
+    Display              *display;
+    Window               window;
+    XlibGC               gc;
+    long                 eventMask;
 
-    int         width;
-    int         height;
-    double      xScale;
-    double      yScale;
-    int         lastScreen;
+    int                  width;
+    int                  height;
+    double               xScale;
+    double               yScale;
+    int                  lastScreen;
     
-    CloseScreenProcPtr CloseScreen;
+    struct _DMXInputInfo *dmxInput;
+    
+    CloseScreenProcPtr   CloseScreen;
 } DMXConsoleInfo;
 
-struct _DMXInputInfo;
 typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
 
 typedef struct _DMXLocalInputInfo *DMXLocalInputInfoPtr;
@@ -150,6 +153,8 @@ typedef struct _DMXInputInfo {
     const char             *name;  /* Name from command line or config file */
     int                     index; /* Index into dmxScreens global          */
 
+
+                                /* Backend input information */
     Display                *display;
     Window                  window;
     int                     width;
@@ -159,6 +164,7 @@ typedef struct _DMXInputInfo {
     ProcessInputEventsProc  processInputEvents;
     DMXScreenInfo          *dmxScreen;
     DMXConsoleInfo         *dmxConsole;
+    DeviceIntPtr            pKeyboard, pPointer;
 
     int                     initPointerX;
     int                     initPointerY;

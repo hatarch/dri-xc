@@ -164,15 +164,15 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     /* FIXME */
     mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
     attribs.background_pixel = dmxScreen->blackPixel;
-    attribs.event_mask = (ButtonPressMask |
-			  ButtonReleaseMask |
-			  PointerMotionMask |
-			  EnterWindowMask |
-			  LeaveWindowMask |
-			  KeyPressMask |
-			  KeyReleaseMask |
-			  FocusChangeMask |
-			  KeymapStateMask);
+    attribs.event_mask = (KeyPressMask
+                          | KeyReleaseMask
+                          | ButtonPressMask
+                          | ButtonReleaseMask
+                          | EnterWindowMask
+                          | LeaveWindowMask
+                          | PointerMotionMask
+                          | KeymapStateMask
+                          | FocusChangeMask);
     attribs.colormap = dmxScreen->defColormaps[0];
     attribs.override_redirect = TRUE;
     

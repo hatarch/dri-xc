@@ -49,6 +49,7 @@
 #include "dmxconsole.h"
 #include "dmxbepointer.h"
 #include "dmxbekeyboard.h"
+#include "dmxevents.h"
 
 #include "globals.h"
 
@@ -121,10 +122,10 @@ static int dmxFindPointerScreen(DMXConsoleInfo *dmxConsole, int x, int y)
     
 static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 {
-    Display              *dsp   = dmxConsole->display;
-    Window               win    = dmxConsole->window;
-    int                  width  = dmxConsole->width;
-    int                  height = dmxConsole->height;
+    Display              *dsp        = dmxConsole->display;
+    Window               win         = dmxConsole->window;
+    int                  width       = dmxConsole->width;
+    int                  height      = dmxConsole->height;
     XEvent               X;
     xEvent               x;
     int                  screen;
@@ -132,7 +133,7 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 
     while (XCheckWindowEvent(dsp, win, dmxConsole->eventMask, &X)) {
 #if DEBUG > 2
-	ErrorF("Console event type %d\n", X.type);
+	dmxLog(dmxDebug, "Console event type %d\n", X.type);
 #endif
 	switch(X.type) {
 	case Expose:
@@ -149,38 +150,6 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 	    attribs.override_redirect = False;
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
-	case EnterNotify:
-	case LeaveNotify:
-	    break;
-
-	case KeyPress:
-	    x.u.u.type = KeyPress;
-	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-
-	case KeyRelease:
-	    x.u.u.type = KeyRelease;
-	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-
-	case ButtonPress:
-	    x.u.u.type = ButtonPress;
-	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-      
-	case ButtonRelease:
-	    x.u.u.type = ButtonRelease;
-	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-      
 	case MotionNotify:
 #ifdef CROSS_SCREENS_HERE
 	    x.u.u.type = MotionNotify;
@@ -195,7 +164,7 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 	    x.u.keyButtonPointer.rootY = (int)(X.xmotion.y / yScale) -
 						dixScreenOrigins[screen].y;
 #if DEBUG > 1
-	    ErrorF("CollectCursorEvents: cons X, Y is (%4d, %3d), "
+	    dmxLog(dmxDebug, "CollectCursorEvents: cons X, Y is (%4d, %3d), "
 		   "FE X, Y is (%4d, %3d)\n",
 		   X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
@@ -213,8 +182,9 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 		 * by doing this, so don't call mieqEnqeue directly.)
 		 */
 #if DEBUG
-		ErrorF("CollectCursorEvents: Screen change: %2d -> %d\n",
-			lastScreen, screen);
+		dmxLog(dmxDebug,
+                       "CollectCursorEvents: Screen change: %2d -> %d\n",
+                       lastScreen, screen);
 #endif
 		miPointerSetNewScreen(screen,
 				      x.u.keyButtonPointer.rootX,
@@ -253,7 +223,7 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
                                                 / dmxConsole->yScale)
                                           - dixScreenOrigins[screen].y);
 #if DEBUG > 1
-	    ErrorF("CollectCursorEvents: cons X, Y is (%4d, %3d), "
+	    dmxLog(dmxDebug, "CollectCursorEvents: cons X, Y is (%4d, %3d), "
 		   "FE X, Y is (%4d, %3d)\n",
 		   X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
@@ -268,7 +238,7 @@ static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 	    break;
 
 	default:
-	    ErrorF("Unhanded Console event: %d\n", X.type);
+            dmxEnqueueXEvent(dmxConsole->dmxInput, &X);
 	    break;
 	}
     }
@@ -444,18 +414,21 @@ void dmxConsoleInitInput(DMXInputInfo *dmxInput)
 
     pKeyboard->public.devicePrivate = dmxInput;
     pPointer->public.devicePrivate  = dmxInput;
+    dmxInput->pKeyboard             = pKeyboard;
+    dmxInput->pPointer              = pPointer;
 
-    dmxInput->display            = dmxConsole->display;
-    dmxInput->window             = dmxConsole->window;
-    dmxInput->pEventMask         = &dmxConsole->eventMask;
-    dmxInput->processInputEvents = dmxConsoleProcessInputEvents;
-    dmxInput->dmxScreen          = NULL;
-    dmxInput->dmxConsole         = dmxConsole;
-    dmxInput->initPointerX       = (int)(dmxConsole->xScale
-                                         * dmxScreens[0].width / 2);
-    dmxInput->initPointerY       = (int)(dmxConsole->yScale
-                                         * dmxScreens[0].width / 2);
-    dmxConsole->eventMask       |= (EnterWindowMask | LeaveWindowMask);
+    dmxInput->display               = dmxConsole->display;
+    dmxInput->window                = dmxConsole->window;
+    dmxInput->pEventMask            = &dmxConsole->eventMask;
+    dmxInput->processInputEvents    = dmxConsoleProcessInputEvents;
+    dmxInput->dmxScreen             = NULL;
+    dmxInput->dmxConsole            = dmxConsole;
+    dmxInput->initPointerX          = (int)(dmxConsole->xScale
+                                            * dmxScreens[0].width / 2);
+    dmxInput->initPointerY          = (int)(dmxConsole->yScale
+                                            * dmxScreens[0].width / 2);
+    dmxConsole->eventMask          |= (EnterWindowMask | LeaveWindowMask);
+    dmxConsole->dmxInput            = dmxInput;
 
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);

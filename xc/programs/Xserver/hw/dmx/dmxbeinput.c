@@ -50,10 +50,12 @@
 #include "dmxbeinput.h"
 #include "dmxbepointer.h"
 #include "dmxbekeyboard.h"
+#include "dmxevents.h"
 
 #include "XInput.h"
 
-static Bool dmxEventPredicate(Display *display, XEvent *event, char *args) {
+static Bool dmxEventPredicate(Display *display, XEvent *event, char *args)
+{
     return TRUE;
 }
 
@@ -67,36 +69,9 @@ static void dmxCollectEvents(DMXInputInfo *dmxInput)
 	dmxInput->lastX = dmxInput->width / 2;
 	dmxInput->lastY = dmxInput->height / 2;
     }
+
     while (XCheckIfEvent(dmxInput->display, &X, dmxEventPredicate, NULL)) {
 	switch (X.type) {
-	case KeyPress:
-	    x.u.u.type = KeyPress;
-	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-
-	case KeyRelease:
-	    x.u.u.type = KeyRelease;
-	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-
-	case ButtonPress:
-	    x.u.u.type = ButtonPress;
-	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-      
-	case ButtonRelease:
-	    x.u.u.type = ButtonRelease;
-	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-	    mieqEnqueue(&x);
-	    break;
-      
 	case MotionNotify:
 	    x.u.u.type = MotionNotify;
 	    miPointerPosition(&curX, &curY);
@@ -122,19 +97,10 @@ static void dmxCollectEvents(DMXInputInfo *dmxInput)
 				    x.u.keyButtonPointer.time);
 	    break;
 
-#if 0
-	case FocusIn:
-	case FocusOut:
-	case KeymapNotify:
-	case EnterNotify:
-#endif
-
 	default:
-            dmxLog(dmxWarning, "Unhandled event (%d): %s\n",
-                   X.type, dmxEventName(X.type));
+            dmxEnqueueXEvent(dmxInput, &X);
 	    break;
 	}
-	
     }
 }
 
@@ -267,6 +233,8 @@ void dmxBackEndInitInput(DMXInputInfo *dmxInput)
 
     pKeyboard->public.devicePrivate = dmxInput;
     pPointer->public.devicePrivate  = dmxInput;
+    dmxInput->pKeyboard             = pKeyboard;
+    dmxInput->pPointer              = pPointer;
 
     AddEnabledDevice(XConnectionNumber(dmxInput->display));
     RegisterBlockAndWakeupHandlers(dmxBlockHandler, dmxWakeupHandler,
