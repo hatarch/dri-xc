@@ -22,7 +22,6 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 				  GLuint do_cliptest )
 {
    GLcontext *ctx = VB->ctx;
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(VB->ctx); 
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
    const GLfloat * const m = ctx->ModelProjectMatrix.m;
    GLuint start = VB->CopyStart;
@@ -58,11 +57,6 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
       const GLuint tex0_stride = VB->TexCoordPtr[0]->stride;
       const GLuint tex1_stride = VB->TexCoordPtr[1]->stride;
 
-      const GLfloat sScale0 = fxMesa->sScale0;
-      const GLfloat tScale0 = fxMesa->tScale0;
-      const GLfloat sScale1 = fxMesa->sScale1;
-      const GLfloat tScale1 = fxMesa->tScale1;
-
       GLfloat *f = fxVB->verts[start].f;
       GLfloat *end = f + (16 * (count - start));
 
@@ -86,15 +80,37 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 	    b[CLIP_UBYTE_A] = col[3];
 #endif
 	 }
-	 if ( TYPE & TDFX_TEX0_BIT ) {
-	    f[CLIP_S0] = tex0_data[0] * sScale0;
-	    f[CLIP_T0] = tex0_data[1] * tScale0;
+	 if (TYPE & TDFX_TEX0_BIT) {
+#if defined (USE_X86_ASM)
+	    __asm__ (
+	    "movl (%%ecx), %%eax    \n"
+	    "movl %%eax, 24(%%edi)  \n"
+	    "movl 4(%%ecx), %%eax   \n"
+	    "movl %%eax, 28(%%edi)"
+	    :
+	    : "c" (tex0_data), "D" (f)
+	    : "%eax");
+#else
+	    *(unsigned int *)(f+CLIP_S0) = *(unsigned int *)tex0_data;
+	    *(unsigned int *)(f+CLIP_T0) = *(unsigned int *)(tex0_data+1);
+#endif
 	 }
-	 if ( TYPE & TDFX_TEX1_BIT ) {
+	 if (TYPE & TDFX_TEX1_BIT) {
 	    /* Hits a second cache line.
 	     */
-	    f[CLIP_S1] = tex1_data[0] * sScale1;
-	    f[CLIP_T1] = tex1_data[1] * tScale1;
+#if defined (USE_X86_ASM)
+	    __asm__ (
+	    "movl (%%esi), %%eax    \n"
+	    "movl %%eax, 32(%%edi)  \n"
+	    "movl 4(%%esi), %%eax   \n"
+	    "movl %%eax, 36(%%edi)"
+	    :
+	    : "S" (tex1_data), "D" (f)
+	    : "%eax");
+#else
+	    *(unsigned int *)(f+CLIP_S1) = *(unsigned int *)tex1_data;
+	    *(unsigned int *)(f+CLIP_T1) = *(unsigned int *)(tex1_data+1);
+#endif	      
 	 }
 	 if ( TYPE & TDFX_RGBA_BIT ) color += color_stride;
 	 if ( TYPE & TDFX_TEX0_BIT ) STRIDE_F( tex0_data, tex0_stride );
@@ -165,17 +181,24 @@ static void TAG(tdfx_project_vertices)( struct vertex_buffer *VB )
    /* V3 at least requires texcoords to be multiplied by 1/w:
     */
    if ( TYPE & (TDFX_TEX0_BIT|TDFX_TEX1_BIT) ) {
+
+      const GLfloat sScale0 = fxMesa->sScale0;
+      const GLfloat tScale0 = fxMesa->tScale0;
+      const GLfloat sScale1 = fxMesa->sScale1;
+      const GLfloat tScale1 = fxMesa->tScale1;
+
+
       for ( f = first ; f != last ; f += 16) {
 	 const GLfloat oow = f[3];   
 	 
 	 if (TYPE & TDFX_TEX0_BIT) {
-	    f[CLIP_S0] *= oow;
-	    f[CLIP_T0] *= oow;
+	    f[CLIP_S0] *= sScale0 * oow;
+	    f[CLIP_T0] *= tScale0 * oow;
 	 }
 	 
 	 if (TYPE & TDFX_TEX1_BIT) {
-	    f[CLIP_S1] *= oow;
-	    f[CLIP_T1] *= oow;
+	    f[CLIP_S1] *= sScale1 * oow;
+	    f[CLIP_T1] *= tScale1 * oow;
 	 }
       }
    }
@@ -206,17 +229,23 @@ static void TAG(tdfx_project_clipped_vertices)( struct vertex_buffer *VB )
    /* V3 at least requires texcoords to be multiplied by 1/w:
     */
    if ( TYPE & (TDFX_TEX0_BIT|TDFX_TEX1_BIT) ) {
+
+      const GLfloat sScale0 = fxMesa->sScale0;
+      const GLfloat tScale0 = fxMesa->tScale0;
+      const GLfloat sScale1 = fxMesa->sScale1;
+      const GLfloat tScale1 = fxMesa->tScale1;
+
       for ( f = first ; f != last ; f += 16, mask++) {
 	 if (!*mask) {
 	    const GLfloat oow = f[3];   
 	    if (TYPE & TDFX_TEX0_BIT) {
-	       f[CLIP_S0] *= oow;
-	       f[CLIP_T0] *= oow;
+	       f[CLIP_S0] *= sScale0 * oow;
+	       f[CLIP_T0] *= tScale0 * oow;
 	    }
 	 
 	    if (TYPE & TDFX_TEX1_BIT) {
-	       f[CLIP_S1] *= oow;
-	       f[CLIP_T1] *= oow;
+	       f[CLIP_S1] *= sScale1 * oow;
+	       f[CLIP_T1] *= tScale1 * oow;
 	    }
 	 }
       }
