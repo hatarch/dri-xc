@@ -512,7 +512,7 @@ R128DMA(
     drmR128Blit blit;
 
     /* Verify conditions and bail out as early as possible */
-    if (!info->directRenderingEnabled)
+    if (!info->directRenderingEnabled || !info->DMAForXv)
         return FALSE;
 
     if ((hpass = min(h,(BUFSIZE/w))) == 0)
