@@ -616,6 +616,13 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+    /* setup visual configurations */
+    if (!(GLINTInitVisualConfigs(pScreen))) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+
     pDRIInfo->devPrivate     = pGlintDRI;
     pDRIInfo->devPrivateSize = sizeof(GLINTDRIRec);
     pDRIInfo->contextSize    = sizeof(GLINTDRIContextRec);
@@ -837,13 +844,6 @@ xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drm
 	       "[drm] dma control initialized, using IRQ %d\n",
 	       pGlint->irq);
 #endif
-
-    /* setup visual configurations */
-    if (!(GLINTInitVisualConfigs(pScreen))) {
-	DRICloseScreen(pScreen);
-	return FALSE;
-    }
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
 
 #if 0
     xf86EnableBusMaster(pGlint->PciTag);
