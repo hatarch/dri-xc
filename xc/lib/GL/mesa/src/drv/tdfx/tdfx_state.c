@@ -382,7 +382,7 @@ static void tdfxUpdateZMode( GLcontext *ctx )
       mask = FXFALSE;        /* zbuffer is not touched */
    }
 
-   fxMesa->Depth.Clear = (FxU32) (((1 << fxMesa->glVis->depthBits) - 1)
+   fxMesa->Depth.Clear = (FxU32) (((1 << fxMesa->glCtx->Visual.depthBits) - 1)
                                   * ctx->Depth.Clear);
 
    if ( fxMesa->Depth.Bias != bias ) {
@@ -1304,7 +1304,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
 
    fxMesa->Color.Dither			= GR_DITHER_2x2;
 
-   if ( fxMesa->glVis->depthBits > 0 ) {
+   if ( fxMesa->glCtx->Visual.depthBits > 0 ) {
       fxMesa->Depth.Mode		= GR_DEPTHBUFFER_ZBUFFER;
    } else {
       fxMesa->Depth.Mode		= GR_DEPTHBUFFER_DISABLE;

@@ -38,6 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "simple_list.h"
 #include "extensions.h"
+#include "mem.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -56,14 +57,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810vb.h"
 #include "i810ioctl.h"
 
-
 #include <X11/Xlibint.h>
 #include <stdio.h>
 
-
-
-
-static i810ContextPtr      i810Ctx = 0;
 
 static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
@@ -71,7 +67,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"Keith Whitwell, VA Linux Systems, Inc.";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20010305";
+      return (GLubyte *)"Mesa DRI I810 20010316";
    default:
       return 0;
    }
@@ -120,24 +116,40 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
 
 GLboolean
 i810CreateContext( Display *dpy, GLvisual *mesaVis,
-                   __DRIcontextPrivate *driContextPriv )
+                   __DRIcontextPrivate *driContextPriv,
+                   void *sharedContextPrivate )
 {
-   GLcontext *ctx = driContextPriv->mesaContext;
+   GLcontext *ctx, *shareCtx;
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    drm_i810_sarea_t *saPriv = 
       (drm_i810_sarea_t *)(((char*)sPriv->pSAREA) + sizeof(XF86DRISAREARec));
 
-   imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
+   /* Allocate i810 context */
+   imesa = (i810ContextPtr) CALLOC_STRUCT(i810_context_t);
    if (!imesa) {
       return GL_FALSE;
    }
+
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((i810ContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   if (!imesa->glCtx) {
+      FREE(imesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = imesa;
+
 
    /* Set the maximum texture size small enough that we can guarentee
     * that both texture units can bind a maximal texture and have them
     * in memory at once.
     */
+   ctx = imesa->glCtx;
    if (i810Screen->textureSize < 2*1024*1024) {
       ctx->Const.MaxTextureLevels = 9;
       ctx->Const.MaxTextureSize = 1<<8;
@@ -222,8 +234,6 @@ i810CreateContext( Display *dpy, GLvisual *mesaVis,
    i810InitVB( ctx );
    i810InitState( ctx );
 
-   driContextPriv->driverPrivate = (void *) imesa;
-
    return GL_TRUE;
 }
 
@@ -234,8 +244,11 @@ i810DestroyContext(__DRIcontextPrivate *driContextPriv)
 
    if (imesa) {
       i810FreeVB( imesa->glCtx );
-      /* when does glCtx get freed?
-       */      
+
+      /* free the Mesa context */
+      imesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(imesa->glCtx);
+
       Xfree(imesa);
    }
 }
@@ -321,26 +334,24 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
                 __DRIdrawablePrivate *driReadPriv)
 {
    if (driContextPriv) {
-      i810Ctx = (i810ContextPtr) driContextPriv->driverPrivate;
+      i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
       
-      _mesa_make_current2(i810Ctx->glCtx, driDrawPriv->mesaBuffer, 
+      _mesa_make_current2(imesa->glCtx, driDrawPriv->mesaBuffer, 
 			  driReadPriv->mesaBuffer);
       
       /* Shouldn't the readbuffer be stored also?
        */
-      i810Ctx->driDrawable = driDrawPriv;
+      imesa->driDrawable = driDrawPriv;
 
       /* Are these necessary?
        */
-      i810XMesaWindowMoved( i810Ctx );      
-      if (!i810Ctx->glCtx->Viewport.Width)
-	 _mesa_set_viewport(i810Ctx->glCtx, 0, 0,
+      i810XMesaWindowMoved( imesa );      
+      if (!imesa->glCtx->Viewport.Width)
+	 _mesa_set_viewport(imesa->glCtx, 0, 0,
                             driDrawPriv->w, driDrawPriv->h);
    }
-   else 
-   {
+   else {
       _mesa_make_current(0,0);
-      i810Ctx = NULL;
    }
 
    return GL_TRUE;
@@ -425,10 +436,12 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 void
 i810SwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   /* XXX should do swap according to the buffer, not the context! */
-   i810ContextPtr imesa = i810Ctx; 
+   /* XXX should swap according to the drawable, not the context */
+   GET_CURRENT_CONTEXT(ctx);
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   if ( imesa == NULL ) return;
+   if ( imesa == NULL )
+      return;
 
    /* Only swap buffers when a back buffer exists.
     */

@@ -274,10 +274,10 @@ static void mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
  * Copy the back buffer to the front buffer. 
  * XXX fix this to swap according to the buffer, not the context!
  */
-extern mgaContextPtr mgaCtx; /* XXX remove this */
 void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   mgaContextPtr mmesa = mgaCtx;
+   GET_CURRENT_CONTEXT(ctx);
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
    XF86DRIClipRectPtr pbox;
    int nbox;

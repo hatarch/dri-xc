@@ -77,7 +77,8 @@ struct __DriverAPIRec {
     GLboolean    (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
     void         (*DestroyScreen)(__DRIscreenPrivate *driScrnPriv);
     GLboolean    (*CreateContext)(Display *dpy, GLvisual *mesaVis,
-                                  __DRIcontextPrivate *driContextPriv);
+                                  __DRIcontextPrivate *driContextPriv,
+                                  void *sharedContextPrivate);
     void         (*DestroyContext)(__DRIcontextPrivate *driContextPriv);
     GLframebuffer * (*CreateWindowBuffer)(Display *dpy,
                                           __DRIscreenPrivate *driScrnPriv,
@@ -179,11 +180,6 @@ struct __DRIcontextPrivateRec {
     ** Kernel context handle used to access the device lock.
     */
     drmContext hHWContext;
-
-    /*
-    ** Mesa's private context information.  This structure is opaque.
-    */
-    GLcontext *mesaContext;
 
     /*
     ** Device driver's private context data.  This structure is opaque.

@@ -51,7 +51,7 @@ static void tdfxDDClear( GLcontext *ctx,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
    const GLuint stencil_size =
-      fxMesa->haveHwStencil ? fxMesa->glVis->stencilBits : 0;
+      fxMesa->haveHwStencil ? fxMesa->glCtx->Visual.stencilBits : 0;
 
 #if 0
    GLuint flags;
@@ -146,7 +146,7 @@ static void tdfxDDClear( GLcontext *ctx,
       }
    }
 
-   if (fxMesa->glVis->redBits != 8) {
+   if (fxMesa->glCtx->Visual.redBits != 8) {
       /* can only do color masking if running in 24/32bpp on Napalm */
       if (ctx->Color.ColorMask[RCOMP] != ctx->Color.ColorMask[GCOMP] ||
           ctx->Color.ColorMask[GCOMP] != ctx->Color.ColorMask[BCOMP]) {

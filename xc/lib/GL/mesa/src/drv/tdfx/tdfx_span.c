@@ -599,8 +599,8 @@ tdfxDDWriteDepthSpan(GLcontext * ctx,
 {
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->y_offset + fxMesa->height - 1;
-   GLuint depth_size = fxMesa->glVis->depthBits;
-   GLuint stencil_size = fxMesa->glVis->stencilBits;
+   GLuint depth_size = fxMesa->glCtx->Visual.depthBits;
+   GLuint stencil_size = fxMesa->glCtx->Visual.stencilBits;
    GrLfbInfo_t info;
    GLubyte visMask[MAX_WIDTH];
 
@@ -835,7 +835,7 @@ tdfxDDReadDepthSpan(GLcontext * ctx,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
    GLuint i;
-   GLuint depth_size = fxMesa->glVis->depthBits;
+   GLuint depth_size = fxMesa->glCtx->Visual.depthBits;
    GrLfbInfo_t info;
 
    if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -890,7 +890,7 @@ tdfxDDReadDepthSpan(GLcontext * ctx,
       LFBParameters ReadParams;
       GrLfbInfo_t backBufferInfo;
       int wrappedPartStart;
-      GLuint stencil_size = fxMesa->glVis->stencilBits;
+      GLuint stencil_size = fxMesa->glCtx->Visual.stencilBits;
       GetBackBufferInfo(fxMesa, &backBufferInfo);
       /*
        * Note that the _LOCK macro adds a curly brace,
@@ -941,8 +941,8 @@ tdfxDDWriteDepthPixels(GLcontext * ctx,
    GLuint i;
    GLushort d16;
    GLuint d32;
-   GLuint depth_size = fxMesa->glVis->depthBits;
-   GLuint stencil_size = fxMesa->glVis->stencilBits;
+   GLuint depth_size = fxMesa->glCtx->Visual.depthBits;
+   GLuint stencil_size = fxMesa->glCtx->Visual.stencilBits;
    GrLfbInfo_t info;
    int xpos;
    int ypos;
@@ -1020,7 +1020,7 @@ tdfxDDReadDepthPixels(GLcontext * ctx, GLuint n,
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
    GLuint i;
-   GLuint depth_size = fxMesa->glVis->depthBits;
+   GLuint depth_size = fxMesa->glCtx->Visual.depthBits;
    GLushort d16;
    int xpos;
    int ypos;
@@ -1065,7 +1065,7 @@ tdfxDDReadDepthPixels(GLcontext * ctx, GLuint n,
        * and the UNLOCK macro removes it.
        */
       READ_FB_SPAN_LOCK(fxMesa, info, GR_BUFFER_AUXBUFFER);
-      stencil_size = fxMesa->glVis->stencilBits;
+      stencil_size = fxMesa->glCtx->Visual.stencilBits;
       {
 	 LFBParameters ReadParams;
 	 GetFbParams(fxMesa, &info, &backBufferInfo,

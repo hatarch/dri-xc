@@ -257,13 +257,13 @@ static GLboolean
 tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
    }
 
-   if ( driContextPriv && driContextPriv->mesaContext == ctx ) {
-      tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   if ( driContextPriv && (tdfxContextPtr) driContextPriv == fxMesa ) {
       FX_grGlideGetState( fxMesa, (GrState *) fxMesa->Glide.State );
    }
    return GL_TRUE;
@@ -312,7 +312,7 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 UNLOCK_HARDWARE( fxMesa );
       }
 
-      assert( ctx == driContextPriv->mesaContext );
+      assert( ctx == ((tdfxContextPtr) driContextPriv)->glCtx );
 
       _mesa_make_current2( ctx, driDrawPriv->mesaBuffer,
 			driReadPriv->mesaBuffer );

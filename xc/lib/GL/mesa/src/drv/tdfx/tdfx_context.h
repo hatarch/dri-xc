@@ -610,7 +610,6 @@ struct tdfx_context {
    /* Set once and never changed:
     */
    GLcontext *glCtx;			/* The core Mesa context */
-   GLvisual *glVis;			/* Describes the color buffer */
 
    GLuint new_gl_state;
    GLuint new_state;
@@ -724,7 +723,9 @@ struct tdfx_context {
 
 
 extern GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
-				    __DRIcontextPrivate *driContextPriv );
+				    __DRIcontextPrivate *driContextPriv,
+                                    void *sharedContextPrivate );
+
 extern void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv );
 
 extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,

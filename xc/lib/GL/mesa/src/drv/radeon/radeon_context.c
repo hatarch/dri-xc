@@ -60,7 +60,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010227"
+#define RADEON_DATE	"20010316"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0
@@ -229,20 +229,38 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
  */
 static GLboolean
 radeonCreateContext( Display *dpy, GLvisual *glVisual,
-                     __DRIcontextPrivate *driContextPriv )
+                     __DRIcontextPrivate *driContextPriv,
+                     void *sharedContextPrivate)
 {
-   GLcontext *ctx = driContextPriv->mesaContext;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    radeonScreenPtr radeonScreen = (radeonScreenPtr)(sPriv->private);
    radeonContextPtr rmesa;
+   GLcontext *ctx, *shareCtx;
    int i;
 
+   assert(dpy);
+   assert(glVisual);
+   assert(driContextPriv);
+   assert(radeonScreen);
+
+   /* Allocate the Radeon context */
    rmesa = (radeonContextPtr) CALLOC( sizeof(*rmesa) );
-   if ( !rmesa ) return GL_FALSE;
+   if ( !rmesa )
+      return GL_FALSE;
 
-   ctx->DriverCtx = (void *)rmesa;
-   rmesa->glCtx = ctx;
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((radeonContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   if (!rmesa->glCtx) {
+      FREE(rmesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = rmesa;
 
+   /* Init radeon context data */
    rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
@@ -272,6 +290,7 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
     * guarentee that both texture units can bind a maximal texture
     * and have them both in on-card memory at once.  
     */
+   ctx = rmesa->glCtx;
    if ( radeonScreen->texSize[0] < 2*1024*1024 ) {
       ctx->Const.MaxTextureLevels = 9;
       ctx->Const.MaxTextureSize = (1 << 8);
@@ -332,8 +351,6 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
    radeonInitTriFuncs( ctx );
    radeonInitState( rmesa );
 
-   driContextPriv->driverPrivate = (void *)rmesa;
-
    return GL_TRUE;
 }
 
@@ -369,6 +386,10 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       foreach_s ( t, next_t, &rmesa->SwappedOut ) {
 	 radeonDestroyTexObj( rmesa, t );
       }
+
+      /* free the Mesa context */
+      rmesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(rmesa->glCtx);
 
       FREE( rmesa );
    }

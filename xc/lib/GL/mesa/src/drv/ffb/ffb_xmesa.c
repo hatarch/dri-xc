@@ -35,6 +35,7 @@
 #include "matrix.h"
 #include "simple_list.h"
 #include "mmath.h"
+#include "mem.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -162,23 +163,34 @@ ffbDestroyScreen(__DRIscreenPrivate *sPriv)
 /* Create and initialize the Mesa and driver specific context data */
 static GLboolean
 ffbCreateContext(Display *dpy, GLvisual *mesaVis,
-                 __DRIcontextPrivate *driContextPriv)
+                 __DRIcontextPrivate *driContextPriv,
+                 void *sharedContextPrivate)
 {
 	ffbContextPtr fmesa;
-	GLcontext *glCtx;
+	GLcontext *ctx, *shareCtx;
 	__DRIscreenPrivate *sPriv;
 	ffbScreenPrivate *ffbScreen;
 
-	fmesa = (ffbContextPtr) Xmalloc(sizeof(ffbContextRec));
+        /* Allocate ffb context */
+	fmesa = (ffbContextPtr) CALLOC(sizeof(ffbContextRec));
 	if (!fmesa)
 		return GL_FALSE;
 
-	glCtx = driContextPriv->mesaContext;
+        /* Allocate Mesa context */
+        if (sharedContextPrivate)
+           shareCtx = ((ffbContextPtr) sharedContextPrivate)->glCtx;
+        else 
+           shareCtx = NULL;
+        fmesa->glCtx = _mesa_create_context(mesaVis, shareCtx, fmesa, GL_TRUE);
+        if (!fmesa->glCtx) {
+           FREE(fmesa);
+           return GL_FALSE;
+        }
+        driContextPriv->driverPrivate = fmesa;
+        ctx = fmesa->glCtx;
+
 	sPriv = driContextPriv->driScreenPriv;
 	ffbScreen = (ffbScreenPrivate *) sPriv->private;
-
-	fmesa->glCtx = glCtx;
-	glCtx->DriverCtx = (void *) fmesa;
 
 	/* Dri stuff. */
 	fmesa->display = dpy;
@@ -194,37 +206,37 @@ ffbCreateContext(Display *dpy, GLvisual *mesaVis,
 	fmesa->regs = ffbScreen->regs;
 	fmesa->sfb32 = ffbScreen->sfb32;
 
-	ffbDDInitContextHwState(glCtx);
+	ffbDDInitContextHwState(ctx);
 
 	/* Default clear and depth colors. */
 	{
-		GLubyte r = (GLint) (glCtx->Color.ClearColor[0] * 255.0F);
-		GLubyte g = (GLint) (glCtx->Color.ClearColor[1] * 255.0F);
-		GLubyte b = (GLint) (glCtx->Color.ClearColor[2] * 255.0F);
+		GLubyte r = (GLint) (ctx->Color.ClearColor[0] * 255.0F);
+		GLubyte g = (GLint) (ctx->Color.ClearColor[1] * 255.0F);
+		GLubyte b = (GLint) (ctx->Color.ClearColor[2] * 255.0F);
 
 		fmesa->clear_pixel = ((r << 0) |
 				      (g << 8) |
 				      (b << 16));
 	}
-	fmesa->clear_depth = Z_FROM_MESA(glCtx->Depth.Clear * 4294967295.0f);
-	fmesa->clear_stencil = glCtx->Stencil.Clear & 0xf;
+	fmesa->clear_depth = Z_FROM_MESA(ctx->Depth.Clear * 4294967295.0f);
+	fmesa->clear_stencil = ctx->Stencil.Clear & 0xf;
 
 	/* Initialize the software rasterizer and helper modules.
 	 */
-	_swrast_CreateContext( glCtx );
-	_ac_CreateContext( glCtx );
-	_tnl_CreateContext( glCtx );
-	_swsetup_CreateContext( glCtx );
+	_swrast_CreateContext( ctx );
+	_ac_CreateContext( ctx );
+	_tnl_CreateContext( ctx );
+	_swsetup_CreateContext( ctx );
 
 	/* All of this need only be done once for a new context. */
-	ffbDDExtensionsInit(glCtx);
-	ffbDDInitDriverFuncs(glCtx);
-	ffbDDInitStateFuncs(glCtx);
-	ffbDDInitSpanFuncs(glCtx);
-	ffbDDInitDepthFuncs(glCtx);
-	ffbDDInitStencilFuncs(glCtx);
-	ffbDDInitRenderFuncs(glCtx);
-	ffbInitVB(glCtx);
+	ffbDDExtensionsInit(ctx);
+	ffbDDInitDriverFuncs(ctx);
+	ffbDDInitStateFuncs(ctx);
+	ffbDDInitSpanFuncs(ctx);
+	ffbDDInitDepthFuncs(ctx);
+	ffbDDInitStencilFuncs(ctx);
+	ffbDDInitRenderFuncs(ctx);
+	ffbInitVB(ctx);
 
 	if (getenv("LIBGL_SOFTWARE_RENDERING"))
 		FALLBACK( fmesa->glCtx, FFB_BADATTR_SWONLY, GL_TRUE );
@@ -242,7 +254,12 @@ ffbDestroyContext(__DRIcontextPrivate *driContextPriv)
 
 	if (fmesa) {
 		ffbFreeVB(fmesa->glCtx);
-		Xfree(fmesa);
+
+                /* free the Mesa context */
+                fmesa->glCtx->DriverCtx = NULL;
+                _mesa_destroy_context(fmesa->glCtx);
+
+		FREE(fmesa);
 	}
 }
 

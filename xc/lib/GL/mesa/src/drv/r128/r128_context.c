@@ -71,19 +71,32 @@ int R128_DEBUG = (0
 /* Create the device specific context.
  */
 GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
-			     __DRIcontextPrivate *driContextPriv )
+			     __DRIcontextPrivate *driContextPriv,
+                             void *sharedContextPrivate )
 {
-   GLcontext *ctx = driContextPriv->mesaContext;
+   GLcontext *ctx, *shareCtx;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    r128ContextPtr rmesa;
    r128ScreenPtr r128scrn;
    int i;
 
+   /* Allocate the r128 context */
    rmesa = (r128ContextPtr) CALLOC( sizeof(*rmesa) );
-   if ( !rmesa ) return GL_FALSE;
+   if ( !rmesa )
+      return GL_FALSE;
 
-   rmesa->glCtx = ctx;
-   ctx->DriverCtx = (void *)rmesa;
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((r128ContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   if (!rmesa->glCtx) {
+      FREE(rmesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = rmesa;
+   ctx = rmesa->glCtx;
 
    rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
@@ -204,6 +217,11 @@ void r128DestroyContext( r128ContextPtr rmesa )
 
       r128FreeVB( rmesa );
       ALIGN_FREE( rmesa->tmp_matrix );
+
+      /* free the Mesa context */
+      rmesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(rmesa->glCtx);
+
       FREE( rmesa );
    }
 

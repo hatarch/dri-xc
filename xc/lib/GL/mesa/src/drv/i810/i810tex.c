@@ -327,7 +327,8 @@ static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 
    if (t) {
       i810ContextPtr imesa = I810_CONTEXT( ctx );
-      I810_FIREVERTICES( imesa );
+      if (imesa)
+         I810_FIREVERTICES( imesa );
       i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
    }

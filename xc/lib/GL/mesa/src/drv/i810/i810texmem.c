@@ -48,21 +48,23 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
       mmFreeMem(t->MemBlock);
       t->MemBlock = 0;
 
-      if (t->age > imesa->dirtyAge)
+      if (imesa && t->age > imesa->dirtyAge)
 	 imesa->dirtyAge = t->age;
    }
 
    if (t->globj)
       t->globj->DriverData = 0;
 
-   if (imesa->CurrentTexObj[0] == t) {
-      imesa->CurrentTexObj[0] = 0; 
-      imesa->dirty &= ~I810_UPLOAD_TEX0;
-   }
+   if (imesa) {
+      if (imesa->CurrentTexObj[0] == t) {
+         imesa->CurrentTexObj[0] = 0; 
+         imesa->dirty &= ~I810_UPLOAD_TEX0;
+      }
 
-   if (imesa->CurrentTexObj[1] == t) {
-      imesa->CurrentTexObj[1] = 0; 
-      imesa->dirty &= ~I810_UPLOAD_TEX1;
+      if (imesa->CurrentTexObj[1] == t) {
+         imesa->CurrentTexObj[1] = 0; 
+         imesa->dirty &= ~I810_UPLOAD_TEX1;
+      }
    }
 
    remove_from_list(t);

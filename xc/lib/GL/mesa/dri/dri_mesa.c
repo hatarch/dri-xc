@@ -672,24 +672,22 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *contextPrivate)
 	__driMesaGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->DriverAPI.DestroyContext)(pcp);
-        pcp->driverPrivate = NULL;
-        pcp->mesaContext->DriverCtx = NULL;
-        _mesa_destroy_context(pcp->mesaContext);
 	Xfree(pcp);
     }
 }
 
-static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
+static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis,
+                                  void *sharedPrivate,
 				  __DRIcontext *pctx)
 {
     __DRIscreen *pDRIScreen;
     __DRIcontextPrivate *pcp;
-    __DRIcontextPrivate *pshare = (__DRIcontextPrivate *)shared;
+    __DRIcontextPrivate *pshare = (__DRIcontextPrivate *) sharedPrivate;
     __DRIscreenPrivate *psp;
     /* NOTE: type alias: __GLcontextModes == GLvisual */
     __GLXvisualConfig *config;
-    GLcontext *sharedMesaCtx;
     __GLcontextModes modes;
+    void *shareCtx;
 
     if (!(pDRIScreen = __glXFindDRIScreen(dpy, vis->screen))) {
 	/* ERROR!!! */
@@ -706,7 +704,6 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	    return NULL;
 	}
 	psp->dummyContextPriv.driScreenPriv = psp;
-	psp->dummyContextPriv.mesaContext = NULL;
 	psp->dummyContextPriv.driDrawablePriv = NULL;
         psp->dummyContextPriv.driverPrivate = NULL;
 	/* No other fields should be used! */
@@ -722,7 +719,6 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 
     pcp->display = dpy;
     pcp->driScreenPriv = psp;
-    pcp->mesaContext = NULL;
     pcp->driDrawablePriv = NULL;
 
     if (!XF86DRICreateContext(dpy, vis->screen, vis->visual,
@@ -739,27 +735,11 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
         return NULL;
 
     __glXFormatGLModes(&modes, config);
-    sharedMesaCtx = pshare ? pshare->mesaContext : NULL;
-    pcp->mesaContext = _mesa_create_context(&modes,
-                                            sharedMesaCtx,
-                                            NULL, /* driver_ctx set below */
-                                            GL_TRUE);
-    if (pcp->mesaContext) {
-        /* Driver now creates its private context data */
-        if ((*psp->DriverAPI.CreateContext)(dpy, &modes, pcp)) {
-            pcp->mesaContext->DriverCtx = pcp->driverPrivate;
-        }
-        else {
-            _mesa_destroy_context(pcp->mesaContext);
-            pcp->mesaContext = NULL;
-            pcp->driverPrivate = NULL;
-        }
-    }
-
-    if (!pcp->mesaContext) {
-	(void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
-	Xfree(pcp);
-	return NULL;
+    shareCtx = pshare ? pshare->driverPrivate : NULL;
+    if (!(*psp->DriverAPI.CreateContext)(dpy, &modes, pcp, shareCtx)) {
+        (void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
+        Xfree(pcp);
+        return NULL;
     }
 
     pctx->destroyContext = driMesaDestroyContext;

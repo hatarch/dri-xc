@@ -122,6 +122,12 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
 					     __FUNCTION__);
    GLuint j;
 
+   /*
+   printf("radeon_draw_triangle\n");
+   radeon_print_vertex(rmesa->glCtx, v0);
+   radeon_print_vertex(rmesa->glCtx, v1);
+   radeon_print_vertex(rmesa->glCtx, v2);
+   */
    rmesa->num_verts += 3;
    COPY_DWORDS( j, vb, vertsize, v0 );
    COPY_DWORDS( j, vb, vertsize, v1 );
@@ -150,6 +156,10 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
 					     __FUNCTION__);
    int j;
 
+   /*
+   printf("radeon_draw_point\n");
+   radeon_print_vertex(rmesa->glCtx, v0);
+   */
    rmesa->num_verts += 1;
    COPY_DWORDS( j, vb, vertsize, v0 );
 }
@@ -406,6 +416,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
    SWvertex v[1];
    radeon_translate_vertex( ctx, v0, &v[0] );
    _swrast_Point( ctx, &v[0] );
+   printf("%s  sz %g\n", __FUNCTION__, v[0].pointSize);
 }
 
 

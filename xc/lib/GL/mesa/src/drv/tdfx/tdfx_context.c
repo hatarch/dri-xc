@@ -124,23 +124,33 @@ static const struct gl_pipeline_stage *tdfx_pipeline[] = {
 
 
 GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
-			     __DRIcontextPrivate *driContextPriv )
+			     __DRIcontextPrivate *driContextPriv,
+                             void *sharedContextPrivate )
 {
    tdfxContextPtr fxMesa;
-   GLcontext *ctx = driContextPriv->mesaContext;
+   GLcontext *ctx, *shareCtx;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
 					      sizeof(XF86DRISAREARec));
 
 
+   /* Allocate tdfx context */
    fxMesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
-   if ( !fxMesa ) return GL_FALSE;
+   if (!fxMesa)
+      return GL_FALSE;
 
-
-   ctx->DriverCtx = (void *) fxMesa;
-   fxMesa->glCtx = driContextPriv->mesaContext;
-   fxMesa->glVis = mesaVis;
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((tdfxContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, fxMesa, GL_TRUE);
+   if (!fxMesa->glCtx) {
+      FREE(fxMesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = fxMesa;
 
    /* Mirror some important DRI state
     */
@@ -204,6 +214,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 
    fxMesa->tmuSrc = TDFX_TMU_NONE;
 
+   ctx = fxMesa->glCtx;
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
       ctx->Const.MaxTextureLevels = 12;
       ctx->Const.MaxTextureSize = 2048;
@@ -232,9 +243,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    _tnl_CreateContext( ctx );
    _swsetup_CreateContext( ctx );
 
-
-   
-
    /* Install the customized pipeline:
     */
    _tnl_destroy_pipeline( ctx );
@@ -253,8 +261,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    tdfxDDInitTriFuncs( ctx );
    tdfxInitVB( ctx );
    tdfxInitState( fxMesa );
-
-   driContextPriv->driverPrivate = (void *) fxMesa;
 
    return GL_TRUE;
 }
@@ -394,7 +400,7 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 
    LOCK_HARDWARE( fxMesa );
 
-   if ( fxMesa->glVis->depthBits > 0 ) {
+   if ( fxMesa->glCtx->Visual.depthBits > 0 ) {
       grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
    } else {
       grDepthBufferMode(GR_DEPTHBUFFER_DISABLE);
@@ -473,8 +479,12 @@ void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
       }
 
       tdfxTMClose(fxMesa);  /* free texture memory */
-      XFree( fxMesa );
 
-      driContextPriv->driverPrivate = NULL;
+      /* Free Mesa context */
+      fxMesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(fxMesa->glCtx);
+
+      /* free the tdfx context */
+      XFree( fxMesa );
    }
 }

@@ -83,9 +83,6 @@ int MGA_DEBUG = (0
 #endif
 
 
-mgaContextPtr      mgaCtx = 0;
-
-
 static GLboolean
 mgaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -248,10 +245,11 @@ static const struct gl_pipeline_stage *mga_pipeline[] = {
 
 static GLboolean
 mgaCreateContext( Display *dpy, GLvisual *mesaVis,
-                  __DRIcontextPrivate *driContextPriv )
+                  __DRIcontextPrivate *driContextPriv,
+                  void *sharedContextPrivate )
 {
    int i;
-   GLcontext *ctx;
+   GLcontext *ctx, *shareCtx;
    mgaContextPtr mmesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
@@ -261,13 +259,25 @@ mgaCreateContext( Display *dpy, GLvisual *mesaVis,
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "mgaCreateContext\n");
 
-   mmesa = (mgaContextPtr)CALLOC(sizeof(mgaContext));
+   /* allocate mga context */
+   mmesa = (mgaContextPtr) CALLOC(sizeof(mgaContext));
    if (!mmesa) {
       return GL_FALSE;
    }
 
-   ctx = driContextPriv->mesaContext;
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((mgaContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   mmesa->glCtx = _mesa_create_context(mesaVis, shareCtx, mmesa, GL_TRUE);
+   if (!mmesa->glCtx) {
+      FREE(mmesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = mmesa;
 
+   /* Init mga state */
    mmesa->display = dpy;
    mmesa->hHWContext = driContextPriv->hHWContext;
    mmesa->driFd = sPriv->fd;
@@ -291,6 +301,7 @@ mgaCreateContext( Display *dpy, GLvisual *mesaVis,
     * that both texture units can bind a maximal texture and have them
     * on the card at once.
     */
+   ctx = mmesa->glCtx;
    { 
       int nr = 2;
 
@@ -351,8 +362,10 @@ mgaCreateContext( Display *dpy, GLvisual *mesaVis,
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
    
+#if 00
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
+#endif
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -397,8 +410,11 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
       fprintf(stderr, "mgaDestroyContext\n");
 
    if (mmesa) {
-      Xfree(mmesa);
-      driContextPriv->driverPrivate = NULL;
+      /* free the Mesa context */
+      mmesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(mmesa->glCtx);
+      /* free the mga context */
+      FREE(mmesa);
    }
 }
 
@@ -477,25 +493,24 @@ mgaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                __DRIdrawablePrivate *driReadPriv)
 {
    if (driContextPriv) {
-      mgaCtx = (mgaContextPtr) driContextPriv->driverPrivate;
+      mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
 
-      _mesa_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer,
+      _mesa_make_current2(mmesa->glCtx, driDrawPriv->mesaBuffer,
                           driReadPriv->mesaBuffer);
 
-      if (mgaCtx->driDrawable != driDrawPriv) {
-	 mgaCtx->driDrawable = driDrawPriv;
-	 mgaCtx->dirty = ~0; 
-	 mgaCtx->dirty_cliprects = (MGA_FRONT|MGA_BACK); 
+      if (mmesa->driDrawable != driDrawPriv) {
+	 mmesa->driDrawable = driDrawPriv;
+	 mmesa->dirty = ~0; 
+	 mmesa->dirty_cliprects = (MGA_FRONT|MGA_BACK); 
       }
 
-      if (!mgaCtx->glCtx->Viewport.Width)
-	 _mesa_set_viewport(mgaCtx->glCtx, 0, 0,
+      if (!mmesa->glCtx->Viewport.Width)
+	 _mesa_set_viewport(mmesa->glCtx, 0, 0,
                             driDrawPriv->w, driDrawPriv->h);
 
    }
    else {
-      _mesa_make_current(0,0);
-      mgaCtx = NULL;
+      _mesa_make_current(NULL, NULL);
    }
 
    return GL_TRUE;

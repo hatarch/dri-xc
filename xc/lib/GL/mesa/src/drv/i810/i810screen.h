@@ -80,7 +80,8 @@ typedef struct {
 
 extern GLboolean
 i810CreateContext( Display *dpy, GLvisual *mesaVis,
-                   __DRIcontextPrivate *driContextPriv );
+                   __DRIcontextPrivate *driContextPriv,
+                   void *sharedContextPrivate );
 
 extern void
 i810DestroyContext(__DRIcontextPrivate *driContextPriv);

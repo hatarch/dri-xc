@@ -63,7 +63,7 @@ mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       mmFreeMem( t->MemBlock );
       t->MemBlock = 0;
 
-      if (t->age > mmesa->dirtyAge)
+      if (mmesa && t->age > mmesa->dirtyAge)
 	 mmesa->dirtyAge = t->age;
    }
  
@@ -72,8 +72,10 @@ mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       t->tObj->DriverData = NULL;
 
    /* see if it was the driver's current object */
-   if (t->bound & TEX_0) mmesa->CurrentTexObj[0] = 0; 
-   if (t->bound & TEX_1) mmesa->CurrentTexObj[1] = 0; 
+   if (mmesa) {
+      if (t->bound & TEX_0) mmesa->CurrentTexObj[0] = 0;
+      if (t->bound & TEX_1) mmesa->CurrentTexObj[1] = 0;
+   }
 	
    remove_from_list(t);
    FREE( t );
@@ -703,15 +705,16 @@ mgaDDDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
    mgaTextureObjectPtr t = (mgaTextureObjectPtr)tObj->DriverData;
 
    if ( t ) {
-      if (t->bound) {
-	 FLUSH_BATCH(mmesa);
-	 if (t->bound & TEX_0) mmesa->CurrentTexObj[0] = 0;
-	 if (t->bound & TEX_1) mmesa->CurrentTexObj[1] = 0;
-	 mmesa->new_state |= MGA_NEW_TEXTURE;
+      if (mmesa) {
+         if (t->bound) {
+            FLUSH_BATCH(mmesa);
+            if (t->bound & TEX_0) mmesa->CurrentTexObj[0] = 0;
+            if (t->bound & TEX_1) mmesa->CurrentTexObj[1] = 0;
+         }
+         mmesa->new_state |= MGA_NEW_TEXTURE;
       }
 
       mgaDestroyTexObj( mmesa, t );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
    }
 }
 
