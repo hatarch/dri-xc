@@ -276,9 +276,9 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->busnum,
 	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->devnum,
 	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->funcnum);
-  pDRIInfo->ddxDriverMajorVersion = 0;
-  pDRIInfo->ddxDriverMinorVersion = 1;
-  pDRIInfo->ddxDriverPatchVersion = 0;
+  pDRIInfo->ddxDriverMajorVersion = MGA_MAJOR_VERSION;
+  pDRIInfo->ddxDriverMinorVersion = MGA_MINOR_VERSION;
+  pDRIInfo->ddxDriverPatchVersion = MGA_PATCHLEVEL;
   pDRIInfo->frameBufferPhysicalAddress = pMGA->FbAddress;
   pDRIInfo->frameBufferSize = pMGA->FbMapSize;
   pDRIInfo->frameBufferStride = pScrn->displayWidth*(pScrn->bitsPerPixel/8);
@@ -310,7 +310,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     ErrorF("Failed to allocate memory for private record \n");
     return FALSE;
   }
-   if (!(pMGADRIServer = (MGADRIServerPrivatePtr)
+  if (!(pMGADRIServer = (MGADRIServerPrivatePtr)
 	 xnfcalloc(sizeof(MGADRIServerPrivateRec),1))) {
     xfree(pMGADRI);
     DRIDestroyInfoRec(pMGA->pDRIInfo);
@@ -354,6 +354,27 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     pMGA->pDRIInfo = 0;
     ErrorF("DRIScreenInit Failed\n");
     return FALSE;
+  }
+
+  /* Check the MGA DRM version */
+  {
+     drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
+     if (version) {
+        if (version->version_major != 0 ||
+            version->version_minor != 0 ||
+            version->version_patchlevel < 1) {
+           /* incompatible drm version */
+           xf86DrvMsg(pScreen->myNum, X_ERROR,
+                      "MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
+                      version->version_major,
+                      version->version_minor,
+                      version->version_patchlevel);
+           MGADRICloseScreen(pScreen);
+           drmFreeVersion(version);
+           return FALSE;
+        }
+        drmFreeVersion(version);
+     }
   }
 
   pMGADRIServer->regsSize = MGAIOMAPSIZE;

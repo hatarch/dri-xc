@@ -45,6 +45,13 @@
 #include "glint_dripriv.h"
 #endif
 
+#define GLINT_VERSION 4000
+#define GLINT_NAME "GLINT"
+#define GLINT_DRIVER_NAME "glint"
+#define GLINT_MAJOR_VERSION 1
+#define GLINT_MINOR_VERSION 0
+#define GLINT_PATCHLEVEL 0
+
 #define GLINT_MAX_MX_DEVICES 2
 #define GLINT_VGA_MMIO_OFF 0x6000
 
@@ -188,17 +195,20 @@ Bool Permedia2HWCursorInit(ScreenPtr pScreen);
 void PermediaRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void PermediaSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool PermediaInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+void PermediaInitializeEngine(ScrnInfoPtr pScrn);
 Bool PermediaAccelInit(ScreenPtr pScreen);
 void Permedia2VRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void Permedia2VSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool Permedia2VInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 Bool Permedia2vHWCursorInit(ScreenPtr pScreen);
 
+void TXInitializeEngine(ScrnInfoPtr pScrn);
 void TXRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void TXSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool TXInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 Bool TXAccelInit(ScreenPtr pScreen);
 
+void DualMXInitializeEngine(ScrnInfoPtr pScrn);
 void DualMXRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void DualMXSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool DualMXInit(ScrnInfoPtr pScrn, DisplayModePtr mode);

@@ -23,27 +23,27 @@
    C    - D-1  : Z buffer
 */
 
-void TDFXSendNOPPrivate2D(TDFXPtr pTDFX)
+static void TDFXSendNOPPrivate2D(TDFXPtr pTDFX)
 {
   TDFXAllocateSlots(pTDFX, 2);
   SET_3DPK4_HEADER(1, 0x48);
   WRITE_FIFO(pTDFX, 0, 0);
 }
 
-void TDFXSendNOPPrivate3D(TDFXPtr pTDFX)
+static void TDFXSendNOPPrivate3D(TDFXPtr pTDFX)
 {
   TDFXAllocateSlots(pTDFX, 2);
   SET_PKT2_HEADER(SSTCP_COMMAND);
   WRITE_FIFO(pTDFX, SST_2D_COMMAND, SST_2D_NOP|SST_2D_GO);
 }  
 
-void TDFXSendNOPPrivate(TDFXPtr pTDFX)
+static void TDFXSendNOPPrivate(TDFXPtr pTDFX)
 {
   TDFXSendNOPPrivate2D(pTDFX);
   TDFXSendNOPPrivate3D(pTDFX);
 }
 
-void InstallFifo(TDFXPtr pTDFX)
+static void InstallFifo(TDFXPtr pTDFX)
 {
   /* Install the fifo */
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
@@ -68,7 +68,7 @@ void InstallFifo(TDFXPtr pTDFX)
   TDFXSendNOPPrivate(pTDFX);
 }
 
-void TDFXResetFifo(TDFXPtr pTDFX)
+static void TDFXResetFifo(TDFXPtr pTDFX)
 {
   int oldValue;
   CARD32 start_sec, end_sec, dummy;
@@ -102,7 +102,7 @@ void TDFXResetFifo(TDFXPtr pTDFX)
 
   !!! We should use expedential backoff in our reads !!!
 */
-void TDFXSyncFifo(ScrnInfoPtr pScrn)
+static void TDFXSyncFifo(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
   int i, cnt;
@@ -190,7 +190,6 @@ void TDFXSwapContextPrivate(ScreenPtr pScreen)
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
   int dummy, readPos;
-  int offset;
   TDFXSAREAPriv *sPriv;
 
   pScrn = xf86Screens[pScreen->myNum];
@@ -226,7 +225,8 @@ void TDFXSwapContextPrivate(ScreenPtr pScreen)
     pTDFX->fifoSlots = pTDFX->fifoEnd-pTDFX->fifoPtr-8;
 }    
 
-void TDFXLostContext(ScreenPtr pScreen) {
+void TDFXLostContext(ScreenPtr pScreen)
+{
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
   TDFXSAREAPriv *sPriv;
@@ -312,7 +312,8 @@ TDFXMakeSpace(TDFXPtr pTDFX, uint32 slots)
 }
 
 void 
-TDFXAllocateSlots(TDFXPtr pTDFX, int slots) {
+TDFXAllocateSlots(TDFXPtr pTDFX, int slots)
+{
 #ifdef TDFX_DEBUG_FIFO
   if (pTDFX->fifoEnd-pTDFX->fifoPtr<pTDFX->fifoSlots)
     ErrorF("FIFO overrun\n");

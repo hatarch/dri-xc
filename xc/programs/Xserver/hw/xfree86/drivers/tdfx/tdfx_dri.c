@@ -58,22 +58,24 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 16:
     numConfigs = 8;
 
-    if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
-						   numConfigs))) {
+    pConfigs = (__GLXvisualConfig*) xnfcalloc(sizeof(__GLXvisualConfig), numConfigs);
+    if (!pConfigs)
       return FALSE;
-    }
-    if (!(pTDFXConfigs = (TDFXConfigPrivPtr)xnfcalloc(sizeof(TDFXConfigPrivRec),
-						     numConfigs))) {
+
+    pTDFXConfigs = (TDFXConfigPrivPtr) xnfcalloc(sizeof(TDFXConfigPrivRec), numConfigs);
+    if (!pTDFXConfigs) {
       xfree(pConfigs);
       return FALSE;
     }
-    if (!(pTDFXConfigPtrs = (TDFXConfigPrivPtr*)xnfcalloc(sizeof(TDFXConfigPrivPtr),
-							 numConfigs))) {
+
+    pTDFXConfigPtrs = (TDFXConfigPrivPtr *) xnfcalloc(sizeof(TDFXConfigPrivPtr), numConfigs);
+    if (!pTDFXConfigPtrs) {
       xfree(pConfigs);
       xfree(pTDFXConfigs);
       return FALSE;
     }
-    for (i=0; i<numConfigs; i++) 
+
+    for (i = 0; i < numConfigs; i++) 
       pTDFXConfigPtrs[i] = &pTDFXConfigs[i];
 
     i=0;
@@ -173,9 +175,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->busnum,
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->devnum,
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->funcnum);
-  pDRIInfo->ddxDriverMajorVersion = 0;
-  pDRIInfo->ddxDriverMinorVersion = 1;
-  pDRIInfo->ddxDriverPatchVersion = 0;
+  pDRIInfo->ddxDriverMajorVersion = TDFX_MAJOR_VERSION;
+  pDRIInfo->ddxDriverMinorVersion = TDFX_MINOR_VERSION;
+  pDRIInfo->ddxDriverPatchVersion = TDFX_PATCHLEVEL;
   pDRIInfo->frameBufferPhysicalAddress = pTDFX->LinearAddr;
   pDRIInfo->frameBufferSize = pTDFX->FbMapSize;
   pDRIInfo->frameBufferStride = pTDFX->stride;

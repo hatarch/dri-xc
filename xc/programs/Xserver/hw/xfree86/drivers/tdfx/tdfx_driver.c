@@ -146,17 +146,11 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					int PowerManagermentMode, int flags);
 #endif
 
-#define VERSION 4000
-#define TDFX_NAME "TDFX"
-#define TDFX_DRIVER_NAME "tdfx"
-#define TDFX_MAJOR_VERSION 1
-#define TDFX_MINOR_VERSION 0
-#define TDFX_PATCHLEVEL 0
 #define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
 #define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
 
 DriverRec TDFX = {
-  VERSION,
+  TDFX_VERSION,
   TDFX_DRIVER_NAME,
 #if 0
   "Accelerated driver for 3dfx Voodoo Banshee and Voodoo3 cards",
@@ -434,7 +428,7 @@ TDFXProbe(DriverPtr drv, int flags) {
     /* Allocate new ScrnInfoRec and claim the slot */
     pScrn = xf86AllocateScreen(drv, 0);
 
-    pScrn->driverVersion = VERSION;
+    pScrn->driverVersion = TDFX_VERSION;
     pScrn->driverName = TDFX_DRIVER_NAME;
     pScrn->name = TDFX_NAME;
     pScrn->Probe = TDFXProbe;
@@ -539,7 +533,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 
 extern xf86MonPtr ConfiguredMonitor;
 
-void
+static void
 TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
