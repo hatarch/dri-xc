@@ -41,7 +41,7 @@ extern void r200GetLock( r200ContextPtr rmesa, GLuint flags );
 
 /* Turn DEBUG_LOCKING on to find locking conflicts.
  */
-#define DEBUG_LOCKING	0
+#define DEBUG_LOCKING	1
 
 #if DEBUG_LOCKING
 extern char *prevLockFile;
