@@ -1,7 +1,7 @@
 /*
  * NSView subclass for Mac OS X rootless X server
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/XView.h,v 1.1 2001/07/01 02:13:40 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/XView.h,v 1.3 2001/11/05 05:12:16 torrey Exp $ */
 
 #import <Cocoa/Cocoa.h>
 
@@ -16,29 +16,35 @@
     int mSamplesPerPixel;
     int mBitsPerPixel;
     int mDepth;
+    BOOL mShaped;
 }
 
--(id) initWithFrame:(NSRect)aRect;
--(void) dealloc;
+- (id)initWithFrame:(NSRect)aRect;
+- (void)dealloc;
 
--(void) drawRect:(NSRect)aRect;
--(BOOL) isFlipped;
--(BOOL) acceptsFirstResponder;
--(BOOL) acceptsFirstMouse:(NSEvent *)theEvent;
--(BOOL) shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent;
+- (void)drawRect:(NSRect)aRect;
+- (BOOL)isFlipped;
+- (BOOL)acceptsFirstResponder;
+- (BOOL)acceptsFirstMouse:(NSEvent *)theEvent;
+- (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent;
 
--(void) mouseDown:(NSEvent *)anEvent;
+- (void)mouseDown:(NSEvent *)anEvent;
 
--(void) setFrameSize:(NSSize)newSize;
+- (void)setFrameSize:(NSSize)newSize;
 
--(void) allocBitsForSize:(NSSize)newSize;
--(char *) bits;
--(void) getBits:(char **)bits 
+- (void)allocBitsForSize:(NSSize)newSize;
+- (char *)bits;
+- (void)getBits:(char **)bits
        rowBytes:(int *)rowBytes
           depth:(int *)depth
    bitsPerPixel:(int *)bpp;
 
--(void) refreshRects:(fakeBoxRec *)rectList count:(int)count;
--(void) copyRects:(fakeBoxRec *)rectList count:(int)count;
+- (void)refreshRects:(fakeBoxRec *)rectList count:(int)count;
+- (void)reshapeRects:(fakeBoxRec *)eraseRects count:(int)count;
+
+- (void)copyToScreen:(fakeBoxRec *)rectList count:(int)count
+            fromTemp:(BOOL)copyFromTemp;
+- (void)copyToShapeBits:(fakeBoxRec *)rectList count:(int)count;
+- (void)eraseFromShapeBits:(fakeBoxRec *)rectList count:(int)count;
 
 @end

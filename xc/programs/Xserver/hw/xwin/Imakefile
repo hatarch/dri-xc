@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/10 1996/12/02 10:20:33 lehors $
-XCOMM $XFree86: xc/programs/Xserver/hw/xwin/Imakefile,v 1.10 2001/07/02 09:37:16 alanh Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xwin/Imakefile,v 1.12 2001/11/11 22:45:57 alanh Exp $
 
 #include <Server.tmpl>
 
@@ -38,7 +38,10 @@ SRCS =	InitInput.c \
 	winmouse.c \
 	wincutpaste.c \
 	winnativegdi.c \
-	winlayer.c
+	winlayer.c \
+	winerror.c \
+	winengine.c \
+	wincreatewnd.c
 
 OBJS =	InitInput.o \
 	InitOutput.o \
@@ -69,7 +72,10 @@ OBJS =	InitInput.o \
 	winmouse.o \
 	wincutpaste.o \
 	winnativegdi.o \
-	winlayer.o
+	winlayer.o \
+	winerror.o \
+	winengine.o \
+	wincreatewnd.o
 
 INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
 	   -I$(SERVERSRC)/fb -I$(SERVERSRC)/mi \

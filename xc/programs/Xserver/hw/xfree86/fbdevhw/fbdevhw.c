@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.25 2001/08/01 00:44:55 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.27 2001/10/31 22:50:29 tsi Exp $ */
 
 /* all driver need this */
 #include "xf86.h"
@@ -302,9 +302,7 @@ fbdev_open_pci(pciVideoPtr pPci, char **namep)
 static int
 fbdev_open(char *dev, char** namep)
 {
-	struct fb_con2fbmap c2m;
 	struct	fb_fix_screeninfo fix;
-	char   fbdev[16];
 	int    fd;
 
 	/* try argument (from XF86Config) first */
@@ -399,9 +397,12 @@ fbdevHWGetName(ScrnInfoPtr pScrn)
 }
 
 int
-fbdevHWGetDepth(ScrnInfoPtr pScrn)
+fbdevHWGetDepth(ScrnInfoPtr pScrn, int *fbbpp)
 {
 	fbdevHWPtr fPtr = FBDEVHWPTR(pScrn);
+
+	if (fbbpp)
+	    *fbbpp = fPtr->var.bits_per_pixel;
 
 	if (fPtr->fix.visual == FB_VISUAL_TRUECOLOR ||
 	    fPtr->fix.visual == FB_VISUAL_DIRECTCOLOR)
@@ -807,6 +808,8 @@ fbdevHWDPMSSet(ScrnInfoPtr pScrn, int mode, int flags)
 		case DPMSModeOff:
 			fbmode = 4;
 			break;
+		default:
+			return;
 	}
 
 	if (-1 == ioctl(fPtr->fd, FBIOBLANK, (void *)fbmode))
@@ -821,7 +824,7 @@ fbdevHWSaveScreen(ScreenPtr pScreen, int mode)
 	unsigned long unblank;
 
 	if (!pScrn->vtSema)
-		return;
+		return TRUE;
 
 	unblank = xf86IsUnblank(mode);
 

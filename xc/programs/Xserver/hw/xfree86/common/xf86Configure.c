@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.62 2001/08/18 12:31:54 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.68 2002/01/07 21:39:18 dawes Exp $ */
 /*
  * Copyright 2000 by Alan Hourihane, Sychdyn, North Wales.
  *
@@ -68,16 +68,20 @@ xf86MonPtr ConfiguredMonitor;
 Bool xf86DoConfigurePass1 = TRUE;
 Bool foundMouse = FALSE;
 
-#ifndef __EMX__
-#if defined(SCO)
+#if defined(__EMX__)
+#define DFLT_MOUSE_DEV "mouse$"
+#define DFLT_MOUSE_PROTO "OS2Mouse"
+#elif defined(SCO)
 static char *DFLT_MOUSE_PROTO = "OSMouse";
+#elif defined(QNX4)
+static char *DFLT_MOUSE_PROTO = "OSMouse";
+static char *DFLT_MOUSE_DEV = "/dev/mouse";
+#elif defined(__QNXNTO__)
+static char *DFLT_MOUSE_PROTO = "OSMouse";
+static char *DFLT_MOUSE_DEV = "/dev/devi/mouse0";
 #else
 static char *DFLT_MOUSE_DEV = "/dev/mouse";
 static char *DFLT_MOUSE_PROTO = "auto";
-#endif
-#else
-#define DFLT_MOUSE_DEV "mouse$"
-#define DFLT_MOUSE_PROTO "OS2Mouse"
 #endif
 
 static void
@@ -652,10 +656,11 @@ configureModuleSection (void)
 
             /* Add only those font backends which are referenced by fontpath */
             /* 'strstr(dFP,"/dir")' is meant as 'dFP =~ m(/dir\W)' */
-    	    if (defaultFontPath  &&  (
-    	        strcmp(*el, "type1")  == 0  &&  strstr(defaultFontPath, "/Type1")  ||
-    	        strcmp(*el, "speedo") == 0  &&  strstr(defaultFontPath, "/Speedo")
-    	       ))
+    	    if (defaultFontPath && (
+    	        (strcmp(*el, "type1")  == 0 &&
+		 strstr(defaultFontPath, "/Type1")) ||
+    	        (strcmp(*el, "speedo") == 0 &&
+		 strstr(defaultFontPath, "/Speedo"))))
 	    	ptr->mod_load_lst = (XF86LoadPtr)xf86addListItem(
 					(glp)ptr->mod_load_lst, (glp)module);
     	}
@@ -700,6 +705,11 @@ static XF86ConfMonitorPtr
 configureDDCMonitorSection (int screennum)
 {
     int i = 0;
+    int len, mon_width, mon_height;
+#define displaySizeMaxLen 80
+    char displaySize_string[displaySizeMaxLen];
+    int displaySizeLen;
+
     parsePrologue (XF86ConfMonitorPtr, XF86ConfMonitorRec)
 
     ptr->mon_identifier = xf86confmalloc(19);
@@ -707,6 +717,35 @@ configureDDCMonitorSection (int screennum)
     ptr->mon_vendor = strdup(ConfiguredMonitor->vendor.name);
     ptr->mon_modelname = xf86confmalloc(12);
     sprintf(ptr->mon_modelname, "%x", ConfiguredMonitor->vendor.prod_id);
+
+    /* features in centimetres, we want millimetres */
+    mon_width  = 10 * ConfiguredMonitor->features.hsize ;
+    mon_height = 10 * ConfiguredMonitor->features.vsize ;
+
+#ifdef CONFIGURE_DISPLAYSIZE
+    ptr->mon_width  = mon_width;
+    ptr->mon_height = mon_height;
+#else
+    if (mon_width && mon_height) {
+      /* when values available add DisplaySize option AS A COMMENT */
+
+      displaySizeLen = snprintf(displaySize_string, displaySizeMaxLen,
+				"\t#DisplaySize\t%5d %5d\t# mm\n",
+				mon_width, mon_height);
+
+      if (displaySizeLen>0 && displaySizeLen<displaySizeMaxLen) {
+	if (ptr->mon_comment) {
+	  len = strlen(ptr->mon_comment);
+	} else {
+	  len = 0;
+	}
+	if ((ptr->mon_comment =
+	     xrealloc(ptr->mon_comment, len+strlen(displaySize_string)))) {
+	  strcpy(ptr->mon_comment + len, displaySize_string);
+	}
+      }
+    }
+#endif /* def CONFIGURE_DISPLAYSIZE */
 
     for (i=0;i<4;i++) {
 	switch (ConfiguredMonitor->det_mon[i].type) {
@@ -721,20 +760,14 @@ configureDDCMonitorSection (int screennum)
 	      break;
 	    case DS_ASCII_STR:
 	    case DS_SERIAL:
-		break;
 	    case DS_RANGES:
-    		ptr->mon_n_hsync = 1;
-    		ptr->mon_hsync[0].lo = 
-			ConfiguredMonitor->det_mon[i].section.ranges.min_h;
-    		ptr->mon_hsync[0].hi = 
-			ConfiguredMonitor->det_mon[i].section.ranges.max_h;
-    		ptr->mon_n_vrefresh = 1;
-    		ptr->mon_vrefresh[0].lo = 
-			ConfiguredMonitor->det_mon[i].section.ranges.min_v;
-    		ptr->mon_vrefresh[0].hi = 
-			ConfiguredMonitor->det_mon[i].section.ranges.max_v;
+	    default:
 		break;
 	}
+    }
+
+    if (ConfiguredMonitor->features.dpms) {
+      ptr->mon_option_lst = xf86addNewOption(ptr->mon_option_lst, "DPMS", NULL);
     }
 
     return ptr;
@@ -844,7 +877,12 @@ DoConfigure()
 
       	if (home[0] == '/' && home[1] == '\0')
             home[0] = '\0';
-      	sprintf(filename, "%s/%s", home,configfile);
+#ifndef QNX4
+	sprintf(filename, "%s/%s", home,configfile);
+#else
+	sprintf(filename, "//%d%s/%s", getnid(),home,configfile);
+#endif
+	
     }
 
     xf86writeConfigFile(filename, xf86config);

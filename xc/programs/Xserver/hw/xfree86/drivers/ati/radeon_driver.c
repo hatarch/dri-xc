@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.34 2001/08/17 22:08:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.50 2002/01/16 02:00:43 martin Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -114,8 +114,6 @@ static Bool RADEONModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void RADEONDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					    int PowerManagementMode,
 					    int flags);
-static Bool RADEONEnterVTFBDev(int scrnIndex, int flags);
-static void RADEONLeaveVTFBDev(int scrnIndex, int flags);
 
 typedef enum {
     OPTION_NOACCEL,
@@ -134,6 +132,7 @@ typedef enum {
     OPTION_DEPTH_MOVE,
 #endif
     OPTION_CRT_SCREEN,
+    OPTION_PANEL_SIZE,
     OPTION_FBDEV
 } RADEONOpts;
 
@@ -152,8 +151,8 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
 #endif
-    { OPTION_CRT_SCREEN,   "crt_screen",           OPTV_BOOLEAN, {0},
-FALSE},
+    { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
+    { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
     { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
     { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
@@ -172,6 +171,7 @@ static const char *vgahwSymbols[] = {
     "vgaHWRestore",
     "vgaHWSave",
     "vgaHWUnlock",
+    "vgaHWGetIOBase",
     NULL
 };
 
@@ -203,7 +203,8 @@ static const char *fbdevHWSymbols[] = {
 
 static const char *ddcSymbols[] = {
     "xf86PrintEDID",
-    "xf86SetDDCproperties",
+    "xf86DoEDID_DDC1",
+    "xf86DoEDID_DDC2",
     NULL
 };
 
@@ -749,9 +750,12 @@ static Bool RADEONGetBIOSParameters(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
     }
     if (info->VBIOS[0] != 0x55 || info->VBIOS[1] != 0xaa)
     {
+	xfree(info->VBIOS);
+	info->VBIOS = NULL;
 	info->BIOSAddr = 0x00000000;
 	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		   "Video BIOS not found!\n");
+	return TRUE;
     }
 
     info->FPBIOSstart = RADEON_BIOS16(0x48);
@@ -856,161 +860,85 @@ static Bool RADEONGetBIOSParameters(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
         RADEONMMIO               = NULL;
         RADEONUnmapMMIO(pScrn);
 
+        info->HBlank = 0;
+        info->HOverPlus = 0;
+        info->HSyncWidth = 0;
+        info->VBlank = 0;
+        info->VOverPlus = 0;
+        info->VSyncWidth = 0;          
+        info->DotClock = 0;
+
+		 if(info->DisplayType == MT_LCD) {
+             tmp = RADEON_BIOS16(info->FPBIOSstart + 0x40);
+             if(!tmp) {
+                 info->PanelPwrDly = 200;
+                 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "No Panel Info Table found in BIOS!\n");
+             } else {
+                 char stmp[30];
+                 int tmp0;
+                 for(i=0; i<24; i++)
+					 stmp[i] = RADEON_BIOS8(tmp+i+1);
+				 stmp[24] = 0; 
+                 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+                     "Panel ID string: %s\n", stmp);
+                 info->PanelXRes = RADEON_BIOS16(tmp+25);
+                 info->PanelYRes = RADEON_BIOS16(tmp+27);
+                 xf86DrvMsg(0, X_INFO, "Panel Size from BIOS: %dx%d\n", 
+							info->PanelXRes, info->PanelYRes);
+                 info->PanelPwrDly = RADEON_BIOS16(tmp+44);
+                 if(info->PanelPwrDly > 2000 || info->PanelPwrDly < 0)
+                      info->PanelPwrDly = 2000;
+                 for(i=0; i<20; i++) {
+                     tmp0 = RADEON_BIOS16(tmp+64+i*2);
+                     if(tmp0 == 0) break;
+                     if((RADEON_BIOS16(tmp0) == info->PanelXRes) &&
+						(RADEON_BIOS16(tmp0+2) == info->PanelYRes)) {
+
+                         info->HBlank = (RADEON_BIOS16(tmp0+17) - RADEON_BIOS16(tmp0+19)) * 8;
+                         info->HOverPlus = (RADEON_BIOS16(tmp0+21) - RADEON_BIOS16(tmp0+19) - 1) * 8;
+                         info->HSyncWidth = RADEON_BIOS8(tmp0+23) * 8;
+                         info->VBlank = RADEON_BIOS16(tmp0+24) - RADEON_BIOS16(tmp0+26);
+                         info->VOverPlus = (RADEON_BIOS16(tmp0+28) & 0x7ff) - RADEON_BIOS16(tmp0+26);
+                         info->VSyncWidth = (RADEON_BIOS16(tmp0+28) & 0xf800) >> 11;          
+                         info->DotClock = RADEON_BIOS16(tmp0+9) * 10;
+                     }
+                 }
+             } 
+         }
+
         /* Detect connector type from BIOS, used for
-           I2C/DDC qeurying EDID*/
+           I2C/DDC qeurying EDID, Only available for VE or newer cards*/
         tmp = RADEON_BIOS16(info->FPBIOSstart + 0x50);
-        for(i=1; i<4; i++)
-        {
-            if(!RADEON_BIOS8(tmp + i*2) && i>1) break;
+        if(tmp)
+	    {
+            for(i=1; i<4; i++) {
+                if(!RADEON_BIOS8(tmp + i*2) && i>1) break;
            
-            /*Note: our Secondary port (CRT port) 
-                    actually uses primary DAC*/
-            if(RADEON_BIOS16(tmp + i*2) & 0x01)
-            {
-                if(!info->IsSecondary)
-                {
-                    info->DDCType = 
-                       (RADEON_BIOS16(tmp + i*2) & 0x0f00) >> 8;
-                    break;
+                /*Note: our Secondary port (CRT port) 
+                  actually uses primary DAC*/
+                if(RADEON_BIOS16(tmp + i*2) & 0x01) {
+                    if(!info->IsSecondary) {
+                        info->DDCType = 
+                            (RADEON_BIOS16(tmp + i*2) & 0x0f00) >> 8;
+                        break;
+                    }
+                } else {/*Primary DAC*/
+            
+                    if(info->IsSecondary || BypassSecondary || !info->HasCRTC2) {
+                        info->DDCType = 
+                            (RADEON_BIOS16(tmp + i*2) & 0x0f00) >> 8;
+                        break;
+                    }
                 }
             }
-            else /*Primary DAC*/
-            {
-                if(info->IsSecondary || !info->HasCRTC2
-                   || BypassSecondary)
-                {
-                    info->DDCType = 
-                       (RADEON_BIOS16(tmp + i*2) & 0x0f00) >> 8;
-                    break;
-                }
-            }
-        }    
-
-        /* Note: One card can have multiple output formats */
-        /* Note: TV support has not been implemented yet */
-
-        /*****
-        if(RADEON_BIOS16(info->FPBIOSstart + 0x32))
-	            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-                   "This card supports TV output\n");
-
-        if(RADEON_BIOS16(info->FPBIOSstart + 0x34))
-        {
-	           xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-               "This card supports DFP output\n");
+        } else {
+            /* orignal radeon cards, set it to DDC_VGA, 
+               this will not work with AIW, it should be DDC_DVI,
+               let it fall back to VBE calls for AIW */
+            info->DDCType = DDC_VGA;
         }
-
-        if(RADEON_BIOS16(info->FPBIOSstart + 0x40))
-        {
-	          xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-               "This card supports LCD output\n");
-        }
-	******/
     }
 
-#if 0 
-    /*retrieving panel size info from BIOS doesn't quite work at present
-    */
-    if(info->Port1 == MT_LCD)
-    {
-        int FPHeader = 0;
-        int i;
-	info->FPBIOSstart = 0;
-        return TRUE;
-
-	/* FIXME: There should be direct access to the start of the FP info
-	   tables, but until we find out where that offset is stored, we
-           must search for the ATI signature string: "M6      ". */
-        for (i = 4; i < RADEON_VBIOS_SIZE-8; i++)
-        {
-	    if (RADEON_BIOS8(i)   == 'M' &&
-	            RADEON_BIOS8(i+1) == '6' &&
-		RADEON_BIOS8(i+2) == ' ' &&
-		RADEON_BIOS8(i+3) == ' ' &&
-		RADEON_BIOS8(i+4) == ' ' &&
-		RADEON_BIOS8(i+5) == ' ' &&
-		RADEON_BIOS8(i+6) == ' ' &&
-	            RADEON_BIOS8(i+7) == ' ')
-            {
-		FPHeader = i-2;
-		break;
-	    }
-	}
-
-        if (!FPHeader)
-        { 
-             xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-                "Cannot find Flat Panel Header\n");
-             return TRUE;
-        }
-	/* Assume that only one panel is attached and supported */
-        for (i = FPHeader+20; i < FPHeader+84; i += 2)
-        {
-            if (RADEON_BIOS16(i) != 0)
-            {
-		info->FPBIOSstart = RADEON_BIOS16(i);
-		break;
-	    }
-	}
-        if (!info->FPBIOSstart)
-        {
-            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-                "Cannot find Flat Panel BIOS Start\n");
-	          return TRUE;
-        }
-	    info->PanelXRes = RADEON_BIOS16(info->FPBIOSstart+25);
-	    info->PanelYRes = RADEON_BIOS16(info->FPBIOSstart+27);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel size: %dx%d\n",
-		   info->PanelXRes, info->PanelYRes);
-
-	info->PanelPwrDly = RADEON_BIOS8(info->FPBIOSstart+56);
-
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel ID: ");
-	for (i = 1; i <= 24; i++)
-	    ErrorF("%c", RADEON_BIOS8(info->FPBIOSstart+i));
-	ErrorF("\n");
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel Type: ");
-	i = RADEON_BIOS16(info->FPBIOSstart+29);
-	if (i & 1) ErrorF("Color, ");
-	else       ErrorF("Monochrome, ");
-	if (i & 2) ErrorF("Dual(split), ");
-	else       ErrorF("Single, ");
-        switch ((i >> 2) & 0x3f)
-        {
-             case 0:
-                 ErrorF("STN");
-                 break;
-             case 1:
-                 ErrorF("TFT");
-                 break;
-             case 2:
-                 ErrorF("Active STN");
-                 break;
-             case 3:
-                 ErrorF("EL");
-                 break;
-             case 4:
-                 ErrorF("Plasma");
-                 break;
-             default:
-                 ErrorF("UNKNOWN");
-                 break;
-	}
-	ErrorF("\n");
-        if (RADEON_BIOS8(info->FPBIOSstart+61) & 1)
-        {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel Interface: LVDS\n");
-	      }
-	      else
-	      {
-	    /* FIXME: Add Non-LVDS flat pael support */
-	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
-		       "Non-LVDS panel interface detected!  "
-		       "This support is untested and may not "
-		       "function properly\n");
-	}
-    }
-#endif
     return TRUE;
 }
 
@@ -1030,11 +958,15 @@ static Bool RADEONGetPLLParameters(ScrnInfoPtr pScrn)
 				   the card you are using.  Specifically,
 				   reference freq can be 29.50MHz,
 				   28.63MHz, or 14.32MHz.  YMMV. */
-	pll->reference_freq = 2950;
-	pll->reference_div  = 65;
+ 	/*
+	 * these are somewhat sane defaults for Mac boards, we will
+	 * need to find a good way of getting these from OpenFirmware
+	 */
+	pll->reference_freq = 2700;
+	pll->reference_div  = 67;
 	pll->min_pll_freq   = 12500;
 	pll->max_pll_freq   = 35000;
-	pll->xclk           = 10300;
+	pll->xclk           = 16615;
     } else {
 	bios_header    = RADEON_BIOS16(0x48);
 	pll_info_block = RADEON_BIOS16(bios_header + 0x30);
@@ -1200,9 +1132,13 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
             /*VE or M6 has secondary CRTC*/
             info->HasCRTC2 = TRUE;  
             break;
-	case PCI_CHIP_R200_QL:
+   	case PCI_CHIP_R200_QL:
+   	case PCI_CHIP_R200_QN:
+   	case PCI_CHIP_R200_QO:
+   	case PCI_CHIP_R200_Ql:
+	case PCI_CHIP_R200_BB:
             /*R200 has secondary CRTC*/
-            info->HasCRTC2 = TRUE;
+            info->HasCRTC2 = TRUE;  
             info->IsR200 = TRUE;
             break;
    	case PCI_CHIP_RV200_QW:   /* RV200 desktop */
@@ -1218,6 +1154,7 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 
     from             = X_PROBED;
     info->LinearAddr = info->PciInfo->memBase[0] & 0xfc000000;
+    pScrn->memPhysBase = info->LinearAddr;
     if (dev->MemBase) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Linear address override, using 0x%08x instead of 0x%08x\n",
@@ -1276,6 +1213,8 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
     else
 	pScrn->videoRam      = INREG(RADEON_CONFIG_MEMSIZE) / 1024;
     
+    /* some production boards of m6 will return 0 if it's 8 MB */
+    if(pScrn->videoRam == 0) pScrn->videoRam = 8192;
         
     if(info->IsSecondary)
     {  
@@ -1340,6 +1279,12 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RADEON_QE:
 	case PCI_CHIP_RADEON_QF:
 	case PCI_CHIP_RADEON_QG:
+	case PCI_CHIP_R200_QL:
+	case PCI_CHIP_R200_QN:
+	case PCI_CHIP_R200_QO:
+	case PCI_CHIP_R200_Ql:
+	case PCI_CHIP_R200_BB:
+	case PCI_CHIP_RV200_QW:
 	default:                 info->IsPCI = FALSE; break;
 	}
     }
@@ -1589,7 +1534,8 @@ static int RADEONValidateFPModes(ScrnInfoPtr pScrn)
                     if(ddc->det_mon[j].type == 0)
                         new->Clock = ddc->det_mon[j].section.d_timings.clock / 1000;
                 }
-            }
+            } else
+                new->Clock = info->DotClock;
 
             if(new->prev) new->prev->next = new;
             last = new;
@@ -1854,6 +1800,10 @@ static Bool RADEONPreInitModes(ScrnInfoPtr pScrn)
         {
             xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
                  "No valid mode found for this DFP/LCD\n");
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                 "If you have an analog monitor attached but no DFP/LCD try"
+                 "specifying\n\t'Option \"CrtScreen\"' in your X server"
+                 "config file.\n");
             return FALSE;
         }
     }
@@ -1917,11 +1867,13 @@ static Bool RADEONPreInitInt10(ScrnInfoPtr pScrn, xf86Int10InfoPtr *ppInt10)
 {
     RADEONInfoPtr   info = RADEONPTR(pScrn);
 
+#if !defined(__powerpc__)
     if (xf86LoadSubModule(pScrn, "int10")) {
 	xf86LoaderReqSymLists(int10Symbols, NULL);
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"initializing int10\n");
 	*ppInt10 = xf86InitInt10(info->pEnt->index);
     }
+#endif
     return TRUE;
 }
 
@@ -2054,8 +2006,9 @@ RADEONProbeDDC(ScrnInfoPtr pScrn, int indx)
   trouble...*/
 static Bool RadeonGetDFPInfo(ScrnInfoPtr pScrn)
 {
-  RADEONInfoPtr info  = RADEONPTR(pScrn);
+    RADEONInfoPtr info  = RADEONPTR(pScrn);
 
+    char *s;
     unsigned long r;
     unsigned short a, b;	
     unsigned char* RADEONMMIO;
@@ -2086,42 +2039,57 @@ static Bool RadeonGetDFPInfo(ScrnInfoPtr pScrn)
                     ddc->det_mon[i].section.d_timings.v_sync_width;
                 info->VBlank =
                     ddc->det_mon[i].section.d_timings.v_blanking;
+
                 return TRUE;    
             }  
         }
     }
 
+    /* in case both EDID and BIOS probings failed, we'll try to get
+       panel information from the registers. This will depends on
+       how the registers are set up by bios, not very reliable*/
     mapped = RADEONMapMem(pScrn);
     RADEONMMIO = info->MMIO;
 
+    if(info->PanelXRes==0 || info->PanelYRes==0) { 
     r = INREG(RADEON_FP_VERT_STRETCH);
-    r &= 0x00fff000;
-    info->PanelYRes = (unsigned short)(r >> 0x0c) + 1;
-
-    switch(info->PanelYRes)
-    {
-        case 480: info->PanelXRes = 640;
-            break;
-        case 600: info->PanelXRes = 800;
-            break;
-        case 768: info->PanelXRes = 1024;
-            break;
-        case 1024: info->PanelXRes = 1280;
-            break;
-        case 1050: info->PanelXRes = 1400;
-            break;
-        case 1200: info->PanelXRes = 1600;
-            break;
-        default:
-            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                "Failed to detect the panel size.\n");
-            return FALSE;
-
+    if(r & 0x08000000) {
+        r &= 0x00fff000;
+        info->PanelYRes = (unsigned short)(r >> 0x0c) + 1;
+    } else {
+        info->PanelYRes = (unsigned short)(((float)(INREG(RADEON_FP_CRTC_V_TOTAL_DISP >> 16) + 1.0) 
+                           * 4096.0 / (float) (r & 0x00000fff)) + 0.5);
     }
 
+    r = INREG(RADEON_FP_HORZ_STRETCH);
+    if(r & 0x08000000) {
+        r &= 0x01ff0000;
+        info->PanelXRes = (unsigned short)(r >> 0x10) + 1;
+		info->PanelXRes *= 8;
+    } else {
+        info->PanelXRes = (unsigned short)(((float)(INREG(RADEON_FP_CRTC_H_TOTAL_DISP >> 16) + 1.0) * 8.0
+                           * 4096.0 / (float) (r & 0x0000ffff)) + 0.5);
+    }
+    
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-        "Detected panel size: %dx%d\n", info->PanelXRes, info->PanelYRes);
+        "Detected panel size from registers: %dx%d\n", info->PanelXRes, info->PanelYRes);
 
+    if ((s = xf86GetOptValString(info->Options, OPTION_PANEL_SIZE))) {
+        if (sscanf(s, "%dx%d", &info->PanelXRes, &info->PanelYRes) == 2) {
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                "Panel size: %dx%d defined in config file is used\n", 
+                info->PanelXRes, info->PanelYRes);
+        }
+	}
+    }
+
+    if (info->PanelXRes == 0 || info->PanelYRes == 0) {
+        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                "Failed to detect the panel size.\n");
+		return FALSE;
+    }
+
+    if(info->HBlank == 0 || info->VBlank == 0) {
     r = INREG(RADEON_FP_CRTC_H_TOTAL_DISP);
     a = (r & RADEON_FP_CRTC_H_TOTAL_MASK) + 4;
     b = (r & 0x01FF0000) >> RADEON_FP_CRTC_H_DISP_SHIFT;
@@ -2146,7 +2114,8 @@ static Bool RadeonGetDFPInfo(ScrnInfoPtr pScrn)
                  - b + 1;
     info->VSyncWidth = (unsigned short)((r & RADEON_FP_V_SYNC_WID_MASK)
                  >> RADEON_FP_V_SYNC_WID_SHIFT);
-    
+    }
+
     if(mapped) RADEONUnmapMem(pScrn);
 
     return TRUE;
@@ -2246,6 +2215,8 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
 
+    vgaHWGetIOBase(VGAHWPTR(pScrn));
+
     info->PciInfo      = xf86GetPciInfoForEntity(info->pEnt->index);
     info->PciTag       = pciTag(info->PciInfo->bus,
 				info->PciInfo->device,
@@ -2260,7 +2231,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
     if (xf86RegisterResources(info->pEnt->index, 0, ResExclusive)) 
         goto fail;
 
-    pScrn->racMemFlags = RAC_FB | RAC_COLORMAP;
+    pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR;
     pScrn->monitor     = pScrn->confScreen->monitor;
 
     if (!RADEONPreInitVisual(pScrn))    goto fail;
@@ -2298,8 +2269,6 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 	if (!fbdevHWInit(pScrn, info->PciInfo, NULL)) return FALSE;
 	pScrn->SwitchMode    = fbdevHWSwitchMode;
 	pScrn->AdjustFrame   = fbdevHWAdjustFrame;
-	pScrn->EnterVT       = RADEONEnterVTFBDev;
-	pScrn->LeaveVT       = RADEONLeaveVTFBDev;
 	pScrn->ValidMode     = fbdevHWValidMode;
     }
 
@@ -2310,7 +2279,15 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (!RADEONPreInitConfig(pScrn))             goto fail;
 
+#if !defined(__powerpc__)
     if (!RADEONGetBIOSParameters(pScrn, pInt10)) goto fail;
+#else
+    /*
+     * force type to CRT since we currently can't read BIOS to
+     * tell us what kind of heads we have
+     */
+    info->DisplayType = MT_CRT;
+#endif
 
     RADEONPreInitDDC(pScrn);
     info->HasEDID =
@@ -2343,6 +2320,10 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 				/* Free int10 info */
     if (pInt10)
 	xf86FreeInt10(pInt10);
+
+    xf86DrvMsg(pScrn->scrnIndex, X_NOTICE,
+	"For information on using the multimedia capabilities\n of this"
+	" adapter, please see http://gatos.sf.net.\n");
 
     return TRUE;
 
@@ -2483,7 +2464,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     RADEONSave(pScrn);
     if (info->FBDev) {
+	unsigned char *RADEONMMIO = info->MMIO;
 	if (!fbdevHWModeInit(pScrn, pScrn->currentMode)) return FALSE;
+	info->ModeReg.surface_cntl = INREG(RADEON_SURFACE_CNTL);
     } else {
 	if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
     }
@@ -2524,6 +2507,10 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       (pScrn->displayWidth * pScrn->virtualY *
 			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
+	} else if (info->IsR200) {
+	    info->directRenderingEnabled = FALSE;
+	    xf86DrvMsg(scrnIndex, X_WARNING,
+		       "Direct rendering not yet supported on Radeon 8500\n");
 	} else {
             if(info->IsSecondary)
                 info->directRenderingEnabled = FALSE;
@@ -2936,6 +2923,7 @@ static void RADEONRestoreCommonRegisters(ScrnInfoPtr pScrn,
     OUTREG(RADEON_CAP0_TRIG_CNTL,       restore->cap0_trig_cntl);
     OUTREG(RADEON_CAP1_TRIG_CNTL,       restore->cap1_trig_cntl);
     OUTREG(RADEON_BUS_CNTL,             restore->bus_cntl);
+    OUTREG(RADEON_SURFACE_CNTL,		restore->surface_cntl);
 }
 
 /* Write CRTC registers. */
@@ -3246,6 +3234,7 @@ static void RADEONRestoreDDARegisters(ScrnInfoPtr pScrn, RADEONSavePtr restore)
     OUTREG(RADEON_DDA_ON_OFF, restore->dda_on_off);
 }
 
+#if 0
 /* Write palette data. */
 static void RADEONRestorePalette(ScrnInfoPtr pScrn, RADEONSavePtr restore)
 {
@@ -3269,6 +3258,7 @@ static void RADEONRestorePalette(ScrnInfoPtr pScrn, RADEONSavePtr restore)
 	OUTPAL_NEXT_CARD32(restore->palette[i]);
     }
 }
+#endif
 
 /* Write out state to define a new video mode.  */
 static void
@@ -3338,7 +3328,7 @@ RADEONRestoreMode(ScrnInfoPtr pScrn, RADEONSavePtr restore)
     else
     {
         RADEONRestoreCommonRegisters(pScrn, restore);
-    RADEONRestoreDDARegisters(pScrn, restore);
+        RADEONRestoreDDARegisters(pScrn, restore);
         if(!pRADEONEnt->HasSecondary || pRADEONEnt->IsSecondaryRestored
             || info->SwitchingMode)
         {
@@ -3367,7 +3357,9 @@ RADEONRestoreMode(ScrnInfoPtr pScrn, RADEONSavePtr restore)
     }
     */
 
-    /*RADEONRestorePalette(pScrn, &info->SavedReg);*/
+#if 0
+    RADEONRestorePalette(pScrn, &info->SavedReg);
+#endif
 }
 
 /* Read common registers. */
@@ -3389,6 +3381,7 @@ static void RADEONSaveCommonRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save)
     save->cap0_trig_cntl     = INREG(RADEON_CAP0_TRIG_CNTL);
     save->cap1_trig_cntl     = INREG(RADEON_CAP1_TRIG_CNTL);
     save->bus_cntl           = INREG(RADEON_BUS_CNTL);
+    save->surface_cntl	     = INREG(RADEON_SURFACE_CNTL);
 }
 
 /* Read CRTC registers. */
@@ -3557,7 +3550,15 @@ static void RADEONSave(ScrnInfoPtr pScrn)
     if(!info->IsSecondary)
     {
     vgaHWUnlock(hwp);
-        vgaHWSave(pScrn, &hwp->SavedReg, VGA_SR_ALL); /* save mode, fonts,cmap */
+#if defined(__powerpc__)
+    /* temporary hack to prevent crashing on PowerMacs when trying to
+     * read VGA fonts and colormap, will find a better solution
+     * in the future
+     */
+    vgaHWSave(pScrn, &hwp->SavedReg, VGA_SR_MODE); /* save mode only */
+#else
+    vgaHWSave(pScrn, &hwp->SavedReg, VGA_SR_ALL); /* save mode, fonts,cmap */
+#endif
     vgaHWLock(hwp);
     save->dp_datatype      = INREG(RADEON_DP_DATATYPE);
     save->rbbm_soft_reset  = INREG(RADEON_RBBM_SOFT_RESET);
@@ -3566,9 +3567,7 @@ static void RADEONSave(ScrnInfoPtr pScrn)
     save->amcgpio_mask     = INREG(RADEON_AMCGPIO_MASK);
     }
         
-        
     RADEONSaveMode(pScrn, save);
-
 }
 
 /* Restore the original (text) mode. */
@@ -3594,14 +3593,28 @@ static void RADEONRestore(ScrnInfoPtr pScrn)
 
     /* M6 card has trouble restoring text mode for its CRT.
        Needs this workaround.*/
-    if(xf86IsEntityShared(pScrn->entityList[0])) /* && info->IsM6)*/
+    if(xf86IsEntityShared(pScrn->entityList[0]) && info->IsM6)
         OUTREG(RADEON_DAC_CNTL2, restore->dac2_cntl);
 
     RADEONRestoreMode(pScrn, restore);
+
+    /* Temp fix to "solve" VT switch problems.  When switching VTs on
+       some systems, the console can either hang or the fonts can be
+       corrupted.  This hack solves the problem 99% of the time.  A
+       correct fix is being worked on. */
+    usleep(100000);
+
     if(!info->IsSecondary)
     {
     vgaHWUnlock(hwp);
+#if defined(__powerpc__)
+    /* temporary hack to prevent crashing on PowerMacs when trying to
+     * write VGA fonts, will find a better solution in the future
+     */
+    vgaHWRestore(pScrn, &hwp->SavedReg, VGA_SR_MODE );
+#else
     vgaHWRestore(pScrn, &hwp->SavedReg, VGA_SR_MODE | VGA_SR_FONTS );
+#endif
     vgaHWLock(hwp);
 
     }
@@ -3739,7 +3752,7 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
  				 | (hsync_wid << 16)
 				 | ((mode->Flags & V_NHSYNC)
 				    ? RADEON_CRTC_H_SYNC_POL
-				    : RADEON_CRTC_H_SYNC_POL));
+				    : 0));
   
 #if 1
 				/* This works for double scan mode. */
@@ -3762,7 +3775,7 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				 | (vsync_wid << 16)
 				 | ((mode->Flags & V_NVSYNC)
 				    ? RADEON_CRTC_V_SYNC_POL
-				    : RADEON_CRTC_V_SYNC_POL));
+				    : 0));
 
     save->crtc_offset      = 0;
     save->crtc_offset_cntl = 0;
@@ -3771,6 +3784,18 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 			 ((pScrn->bitsPerPixel * 8) -1)) /
 			 (pScrn->bitsPerPixel * 8);
     save->crtc_pitch |= save->crtc_pitch << 16;
+
+    save->surface_cntl = RADEON_SURF_TRANSLATION_DIS;
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    switch (pScrn->bitsPerPixel) {
+	case 16:
+		save->surface_cntl |= RADEON_NONSURF_AP0_SWP_16BPP;
+		break;
+	case 32:
+		save->surface_cntl |= RADEON_NONSURF_AP0_SWP_32BPP;
+		break;
+    }
+#endif
 
     RADEONTRACE(("Pitch = %d bytes (virtualX = %d, displayWidth = %d)\n",
 		 save->crtc_pitch, pScrn->virtualX,
@@ -3818,7 +3843,7 @@ static Bool RADEONInitCrtc2Registers(ScrnInfoPtr pScrn, RADEONSavePtr save,
 
     if(info->IsR200)
         save->disp_output_cntl = 
-            ((info->SavedReg.disp_output_cntl & ~RADEON_DISP_DAC_SOURCE_MASK)
+            ((info->SavedReg.disp_output_cntl & ~(CARD32)RADEON_DISP_DAC_SOURCE_MASK)
             | RADEON_DISP_DAC_SOURCE_CRTC2);
     else
         save->dac2_cntl = info->SavedReg.dac2_cntl 
@@ -4384,18 +4409,25 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
     RADEONInfoPtr info  = RADEONPTR(pScrn);
 
     RADEONTRACE(("RADEONEnterVT\n"));
+
+    if (info->FBDev) {
+	unsigned char *RADEONMMIO = info->MMIO;
+        if (!fbdevHWEnterVT(scrnIndex,flags)) return FALSE;
+        info->PaletteSavedOnVT = FALSE;
+        info->ModeReg.surface_cntl = INREG(RADEON_SURFACE_CNTL);
+    } else
+        if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
+
+    if (info->accelOn)
+	RADEONEngineRestore(pScrn);
+
 #ifdef XF86DRI
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
 #endif
-    if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
-    if (info->accelOn)
-	RADEONEngineRestore(pScrn);
-
-    /*info->PaletteSavedOnVT = FALSE;*/
     RADEONAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
     return TRUE;
 }
@@ -4406,7 +4438,7 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
-    /*RADEONSavePtr save  = &info->ModeReg;*/
+    RADEONSavePtr save  = &info->ModeReg;
 
     RADEONTRACE(("RADEONLeaveVT\n"));
 #ifdef XF86DRI
@@ -4415,34 +4447,13 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 	RADEONCP_STOP(pScrn, info);
     }
 #endif
-    /* not used at present */
-    /*
-    RADEONSavePalette(pScrn, save);
-    info->PaletteSavedOnVT = TRUE;*/
 
-    RADEONRestore(pScrn);
-}
-
-static Bool
-RADEONEnterVTFBDev(int scrnIndex, int flags)
-{
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RADEONSavePtr restore = &info->SavedReg;
-    fbdevHWEnterVT(scrnIndex,flags);
-    RADEONRestorePalette(pScrn,restore);
-    if (info->accelOn)
-	RADEONEngineRestore(pScrn);
-    return TRUE;
-}
-
-static void RADEONLeaveVTFBDev(int scrnIndex, int flags)
-{
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RADEONSavePtr save = &info->SavedReg;
-    RADEONSavePalette(pScrn,save);
-    fbdevHWLeaveVT(scrnIndex,flags);
+    if (info->FBDev) {
+        RADEONSavePalette(pScrn, save);
+        info->PaletteSavedOnVT = TRUE;
+        fbdevHWLeaveVT(scrnIndex,flags);
+    } else
+        RADEONRestore(pScrn);
 }
 
 /* Called at the end of each server generation.  Restore the original text
@@ -4532,5 +4543,3 @@ static void RADEONDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 	break;
     }
 }
-
-

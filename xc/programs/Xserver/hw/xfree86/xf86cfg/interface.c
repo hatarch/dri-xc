@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/interface.c,v 1.29 2001/07/08 00:44:33 paulo Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/interface.c,v 1.33 2001/11/30 12:12:04 eich Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -220,7 +220,7 @@ Usage(void)
 "   -nomodules                 Use this option if xf86cfg is slow to start.\n"
 "   -verbose <number>          Verbosity used in the loader (default 1).\n"
 #endif
-"   -noverify                  Do not verify modules/options integrity.\n"
+"   -verify                    Verify modules/options integrity.\n"
 );
 
     exit(1);
@@ -250,6 +250,7 @@ main(int argc, char *argv[])
 #ifdef USE_MODULES
     xf86Verbose = 1;
 #endif
+    noverify = True;
 
     for (i = 1; i < argc; i++) {
 	if (strcmp(argv[i], "-xf86config") == 0) {
@@ -282,8 +283,8 @@ main(int argc, char *argv[])
 		xf86Verbose = atoi(argv[++i]);
 	}
 #endif
-	else if (strcmp(argv[i], "-noverify") == 0)
-	    noverify = True;
+	else if (strcmp(argv[i], "-verify") == 0)
+	    noverify = False;
 	else
 	    Usage();
     }
@@ -493,8 +494,8 @@ main(int argc, char *argv[])
     SelectLayoutCallback(layoutsme,
 			 XF86Config->conf_layout_lst, NULL);
 
+    startaccessx();
     if (startedx) {
-	startaccessx();
 	switch (fork()) {
 	    case 0: {
 		char path[PATH_MAX];
@@ -1270,8 +1271,6 @@ SetTip(xf86cfgDevice *device)
 
     XtSetArg(args[0], XtNtip, &tip);
     XtGetValues(device->widget, args, 1);
-    if (tip)
-	XtFree((XtPointer)tip);
 
     switch (device->type) {
 	case MOUSE: {
@@ -1359,7 +1358,7 @@ SetTip(xf86cfgDevice *device)
 	option = (XF86OptionPtr)(option->list.next);
     }
 
-    tip = XtNewString(buffer);
+    tip = buffer;
     XtSetArg(args[0], XtNtip, tip);
     XtSetValues(device->widget, args, 1);
 }
@@ -1577,7 +1576,7 @@ OptionsCallback(Widget w, XtPointer user_data, XtPointer call_data)
 #endif
     if (config_mode == CONFIG_SCREEN) {
 	XF86OptionPtr option, options;
-	int rotate;
+	int rotate = 0;
 
 	options = computer.screens[i]->screen->scrn_option_lst;
 	if ((option = xf86findOption(options, "Rotate")) != NULL) {

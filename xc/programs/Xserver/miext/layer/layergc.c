@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/miext/layer/layergc.c,v 1.3 2001/06/05 01:11:07 keithp Exp $
+ * $XFree86: xc/programs/Xserver/miext/layer/layergc.c,v 1.5 2001/10/28 03:34:15 tsi Exp $
  *
  * Copyright © 2001 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -56,9 +56,7 @@ Bool
 layerCreateGC (GCPtr pGC)
 {
     Bool	    ret = TRUE;
-    int		    kind;
     LayerKindPtr    pLayKind;
-    LayerPtr	    pLayer;
     ScreenPtr	    pScreen = pGC->pScreen;
     layerScrPriv(pScreen);
     layerGCPriv(pGC);
@@ -177,7 +175,7 @@ layerCopyClip(GCPtr pGCDst, GCPtr pGCSrc)
 {
     layerGCPriv(pGCDst);
     LayerUnwrap (pGCDst,pLayGC,funcs);
-    (*pGCDst->funcs->CopyClip) (pGCSrc, pGCDst);
+    (*pGCDst->funcs->CopyClip) (pGCDst, pGCSrc);
     LayerWrap(pGCDst,pLayGC,funcs,&layerGCFuncs);
 }
 

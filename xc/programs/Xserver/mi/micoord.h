@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/micoord.h,v 1.2 2001/07/24 08:32:58 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/micoord.h,v 1.3 2001/10/28 03:34:15 tsi Exp $ */
 /*
  * Copyright (C) 2000 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -28,6 +28,8 @@
 
 #ifndef _MICOORD_H_
 #define _MICOORD_H_ 1
+
+#include "servermd.h"
 
 /* Macros which handle a coordinate in a single register */
 

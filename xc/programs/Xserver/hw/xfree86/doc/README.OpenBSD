@@ -1,24 +1,24 @@
-                     README for XFree86 4.1.0 on OpenBSD
+                     README for XFree86 4.2.0 on OpenBSD
 
                                Matthieu Herrb
 
-                      Last modified on: 15 August 2001
+                      Last modified on: 16 January 2002
 
 1.  What and Where is XFree86?
 
-XFree86 is the Open Source port of X.Org's X11R6.5.1 release that supports
-several UNIX(R) and UNIX-like (such as Linux, the BSDs and Solaris x86) oper-
-ating systems on Intel and other platforms.
+XFree86 is the Open Source port of X.Org's X11R6.6 release that supports sev-
+eral UNIX(R) and UNIX-like (such as Linux, the BSDs and Solaris x86) operat-
+ing systems on Intel and other platforms.
 
 See the Copyright Notice.
 
-The sources for XFree86 4.1.0 are available by anonymous ftp from:
+The sources for XFree86 4.2.0 are available by anonymous ftp from:
 
-ftp://ftp.XFree86.org/pub/XFree86/4.1.0
+ftp://ftp.XFree86.org/pub/XFree86/4.2.0
 
-Binaries for OpenBSD/i386 2.9 and later are available from:
+Binaries for OpenBSD/i386 3.0 and later are available from:
 
-ftp://ftp.XFree86.org/pub/XFree86/4.1.0/binaries/OpenBSD
+ftp://ftp.XFree86.org/pub/XFree86/4.2.0/binaries/OpenBSD
 
 A list of mirror sites is provided by http://www.xfree86.org/MIRRORS.shtml
 
@@ -32,11 +32,13 @@ if you have comments or suggestions about this file and we'll revise it.
 
 3.  New OS dependent features
 
-See the Release Notes for non-OS dependent new features in XFree86 4.1.0.
+See the Release Notes for non-OS dependent new features in XFree86 4.2.0.
 
 3.1  New OS dependent features in 4.2
 
-   o Support for OpenBSD/powerpc on the ATI Rage128 based Power Macintosh.
+   o Support for OpenBSD/macppc on the ATI Rage128 based Power Macintosh.
+
+   o Support for building clients on OpenBSD/sparc64.
 
 3.2  New OS dependent features in 4.0.3
 
@@ -48,8 +50,8 @@ See the Release Notes for non-OS dependent new features in XFree86 4.1.0.
 
    o Support for the OpenBSD ports tree,
 
-   o Preliminary support for the powerpc architecture (clients build and
-     work, the server doesn't work yet),
+   o Preliminary support for the macppc architecture (clients build and work,
+     the server doesn't work yet),
 
    o xdm now writes an utmp entry,
 
@@ -126,7 +128,7 @@ the xvidtune utility.
 
 5.1  About mouse configuration
 
-XFree86 4.1.0 has support for the mouse driver included in the new wscons
+XFree86 4.2.0 has support for the mouse driver included in the new wscons
 console driver introduced by OpenBSD-2.9.  Specify ``wsmouse'' as the proto-
 col and ``/dev/wsmouse0'' as the  device in /etc/X11/XF86Config if you're
 using OpenBSD-2.9 or later with a PS/2 or USB mouse.
@@ -186,9 +188,9 @@ driver has a pcvt compatibility mode for X support.
 
 7.2  Aperture Driver
 
-By default OpenBSD includes the BSD 4.4 kernel security feature that disable
-access to the /dev/mem device when in multi-users mode. But the XFree86
-server require linear access to the display memory in most cases.
+By default OpenBSD includes the BSD 4.4 kernel security feature that disables
+access to the /dev/mem device when in multi-user mode. But the XFree86 server
+requires linear access to the display memory in most cases.
 
 OpenBSD now requires the aperture driver to be enabled for all X servers,
 because the aperture driver also controls access to the I/O ports of the
@@ -201,15 +203,14 @@ To enable the aperture driver, once included in the kernel, set
 in /etc/sysctl.conf.  See the xf86(4) manual page for details.
 
 Another (less recommended) way to enable linear memory and I/O ports access
-is to disable the kernel security feature by adding ``option INSECURE'' in
-your kernel configuration file and build a new kernel.  You will also need to
-comment out the line initializing securelevel to 1 in /etc/rc.securelevel.
+is to disable the kernel security feature by initializing securelevel to -1
+in /etc/rc.securelevel.
 
      Caveat: the aperture driver only allows one access at a time (so
      that the system is in the same security state once X is launched).
-     This means that if you run multiple servers on multiples VT, only
-     the first one will have linear memory access.  Use 'option INSE-
-     CURE' if you need more that one X server at a time.
+     This means that if you run multiple servers on multiple virtual
+     terminals, only the first one will have linear memory access.  Set
+     securelevel to -1 if you need more that one X server at a time.
 
 7.3  MIT-SHM
 
@@ -227,14 +228,9 @@ to your kernel config file.
 
 8.  Rebuilding the XFree86 Distribution
 
-The server developer's kit allow you to rebuild just the X server with a min-
-imum amount of disk space.  Just unpack it, make the appropriate changes to
-the xf86site.def, type ``./mkmf'' and ``make'' to link the server.  See
-/usr/X11R6/lib/Server/README for more info.
-
 You should configure the distribution by editing xc/config/cf/host.def
 before compiling.  To compile the sources, invoke ``make World'' in the xc
-directory.
+directory."
 
 8.1  Console drivers
 
@@ -252,13 +248,12 @@ host.def:
 If you don't define XFree86ConsoleDefines in host.def the pccons and pcvt
 drivers will be supported by default.
 
-Native support for the wscons console driver found on OpenBSD/powerpc and on
-OpenBSD/i386 2.9  is built by adding:
+Native support for the wscons console driver found on OpenBSD/macppc and on
+OpenBSD/i386 2.9 and later is built by adding:
 
       #define XFree86ConsoleDefines -DWSCONS_SUPPORT
 
-to xc/config/host.def before rebuilding the server.  This has not been thor-
-oughly tested, except on the macppc.
+to xc/config/host.def before rebuilding the server.
 
 For the i386, you should include both pcvt and wscons support in order to use
 the pcvt compatibility mode of wscons:
@@ -269,27 +264,33 @@ the pcvt compatibility mode of wscons:
 
 XFree86  also compiles on other OpenBSD architectures.
 
-Note that OpenBSD project has now its own source tree, based on the XFree86
+Note that OpenBSD project now has its own source tree, based on the XFree86
 source tree, with some local modifications. You may want to start with this
 tree to rebuild from sources.  The OpenBSD XF4 source tree is available by
 anoncvs from all OpenBSD anoncvs servers. See http://www.openbsd.org/anon-
 cvs.html for details on anoncvs.
 
-8.2.1  XFree86 on OpenBSD/powerpc
+8.2.1  XFree86 on OpenBSD/macppc
 
-The XFree86 server is currently known to work on the G4 Macs with ATI Rage
-128 cards. Other machines are more or less untested.
+The XFree86 server is currently known to work on the G4 Macs and new iBooks
+with ATI Rage 128 cards running OpenBSD 3.0 or later.  Other machines are
+more or less untested. Earlier OpenBSD versions lack some kernel support for
+it.
 
 Use xf86config to build a /etc/X11/XF86Config file before starting the server
 for the first time.
+
+Tou configure the keyboard, the protocol should be specified as wskbd and the
+device as /dev/wskbd0.  Using a wsmux device as the keyboard device doesn't
+work (yet). Use macintosh as XkbModel.
 
 For the Titanium Powerbook G4, you can try the following mode line in
 /etc/X11/XF86Config to match the flat panel resolution:
 
      Modeline "1152x768" 78.741 1152 1173 1269 1440  768 769 772 800 +HSync +VSync
 
-You need a kernel compiled with ``option INSECURE'' in the configuration file
-to run XFree86 on OpenBSD/powerpc.
+You need to set securelevel to -1 in the /etc/rc.securelevel configuration
+file to run XFree86 on OpenBSD/macppc.
 
 9.  Building New X Clients
 
@@ -305,7 +306,7 @@ Many thanks to all people who contributed to make XFree86 work on *BSD, in
 particular, David Dawes, Pace Willison, Amancio Hasty, Christoph Robitschko,
 Nate Williams, Rod Grimes, Jack Velte and Michael Smith.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.19 2001/08/15 19:35:53 herrb Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.24 2002/01/16 22:35:17 herrb Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.OpenBSD,v 1.25 2001/08/15 19:37:05 herrb Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.OpenBSD,v 1.30 2002/01/16 22:37:23 herrb Exp $

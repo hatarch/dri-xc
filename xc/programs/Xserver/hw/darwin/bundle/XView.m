@@ -1,27 +1,42 @@
 /*
  * NSView subclass for Mac OS X rootless X server
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/XView.m,v 1.1 2001/07/01 02:13:41 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/XView.m,v 1.5 2001/11/09 00:12:38 torrey Exp $ */
 
 #include <ApplicationServices/ApplicationServices.h>
 
-#import "XWindow.h"
 #import "XView.h"
 #include "fakeBoxRec.h"
 
 static const void *infobytes(void *info)
 {
-  return info;
+    return info;
+}
+
+
+static unsigned long *shapeBits = NULL;
+static int shapeWidth = 0;
+static int shapeHeight = 0;
+
+static void reallocShapeBits(NSSize minSize)
+{
+    if (shapeWidth < minSize.width  ||  shapeHeight < minSize.height) {
+        shapeWidth = minSize.width;
+        shapeHeight = minSize.height;
+        if (shapeBits) free(shapeBits);
+        shapeBits = (unsigned long *) malloc(4 * shapeWidth * shapeHeight);
+    }
 }
 
 
 @implementation XView
 
--(id) initWithFrame:(NSRect)aRect
+- (id)initWithFrame:(NSRect)aRect
 {
     self = [super initWithFrame:aRect];
     if (!self) return nil;
 
+    mShaped = NO;
     mBitsPerSample = 8;
     mSamplesPerPixel = 3;
     mDepth = mBitsPerSample * mSamplesPerPixel;
@@ -32,52 +47,51 @@ static const void *infobytes(void *info)
     return self;
 }
 
--(void) dealloc
+- (void)dealloc
 {
     if (mBits) free(mBits);
     [super dealloc];
 }
 
--(void) drawRect:(NSRect)aRect
+- (void)drawRect:(NSRect)aRect
 {
     // Never draw here.
 }
 
--(BOOL) isFlipped
+- (BOOL)isFlipped
 {
-    return NO; // YES inverts the BitmapImageRep too...
+    return NO;
 }
 
--(BOOL) isOpaque
+- (BOOL)isOpaque
 {
-    // fixme
-    return YES;
+    return !mShaped;
 }
 
--(BOOL) acceptsFirstResponder
-{
-    return YES;
-}
-
--(BOOL) acceptsFirstMouse:(NSEvent *)theEvent
+- (BOOL)acceptsFirstResponder
 {
     return YES;
 }
 
--(BOOL) shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent
+- (BOOL)acceptsFirstMouse:(NSEvent *)theEvent
+{
+    return YES;
+}
+
+- (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent
 {
     return YES;
 }
 
 
--(void) mouseDown:(NSEvent *)anEvent
+- (void)mouseDown:(NSEvent *)anEvent
 {
     // Only X is allowed to restack windows.
     [NSApp preventWindowOrdering];
     [[self nextResponder] mouseDown:anEvent];
 }
 
--(void) mouseUp:(NSEvent *)anEvent
+- (void)mouseUp:(NSEvent *)anEvent
 {
     // Bring app to front if necessary
     // Don't bring app to front in mouseDown; mousedown-mouseup is too
@@ -93,25 +107,25 @@ static const void *infobytes(void *info)
 
 // Reallocate bits.
 // setFrame goes through here too.
--(void) setFrameSize:(NSSize)newSize
+- (void)setFrameSize:(NSSize)newSize
 {
     [self allocBitsForSize:newSize];
     [super setFrameSize:newSize];
 }
 
--(void) allocBitsForSize:(NSSize)newSize
+- (void)allocBitsForSize:(NSSize)newSize
 {
     if (mBits) free(mBits);
     mBytesPerRow = newSize.width * mBitsPerPixel / 8;
-    mBits = malloc(mBytesPerRow * newSize.height);
+    mBits = calloc(mBytesPerRow * newSize.height, 1);
 }
 
--(char *) bits
+- (char *)bits
 {
     return mBits;
 }
 
--(void) getBits:(char **)bits
+- (void)getBits:(char **)bits
        rowBytes:(int *)rowBytes
           depth:(int *)depth
    bitsPerPixel:(int *)bpp
@@ -122,36 +136,161 @@ static const void *infobytes(void *info)
     *bpp = mBitsPerPixel;
 }
 
--(void) refreshRects:(fakeBoxRec *)rectList count:(int)count
+- (void)refreshRects:(fakeBoxRec *)rectList count:(int)count
 {
-    [self lockFocus];
-    [self copyRects:rectList count:count];
+    if (!mShaped) {
+        [self lockFocus];
+        [self copyToScreen:rectList count:count fromTemp:NO];
+    } else {
+        [self copyToShapeBits:rectList count:count];
+        [self lockFocus];
+        [self copyToScreen:rectList count:count fromTemp:YES];
+    }
     [[NSGraphicsContext currentContext] flushGraphics];
     [self unlockFocus];
 }
 
-// rectList is X-flipped and LOCAL coords
--(void) copyRects:(fakeBoxRec *)rectList count:(int)count
+// eraseRects are OUTSIDE the new shape
+- (void)reshapeRects:(fakeBoxRec *)eraseRects count:(int)count
+{
+    fakeBoxRec bounds = {0, 0, [self frame].size.width,
+                         [self frame].size.height};
+
+    if (count == 0  &&  !mShaped) {
+        [self refreshRects:&bounds count:1];
+    } else {
+        // View is shaped, or used to be shaped.
+        // Shaped windows never become unshaped.
+        // (Mac OS X 10.0.4 does not allow transparent windows
+        // to become opaque.)
+
+        mShaped = YES;
+
+        // Magic. 10.0.4 and 10.1 both require the alpha channel to be
+        // cleared explicitly. 10.0.4 additionally requires the view to
+        // be unlocked between this and the drawing code below.
+        [self lockFocus];
+        [[NSColor clearColor] set];
+        NSRectFill([self frame]);
+        [self unlockFocus];
+
+        // copy everything from X11 to temp
+        // erase eraseRects from temp
+        // copy everything from temp to screen
+        [self lockFocus];
+        [self copyToShapeBits:&bounds count:1];
+        [self eraseFromShapeBits:eraseRects count:count];
+        [self copyToScreen:&bounds count:1 fromTemp:YES];
+        [[NSGraphicsContext currentContext] flushGraphics];
+        [self unlockFocus];
+    }
+}
+
+
+- (void)eraseFromShapeBits:(fakeBoxRec *)rectList count:(int)count
+{
+    unsigned long *dst = NULL; // don't assign yet
+    int dstWidth = 0; // don't assign yet
+    fakeBoxRec *r;
+    fakeBoxRec *end;
+
+    assert(mBitsPerPixel == 32);
+    reallocShapeBits([self frame].size);
+    dst = shapeBits;
+    dstWidth = shapeWidth;
+
+    for (r = rectList, end = rectList + count; r < end; r++) {
+        unsigned long *dstline = dst + dstWidth*r->y1 + r->x1;
+        int h = r->y2 - r->y1;
+
+        while (h--) {
+            unsigned long *dstp = dstline;
+            int w = r->x2 - r->x1;
+
+            while (w--) {
+                *dstp++ = 0x00000000;
+            }
+            dstline += dstWidth;
+        }
+    }
+}
+
+// assumes X11 bits and temp bits are 32-bit
+- (void)copyToShapeBits:(fakeBoxRec *)rectList count:(int)count
+{
+    unsigned long *src = (unsigned long *) mBits;
+    unsigned long *dst = NULL; // don't assign yet
+    int srcWidth = mBytesPerRow / 4;
+    int dstWidth = 0; // don't assign yet
+    fakeBoxRec *r;
+    fakeBoxRec *end;
+
+    assert(mBitsPerPixel == 32);
+    reallocShapeBits([self frame].size);
+    dst = shapeBits;
+    dstWidth = shapeWidth;
+
+    for (r = rectList, end = rectList + count; r < end; r++) {
+        unsigned long *srcline = src + srcWidth*r->y1 + r->x1;
+        unsigned long *dstline = dst + dstWidth*r->y1 + r->x1;
+        int h = r->y2 - r->y1;
+
+        while (h--) {
+            unsigned long *srcp = srcline;
+            unsigned long *dstp = dstline;
+            int w = r->x2 - r->x1;
+
+            while (w--) {
+                *dstp++ = *srcp++ | 0xff000000;
+            }
+            srcline += srcWidth;
+            dstline += dstWidth;
+        }
+    }
+}
+
+
+// Copy boxes to the screen from the per-window pixmaps where X draws.
+// rectList is in local, X-flipped coordinates.
+- (void)copyToScreen:(fakeBoxRec *)rectList count:(int)count
+            fromTemp:(BOOL)copyFromTemp
 {
     unsigned char *offsetbits;
-
     fakeBoxRec *r;
     fakeBoxRec *end;
     NSRect bounds;
-
+    char *srcBits;
+    int bytesPerRow;
+    int bitsPerPixel;
+    int bitsPerSample;
+    CGImageAlphaInfo alpha;
     CGContextRef destCtx = (CGContextRef)[[NSGraphicsContext currentContext]
                                                 graphicsPort];
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    const CGDataProviderDirectAccessCallbacks cb = { 
-        infobytes, NULL, NULL, NULL 
+    // fixme colorspace leaks?
+    const CGDataProviderDirectAccessCallbacks cb = {
+        infobytes, NULL, NULL, NULL
     };
+
+    if (copyFromTemp) {
+        // shapeBits assumed to be 32-bit
+        srcBits = (char *)shapeBits;
+        bytesPerRow = 4 * shapeWidth;
+        bitsPerPixel = 32;
+        bitsPerSample = 8;
+        alpha = kCGImageAlphaPremultipliedFirst; // premultiplied ARGB
+    } else {
+        srcBits = mBits;
+        bytesPerRow = mBytesPerRow;
+        bitsPerPixel = mBitsPerPixel;
+        bitsPerSample = mBitsPerSample;
+        alpha = kCGImageAlphaNoneSkipFirst; // xRGB
+    }
 
     bounds = [self frame];
     bounds.origin.x = bounds.origin.y = 0;
 
-    r = rectList;
-    end = rectList + count;
-    for ( ; r < end; r++) {
+    for (r = rectList, end = rectList + count; r < end; r++) {
         NSRect nsr = {{r->x1, r->y1}, {r->x2-r->x1, r->y2-r->y1}};
         CGRect destRect;
         CGDataProviderRef dataProviderRef;
@@ -165,25 +304,20 @@ static const void *infobytes(void *info)
         // Disallow empty rects
         if (nsr.size.width <= 0  ||  nsr.size.height <= 0) continue;
 
-        offsetbits = mBits + (int)(nsr.origin.y * mBytesPerRow +
-                                   nsr.origin.x * mBitsPerPixel/8);
+        offsetbits = srcBits + (int)(nsr.origin.y * bytesPerRow +
+                                     nsr.origin.x * bitsPerPixel/8);
 
         // Flip r to Cocoa-flipped
         nsr.origin.y = bounds.size.height - nsr.origin.y - nsr.size.height;
         destRect = CGRectMake(nsr.origin.x, nsr.origin.y,
                               nsr.size.width, nsr.size.height);
 
-        // NSDrawBitmap but doesn't scale and can use more pixel layouts than 
-        // Cocoa's RGBA. Maybe CGDrawBitmap is like this.
-
         dataProviderRef = CGDataProviderCreateDirectAccess(offsetbits,
-                                destRect.size.height * mBytesPerRow, &cb);
+                                destRect.size.height * bytesPerRow, &cb);
 
         imageRef = CGImageCreate(destRect.size.width, destRect.size.height,
-                                 mBitsPerSample, mBitsPerPixel,
-                                 mBytesPerRow, colorSpace,
-                                 kCGImageAlphaNoneSkipFirst,	// ARGB
-                                 dataProviderRef, NULL,
+                                 bitsPerSample, bitsPerPixel, bytesPerRow,
+                                 colorSpace, alpha, dataProviderRef, NULL,
                                  1, kCGRenderingIntentDefault);
 
         CGContextDrawImage(destCtx, destRect, imageRef);
@@ -191,5 +325,6 @@ static const void *infobytes(void *info)
         CGDataProviderRelease(dataProviderRef);
     }
 }
+
 
 @end

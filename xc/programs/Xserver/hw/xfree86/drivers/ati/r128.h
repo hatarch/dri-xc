@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128.h,v 1.14 2001/05/25 02:44:36 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128.h,v 1.17 2001/10/02 19:44:01 herrb Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -46,6 +46,9 @@
 				/* XAA and Cursor Support */
 #include "xaa.h"
 #include "xf86Cursor.h"
+
+				/* DDC support */
+#include "xf86DDC.h"
 
 				/* Xv support */
 #include "xf86xv.h"
@@ -143,6 +146,7 @@ typedef struct {
     CARD32     fp_vert_stretch;
     CARD32     lvds_gen_cntl;
     CARD32     tmds_crc;
+    CARD32     tmds_transmitter_cntl;
 
 				/* Computed values for PLL */
     CARD32     dot_clock_freq;
@@ -211,6 +215,12 @@ typedef struct {
 				/* Computed values for FPs */
     int               PanelXRes;
     int               PanelYRes;
+    int               HOverPlus;
+    int               HSyncWidth;
+    int               HBlank;
+    int               VOverPlus;
+    int               VSyncWidth;
+    int               VBlank;
     int               PanelPwrDly;
 
     R128PLLRec        pll;
@@ -253,8 +263,16 @@ typedef struct {
     unsigned char     *scratch_save;
     int               scanline_x;
     int               scanline_y;
+    int               scanline_w;
     int               scanline_h;
-    int               scanline_h_w;
+#ifdef XF86DRI
+    int               scanline_hpass;
+    int               scanline_x1clip;
+    int               scanline_x2clip;
+    int               scanline_rop;
+    int               scanline_fg;
+    int               scanline_bg;
+#endif /* XF86DRI */
     int               scanline_words;
     int               scanline_direct;
     int               scanline_bpp; /* Only used for ImageWrite */
@@ -367,6 +385,12 @@ typedef struct {
     int               videoKey;
     Bool              showCache;
     OptionInfoPtr     Options;
+
+    Bool              isDFP;
+    Bool              isPro2;
+    I2CBusPtr         pI2CBus;
+    CARD32            DDCReg;
+
 } R128InfoRec, *R128InfoPtr;
 
 #define R128WaitForFifo(pScrn, entries)                                      \
@@ -430,7 +454,7 @@ do {									\
 #endif
 
 extern drmBufPtr   R128CCEGetBuffer(ScrnInfoPtr pScrn);
-extern void        R128CCEFlushIndirect(ScrnInfoPtr pScrn);
+extern void        R128CCEFlushIndirect(ScrnInfoPtr pScrn, int discard);
 extern void        R128CCEReleaseIndirect(ScrnInfoPtr pScrn);
 extern void        R128CCEWaitForIdle(ScrnInfoPtr pScrn);
 
@@ -448,7 +472,6 @@ extern void        R128CCEWaitForIdle(ScrnInfoPtr pScrn);
 #define R128_VERBOSE	0
 
 #define RING_LOCALS	CARD32 *__head; int __count;
-#define RING_THRESHOLD	256
 
 #define R128CCE_REFRESH(pScrn, info)					\
 do {									\
@@ -473,11 +496,11 @@ do {									\
 		  "BEGIN_RING( %d ) in %s\n", n, __FUNCTION__ );	\
    }									\
    if ( !info->indirectBuffer ) {					\
-      info->indirectBuffer = R128CCEGetBuffer( pScrn );		\
+      info->indirectBuffer = R128CCEGetBuffer( pScrn );			\
       info->indirectStart = 0;						\
-   } else if ( info->indirectBuffer->used - info->indirectStart +	\
-	       (n) * (int)sizeof(CARD32) > RING_THRESHOLD ) {		\
-      R128CCEFlushIndirect( pScrn );					\
+   } else if ( (info->indirectBuffer->used + 4*(n)) >			\
+                info->indirectBuffer->total ) {				\
+      R128CCEFlushIndirect( pScrn, 1 );					\
    }									\
    __head = (pointer)((char *)info->indirectBuffer->address +		\
 		       info->indirectBuffer->used);			\
@@ -492,7 +515,7 @@ do {									\
 		  __count * sizeof(CARD32),				\
 		  info->indirectBuffer->used - info->indirectStart +	\
 		  __count * sizeof(CARD32),				\
-		  RING_THRESHOLD );					\
+		  info->indirectBuffer->total - info->indirectStart );	\
    }									\
    info->indirectBuffer->used += __count * (int)sizeof(CARD32);		\
 } while (0)
@@ -517,7 +540,7 @@ do {									\
       xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
 		  "FLUSH_RING in %s\n", __FUNCTION__ );			\
    if ( info->indirectBuffer ) {					\
-      R128CCEFlushIndirect( pScrn );					\
+      R128CCEFlushIndirect( pScrn, 0 );					\
    }									\
 } while (0)
 

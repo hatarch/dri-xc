@@ -1,4 +1,4 @@
-/* $Xorg: xdmcp.c,v 1.3 2000/08/17 19:53:42 cpqbld Exp $ */
+/* $Xorg: xdmcp.c,v 1.4 2001/01/31 13:37:19 pookie Exp $ */
 /*
  * Copyright 1989 Network Computing Devices, Inc., Mountain View, California.
  *
@@ -13,7 +13,7 @@
  * without express or implied warranty.
  *
  */
-/* $XFree86: xc/programs/Xserver/os/xdmcp.c,v 3.16 2001/07/23 13:15:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/xdmcp.c,v 3.20 2001/11/19 20:44:18 tsi Exp $ */
 
 #ifdef WIN32
 /* avoid conflicting definitions */
@@ -67,9 +67,9 @@
 #undef REQUEST
 #include <X11/Xdmcp.h>
 
-extern char *display;
-extern fd_set EnabledDevices;
-extern fd_set AllClients;
+#define X_INCLUDE_NETDB_H
+#include <X11/Xos_r.h>
+
 extern char *defaultDisplayClass;
 
 static int		    xdmcpSocket, sessionSocket;
@@ -1363,13 +1363,16 @@ get_manager_by_name(
     int	    i)
 {
     struct hostent *hep;
+#ifdef XTHREADS_NEEDS_BYNAMEPARAMS
+    _Xgethostbynameparams hparams;
+#endif
 
     if (i == argc)
     {
 	ErrorF("Xserver: missing host name in command line\n");
 	exit(1);
     }
-    if (!(hep = gethostbyname(argv[i])))
+    if (!(hep = _XGethostbyname(argv[i], hparams)))
     {
 	ErrorF("Xserver: unknown host: %s\n", argv[i]);
 	exit(1);
@@ -1397,13 +1400,16 @@ get_fromaddr_by_name(
     int	    i)
 {
     struct hostent *hep;
+#ifdef XTHREADS_NEEDS_BYNAMEPARAMS
+    _Xgethostbynameparams hparams;
+#endif
 
     if (i == argc)
     {
 	ErrorF("Xserver: missing -from host name in command line\n");
 	exit(1);
     }
-    if (!(hep = gethostbyname(argv[i])))
+    if (!(hep = _XGethostbyname(argv[i], hparams)))
     {
 	ErrorF("Xserver: unknown host: %s\n", argv[i]);
 	exit(1);

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/fb/fbcompose.c,v 1.11 2001/08/16 08:03:25 keithp Exp $
+ * $XFree86: xc/programs/Xserver/fb/fbcompose.c,v 1.13 2001/10/28 03:33:08 tsi Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -761,14 +761,13 @@ fbCombineSaturateU (FbCompositeOperand   *src,
 		    FbCompositeOperand   *msk,
 		    FbCompositeOperand   *dst)
 {
-    CARD32  s, d;
+    CARD32  s = fbCombineMaskU (src, msk), d;
+#if 0
     CARD16  sa, da;
     CARD16  ad, as;
     CARD16  t;
     CARD32  m,n,o,p;
     
-    s = fbCombineMaskU (src, msk);
-#if 0
     d = (*dst->fetch) (dst);
     sa = s >> 24;
     da = ~d >> 24;
@@ -927,7 +926,7 @@ fbCombineDisjointGeneralU (FbCompositeOperand   *src,
     da = d >> 24;
     
     switch (combine & CombineA) {
-    case 0:
+    default:
 	Fa = 0;
 	break;
     case CombineAOut:
@@ -942,7 +941,7 @@ fbCombineDisjointGeneralU (FbCompositeOperand   *src,
     }
     
     switch (combine & CombineB) {
-    case 0:
+    default:
 	Fb = 0;
 	break;
     case CombineBOut:
@@ -985,7 +984,7 @@ fbCombineDisjointGeneralC (FbCompositeOperand   *src,
     da = d >> 24;
     
     switch (combine & CombineA) {
-    case 0:
+    default:
 	Fa = 0;
 	break;
     case CombineAOut:
@@ -1008,7 +1007,7 @@ fbCombineDisjointGeneralC (FbCompositeOperand   *src,
     }
     
     switch (combine & CombineB) {
-    case 0:
+    default:
 	Fb = 0;
 	break;
     case CombineBOut:
@@ -1228,7 +1227,6 @@ fbCombineConjointGeneralU (FbCompositeOperand   *src,
     CARD32  m,n,o,p;
     CARD16  Fa, Fb, t, u, v;
     CARD8   sa, da;
-    CARD32  rp;
 
     s = fbCombineMaskU (src, msk);
     sa = s >> 24;
@@ -1237,7 +1235,7 @@ fbCombineConjointGeneralU (FbCompositeOperand   *src,
     da = d >> 24;
     
     switch (combine & CombineA) {
-    case 0:
+    default:
 	Fa = 0;
 	break;
     case CombineAOut:
@@ -1252,7 +1250,7 @@ fbCombineConjointGeneralU (FbCompositeOperand   *src,
     }
     
     switch (combine & CombineB) {
-    case 0:
+    default:
 	Fb = 0;
 	break;
     case CombineBOut:
@@ -1295,7 +1293,7 @@ fbCombineConjointGeneralC (FbCompositeOperand   *src,
     da = d >> 24;
     
     switch (combine & CombineA) {
-    case 0:
+    default:
 	Fa = 0;
 	break;
     case CombineAOut:
@@ -1318,7 +1316,7 @@ fbCombineConjointGeneralC (FbCompositeOperand   *src,
     }
     
     switch (combine & CombineB) {
-    case 0:
+    default:
 	Fb = 0;
 	break;
     case CombineBOut:
@@ -1948,7 +1946,7 @@ fbFetcha_a1 (FbCompositeOperand *op)
     CARD32  pixel = ((CARD32 *)line)[offset >> 5];
     CARD32  a;
 #if BITMAP_BIT_ORDER == MSBFirst
-    a = pixel >> (0x1f - offset & 0x1f);
+    a = pixel >> (0x1f - (offset & 0x1f));
 #else
     a = pixel >> (offset & 0x1f);
 #endif
@@ -1968,7 +1966,7 @@ fbFetch_a1 (FbCompositeOperand *op)
     CARD32  pixel = ((CARD32 *)line)[offset >> 5];
     CARD32  a;
 #if BITMAP_BIT_ORDER == MSBFirst
-    a = pixel >> (0x1f - offset & 0x1f);
+    a = pixel >> (0x1f - (offset & 0x1f));
 #else
     a = pixel >> (offset & 0x1f);
 #endif
@@ -1986,7 +1984,7 @@ fbFetch_g1 (FbCompositeOperand *op)
     CARD32  pixel = ((CARD32 *)line)[offset >> 5];
     CARD32  a;
 #if BITMAP_BIT_ORDER == MSBFirst
-    a = pixel >> (0x1f - offset & 0x1f);
+    a = pixel >> (0x1f - (offset & 0x1f));
 #else
     a = pixel >> (offset & 0x1f);
 #endif
@@ -2328,44 +2326,44 @@ fbStore_external (FbCompositeOperand *op, CARD32 value)
 
 FbAccessMap fbAccessMap[] = {
     /* 32bpp formats */
-    PICT_a8r8g8b8,	fbFetch_a8r8g8b8,	fbFetch_a8r8g8b8,	fbStore_a8r8g8b8,
-    PICT_x8r8g8b8,	fbFetch_x8r8g8b8,	fbFetch_x8r8g8b8,	fbStore_x8r8g8b8,
-    PICT_a8b8g8r8,	fbFetch_a8b8g8r8,	fbFetch_a8b8g8r8,	fbStore_a8b8g8r8,
-    PICT_x8b8g8r8,	fbFetch_x8b8g8r8,	fbFetch_x8b8g8r8,	fbStore_x8b8g8r8,
+    { PICT_a8r8g8b8,	fbFetch_a8r8g8b8,	fbFetch_a8r8g8b8,	fbStore_a8r8g8b8 },
+    { PICT_x8r8g8b8,	fbFetch_x8r8g8b8,	fbFetch_x8r8g8b8,	fbStore_x8r8g8b8 },
+    { PICT_a8b8g8r8,	fbFetch_a8b8g8r8,	fbFetch_a8b8g8r8,	fbStore_a8b8g8r8 },
+    { PICT_x8b8g8r8,	fbFetch_x8b8g8r8,	fbFetch_x8b8g8r8,	fbStore_x8b8g8r8 },
 
     /* 24bpp formats */
-    PICT_r8g8b8,	fbFetch_r8g8b8,		fbFetch_r8g8b8,		fbStore_r8g8b8,
-    PICT_b8g8r8,	fbFetch_b8g8r8,		fbFetch_b8g8r8,		fbStore_b8g8r8,
+    { PICT_r8g8b8,	fbFetch_r8g8b8,		fbFetch_r8g8b8,		fbStore_r8g8b8 },
+    { PICT_b8g8r8,	fbFetch_b8g8r8,		fbFetch_b8g8r8,		fbStore_b8g8r8 },
 
     /* 16bpp formats */
-    PICT_r5g6b5,	fbFetch_r5g6b5,		fbFetch_r5g6b5,		fbStore_r5g6b5,
-    PICT_b5g6r5,	fbFetch_b5g6r5,		fbFetch_b5g6r5,		fbStore_b5g6r5,
+    { PICT_r5g6b5,	fbFetch_r5g6b5,		fbFetch_r5g6b5,		fbStore_r5g6b5 },
+    { PICT_b5g6r5,	fbFetch_b5g6r5,		fbFetch_b5g6r5,		fbStore_b5g6r5 },
 
-    PICT_a1r5g5b5,	fbFetch_a1r5g5b5,	fbFetch_a1r5g5b5,	fbStore_a1r5g5b5,
-    PICT_x1r5g5b5,	fbFetch_x1r5g5b5,	fbFetch_x1r5g5b5,	fbStore_x1r5g5b5,
-    PICT_a1b5g5r5,	fbFetch_a1b5g5r5,	fbFetch_a1b5g5r5,	fbStore_a1b5g5r5,
-    PICT_x1b5g5r5,	fbFetch_x1b5g5r5,	fbFetch_x1b5g5r5,	fbStore_x1b5g5r5,
+    { PICT_a1r5g5b5,	fbFetch_a1r5g5b5,	fbFetch_a1r5g5b5,	fbStore_a1r5g5b5 },
+    { PICT_x1r5g5b5,	fbFetch_x1r5g5b5,	fbFetch_x1r5g5b5,	fbStore_x1r5g5b5 },
+    { PICT_a1b5g5r5,	fbFetch_a1b5g5r5,	fbFetch_a1b5g5r5,	fbStore_a1b5g5r5 },
+    { PICT_x1b5g5r5,	fbFetch_x1b5g5r5,	fbFetch_x1b5g5r5,	fbStore_x1b5g5r5 },
 
     /* 8bpp formats */
-    PICT_a8,		fbFetch_a8,		fbFetcha_a8,		fbStore_a8,
-    PICT_r3g3b2,	fbFetch_r3g3b2,		fbFetch_r3g3b2,		fbStore_r3g3b2,
-    PICT_b2g3r3,	fbFetch_b2g3r3,		fbFetch_b2g3r3,		fbStore_b2g3r3,
-    PICT_a2r2g2b2,	fbFetch_a2r2g2b2,	fbFetch_a2r2g2b2,	fbStore_a2r2g2b2,
-    PICT_c8,		fbFetch_c8,		fbFetch_c8,		fbStore_c8,
-    PICT_g8,		fbFetch_c8,		fbFetch_c8,		fbStore_g8,
+    { PICT_a8,		fbFetch_a8,		fbFetcha_a8,		fbStore_a8 },
+    { PICT_r3g3b2,	fbFetch_r3g3b2,		fbFetch_r3g3b2,		fbStore_r3g3b2 },
+    { PICT_b2g3r3,	fbFetch_b2g3r3,		fbFetch_b2g3r3,		fbStore_b2g3r3 },
+    { PICT_a2r2g2b2,	fbFetch_a2r2g2b2,	fbFetch_a2r2g2b2,	fbStore_a2r2g2b2 },
+    { PICT_c8,		fbFetch_c8,		fbFetch_c8,		fbStore_c8 },
+    { PICT_g8,		fbFetch_c8,		fbFetch_c8,		fbStore_g8 },
 
     /* 4bpp formats */
-    PICT_a4,		fbFetch_a4,		fbFetcha_a4,		fbStore_a4,
-    PICT_r1g2b1,	fbFetch_r1g2b1,		fbFetch_r1g2b1,		fbStore_r1g2b1,
-    PICT_b1g2r1,	fbFetch_b1g2r1,		fbFetch_b1g2r1,		fbStore_b1g2r1,
-    PICT_a1r1g1b1,	fbFetch_a1r1g1b1,	fbFetch_a1r1g1b1,	fbStore_a1r1g1b1,
-    PICT_a1b1g1r1,	fbFetch_a1b1g1r1,	fbFetch_a1b1g1r1,	fbStore_a1b1g1r1,
-    PICT_c4,		fbFetch_c4,		fbFetch_c4,		fbStore_c4,
-    PICT_g4,		fbFetch_c4,		fbFetch_c4,		fbStore_g4,
+    { PICT_a4,		fbFetch_a4,		fbFetcha_a4,		fbStore_a4 },
+    { PICT_r1g2b1,	fbFetch_r1g2b1,		fbFetch_r1g2b1,		fbStore_r1g2b1 },
+    { PICT_b1g2r1,	fbFetch_b1g2r1,		fbFetch_b1g2r1,		fbStore_b1g2r1 },
+    { PICT_a1r1g1b1,	fbFetch_a1r1g1b1,	fbFetch_a1r1g1b1,	fbStore_a1r1g1b1 },
+    { PICT_a1b1g1r1,	fbFetch_a1b1g1r1,	fbFetch_a1b1g1r1,	fbStore_a1b1g1r1 },
+    { PICT_c4,		fbFetch_c4,		fbFetch_c4,		fbStore_c4 },
+    { PICT_g4,		fbFetch_c4,		fbFetch_c4,		fbStore_g4 },
 
     /* 1bpp formats */
-    PICT_a1,		fbFetch_a1,		fbFetcha_a1,		fbStore_a1,
-    PICT_g1,		fbFetch_g1,		fbFetch_g1,		fbStore_g1,
+    { PICT_a1,		fbFetch_a1,		fbFetcha_a1,		fbStore_a1 },
+    { PICT_g1,		fbFetch_g1,		fbFetch_g1,		fbStore_g1 },
 };
 #define NumAccessMap (sizeof fbAccessMap / sizeof fbAccessMap[0])
 
@@ -2443,7 +2441,7 @@ fbCompositeGeneral (CARD8	op,
     FbCompositeOperand	src[3],msk[3],dst[3],*pmsk;
     FbCompositeOperand	*srcPict, *srcAlpha;
     FbCompositeOperand	*dstPict, *dstAlpha;
-    FbCompositeOperand	*mskPict, *mskAlpha;
+    FbCompositeOperand	*mskPict = 0, *mskAlpha = 0;
     FbCombineFunc	f;
     int			w;
 

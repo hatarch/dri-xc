@@ -26,7 +26,7 @@
  * this work is sponsored by Appian Graphics.
  * 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.25 2001/08/18 11:37:31 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.30 2001/12/10 21:11:00 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -34,6 +34,7 @@
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
+#include "xf86int10.h"
 
 #include "glint_regs.h"
 #include "pm3_regs.h"
@@ -77,7 +78,6 @@ Permedia3MemorySizeDetect(ScrnInfoPtr pScrn)
      * So, 16MB appears at offset 0, nothing between 16-32, then it re-appears
      * at offset 32.
      * This below is to detect the cases of memory combinations
-     * It may also need closer examination for boards other than 16 or 32MB
      */
 
     /* Test first 32MB */
@@ -94,7 +94,7 @@ Permedia3MemorySizeDetect(ScrnInfoPtr pScrn)
     }
 
     /* Ok, we're satisfied we've got 32MB, let's test the second lot */
-    if (size == i) {
+    if ((size + 1) == i) {
 	for(i=0;i<32;i++) {
 	    /* Clear first 32MB */
 	    MMIO_OUT32(pGlint->FbBase, i*1024*1024, 0);
@@ -278,8 +278,10 @@ void
 Permedia3PreInit(ScrnInfoPtr pScrn)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
+    CARD32 LocalMemCaps;
 
     TRACE_ENTER("Permedia3PreInit");
+
     if (IS_J2000) {
     	unsigned char m,n,p;
     	unsigned long clockused;
@@ -320,6 +322,51 @@ Permedia3PreInit(ScrnInfoPtr pScrn)
 	    PM3RD_SClkControl_SOURCE_PCLK |
 	    PM3RD_SClkControl_ENABLE);
     }
+
+#if defined(__alpha__)
+    /*
+     * On Alpha, we have to "int10" secondary VX1 cards early;
+     * otherwise, some information taken from registers, like
+     * memory size, is incorrect.
+     */
+    if (!xf86IsPrimaryPci(pGlint->PciInfo)) {
+        if ( IS_QVX1 ) {
+
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "VX1 secondary enabling VGA before int10\n");
+
+	    /* Enable VGA on the current card. */
+	    pciWriteByte( pGlint->PciTag, 0xf8, 0 );
+	    pciWriteByte( pGlint->PciTag, 0xf4, 0 );
+	    pciWriteByte( pGlint->PciTag, 0xfc, 0 );
+
+	    /* The card we are on should be VGA-enabled now, so run int10. */
+	    if (xf86LoadSubModule(pScrn, "int10")) {
+	        xf86Int10InfoPtr pInt;
+
+	        xf86LoaderReqSymLists(GLINTint10Symbols, NULL);
+		xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
+		pInt = xf86InitInt10(pGlint->pEnt->index);
+		xf86FreeInt10(pInt);
+	    }
+
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "VX1 secondary disabling VGA after int10\n");
+
+	    /* Finally, disable VGA on the current card. */
+	    pciWriteByte( pGlint->PciTag, 0xf8, 0x70 );
+	    pciWriteByte( pGlint->PciTag, 0xf4, 0x01 );
+	    pciWriteByte( pGlint->PciTag, 0xfc, 0x00 );
+	}
+    }
+#endif /* __alpha__ */
+
+    /* If we have SDRAM instead of SGRAM, we have to do some things
+       differently in the FillRectSolid code. */       
+    LocalMemCaps = GLINT_READ_REG(PM3LocalMemCaps);
+    pGlint->PM3_UsingSGRAM = !(LocalMemCaps & PM3LocalMemCaps_NoWriteMask);
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using %s memory\n", 
+	       pGlint->PM3_UsingSGRAM ? "SGRAM" : "SDRAM");
 
     TRACE_EXIT("Permedia3PreInit");
 }
@@ -413,12 +460,26 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 	/* Let's program the dot clock */
 	switch (pGlint->Chipset) {
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
-	  clockused = PM4DAC_CalculateClock(mode->Clock * 1, /* HACK */
+	case PCI_VENDOR_3DLABS_CHIP_R4:
+	  clockused = PM4DAC_CalculateClock(mode->Clock,
 					    pGlint->RefClock, &m,&n,&p);
 	  break;
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	  clockused = PM3DAC_CalculateClock(mode->Clock,
 					    pGlint->RefClock, &m,&n,&p);
+	  break;
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	  switch (pGlint->MultiChip) {
+	    case PCI_CHIP_PERMEDIA3:
+	  	clockused = PM3DAC_CalculateClock(mode->Clock,
+					    pGlint->RefClock, &m,&n,&p);
+		break;
+	    case PCI_CHIP_R4:
+	  	clockused = PM4DAC_CalculateClock(mode->Clock,
+					    pGlint->RefClock, &m,&n,&p);
+		break;
+	  }
+	  break;
 	}
 	STOREDAC(PM3RD_DClk0PreScale, m);
 	STOREDAC(PM3RD_DClk0FeedbackScale, n);

@@ -26,7 +26,7 @@
  *          Dirk H. Hohndel (hohndel@suse.de),
  *          Portions: the GGI project & confidential CYRIX databooks.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cyrix/cyrix_driver.c,v 1.21 2001/08/07 07:04:45 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cyrix/cyrix_driver.c,v 1.24 2002/01/04 21:22:29 tsi Exp $ */
 
 #include "fb.h"
 #include "mibank.h"
@@ -315,7 +315,9 @@ CYRIXProbe(DriverPtr drv, int flags)
      */
     if ((numDevSections = xf86MatchDevice(CYRIX_DRIVER_NAME,
 						&devSections)) <= 0) {
+#ifdef DEBUG
    	xf86ErrorFVerb(3,"%s: No Device section found.\n",CYRIX_NAME);
+#endif
 	/*
 	 * There's no matching device section in the config file, so quit
 	 * now.
@@ -602,7 +604,7 @@ CYRIXPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-    /* We use a programamble clock */
+    /* We use a programmable clock */
     pScrn->progClock = TRUE;
 
     /* Allocate the CYRIXRec driverPrivate */
@@ -675,8 +677,8 @@ CYRIXPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Found %s chip\n", pScrn->chipset);
     
-    if (pScrn->memPhysBase != 0) {
-	pCyrix->FbAddress = pScrn->memPhysBase;
+    if (pCyrix->pEnt->device->MemBase != 0) {
+	pCyrix->FbAddress = pCyrix->pEnt->device->MemBase;
 	from = X_CONFIG;
     } else {
 	from = X_PROBED;
@@ -686,8 +688,8 @@ CYRIXPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
 	       (unsigned long)pCyrix->FbAddress);
 
-    if (pScrn->ioBase != 0) {
-	pCyrix->IOAccelAddress = pScrn->ioBase;
+    if (pCyrix->pEnt->device->IOBase != 0) {
+	pCyrix->IOAccelAddress = pCyrix->pEnt->device->IOBase;
 	from = X_CONFIG;
     } else {
 	from = X_PROBED;
@@ -699,7 +701,7 @@ CYRIXPreInit(ScrnInfoPtr pScrn, int flags)
     /* HW bpp matches reported bpp */
     pCyrix->HwBpp = pScrn->bitsPerPixel;
 
-    if (pScrn->videoRam != 0) {
+    if (pCyrix->pEnt->device->videoRam != 0) {
 	pScrn->videoRam = pCyrix->pEnt->device->videoRam;
 	from = X_CONFIG;
     } else {
@@ -1251,7 +1253,6 @@ Bool enter;
     unsigned char temp;
 
     if (enter) {
-	/*VGAHW_UNLOCK(vgaIOBase);*/
     	GX_REG(DC_UNLOCK) = DC_UNLOCK_VALUE;
 
 	/* Unprotect CRTC[0-7] */
@@ -1271,7 +1272,6 @@ Bool enter;
 	/* Protect CRTC[0-7] */
 	outb(vgaIOBase + 4, 0x11); temp = inb(vgaIOBase + 5);
 	outb(vgaIOBase + 5, (temp & 0x7F) | 0x80);
-	/*VGAHW_LOCK(vgaIOBase);*/
     	GX_REG(DC_UNLOCK) = 0;
     }
 }

@@ -23,7 +23,7 @@ shall not be used in advertising or otherwise to promote the sale, use or other
 dealings in this Software without prior written authorization from Digital
 Equipment Corporation.
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/Xext/panoramiX.c,v 3.28 2001/08/11 21:00:05 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/panoramiX.c,v 3.31 2001/10/28 03:32:51 tsi Exp $ */
 
 #define NEED_REPLIES
 #include <stdio.h>
@@ -98,7 +98,6 @@ static void PanoramiXResetProc(ExtensionEntry*);
 extern int SProcPanoramiXDispatch();
 extern char *ConnectionInfo;
 extern int connBlockScreenStart;
-extern int (* ProcVector[256]) ();
 extern xConnSetupPrefix connSetupPrefix;
 
 /*
@@ -448,7 +447,7 @@ void PanoramiXExtensionInit(int argc, char *argv[])
 {
     int 	     	i;
     Bool	     	success = FALSE;
-    ExtensionEntry 	*extEntry, *AddExtension();
+    ExtensionEntry 	*extEntry;
     ScreenPtr		pScreen;
     PanoramiXScreenPtr	pScreenPriv;
     int			w, h;
@@ -633,7 +632,7 @@ Bool PanoramiXCreateConnectionBlock(void)
     Bool disableBackingStore = FALSE;
     Bool disableSaveUnders = FALSE;
     int old_width, old_height;
-    int width_mult, height_mult;
+    float width_mult, height_mult;
     xWindowRoot *root;
     xConnSetup *setup;
     xVisualType *visual;
@@ -730,8 +729,8 @@ Bool PanoramiXCreateConnectionBlock(void)
 
     root->pixWidth = PanoramiXPixWidth;
     root->pixHeight = PanoramiXPixHeight;
-    width_mult = root->pixWidth / old_width;
-    height_mult = root->pixHeight / old_height;
+    width_mult = (1.0 * root->pixWidth) / old_width;
+    height_mult = (1.0 * root->pixHeight) / old_height;
     root->mmWidth *= width_mult;
     root->mmHeight *= height_mult;
 
@@ -750,7 +749,7 @@ Bool PanoramiXCreateConnectionBlock(void)
 extern
 void PanoramiXConsolidate(void)
 {
-    int 	i, j, k, l;
+    int 	i, j, k;
     VisualPtr   pVisual, pVisual2;
     ScreenPtr   pScreen, pScreen2;
     PanoramiXRes *root, *defmap;
@@ -890,7 +889,7 @@ static void PanoramiXResetProc(ExtensionEntry* extEntry)
 int
 ProcPanoramiXQueryVersion (ClientPtr client)
 {
-    REQUEST(xPanoramiXQueryVersionReq);
+    /* REQUEST(xPanoramiXQueryVersionReq); */
     xPanoramiXQueryVersionReply		rep;
     register 	int			n;
 
@@ -993,7 +992,7 @@ ProcPanoramiXGetScreenSize(ClientPtr client)
 int
 ProcXineramaIsActive(ClientPtr client)
 {
-    REQUEST(xXineramaIsActiveReq);
+    /* REQUEST(xXineramaIsActiveReq); */
     xXineramaIsActiveReply	rep;
 
     REQUEST_SIZE_MATCH(xXineramaIsActiveReq);
@@ -1016,7 +1015,7 @@ ProcXineramaIsActive(ClientPtr client)
 int
 ProcXineramaQueryScreens(ClientPtr client)
 {
-    REQUEST(xXineramaQueryScreensReq);
+    /* REQUEST(xXineramaQueryScreensReq); */
     xXineramaQueryScreensReply	rep;
 
     REQUEST_SIZE_MATCH(xXineramaQueryScreensReq);
@@ -1123,7 +1122,6 @@ XineramaGetImageData(
     BoxRec SrcBox, *pbox;
     int x, y, w, h, i, j, nbox, size, sizeNeeded, ScratchPitch, inOut, depth;
     DrawablePtr pDraw = pDrawables[0];
-    ScreenPtr pScreen = pDraw->pScreen;
     char *ScratchMem = NULL;
 
     size = 0;

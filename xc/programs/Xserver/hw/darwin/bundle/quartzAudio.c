@@ -10,16 +10,16 @@
 // Smoothing transitions between sounds
 //  http://www.wam.umd.edu/~mphoenix/dss/dss.html
 //
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/quartzAudio.c,v 1.4 2001/06/27 05:13:53 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/quartzAudio.c,v 1.5 2001/09/23 04:04:49 torrey Exp $ */
 
-#include <CoreAudio/AudioHardware.h>
+#include "quartzCommon.h"
+#include "quartzAudio.h"
+
+#include <CoreAudio/CoreAudio.h>
 #include <pthread.h>
 
 #include "inputstr.h"
 #include "extensions/XI.h"
-
-#include "quartzAudio.h"
-#include "quartzShared.h"
 
 void NSBeep();
 
