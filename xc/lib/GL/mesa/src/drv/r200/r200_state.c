@@ -600,8 +600,8 @@ static void r200LineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
  * Masks
  */
 static void r200ColorMask( GLcontext *ctx,
-			     GLboolean r, GLboolean g,
-			     GLboolean b, GLboolean a )
+			   GLboolean r, GLboolean g,
+			   GLboolean b, GLboolean a )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint mask = r200PackColor( rmesa->r200Screen->cpp,
@@ -612,7 +612,7 @@ static void r200ColorMask( GLcontext *ctx,
 
    GLuint flag = rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] & ~R200_PLANE_MASK_ENABLE;
 
-   if (r && g && b && a) 
+   if (!(r && g && b && a))
       flag |= R200_PLANE_MASK_ENABLE;
 
    if ( rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] != flag ) { 
@@ -632,10 +632,15 @@ static void r200ColorMask( GLcontext *ctx,
  */
 
 static void r200PolygonOffset( GLcontext *ctx,
-				 GLfloat factor, GLfloat units )
+			       GLfloat factor, GLfloat units )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLfloat constant = units * rmesa->state.depth.scale;
+
+/*    factor *= 2; */
+/*    constant *= 2; */
+   
+/*    fprintf(stderr, "%s f:%f u:%f\n", __FUNCTION__, factor, constant); */
 
    R200_STATECHANGE( rmesa, zbs );
    rmesa->hw.zbs.cmd[ZBS_SE_ZBIAS_FACTOR]   = *(GLuint *)&factor;
@@ -1770,7 +1775,7 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       }
       break;
 
-
+#if 0
    case GL_POLYGON_OFFSET_POINT:
       R200_STATECHANGE( rmesa, set );
       if ( state ) {
@@ -1788,6 +1793,7 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_LINE;
       }
       break;
+#endif
 
    case GL_POLYGON_OFFSET_FILL:
       R200_STATECHANGE( rmesa, set );
