@@ -522,6 +522,12 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.179 2002/01/16 18:36:00 dawes Exp 
 #define BuildXinerama		NO
  */
 
+/* 
+ * If you don't want to build the dmx extension, uncomment this.
+ *
+#define BuildDmxExt		NO
+ */
+
 /*
  * If you don't want to build support for an external GLX server module or
  * library, uncomment this.

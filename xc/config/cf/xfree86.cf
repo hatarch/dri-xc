@@ -1060,6 +1060,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define BuildXinerama		YES
 #endif
 
+/* Build DMX extension */
+#ifndef BuildDmxExt
+# define BuildDmxExt		YES
+#endif
+
 /* Build Render extension */
 #ifndef BuildRender
 # define BuildRender		YES
