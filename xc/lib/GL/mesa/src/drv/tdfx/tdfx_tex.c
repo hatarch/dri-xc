@@ -1067,16 +1067,12 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
          */
         if ((xoffset != texImage->Border)
             || (yoffset != texImage->Border)) {
-            gl_error( ctx,
-                      GL_INVALID_OPERATION,
-                      "glTexSubImage2D(offset)" );
+            _mesa_error(ctx, GL_INVALID_OPERATION, "glTexSubImage2D(offset)");
             return GL_FALSE;
         }
         if ((width != texImage->Width)
             || (height != texImage->Height)) {
-            gl_error( ctx,
-                      GL_INVALID_VALUE,
-                      "glTexSubImage2D(image size)" );
+            _mesa_error(ctx, GL_INVALID_VALUE, "glTexSubImage2D(image size)");
             return GL_FALSE;
         }
         /*
@@ -1197,7 +1193,7 @@ tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
 
     isCompressedFormat = tdfxDDIsCompressedGlideFormatMacro(texImage->IntFormat);
     if (!isCompressedFormat) {
-        gl_error( ctx, GL_INVALID_ENUM, "glCompressedTexImage2D(format)" );
+        _mesa_error(ctx, GL_INVALID_ENUM, "glCompressedTexImage2D(format)");
         return GL_FALSE;
     }
     /* Determine the apporpriate GL internal texel format, Mesa internal
@@ -1228,9 +1224,7 @@ tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
                                         texImage->Height,
                                         1);
     if (texsize != imageSize) {
-        gl_error(ctx,
-                 GL_INVALID_VALUE,
-                 "glCompressedTexImage2D(texsize)");
+        _mesa_error(ctx, GL_INVALID_VALUE, "glCompressedTexImage2D(texsize)");
         return GL_FALSE;
     }
 

@@ -39,7 +39,7 @@ static __inline__ GLuint i810PackColor(GLuint format,
 }
 
 
-static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
+static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint a = (ZA_UPDATE_ALPHAFUNC|ZA_UPDATE_ALPHAREF);
@@ -56,7 +56,7 @@ static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
    default: return;
    }
 
-   a |= ((ctx->Color.AlphaRef & 0xfc) << ZA_ALPHAREF_SHIFT);
+   a |= ((ref & 0xfc) << ZA_ALPHAREF_SHIFT);
 
    I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
    imesa->Setup[I810_CTXREG_ZA] &= ~(ZA_ALPHA_MASK|ZA_ALPHAREF_MASK);
@@ -122,7 +122,7 @@ static void i810BlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB,
 				     GLenum dfactorA )
 {
    if (dfactorRGB != dfactorA || sfactorRGB != sfactorA) {
-      gl_error( ctx, GL_INVALID_OPERATION, "glBlendEquation (disabled)");
+      _mesa_error( ctx, GL_INVALID_OPERATION, "glBlendEquation (disabled)");
    }
 
    i810BlendFunc( ctx, sfactorRGB, dfactorRGB );
@@ -180,6 +180,8 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
    int i,j,k;
    int active = (ctx->Polygon.StippleFlag && 
 		 imesa->reduced_primitive == GL_TRIANGLES);
+
+   printf("polygon stipple\n");
 
    if (active) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
