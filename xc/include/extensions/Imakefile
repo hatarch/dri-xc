@@ -1,29 +1,33 @@
-XCOMM $TOG: Imakefile /main/50 1997/11/24 16:47:55 kaleb $
-XCOMM $XFree86: xc/include/extensions/Imakefile,v 3.36 2000/08/26 16:15:52 keithp Exp $
+XCOMM $Xorg: Imakefile,v 1.3 2000/08/18 04:05:44 coskrey Exp $
 
-#if BuildScreenSaverLibrary
+
+
+
+XCOMM $XFree86: xc/include/extensions/Imakefile,v 3.37 2001/01/17 17:53:15 dawes Exp $
+
+#if BuildScreenSaverExt
 SCREENSAVERHEADERS = saver.h saverproto.h scrnsaver.h
 #endif
 
-#if BuildXF86MiscLibrary
+#if BuildXF86MiscExt
 XF86MISCHEADERS = xf86misc.h xf86mscstr.h
 #endif
 #if BuildXF86BigfontExt
 XF86BIGFONTHEADERS = xf86bigfont.h xf86bigfstr.h
 #endif
-#if BuildXF86VidModeLibrary
+#if BuildXF86VidModeExt
 XF86VIDMODEHEADERS = xf86vmode.h xf86vmstr.h
 #endif
-#if BuildXF86DGALibrary
+#if BuildXF86DGA
 XF86DGAHEADERS = xf86dga.h xf86dgastr.h xf86dga1.h xf86dga1str.h
 #endif
 #if BuildLBX
 LBXHEADERS = lbxbuf.h lbxbufstr.h lbxdeltastr.h lbximage.h lbxopts.h lbxstr.h lbxzlib.h
 #endif
-#if BuildXvLibrary
+#if BuildXvExt
 XVHEADERS = Xv.h Xvlib.h Xvproto.h
 #endif
-#if BuildXF86RushLibrary
+#if BuildXF86RushExt
 XF86RUSHHEADERS = xf86rush.h xf86rushstr.h
 #endif
 #if BuildFontCache
@@ -32,7 +36,7 @@ FONTCACHEHEADERS = fontcache.h fontcacheP.h fontcachstr.h
 #if BuildXinerama
 XINERAMAHEADERS = panoramiXext.h panoramiXproto.h Xinerama.h
 #endif
-#if BuildRenderLibrary
+#if BuildRender
 RENDERHEADERS = render.h renderproto.h
 #endif
 

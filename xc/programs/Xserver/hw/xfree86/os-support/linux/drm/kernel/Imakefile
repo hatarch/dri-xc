@@ -12,7 +12,7 @@ all::
 	$(MAKE) -f Makefile.linux
 #else
 all::
-	echo 'Use "make -f Makefile.linux" to manually build drm.o'
+	@echo 'Use "make -f Makefile.linux" to manually build drm.o'
 #endif
 
 clean::

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.16 2000/12/04 18:54:13 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.17 2001/01/08 01:07:17 martin Exp $
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -43,7 +43,7 @@ SUBDIRS = $(DRIVER)
 
 SUBDIRS += common
 XCOMM SUBDIRS += gamma
-SUBDIRS += mga
+XCOMM SUBDIRS += mga
 SUBDIRS += i810
 SUBDIRS += r128
 SUBDIRS += radeon

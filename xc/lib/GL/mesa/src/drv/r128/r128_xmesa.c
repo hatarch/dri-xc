@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_xmesa.c,v 1.4 2000/12/12 17:17:08 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_xmesa.c,v 1.7 2001/01/23 18:14:38 alanh Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -58,6 +58,38 @@ static GLboolean
 r128InitDriver( __DRIscreenPrivate *sPriv )
 {
    sPriv->private = (void *) r128CreateScreen( sPriv );
+
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
+         if ( major != 4 || minor < 0 ) {
+            char msg[1000];
+            sprintf( msg, "R128 DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
+            __driMesaMessage( msg );
+            return GL_FALSE;
+         }
+      }
+   }
+
+   /* Check that the DDX driver version is compatible */
+   if ( sPriv->ddxMajor != 4 ||
+	sPriv->ddxMinor < 0 ) {
+      char msg[1000];
+      sprintf( msg, "R128 DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
+   /* Check that the DRM driver version is compatible */
+   if ( sPriv->drmMajor != 2 ||
+	sPriv->drmMinor < 1 ) {
+      char msg[1000];
+      sprintf( msg, "R128 DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
    if ( !sPriv->private ) {
       r128DestroyScreen( sPriv );
       return GL_FALSE;
@@ -174,6 +206,7 @@ r128UnbindContext( __DRIcontextPrivate *driContextPriv )
 static GLboolean
 r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+#if 0
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
    GLint ret;
 
@@ -192,6 +225,7 @@ r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
    UNLOCK_HARDWARE( rmesa );
 
    rmesa->doPageFlip = ( ret == 0 );
+#endif
 
    return GL_TRUE;
 }
@@ -203,6 +237,7 @@ r128CloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
 
+#if 0
    LOCK_HARDWARE( rmesa );
    r128WaitForIdleLocked( rmesa );
 
@@ -214,6 +249,7 @@ r128CloseFullScreen( __DRIcontextPrivate *driContextPriv )
 
    rmesa->doPageFlip = GL_FALSE;
    rmesa->currentPage = 0;
+#endif
 
    return GL_TRUE;
 }

@@ -74,6 +74,7 @@ XF86ModuleData glxModuleData = { &VersRec, glxSetup, NULL };
 static pointer
 glxSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 {
+    static Bool setupDone = FALSE;
     pointer GLcore  = NULL;
 #ifdef GLX_USE_SGI_SI
     char GLcoreName[] = "GL";
@@ -91,7 +92,7 @@ glxSetup(pointer module, pointer opts, int *errmaj, int *errmin)
     GLcore = LoadSubModule(module, GLcoreName, NULL, NULL, NULL, NULL, 
 			   errmaj, errmin);
     if (!GLcore)
-	ErrorF("Cannot load the GL core library: %s\n", GLcoreName);
+       ErrorF("Cannot load the GL core library: %s\n", GLcoreName);
 
     /* Need a non-NULL return value to indicate success */
     return GLcore;

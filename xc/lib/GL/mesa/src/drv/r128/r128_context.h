@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.4 2000/12/12 17:17:06 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.5 2001/01/08 01:07:20 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -95,10 +95,10 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_BLEND_ENV_COLOR	0x1
 #define R128_BLEND_MULTITEX	0x2
 
-/* Subpixel offsets for window coordinates:
+/* Subpixel offsets for window coordinates (triangles):
  */
-#define SUBPIXEL_X		(-0.125F)
-#define SUBPIXEL_Y		( 0.375F)
+#define SUBPIXEL_X  (0.0F)
+#define SUBPIXEL_Y  (0.125F)
 
 
 typedef void (*r128_tri_func)( r128ContextPtr, 
@@ -196,6 +196,8 @@ struct r128_context {
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
 
+   int lastStamp;		        /* mirror driDrawable->lastStamp */
+
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
@@ -234,10 +236,10 @@ extern void r128DestroyContext( __DRIcontextPrivate * );
 /* ================================================================
  * Debugging:
  */
-#define DEBUG			0
+#define DO_DEBUG		0
 #define ENABLE_PERF_BOXES	0
 
-#if DEBUG
+#if DO_DEBUG
 extern int R128_DEBUG;
 #else
 #define R128_DEBUG		0

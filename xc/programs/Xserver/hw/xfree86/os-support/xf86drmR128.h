@@ -27,7 +27,7 @@
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.5 2000/12/12 17:17:13 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.7 2001/01/11 03:37:00 tsi Exp $
  *
  */
 
@@ -82,8 +82,8 @@ extern int drmR128FullScreen( int fd, int enable );
 
 extern int drmR128SwapBuffers( int fd );
 extern int drmR128Clear( int fd, unsigned int flags,
-			 int x, int y, int w, int h,
 			 unsigned int clear_color,
+			 unsigned int clear_colormask,
 			 unsigned int clear_depth );
 
 extern int drmR128FlushVertexBuffer( int fd, int prim, int indx,

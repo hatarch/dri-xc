@@ -62,7 +62,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    {
       int major, minor, patch;
       if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 3 || minor != 0 || patch < 0 ) {
+         if ( major != 4 || minor < 0 ) {
             char msg[128];
             sprintf( msg, "Radeon DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch );
             __driMesaMessage( msg );
@@ -73,8 +73,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    /* Check that the DDX driver version is compatible */
    if ( sPriv->ddxMajor != 4 ||
-	sPriv->ddxMinor != 0 ||
-	sPriv->ddxPatch < 0 ) {
+	sPriv->ddxMinor < 0 ) {
       char msg[128];
       sprintf( msg, "Radeon DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
       __driMesaMessage( msg );
@@ -83,8 +82,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    /* Check that the DRM driver version is compatible */
    if ( sPriv->drmMajor != 2 ||
-	sPriv->drmMinor != 0 ||
-	sPriv->drmPatch < 0 ) {
+	sPriv->drmMinor < 0 ) {
       char msg[128];
       sprintf( msg, "Radeon DRI driver expected DRM driver version 2.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       __driMesaMessage( msg );
@@ -196,6 +194,12 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    radeonScreen->driScreen = sPriv;
+   radeonScreen->sarea_priv_offset = radeonDRIPriv->sarea_priv_offset;
+
+#ifdef PER_CONTEXT_SAREA
+   radeonScreen->perctx_sarea_size = radeonDRIPriv->perctx_sarea_size;
+#endif
+
    return radeonScreen;
 }
 

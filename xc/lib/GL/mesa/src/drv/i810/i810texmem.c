@@ -15,9 +15,9 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
+ * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
@@ -26,6 +26,7 @@
 #include <stdio.h>
 
 #include "glheader.h"
+#include "macros.h"
 #include "mtypes.h"
 #include "simple_list.h"
 #include "enums.h"
@@ -57,12 +58,12 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 
    if (imesa) {
       if (imesa->CurrentTexObj[0] == t) {
-         imesa->CurrentTexObj[0] = 0; 
+         imesa->CurrentTexObj[0] = 0;
          imesa->dirty &= ~I810_UPLOAD_TEX0;
       }
 
       if (imesa->CurrentTexObj[1] == t) {
-         imesa->CurrentTexObj[1] = 0; 
+         imesa->CurrentTexObj[1] = 0;
          imesa->dirty &= ~I810_UPLOAD_TEX1;
       }
    }
@@ -78,7 +79,7 @@ void i810SwapOutTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 
    if (t->MemBlock) {
       mmFreeMem(t->MemBlock);
-      t->MemBlock = 0;      
+      t->MemBlock = 0;
 
       if (t->age > imesa->dirtyAge)
 	 imesa->dirtyAge = t->age;
@@ -105,13 +106,13 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR565(src[0],src[1],src[2]);
+	    dst[i] = PACK_COLOR_565( src[0], src[1], src[2] );
 	    src += 3;
 	 }
       }
    }
    break;
-      
+
    case GL_RGBA:
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
@@ -119,13 +120,13 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR4444(src[0],src[1],src[2],src[3]);
+	    dst[i] = PACK_COLOR_4444( src[3], src[0], src[1], src[2] );
 	    src += 4;
 	 }
       }
    }
    break;
-      
+
    case GL_LUMINANCE:
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
@@ -133,7 +134,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR565(src[0],src[0],src[0]);
+	    dst[i] = PACK_COLOR_565( src[0], src[0], src[0] );
 	    src ++;
 	 }
       }
@@ -148,13 +149,13 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR4444(src[0],src[0],src[0],src[0]);
+	    dst[i] = PACK_COLOR_4444( src[0], src[0], src[0], src[0] );
 	    src ++;
 	 }
       }
    }
    break;
-      
+
    case GL_LUMINANCE_ALPHA:
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
@@ -162,7 +163,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR4444(src[0],src[0],src[0],src[1]);
+	    dst[i] = PACK_COLOR_4444( src[1], src[0], src[0], src[0] );
 	    src += 2;
 	 }
       }
@@ -176,7 +177,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = I810PACKCOLOR4444(255,255,255,src[0]);
+	    dst[i] = PACK_COLOR_4444( src[0], 255, 255, 255 );
 	    src += 1;
 	 }
       }
@@ -198,7 +199,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 	 }
       }
    break;
-      
+
    default:
       fprintf(stderr, "Not supported texture format %s\n",
               _mesa_lookup_enum_by_nr(image->Format));
@@ -207,21 +208,21 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
 
 
-void i810PrintLocalLRU( i810ContextPtr imesa ) 
+void i810PrintLocalLRU( i810ContextPtr imesa )
 {
    i810TextureObjectPtr t;
    int sz = 1 << (imesa->i810Screen->logTextureGranularity);
 
    foreach( t, &imesa->TexObjList ) {
       if (!t->globj)
-	 fprintf(stderr, "Placeholder %d at %x sz %x\n", 
+	 fprintf(stderr, "Placeholder %d at %x sz %x\n",
 		 t->MemBlock->ofs / sz,
 		 t->MemBlock->ofs,
-		 t->MemBlock->size);      
+		 t->MemBlock->size);
       else
-	 fprintf(stderr, "Texture at %x sz %x\n", 
+	 fprintf(stderr, "Texture at %x sz %x\n",
 		 t->MemBlock->ofs,
-		 t->MemBlock->size);      
+		 t->MemBlock->size);
 
    }
 }
@@ -237,7 +238,7 @@ void i810PrintGlobalLRU( i810ContextPtr imesa )
       j = list[j].next;
       if (j == I810_NR_TEX_REGIONS) break;
    }
-   
+
    if (j != I810_NR_TEX_REGIONS)
       fprintf(stderr, "Loop detected in global LRU\n");
 }
@@ -253,7 +254,7 @@ void i810ResetGlobalLRU( i810ContextPtr imesa )
     * in the array (I810_NR_TEX_REGIONS) is the sentinal.  Keeping it
     * at the end of the array allows it to be addressed rationally
     * when looking up objects at a particular location in texture
-    * memory.  
+    * memory.
     */
    for (i = 0 ; (i+1) * sz <= imesa->i810Screen->textureSize ; i++) {
       list[i].prev = i-1;
@@ -271,14 +272,14 @@ void i810ResetGlobalLRU( i810ContextPtr imesa )
 }
 
 
-void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t ) 
+void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t )
 {
    int i;
    int logsz = imesa->i810Screen->logTextureGranularity;
    int start = t->MemBlock->ofs >> logsz;
    int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
    drm_i810_tex_region_t *list = imesa->sarea->texList;
-   
+
    imesa->texAge = ++imesa->sarea->texAge;
 
    /* Update our local LRU
@@ -296,7 +297,7 @@ void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t )
        */
       list[(unsigned)list[i].next].prev = list[i].prev;
       list[(unsigned)list[i].prev].next = list[i].next;
-      
+
       /* insert_at_head(list, i)
        */
       list[i].prev = I810_NR_TEX_REGIONS;
@@ -311,16 +312,16 @@ void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t )
  * since we last held the lock.
  *
  * Figures out which of our textures have been ejected by other clients,
- * and pushes a placeholder texture onto the LRU list to represent 
- * the other client's textures.  
+ * and pushes a placeholder texture onto the LRU list to represent
+ * the other client's textures.
  */
 void i810TexturesGone( i810ContextPtr imesa,
-		       GLuint offset, 
+		       GLuint offset,
 		       GLuint size,
-		       GLuint in_use ) 
+		       GLuint in_use )
 {
    i810TextureObjectPtr t, tmp;
-   
+
    foreach_s ( t, tmp, &imesa->TexObjList ) {
 
       if (t->MemBlock->ofs >= offset + size ||
@@ -332,12 +333,12 @@ void i810TexturesGone( i810ContextPtr imesa,
        */
       i810SwapOutTexObj( imesa, t );
    }
-   
+
    if (in_use) {
       t = (i810TextureObjectPtr) calloc(1,sizeof(*t));
       if (!t) return;
 
-      t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);      
+      t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);
       insert_at_head( &imesa->TexObjList, t );
    }
 
@@ -345,17 +346,17 @@ void i810TexturesGone( i810ContextPtr imesa,
     */
    if (imesa->vertex_buffer) {
       int i, j;
-      
+
       fprintf(stderr, "\n\nreload tex\n");
-      
+
       for (i = 0 ; i < imesa->statenr ; i++) {
 	 for (j = 0 ; j < 2 ; j++) {
 	    i810TextureObjectPtr t = imesa->state_tex[j][i];
 	    if (t) {
-	       if (t->MemBlock == 0) 
+	       if (t->MemBlock == 0)
 		  i810UploadTexImages( imesa, t );
-	       
-	       imesa->state[i].TexSetup[j][I810_TEXREG_MI3] = 
+
+	       imesa->state[i].TexSetup[j][I810_TEXREG_MI3] =
 		  imesa->i810Screen->textureOffset + t->MemBlock->ofs;
 	    }
 	 }
@@ -387,13 +388,13 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    if (!t->MemBlock) {
       while (1)
       {
-	 t->MemBlock = mmAllocMem( imesa->texHeap, t->totalSize, 12, 0 ); 
+	 t->MemBlock = mmAllocMem( imesa->texHeap, t->totalSize, 12, 0 );
 	 if (t->MemBlock)
 	    break;
 
-	 if (imesa->TexObjList.prev == imesa->CurrentTexObj[0] || 
+	 if (imesa->TexObjList.prev == imesa->CurrentTexObj[0] ||
 	     imesa->TexObjList.prev == imesa->CurrentTexObj[1]) {
-  	    fprintf(stderr, "Hit bound texture in upload\n"); 
+  	    fprintf(stderr, "Hit bound texture in upload\n");
 	    i810PrintLocalLRU( imesa );
 	    return;
 	 }
@@ -403,31 +404,31 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 	    mmDumpMemInfo( imesa->texHeap );
 	    return;
 	 }
-	 
+
 	 i810SwapOutTexObj( imesa, imesa->TexObjList.prev );
       }
- 
+
       ofs = t->MemBlock->ofs;
       t->BufAddr = imesa->i810Screen->tex.map + ofs;
       t->Setup[I810_TEXREG_MI3] = imesa->i810Screen->textureOffset + ofs;
 
-      if (t == imesa->CurrentTexObj[0]) 
+      if (t == imesa->CurrentTexObj[0])
 	 I810_STATECHANGE(imesa, I810_UPLOAD_TEX0);
 
-      if (t == imesa->CurrentTexObj[1]) 
+      if (t == imesa->CurrentTexObj[1])
 	 I810_STATECHANGE(imesa, I810_UPLOAD_TEX1);
 
       i810UpdateTexLRU( imesa, t );
    }
 
-   if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa)) 
+   if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
       i810WaitAgeLocked( imesa, imesa->dirtyAge );
-   
+
    numLevels = t->lastLevel - t->firstLevel + 1;
    for (i = 0 ; i < numLevels ; i++)
-      if (t->dirty_images & (1<<i)) 
+      if (t->dirty_images & (1<<i))
 	 i810UploadTexLevel( t, i );
-   
+
    t->dirty_images = 0;
 
    UNLOCK_HARDWARE( imesa );

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftint.h,v 1.15 2000/12/15 17:12:53 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftint.h,v 1.21 2001/01/26 20:51:16 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -83,6 +83,18 @@ extern XftFontSet	*_XftFontSet;
 #ifndef XFT_DEFAULT_PATH
 #define XFT_DEFAULT_PATH "/usr/X11R6/lib/X11/XftConfig"
 #endif
+
+#define XFT_DBG_OPEN	1
+#define XFT_DBG_OPENV	2
+#define XFT_DBG_RENDER	4
+#define XFT_DBG_DRAW	8
+#define XFT_DBG_REF	16
+#define XFT_DBG_GLYPH	32
+#define XFT_DBG_GLYPHV	64
+#define XFT_DBG_CACHE	128
+#define XFT_DBG_CACHEV	256
+#define XFT_DBG_MATCH	512
+#define XFT_DBG_MATCHV	1024
 
 typedef enum _XftOp {
     XftOpInteger, XftOpDouble, XftOpString, XftOpBool, XftOpNil,
@@ -191,9 +203,38 @@ _XftPatternVapBuild_return:					    \
 }
 
 
+/* xftcache.c */
+
+char *
+XftFileCacheFind (char *file, int id, int *count);
+
+void
+XftFileCacheDispose (void);
+
+void
+XftFileCacheLoad (char *cache);
+
+Bool
+XftFileCacheUpdate (char *file, int id, char *name);
+
+Bool
+XftFileCacheSave (char *cache);
+
+Bool
+XftFileCacheReadDir (XftFontSet *set, const char *cache_file);
+
+Bool
+XftFileCacheWriteDir (XftFontSet *set, const char *cache_file);
+    
 /* xftcfg.c */
 Bool
 XftConfigAddDir (char *d);
+
+Bool
+XftConfigSetCache (char *c);
+
+char *
+XftConfigGetCache (void);
 
 Bool
 XftConfigAddEdit (XftTest *test, XftEdit *edit);
@@ -217,6 +258,12 @@ XftCoreConvert32 (unsigned int	    *string,
 		  int		    len,
 		  XChar2b	    xcloc[XFT_CORE_N16LOCAL]);
 
+XChar2b *
+XftCoreConvertUtf8 (XftChar8	*string,
+		    int		len,
+		    XChar2b	xcloc[XFT_CORE_N16LOCAL],
+		    int		*nchar);
+
 void
 XftCoreExtents8 (Display	*dpy,
 		 XFontStruct	*fs,
@@ -238,6 +285,13 @@ XftCoreExtents32 (Display	    *dpy,
 		  int		    len,
 		  XGlyphInfo	    *extents);
 
+void
+XftCoreExtentsUtf8 (Display	    *dpy,
+		    XFontStruct	    *fs,
+		    XftChar8	    *string, 
+		    int		    len,
+		    XGlyphInfo	    *extents);
+
 Bool
 XftCoreGlyphExists (Display	    *dpy,
 		    XFontStruct	    *fs,
@@ -258,10 +312,6 @@ XftEditPrint (XftEdit *edit);
 
 void
 XftSubstPrint (XftSubst *subst);
-
-/* xftdir.c */
-Bool
-XftDirScan (XftFontSet *set, const char *dir);
 
 /* xftdpy.c */
 int
@@ -295,12 +345,7 @@ XftDrawCorePrepare (XftDraw	*draw,
 int
 _XftFontDebug (void);
     
-/* xftfreetype.c */
-XftPattern *
-XftFreeTypeQuery (const char *file, int id, int *count);
-
 /* xftfs.c */
-/* xftglyphs.c */
 /* xftgram.y */
 int
 XftConfigparse (void);
@@ -349,7 +394,7 @@ XftEditDestroy (XftEdit *e);
 
 /* xftinit.c */
 Bool
-XftInitFtLibrary (void);
+XftInit (char *config);
 
 /* xftlex.l */
 extern int	XftConfigLineno;
@@ -365,9 +410,6 @@ Bool
 XftConfigPushInput (char *s, Bool complain);
 
 /* xftlist.c */
-XftObjectSet *
-_XftObjectSetVapBuild (const char *first, va_list *vap);
-
 Bool
 XftListValueCompare (XftValue	v1,
 		     XftValue	v2);

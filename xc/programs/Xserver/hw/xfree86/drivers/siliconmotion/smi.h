@@ -26,7 +26,7 @@ Silicon Motion shall not be used in advertising or otherwise to promote the
 sale, use or other dealings in this Software without prior written
 authorization from the XFree86 Project and Silicon Motion.
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi.h,v 1.2 2000/12/05 21:18:37 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi.h,v 1.3 2001/02/15 18:20:33 dawes Exp $ */
 
 #ifndef _SMI_H
 #define _SMI_H
@@ -154,6 +154,7 @@ typedef struct
 	Bool			hwcursor;			/* hardware cursor enabled			  */
 	Bool			ShowCache;			/* Debugging option					  */
 	Bool			useBIOS;			/* USe BIOS for mode sets			  */
+	Bool			zoomOnLCD;			/* Zoom on LCD						  */
 	
 	CloseScreenProcPtr	CloseScreen;	/* Pointer used to save wrapped		  *
 										 * CloseScreen function.			  */
@@ -196,6 +197,7 @@ typedef struct
 	void *			pSaveBuffer;		/* #670 - FB save buffer			  */
 	CARD32			savedFBOffset;		/* #670 - Saved FBOffset value		  */
 	CARD32			savedFBReserved;	/* #670 - Saved FBReserved value	  */
+	CARD8 *			paletteBuffer;		/* #920 - Palette save buffer		  */
 
 	/* Polylines - #671 */
 	ValidateGCProcPtr ValidatePolylines;/* Org. ValidatePolylines function	  */

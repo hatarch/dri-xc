@@ -45,7 +45,7 @@
    * Support static loading.  
 */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.19 2000/12/02 15:30:38 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.22 2001/01/21 21:19:25 tsi Exp $ */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -57,11 +57,9 @@
 #include "mibstore.h"
 #include "micmap.h"
 #include "xf86DDC.h"
-#ifdef DPMSExtension
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
-#endif
 #define PSZ 8	/* needed for cfb.h */
 #include "cfb.h"
 #undef PSZ
@@ -157,11 +155,9 @@ static Bool     GLIDEModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void     GLIDERestore(ScrnInfoPtr pScrn, Bool Closing);
 static void     GLIDERefreshAll(ScrnInfoPtr pScrn);
 
-#ifdef DPMSExtension
 static void	GLIDEDisplayPowerManagementSet(ScrnInfoPtr pScrn,
                                                int PowerManagementMode,
                                                int flags);
-#endif
 
 
 static int LoadGlide(void);
@@ -184,9 +180,6 @@ static int LoadGlide(void);
 DriverRec GLIDE = {
   VERSION,
   GLIDE_DRIVER_NAME,
-#if 0
-  "driver for Glide devices (Voodoo cards)",
-#endif
   GLIDEIdentify,
   GLIDEProbe,
   GLIDEAvailableOptions,
@@ -262,6 +255,12 @@ glideSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 
   /* This module should be loaded only once, but check to be sure. */
 
+  if (xf86ServerIsOnlyDetecting())
+  {
+    xf86AddDriver(&GLIDE, module, 0);
+    return (pointer)1;
+  }
+    
   if (!setupDone) 
   {
     /*
@@ -765,9 +764,7 @@ GLIDEScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
   ShadowFBInit(pScreen, GLIDERefreshArea);
 
-#ifdef DPMSExtension
   xf86DPMSInit(pScreen, GLIDEDisplayPowerManagementSet, 0);
-#endif
 
   pScreen->SaveScreen = GLIDESaveScreen;
 
@@ -1098,7 +1095,6 @@ GLIDERefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
  *
  * Sets VESA Display Power Management Signaling (DPMS) Mode.
  */
-#ifdef DPMSExtension
 static void
 GLIDEDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
                                int flags)
@@ -1133,7 +1129,6 @@ GLIDEDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
   }
   oldmode = PowerManagementMode;
 }
-#endif
 
 
 static void

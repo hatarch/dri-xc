@@ -72,12 +72,11 @@ driSetup(pointer module, pointer opts, int *errmaj, int *errmin)
     pointer drm = NULL;
 
     LoadExtension(&XF86DRIExt, FALSE);
-    
+
     drm = LoadSubModule(module, "drm", NULL, NULL, NULL, NULL, errmaj, errmin);
     if (!drm)
-	ErrorF("Cannot load the drm library\n");
+       ErrorF("Cannot load the drm library\n");
 
     /* Need a non-NULL return value to indicate success */
     return drm;
 }
-

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.6 2000/12/12 17:17:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.9 2001/01/16 05:11:07 martin Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -116,12 +116,12 @@
 
 #define PAL_SELECT(idx)                                                   \
     do {                                                                  \
+	CARD32 tmp = INREG(R128_DAC_CNTL);                                \
 	if (idx) {                                                        \
-	    OUTREG(R128_DAC_CNTL, INREG(R128_DAC_CNTL) |                  \
-		   R128_DAC_PALETTE_ACC_CTL);                             \
+	    OUTREG(R128_DAC_CNTL, tmp | R128_DAC_PALETTE_ACC_CTL);        \
 	} else {                                                          \
-	    OUTREG(R128_DAC_CNTL, INREG(R128_DAC_CNTL) &                  \
-		   ~R128_DAC_PALETTE_ACC_CTL);                            \
+	    OUTREG(R128_DAC_CNTL, tmp &                                   \
+		   (CARD32)~R128_DAC_PALETTE_ACC_CTL);                    \
 	}                                                                 \
     } while (0)
 
@@ -182,6 +182,13 @@
 #define R128_BIOS_1_SCRATCH               0x0014
 #define R128_BIOS_2_SCRATCH               0x0018
 #define R128_BIOS_3_SCRATCH               0x001c
+#define R128_BIOS_4_SCRATCH               0x0020
+#define R128_BIOS_5_SCRATCH               0x0024
+#       define R128_BIOS_DISPLAY_FP       (1 << 0)
+#       define R128_BIOS_DISPLAY_CRT      (2 << 0)
+#       define R128_BIOS_DISPLAY_FP_CRT   (3 << 0)
+#define R128_BIOS_6_SCRATCH               0x0028
+#define R128_BIOS_7_SCRATCH               0x002c
 #define R128_BIOS_ROM                     0x0f30 /* PCI */
 #define R128_BIST                         0x0f0f /* PCI */
 #define R128_BRUSH_DATA0                  0x1480

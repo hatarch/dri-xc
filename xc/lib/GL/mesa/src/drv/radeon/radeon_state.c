@@ -344,7 +344,7 @@ static void radeonScissor( GLcontext *ctx,
 static void radeonCullFace( GLcontext *ctx, GLenum unused )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 s = rmesa->state.setup.se_cntl;
+   GLuint s = rmesa->state.setup.se_cntl;
 
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
@@ -514,7 +514,7 @@ static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 static void radeonShadeModel( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 s = rmesa->state.setup.se_cntl;
+   GLuint s = rmesa->state.setup.se_cntl;
 
    s &= ~(RADEON_DIFFUSE_SHADE_MASK |
 	  RADEON_ALPHA_SHADE_MASK |
@@ -752,8 +752,8 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
    GLfloat tx = v[MAT_TX] + xoffset;
    GLfloat ty = (- v[MAT_TY]) + yoffset;
 
-   if (rmesa->state.viewport.se_vport_xoffset != tx ||
-       rmesa->state.viewport.se_vport_yoffset != ty)
+   if ( rmesa->state.viewport.se_vport_xoffset != tx ||
+	rmesa->state.viewport.se_vport_yoffset != ty )
    {
       rmesa->state.viewport.se_vport_xoffset = *(GLuint *)&tx;
       rmesa->state.viewport.se_vport_yoffset = *(GLuint *)&ty;
@@ -796,7 +796,6 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
 
    radeonUpdateScissor( ctx );
 }
-
 
 
 
@@ -918,7 +917,7 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   if ( 0 )
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API )
       fprintf( stderr, __FUNCTION__"( %s = %s )\n",
 	       _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
@@ -1381,8 +1380,8 @@ void radeonInitStateFuncs( GLcontext *ctx )
 
    /* Swrast hooks for imaging extensions:
     */
-   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
-   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
-   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
-   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
+   ctx->Driver.CopyColorTable		= _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable	= _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D	= _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D	= _swrast_CopyConvolutionFilter2D;
 }

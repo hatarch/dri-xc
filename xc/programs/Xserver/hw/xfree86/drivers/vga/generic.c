@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.48 2000/12/02 15:31:00 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.52 2001/02/16 01:45:46 dawes Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -33,7 +33,7 @@
  * The port of this driver to XFree86 4.0 was done by:
  * David Dawes <dawes@xfree86.org>
  * Dirk H. Hohndel <hohndel@xfree86.org>
- * Marc Aurele La France <tsi@ualberta.ca>
+ * Marc Aurele La France <tsi@xfree86.org>
  */
 
 #define DEBUG(x) 
@@ -162,7 +162,7 @@ static XF86ModuleVersionInfo GenericVersionRec =
 
 /*
  * This data is accessed by the loader.  The name must be the module name
- * followed by "ModuleInit".
+ * followed by "ModuleData".
  */
 XF86ModuleData vgaModuleData = { &GenericVersionRec, GenericSetup, NULL };
 
@@ -588,6 +588,11 @@ GenericPreInit(ScrnInfoPtr pScreenInfo, int flags)
     }
 #endif
 
+    /* Deal with options */
+    xf86CollectOptions(pScreenInfo, NULL);
+    xf86ProcessOptions(pScreenInfo->scrnIndex, pScreenInfo->options, 
+		       GenericOptions);
+
     /*
      * Determine clocks.  Limit them to the first four because that's all that
      * can be addressed.
@@ -667,11 +672,6 @@ GenericPreInit(ScrnInfoPtr pScreenInfo, int flags)
 
     /* Set display resolution */
     xf86SetDpi(pScreenInfo, 0, 0);
-
-    /* Deal with options */
-    xf86CollectOptions(pScreenInfo, NULL);
-    xf86ProcessOptions(pScreenInfo->scrnIndex, pScreenInfo->options, 
-		       GenericOptions);
 
     if (xf86ReturnOptValBool(GenericOptions,OPTION_SHADOW_FB,FALSE)) {
         pScreenInfo->bitmapBitOrder = BITMAP_BIT_ORDER;
@@ -829,13 +829,11 @@ GenericCloseScreen(int scrnIndex, ScreenPtr pScreen)
 }
 
 
-#ifdef DPMSExtension
 static void
 GenericDPMSSet(ScrnInfoPtr pScreen, int mode, int flags)
 {
     vgaHWDPMSSet(pScreen, mode, flags);
 }
-#endif
 
 
 static void
@@ -1152,9 +1150,7 @@ GenericScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (pScreenInfo->depth > 1)
         vgaHWHandleColormaps(pScreen);
 
-#ifdef DPMSExtension
     xf86DPMSInit(pScreen, GenericDPMSSet, 0);
-#endif
 
     /* Wrap the screen's CloseScreen vector and set its SaveScreen vector */
     pGenericPriv->CloseScreen = pScreen->CloseScreen;

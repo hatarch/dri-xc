@@ -40,17 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_sarea.h"
 #include "mm.h"
 
-/* Handle the Radeon's tightly packed mipmaps and strict offset,
- * pitch rules for blits by assigning each mipmap a set of
- * coordinates that can be used for a hostdata blit.
- */
-typedef struct {
-   GLuint x;				/* Blit coordinates */
-   GLuint y;
-   GLuint width;			/* Blit dimensions */
-   GLuint height;
-   GLuint dwords;			/* Size of image level */
-} radeonTexImage;
+#define TEX_0 1
+#define TEX_1 2
 
 typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
 
@@ -62,29 +53,31 @@ struct radeon_tex_obj {
    struct gl_texture_object *tObj;	/* Mesa texture object */
 
    PMemBlock memBlock;			/* Memory block containing texture */
-   CARD32 bufAddr;			/* Offset to start of locally
+   GLuint bufAddr;			/* Offset to start of locally
 					   shared texture block */
 
-   CARD32 dirty_images;			/* Flags for whether or not
+   GLuint dirty_images;			/* Flags for whether or not
 					   images need to be uploaded to
 					   local or AGP texture space */
 
    GLint bound;				/* Texture unit currently bound to */
    GLint heap;				/* Texture heap currently stored in */
 
-   radeonTexImage image[RADEON_MAX_TEXTURE_LEVELS]; /* Image data for all
-						      mipmap levels */
+   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
 
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
-   GLint texelBytes;			/* Number of bytes per texel */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
    GLuint pp_txoffset;
    GLuint pp_border_color;
-   GLint firstLevel;     /* tObj->Image[firstLevel] through Image[lastLevel] */
-   GLint lastLevel;      /* are the images to upload. */
+
+   /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
+    * images to upload.
+    */
+   GLint firstLevel;     
+   GLint lastLevel;      
 };
 
 #endif /* __RADEON_TEXOBJ_H__ */

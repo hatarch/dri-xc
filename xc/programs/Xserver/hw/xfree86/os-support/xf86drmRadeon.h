@@ -44,26 +44,33 @@
 #define DRM_RADEON_STENCIL	0x8
 
 typedef struct {
-    int sarea_priv_offset;
-    int is_pci;
-    int cp_mode;
-    int agp_size;
-    int ring_size;
-    int usec_timeout;
+   int sarea_priv_offset;
+   int is_pci;
+   int cp_mode;
+   int agp_size;
+   int ring_size;
+   int usec_timeout;
 
-    unsigned int fb_bpp;
-    unsigned int front_offset, front_pitch;
-    unsigned int back_offset, back_pitch;
-    unsigned int depth_bpp;
-    unsigned int depth_offset, depth_pitch;
+   unsigned int fb_bpp;
+   unsigned int front_offset, front_pitch;
+   unsigned int back_offset, back_pitch;
+   unsigned int depth_bpp;
+   unsigned int depth_offset, depth_pitch;
 
-    unsigned int fb_offset;
-    unsigned int mmio_offset;
-    unsigned int ring_offset;
-    unsigned int ring_rptr_offset;
-    unsigned int buffers_offset;
-    unsigned int agp_textures_offset;
+   unsigned int fb_offset;
+   unsigned int mmio_offset;
+   unsigned int ring_offset;
+   unsigned int ring_rptr_offset;
+   unsigned int buffers_offset;
+   unsigned int agp_textures_offset;
 } drmRadeonInit;
+
+typedef struct {
+   unsigned int x;
+   unsigned int y;
+   unsigned int width;
+   unsigned int height;
+} drmRadeonTexImage;
 
 extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
 extern int drmRadeonCleanupCP( int fd );
@@ -79,17 +86,17 @@ extern int drmRadeonFullScreen( int fd, int enable );
 
 extern int drmRadeonSwapBuffers( int fd );
 extern int drmRadeonClear( int fd, unsigned int flags,
-			   int x, int y, int w, int h,
 			   unsigned int clear_color,
 			   unsigned int clear_colormask,
 			   unsigned int clear_depth,
-			   unsigned int clear_stencil );
+			   unsigned int clear_stencil,
+			   void *boxes, int nbox );
 
 extern int drmRadeonFlushPrims( int fd, int index, int discard );
 
-extern int drmRadeonTextureBlit( int fd, int index,
-				 int offset, int pitch, int format,
-				 int x, int y, int width, int height );
+extern int drmRadeonLoadTexture( int fd, int offset, int pitch,
+				 int format, int width, int height,
+				 drmRadeonTexImage *image, const void *data );
 
 extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
 

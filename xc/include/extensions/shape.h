@@ -20,7 +20,7 @@ in this Software without prior written authorization from The Open Group.
 
 ********************************************************/
 
-/* $TOG: shape.h /main/18 1998/02/09 11:23:22 kaleb $ */
+/* $Xorg: shape.h,v 1.3 2000/08/18 04:05:46 coskrey Exp $ */
 
 #ifndef _SHAPE_H_
 #define _SHAPE_H_

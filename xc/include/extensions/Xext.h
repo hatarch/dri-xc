@@ -1,5 +1,5 @@
 /*
- * $TOG: Xext.h /main/5 1998/02/09 11:21:47 kaleb $
+ * $Xorg: Xext.h,v 1.3 2000/08/18 04:05:45 coskrey Exp $
  *
 Copyright 1989, 1998  The Open Group
 

@@ -11,7 +11,7 @@
  *	Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.62 2000/12/06 15:35:15 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.65 2001/02/15 17:39:27 eich Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -65,9 +65,6 @@ static Bool alp_loaded = FALSE;
 DriverRec CIRRUS = {
 	VERSION,
 	CIR_DRIVER_NAME,
-#if 0
-	"Driver for Cirrus Logic GD5446, GD5480, and GD5462/4/5 cards",
-#endif
 	CIRIdentify,
 	CIRProbe,
 	CIRAvailableOptions,
@@ -129,6 +126,12 @@ static const char *lgSymbols[] = {
 	NULL
 };
 
+static const char *vbeSymbols[] = {
+	"VBEInit",
+	"vbeDoEDID",
+	"vbeFree",
+	NULL
+};
 
 #ifdef XFree86LOADER
 
@@ -165,7 +168,7 @@ cirSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 		setupDone = TRUE;
 		xf86AddDriver(&CIRRUS, module, 0);
 
-		LoaderRefSymLists(alpSymbols, lgSymbols, NULL);
+		LoaderRefSymLists(alpSymbols, lgSymbols, vbeSymbols, NULL);
 		return (pointer)1;
 	}
 	if (errmaj) *errmaj = LDR_ONCEONLY;
@@ -399,6 +402,9 @@ cirProbeDDC(ScrnInfoPtr pScrn, int index)
     vbeInfoPtr pVbe;
 
     if (xf86LoadSubModule(pScrn, "vbe")) {
+#ifdef XFree86LOADER
+	xf86LoaderReqSymLists(vbeSymbols,NULL);
+#endif
         pVbe = VBEInit(NULL,index);
         ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
     }

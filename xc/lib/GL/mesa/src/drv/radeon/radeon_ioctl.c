@@ -42,7 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "macros.h"
 #include "swrast/swrast.h"
 
-#define RADEON_TIMEOUT             2048
+#define RADEON_TIMEOUT             32
 #define USE_IN_MEMORY_SCRATCH_REGS 0
 
 
@@ -145,7 +145,7 @@ static void emit_state( radeonContextPtr rmesa,
       radeonTexObjPtr t0 = state->texture.unit[0].texobj;
 
       tex->pp_txfilter = t0->pp_txfilter | state->texture.unit[0].pp_txfilter;
-      tex->pp_txformat = t0->pp_txformat | RADEON_TXF_ST_ROUTE_STQ0;
+      tex->pp_txformat = t0->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ0;
       tex->pp_txoffset = t0->pp_txoffset;
       tex->pp_border_color = t0->pp_border_color;
       tex->pp_txcblend = state->texture.unit[0].pp_txcblend;
@@ -158,7 +158,7 @@ static void emit_state( radeonContextPtr rmesa,
       radeonTexObjPtr t1 = state->texture.unit[1].texobj;
 
       tex->pp_txfilter = t1->pp_txfilter | state->texture.unit[1].pp_txfilter;
-      tex->pp_txformat = t1->pp_txformat | RADEON_TXF_ST_ROUTE_STQ1;
+      tex->pp_txformat = t1->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ1;
       tex->pp_txoffset = t1->pp_txoffset;
       tex->pp_border_color = t1->pp_border_color;
       tex->pp_txcblend = state->texture.unit[1].pp_txcblend;
@@ -255,10 +255,12 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
       sarea->primnr = 0;
    else if ( nbox >= RADEON_NR_SAREA_CLIPRECTS ) {
       rmesa->upload_cliprects = 1;
-      for (i = 0 ; i < rmesa->store.statenr ; i++)
+      for ( i = 0 ; i < rmesa->store.statenr ; i++ )
 	 sarea->state[0].dirty |= sarea->state[i].dirty;
-      if (!rmesa->store.texture[0][0]) sarea->state[0].dirty &= ~RADEON_UPLOAD_TEX0;
-      if (!rmesa->store.texture[1][0]) sarea->state[0].dirty &= ~RADEON_UPLOAD_TEX1;
+      if ( !rmesa->store.texture[0][0] )
+	 sarea->state[0].dirty &= ~RADEON_UPLOAD_TEX0;
+      if ( !rmesa->store.texture[1][0] )
+	 sarea->state[0].dirty &= ~RADEON_UPLOAD_TEX1;
    }
 
 
@@ -398,6 +400,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
 			   GLint offset, GLint pitch, GLint format,
 			   GLint x, GLint y, GLint width, GLint height )
 {
+#if 0
    GLint ret;
 
    ret = drmRadeonTextureBlit( rmesa->dri.fd, buffer->idx,
@@ -409,6 +412,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
       fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
       exit( 1 );
    }
+#endif
 }
 
 
@@ -611,6 +615,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 #endif
    CARD32 clear;
    GLuint flags = 0;
+   GLuint color_mask = 0;
+   GLuint depth_mask = 0;
    GLint ret, i;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
@@ -622,11 +628,13 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
       flags |= DRM_RADEON_FRONT;
+      color_mask = rmesa->state.mask.rb3d_planemask;
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
       flags |= DRM_RADEON_BACK;
+      color_mask = rmesa->state.mask.rb3d_planemask;
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
@@ -635,13 +643,10 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_DEPTH_BIT;
    }
 
-#warning "disabled stencil clears"
-#if 0
    if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
       flags |= DRM_RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
-#endif
 
    if ( flags ) {
       /* Flip top to bottom */
@@ -728,11 +733,11 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 }
 
 	 ret = drmRadeonClear( rmesa->dri.fd, flags,
-			       cx, cy, cw, ch,
 			       rmesa->state.color.clear,
 			       rmesa->state.mask.rb3d_planemask,
 			       rmesa->state.depth.clear,
-			       rmesa->state.stencil.clear );
+			       rmesa->state.stencil.clear,
+			       rmesa->sarea->boxes, rmesa->sarea->nbox );
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( rmesa );

@@ -1,6 +1,7 @@
 #ifndef _GLX_screens_h_
 #define _GLX_screens_h_
 
+/* $XFree86: xc/programs/Xserver/GL/glx/glxscreens.h,v 1.3 2001/02/16 13:24:05 eich Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -90,5 +91,6 @@ typedef struct {
 
 
 extern void __glXScreenInit(GLint);
+extern void __glXScreenReset(void);
 
 #endif /* !__GLX_screens_h__ */

@@ -56,7 +56,7 @@ static int i810_malloc_proxy_buf(drmBufMapPtr buffers)
    char *buffer;
    drmBufPtr buf;
    int i;
-   
+
    buffer = Xmalloc(I810_DMA_BUF_SZ);
    if(buffer == NULL) return -1;
    for(i = 0; i < I810_DMA_BUF_NR; i++) {
@@ -69,7 +69,7 @@ static int i810_malloc_proxy_buf(drmBufMapPtr buffers)
 static drmBufMapPtr i810_create_empty_buffers(void)
 {
    drmBufMapPtr retval;
-   
+
    retval = (drmBufMapPtr)Xmalloc(sizeof(drmBufMap));
    if(retval == NULL) return NULL;
    memset(retval, 0, sizeof(drmBufMap));
@@ -93,9 +93,9 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    {
       int major, minor, patch;
       if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
-         if (major != 3 || minor != 0 || patch < 0) {
+         if (major != 4 || minor < 0) {
             char msg[1000];
-            sprintf(msg, "i810 DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
+            sprintf(msg, "i810 DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch);
             __driMesaMessage(msg);
             return GL_FALSE;
          }
@@ -104,8 +104,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
 
    /* Check that the DDX driver version is compatible */
    if (sPriv->ddxMajor != 1 ||
-       sPriv->ddxMinor != 0 ||
-       sPriv->ddxPatch < 0) {
+       sPriv->ddxMinor < 0) {
       char msg[1000];
       sprintf(msg, "i810 DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
       __driMesaMessage(msg);
@@ -114,10 +113,9 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
 
    /* Check that the DRM driver version is compatible */
    if (sPriv->drmMajor != 1 ||
-       sPriv->drmMinor != 1 ||
-       sPriv->drmPatch < 0) {
+       sPriv->drmMinor < 1) {
       char msg[1000];
-      sprintf(msg, "i810 DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      sprintf(msg, "i810 DRI driver expected DRM driver version 1.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
       __driMesaMessage(msg);
       return GL_FALSE;
    }
@@ -140,12 +138,12 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->fbStride=gDRIPriv->fbStride;
    i810Screen->fbOffset=gDRIPriv->fbOffset;
 
-   if (gDRIPriv->bitsPerPixel == 15) 
+   if (gDRIPriv->bitsPerPixel == 15)
       i810Screen->fbFormat = DV_PF_555;
    else
       i810Screen->fbFormat = DV_PF_565;
 
-   i810Screen->backOffset=gDRIPriv->backOffset; 
+   i810Screen->backOffset=gDRIPriv->backOffset;
    i810Screen->depthOffset=gDRIPriv->depthOffset;
    i810Screen->backPitch = gDRIPriv->auxPitch;
    i810Screen->backPitchBits = gDRIPriv->auxPitchBits;
@@ -159,7 +157,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
       Xfree(i810Screen);
       return GL_FALSE;
    }
-   
+
    /* Check if you need to create a fake buffer */
    if (i810_check_copy(sPriv->fd) == 1) {
       i810_malloc_proxy_buf(i810Screen->bufs);
@@ -168,13 +166,13 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    else {
       i810Screen->use_copy_buf = 0;
    }
-    
+
    i810Screen->back.handle = gDRIPriv->backbuffer;
    i810Screen->back.size = gDRIPriv->backbufferSize;
 
-   if (drmMap(sPriv->fd, 
-	      i810Screen->back.handle, 
-	      i810Screen->back.size, 
+   if (drmMap(sPriv->fd,
+	      i810Screen->back.handle,
+	      i810Screen->back.size,
 	      (drmAddress *)&i810Screen->back.map) != 0) {
       Xfree(i810Screen);
       sPriv->private = NULL;
@@ -185,9 +183,9 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->depth.handle = gDRIPriv->depthbuffer;
    i810Screen->depth.size = gDRIPriv->depthbufferSize;
 
-   if (drmMap(sPriv->fd, 
-	      i810Screen->depth.handle, 
-	      i810Screen->depth.size, 
+   if (drmMap(sPriv->fd,
+	      i810Screen->depth.handle,
+	      i810Screen->depth.size,
 	      (drmAddress *)&i810Screen->depth.map) != 0) {
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
@@ -199,9 +197,9 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->tex.handle = gDRIPriv->textures;
    i810Screen->tex.size = gDRIPriv->textureSize;
 
-   if (drmMap(sPriv->fd, 
-	      i810Screen->tex.handle, 
-	      i810Screen->tex.size, 
+   if (drmMap(sPriv->fd,
+	      i810Screen->tex.handle,
+	      i810Screen->tex.size,
 	      (drmAddress *)&i810Screen->tex.map) != 0) {
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
@@ -210,6 +208,8 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
       __driMesaMessage("i810InitDriver: drmMap (3) failed");
       return GL_FALSE;
    }
+
+   i810Screen->sarea_priv_offset = gDRIPriv->sarea_priv_offset;
 
    return GL_TRUE;
 }
@@ -243,7 +243,7 @@ i810CreateBuffer( Display *dpy,
       return GL_FALSE; /* not implemented */
    }
    else {
-      driDrawPriv->driverPrivate = (void *) 
+      driDrawPriv->driverPrivate = (void *)
          _mesa_create_framebuffer(mesaVis,
                                   GL_FALSE,  /* software depth buffer? */
                                   mesaVis->stencilBits > 0,

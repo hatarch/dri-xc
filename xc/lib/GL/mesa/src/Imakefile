@@ -203,7 +203,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		scissor.c \
 		state.c \
 		stencil.c \
-		texformat.o \
+		texformat.c \
 		teximage.c \
 		texobj.c \
 		texstate.c \

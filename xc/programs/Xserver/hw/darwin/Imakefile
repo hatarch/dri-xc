@@ -1,17 +1,23 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/darwin/Imakefile,v 1.4 2000/12/11 20:29:38 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/darwin/Imakefile,v 1.8 2001/02/02 21:37:59 herrb Exp $
 
 #include <Server.tmpl>
 #define IHaveSubdirs
 
+XCOMM LinkSourceFile(xf86Helper.c,../xfree86/common)
+
 SUBDIRS = utils
 
 SRCS =	darwin.c \
-        darwinCursor.c \
-        darwinKeyboard.c
+        darwinKeyboard.c \
+        xfIOKit.c \
+        xfIOKitCursor.c \
+        quartz.c
 
 OBJS =	darwin.o \
-        darwinCursor.o \
-        darwinKeyboard.o
+        darwinKeyboard.o \
+        xfIOKit.o \
+        xfIOKitCursor.o \
+        quartz.o
 
 INCLUDES = -I. -I$(SERVERSRC)/mi -I$(SERVERSRC)/mfb -I$(SERVERSRC)/cfb \
            -I$(SERVERSRC)/include -I$(XINCLUDESRC) -I$(SERVERSRC)/os \
@@ -22,12 +28,16 @@ CUSTOMVERSION = XFree86CustomVersion
 CUSTOMVERDEF =  -DXF86_CUSTOM_VERSION='$(CUSTOMVERSION)'
 #endif
 
-DEFINES = $(CUSTOMVERDEF)
+#if DarwinQuartzSupport
+QUARTZDEF = -DDARWIN_WITH_QUARTZ
+#endif
+
+DEFINES = $(CUSTOMVERDEF) $(QUARTZDEF)
+EXTRAMANDEFS = $(QUARTZDEF)
 
 NormalLibraryObjectRule()
 NormalLibraryTarget(darwin,$(OBJS))
 
-CppManTarget(Xdarwin,)
 InstallManPage(Xdarwin,$(MANDIR))
 
 DependTarget()

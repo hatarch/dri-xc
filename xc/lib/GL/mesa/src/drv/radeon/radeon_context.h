@@ -47,6 +47,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"
 
+#include "macros.h"
 #include "mtypes.h"
 
 #include "radeon_sarea.h"
@@ -312,6 +313,10 @@ struct radeon_context {
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
 
+#ifdef CONTEXT_PRIVATE_SAREA
+   GLubyte *private_sarea;		/* Context-private SAREA */
+#endif
+
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */
@@ -324,6 +329,21 @@ struct radeon_context {
 };
 
 #define RADEON_CONTEXT(ctx)		((radeonContextPtr)(ctx->DriverCtx))
+
+
+static __inline GLuint radeonPackColor( GLuint cpp,
+					GLubyte r, GLubyte g,
+					GLubyte b, GLubyte a )
+{
+   switch ( cpp ) {
+   case 2:
+      return PACK_COLOR_565( r, g, b );
+   case 4:
+      return PACK_COLOR_8888( a, r, g, b );
+   default:
+      return 0;
+   }
+}
 
 
 /* ================================================================
@@ -344,6 +364,7 @@ extern int RADEON_DEBUG;
 #define DEBUG_VERBOSE_DRI	0x10
 #define DEBUG_VERBOSE_IOCTL	0x20
 #define DEBUG_VERBOSE_2D	0x40
+#define DEBUG_VERBOSE_TEXTURE	0x80
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */

@@ -75,7 +75,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 
 static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 {
-   i810ContextPtr imesa = I810_CONTEXT(ctx);  
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
 
    /* Need to lock to make sure the driDrawable is uptodate.  This
     * information is used to resize Mesa's software buffers, so it has
@@ -100,17 +100,17 @@ static void i810InitExtensions( GLcontext *ctx )
 extern const struct gl_pipeline_stage _i810_render_stage;
 
 static const struct gl_pipeline_stage *i810_pipeline[] = {
-   &_tnl_vertex_transform_stage, 
-   &_tnl_normal_transform_stage, 
-   &_tnl_lighting_stage,	
+   &_tnl_vertex_transform_stage,
+   &_tnl_normal_transform_stage,
+   &_tnl_lighting_stage,
    &_tnl_fog_coordinate_stage,
-   &_tnl_texgen_stage, 
-   &_tnl_texture_transform_stage, 
+   &_tnl_texgen_stage,
+   &_tnl_texture_transform_stage,
 				/* REMOVE: point attenuation stage */
 #if 1
    &_i810_render_stage,		/* ADD: unclipped rastersetup-to-dma */
 #endif
-   &_tnl_render_stage,		
+   &_tnl_render_stage,
    0,
 };
 
@@ -124,8 +124,8 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
-   drm_i810_sarea_t *saPriv = 
-      (drm_i810_sarea_t *)(((char*)sPriv->pSAREA) + sizeof(XF86DRISAREARec));
+   drm_i810_sarea_t *saPriv = (drm_i810_sarea_t *)
+      (((GLubyte *)sPriv->pSAREA) + i810Screen->sarea_priv_offset);
 
    /* Allocate i810 context */
    imesa = (i810ContextPtr) CALLOC_STRUCT(i810_context_t);
@@ -136,7 +136,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    /* Allocate the Mesa context */
    if (sharedContextPrivate)
       shareCtx = ((i810ContextPtr) sharedContextPrivate)->glCtx;
-   else 
+   else
       shareCtx = NULL;
    imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
    if (!imesa->glCtx) {
@@ -156,11 +156,11 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       ctx->Const.MaxTextureSize = 1<<8;
    } else if (i810Screen->textureSize < 8*1024*1024) {
       ctx->Const.MaxTextureLevels = 10;
-      ctx->Const.MaxTextureSize = 1<<9;     
+      ctx->Const.MaxTextureSize = 1<<9;
    } else {
       ctx->Const.MaxTextureLevels = 11;
       ctx->Const.MaxTextureSize = 1<<10;
-   }      
+   }
    ctx->Const.MaxTextureUnits = 2;
 
    ctx->Const.MinLineWidth = 1.0;
@@ -214,13 +214,13 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
    imesa->stipple_in_hw = 1;
-   imesa->renderindex = ~0;	
+   imesa->renderindex = ~0;
    imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
    imesa->upload_cliprects = GL_TRUE;
 
    make_empty_list(&imesa->TexObjList);
    make_empty_list(&imesa->SwappedOut);
-   
+
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;
 
@@ -280,7 +280,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
 
-   if (dPriv->numBackClipRects == 0) 
+   if (dPriv->numBackClipRects == 0)
    {
       imesa->numClipRects = dPriv->numClipRects;
       imesa->pClipRects = dPriv->pClipRects;
@@ -298,7 +298,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 }
 
 
-static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
+static void i810XMesaWindowMoved( i810ContextPtr imesa )
 {
    switch (imesa->glCtx->Color.DriverDrawBuffer) {
    case GL_FRONT_LEFT:
@@ -330,7 +330,7 @@ i810UnbindContext(__DRIcontextPrivate *driContextPriv)
 	 if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
       }
    }
-      
+
 
    return GL_TRUE;
 }
@@ -343,18 +343,18 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
 {
    if (driContextPriv) {
       i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
-      
+
       _mesa_make_current2(imesa->glCtx,
                           (GLframebuffer *) driDrawPriv->driverPrivate,
                           (GLframebuffer *) driReadPriv->driverPrivate);
-      
+
       /* Shouldn't the readbuffer be stored also?
        */
       imesa->driDrawable = driDrawPriv;
 
       /* Are these necessary?
        */
-      i810XMesaWindowMoved( imesa );      
+      i810XMesaWindowMoved( imesa );
       if (!imesa->glCtx->Viewport.Width)
 	 _mesa_set_viewport(imesa->glCtx, 0, 0,
                             driDrawPriv->w, driDrawPriv->h);
@@ -367,21 +367,21 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
 }
 
 
-void i810GetLock( i810ContextPtr imesa, GLuint flags ) 
+void i810GetLock( i810ContextPtr imesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    __DRIscreenPrivate *sPriv = imesa->driScreen;
    drm_i810_sarea_t *sarea = imesa->sarea;
    int me = imesa->hHWContext;
 
-   drmGetLock(imesa->driFd, imesa->hHWContext, flags);	
+   drmGetLock(imesa->driFd, imesa->hHWContext, flags);
 
    /* If the window moved, may need to set a new cliprect now.
     *
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
-   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
+   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
 
 
    /* If we lost context, need to dump all registers to hardware.
@@ -417,8 +417,8 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
       /* Have to go right round from the back to ensure stuff ends up
        * LRU in our local list...
        */
-      for (idx = sarea->texList[I810_NR_TEX_REGIONS].prev ; 
-	   idx != I810_NR_TEX_REGIONS && nr < I810_NR_TEX_REGIONS ; 
+      for (idx = sarea->texList[I810_NR_TEX_REGIONS].prev ;
+	   idx != I810_NR_TEX_REGIONS && nr < I810_NR_TEX_REGIONS ;
 	   idx = sarea->texList[idx].prev, nr++)
       {
 	 if (sarea->texList[idx].age > imesa->texAge)

@@ -88,7 +88,7 @@
 #define DR4_YORG_MASK          (0x3ff<<16)
 #define DR4_XORG_MASK          (0x7ff<<0)
 
-   
+
 /* GFXRENDERSTATE_LINEWIDTH_CULL_SHADE_MODE, p140
  *
  * Format:
@@ -135,7 +135,7 @@
 #define LCS_UPDATE_INTERP (LCS_UPDATE_ALPHA_INTERP| 	\
 			   LCS_UPDATE_RGB_INTERP|	\
 			   LCS_UPDATE_SPEC_INTERP)
-          
+
 
 /* GFXRENDERSTATE_BOOLEAN_ENA_1, p142
  *
@@ -350,7 +350,7 @@
 #define MC_OP_SUBTRACT               (0x14)
 
 /* GFXRENDERSTATE_MAP_PALETTE_LOAD, p128
- * 
+ *
  * Format:
  *     0:  GFX_OP_MAP_PALETTE_LOAD
  *     1:  16bpp color[0]
@@ -534,7 +534,7 @@ typedef struct {
    float tu1;
    float tv1;
 } i810_full_vertex;
-      
+
 
 
 /* GFXCMDPARSER_BATCH_BUFFER, p105
@@ -597,7 +597,7 @@ typedef struct {
  *
  * Format:
  *     0:  GFX_OP_DESTBUFFER_VARS
- *     1:  DEST_* 
+ *     1:  DEST_*
  */
 #define GFX_OP_DESTBUFFER_VARS   ((0x3<<29)|(0x1d<<24)|(0x85<<16)|0x0)
 #define DV_HORG_BIAS_MASK      (0xf<<20)
@@ -632,15 +632,5 @@ typedef struct {
 #define ST1_MASK                 (0xffff)
 
 #define I810_SET_FIELD( var, mask, value ) (var &= ~(mask), var |= value)
-
-#define I810PACKCOLOR4444(r,g,b,a) \
-  ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
-
-#define I810PACKCOLOR1555(r,g,b,a) \
-  ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \
-    ((a) ? 0x8000 : 0))
-
-#define I810PACKCOLOR565(r,g,b) \
-  ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
 
 #endif

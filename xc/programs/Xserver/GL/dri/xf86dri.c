@@ -159,7 +159,7 @@ ProcXF86DRIQueryDirectRenderingCapable(
     rep.length = 0;
     rep.sequenceNumber = client->sequence;
 
-    if (!DRIQueryDirectRenderingCapable( screenInfo.screens[stuff->screen], 
+    if (!DRIQueryDirectRenderingCapable( screenInfo.screens[stuff->screen],
 					 &isCapable)) {
 	return BadValue;
     }
@@ -168,7 +168,7 @@ ProcXF86DRIQueryDirectRenderingCapable(
     if (!LocalClient(client))
 	rep.isCapable = 0;
 
-    WriteToClient(client, 
+    WriteToClient(client,
 	sizeof(xXF86DRIQueryDirectRenderingCapableReply), (char *)&rep);
     return (client->noClientException);
 }
@@ -185,7 +185,7 @@ ProcXF86DRIOpenConnection(
     REQUEST(xXF86DRIOpenConnectionReq);
     REQUEST_SIZE_MATCH(xXF86DRIOpenConnectionReq);
 
-    if (!DRIOpenConnection( screenInfo.screens[stuff->screen], 
+    if (!DRIOpenConnection( screenInfo.screens[stuff->screen],
 			    &hSAREA,
 			    &busIdString)) {
 	return BadValue;
@@ -218,7 +218,7 @@ ProcXF86DRIAuthConnection(
 )
 {
     xXF86DRIAuthConnectionReply rep;
-    
+
     REQUEST(xXF86DRIAuthConnectionReq);
     REQUEST_SIZE_MATCH(xXF86DRIAuthConnectionReq);
 
@@ -270,15 +270,15 @@ ProcXF86DRIGetClientDriverName(
     rep.clientDriverNameLength = 0;
     if (clientDriverName)
 	rep.clientDriverNameLength = strlen(clientDriverName);
-    rep.length = (SIZEOF(xXF86DRIGetClientDriverNameReply) - 
+    rep.length = (SIZEOF(xXF86DRIGetClientDriverNameReply) -
 			SIZEOF(xGenericReply) +
 			((rep.clientDriverNameLength + 3) & ~3)) >> 2;
 
-    WriteToClient(client, 
+    WriteToClient(client,
 	sizeof(xXF86DRIGetClientDriverNameReply), (char *)&rep);
     if (rep.clientDriverNameLength)
-	WriteToClient(client, 
-                      rep.clientDriverNameLength, 
+	WriteToClient(client,
+                      rep.clientDriverNameLength,
                       clientDriverName);
     return (client->noClientException);
 }
@@ -354,7 +354,7 @@ ProcXF86DRICreateDrawable(
 
     if (!(pDrawable = (DrawablePtr)SecurityLookupDrawable(
 						(Drawable)stuff->drawable,
-						client, 
+						client,
 						SecurityReadAccess))) {
 	return BadValue;
     }
@@ -381,12 +381,12 @@ ProcXF86DRIDestroyDrawable(
 
     if (!(pDrawable = (DrawablePtr)SecurityLookupDrawable(
 						(Drawable)stuff->drawable,
-						client, 
+						client,
 						SecurityReadAccess))) {
 	return BadValue;
     }
 
-    if (!DRIDestroyDrawable( screenInfo.screens[stuff->screen], 
+    if (!DRIDestroyDrawable( screenInfo.screens[stuff->screen],
 			     (Drawable)stuff->drawable,
 			     pDrawable)) {
 	return BadValue;
@@ -415,7 +415,7 @@ ProcXF86DRIGetDrawableInfo(
 
     if (!(pDrawable = (DrawablePtr)SecurityLookupDrawable(
 						(Drawable)stuff->drawable,
-						client, 
+						client,
 						SecurityReadAccess))) {
 	return BadValue;
     }
@@ -430,7 +430,7 @@ ProcXF86DRIGetDrawableInfo(
 			     (int*)&H,
 			     (int*)&rep.numClipRects,
 			     &pClipRects,
-			     &backX, 
+			     &backX,
 			     &backY,
 			     (int*)&rep.numBackClipRects,
 			     &pBackClipRects)) {
@@ -441,30 +441,30 @@ ProcXF86DRIGetDrawableInfo(
     rep.drawableY = Y;
     rep.drawableWidth = W;
     rep.drawableHeight = H;
-    rep.length = (SIZEOF(xXF86DRIGetDrawableInfoReply) - 
+    rep.length = (SIZEOF(xXF86DRIGetDrawableInfoReply) -
 		  SIZEOF(xGenericReply));
 
     rep.backX = backX;
     rep.backY = backY;
-        
-    if (rep.numBackClipRects) 
-       rep.length += sizeof(XF86DRIClipRectRec) * rep.numBackClipRects;    
 
-    if (rep.numClipRects) 
+    if (rep.numBackClipRects)
+       rep.length += sizeof(XF86DRIClipRectRec) * rep.numBackClipRects;
+
+    if (rep.numClipRects)
        rep.length += sizeof(XF86DRIClipRectRec) * rep.numClipRects;
-    
+
     rep.length = ((rep.length + 3) & ~3) >> 2;
 
     WriteToClient(client, sizeof(xXF86DRIGetDrawableInfoReply), (char *)&rep);
 
     if (rep.numClipRects) {
-	WriteToClient(client,  
+	WriteToClient(client,
 		      sizeof(XF86DRIClipRectRec) * rep.numClipRects,
 		      (char *)pClipRects);
     }
 
     if (rep.numBackClipRects) {
-       WriteToClient(client, 
+       WriteToClient(client,
 		     sizeof(XF86DRIClipRectRec) * rep.numBackClipRects,
 		     (char *)pBackClipRects);
     }
@@ -506,7 +506,7 @@ ProcXF86DRIGetDeviceInfo(
 
     rep.length = 0;
     if (rep.devPrivateSize) {
-	rep.length = (SIZEOF(xXF86DRIGetDeviceInfoReply) - 
+	rep.length = (SIZEOF(xXF86DRIGetDeviceInfoReply) -
 		      SIZEOF(xGenericReply) +
 		      ((rep.devPrivateSize + 3) & ~3)) >> 2;
     }
@@ -533,13 +533,13 @@ ProcXF86DRIOpenFullScreen (
     rep.sequenceNumber = client->sequence;
 
     if (!(pDrawable = SecurityLookupDrawable(stuff->drawable,
-					     client, 
+					     client,
 					     SecurityReadAccess)))
 	return BadValue;
 
     rep.isFullScreen = DRIOpenFullScreen(screenInfo.screens[stuff->screen],
 					 pDrawable);
-    
+
     WriteToClient(client, sizeof(xXF86DRIOpenFullScreenReply), (char *)&rep);
     return client->noClientException;
 }
@@ -559,12 +559,12 @@ ProcXF86DRICloseFullScreen (
     rep.sequenceNumber = client->sequence;
 
     if (!(pDrawable = SecurityLookupDrawable(stuff->drawable,
-					     client, 
+					     client,
 					     SecurityReadAccess)))
 	return BadValue;
-    
+
     DRICloseFullScreen(screenInfo.screens[stuff->screen], pDrawable);
-    
+
     WriteToClient(client, sizeof(xXF86DRICloseFullScreenReply), (char *)&rep);
     return (client->noClientException);
 }

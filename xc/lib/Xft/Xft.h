@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/Xft.h,v 1.13 2000/12/08 07:51:26 keithp Exp $
+ * $XFree86: xc/lib/Xft/Xft.h,v 1.17 2001/01/26 20:51:14 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -57,6 +57,7 @@ typedef unsigned int	XftChar32;
 /* defaults from resources */
 #define XFT_SCALE	    "scale"	/* double */
 #define XFT_RENDER	    "render"	/* Bool */
+#define XFT_MINSPACE	    "minspace"	/* Bool use minimum line spacing */
 
 /* specific to FreeType rasterizer */
 #define XFT_CHAR_WIDTH	    "charwidth"	/* Int */
@@ -79,6 +80,8 @@ typedef unsigned int	XftChar32;
 #define XFT_RGBA_NONE	    0
 #define XFT_RGBA_RGB	    1
 #define XFT_RGBA_BGR	    2
+#define XFT_RGBA_VRGB	    3
+#define XFT_RGBA_VBGR	    4
 
 typedef enum _XftType {
     XftTypeVoid, 
@@ -254,6 +257,16 @@ XftDrawString32 (XftDraw	*draw,
 		 int		y,
 		 XftChar32	*string,
 		 int		len);
+
+void
+XftDrawStringUtf8 (XftDraw	*d,
+		   XftColor	*color,
+		   XftFont	*font,
+		   int		x, 
+		   int		y,
+		   XftChar8	*string,
+		   int		len);
+
 void
 XftDrawRect (XftDraw	    *d,
 	     XftColor	    *color,
@@ -290,6 +303,13 @@ XftTextExtents32 (Display	*dpy,
 		  int		len,
 		  XGlyphInfo	*extents);
     
+void
+XftTextExtentsUtf8 (Display	*dpy,
+		    XftFont	*font,
+		    XftChar8	*string, 
+		    int		len,
+		    XGlyphInfo	*extents);
+
 /* xftfont.c */
 XftPattern *
 XftFontMatch (Display *dpy, int screen, XftPattern *pattern, XftResult *result);
@@ -379,6 +399,9 @@ XftFontSetMatch (XftFontSet	**sets,
 XftPattern *
 XftNameParse (const char *name);
 
+Bool
+XftNameUnparse (XftPattern *pat, char *dest, int len);
+
 /* xftpat.c */
 XftPattern *
 XftPatternCreate (void);
@@ -442,12 +465,26 @@ XftPatternBuild (XftPattern *orig, ...);
 
 /* xftstr.c */
 
+int
+XftUtf8ToUcs4 (XftChar8    *src_orig,
+	       XftChar32   *dst,
+	       int	    len);
+
+Bool
+XftUtf8Len (XftChar8	*string,
+	    int		len,
+	    int		*nchar,
+	    int		*wchar);
+
 /* xftxlfd.c */
 XftPattern *
 XftXlfdParse (const char *xlfd_orig, Bool ignore_scalable, Bool complete);
     
 XFontStruct *
 XftCoreOpen (Display *dpy, XftPattern *pattern);
+
+void
+XftCoreClose (Display *dpy, XFontStruct *font);
 
 _XFUNCPROTOEND
 

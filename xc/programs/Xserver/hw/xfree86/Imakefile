@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/12/16 12:31:46 rws $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.70 2000/10/22 01:51:36 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.71 2001/01/24 00:06:13 dawes Exp $
 
 #include <Server.tmpl>
 #define IHaveSubdirs
@@ -89,15 +89,15 @@ INPUTDIR = input
 DRIVERSDK = sdk
 #endif
 
-#if !BuildServersOnly
-XF86CFGDIR = xf86cfg
+#if !BuildServersOnly || BuildXFree86ConfigTools
+XF86CFGDIRS = xf86cfg xf86config
 #endif
 
 SUBDIRS = os-support common $(XAADIR) $(XF1BPPDIR) $(XF4BPPDIR) \
           $(XF8_32BPPDIR) $(XF8_16BPPDIR) $(XF24_32BPPDIR) $(SHADOWFBDIR) \
 	  drivers $(LOADERDIR) $(VGAHWDIR) $(FBDEVHWDIR) $(RAMDACDIR) \
 	  $(RACDIR) $(I2CDIR) $(DDCDIR) $(INPUTDIR) $(INT10DIR) parser \
-          scanpci doc xf86config dummylib $(XF86CFGDIR) $(XF86SETUPDIR) etc \
+          scanpci doc dummylib $(XF86CFGDIR) $(XF86SETUPDIR) etc \
           $(SUPERPROBE) $(DRIVERSDK) $(XF8_32WIDDIR)
 
 #if !defined(OS2Architecture) && !defined(cygwinArchitecture)
@@ -197,8 +197,6 @@ InstallDriverSDKNonExecFile($(XF98CONFIG),$(DRIVERSDKDIR))
 #endif
 
 EXTRAMANCPPDEFS=-D__logdir__=$(LOGDIRECTORY)
-CppManTarget(XFree86,$(EXTRAMANCPPDEFS))
-CppManTarget(XF86Config,$(EXTRAMANCPPDEFS))
 InstallManPage(XFree86,$(MANDIR))
 InstallGenManPage(XF86Config,$(FILEMANDIR),$(FILEMANSUFFIX))
 

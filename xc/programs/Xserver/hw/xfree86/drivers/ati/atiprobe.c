@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.36 2000/12/13 02:44:59 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.41 2001/02/14 22:04:31 tsi Exp $ */
 /*
- * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
+ * Copyright 1997 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -620,7 +620,9 @@ ATIMach64Probe
          * apertures can be enabled/disabled only through PCI, this probes no
          * further.
          */
-        if ((pVideo->size[2] >= 12) && (pATI->Block0Base = pVideo->memBase[2]))
+        if ((pVideo->size[2] >= 12) &&
+            (pATI->Block0Base = pVideo->memBase[2]) &&
+            (pATI->Block0Base < (CARD32)(-1 << pVideo->size[2])))
         {
             pATI->Block0Base += 0x00000400U;
             goto LastProbe;
@@ -679,9 +681,14 @@ ATIMach64Probe
     CARD32 IOValue;
     CARD16 ChipType = 0;
 
+    if (!IOBase)
+        return NULL;
+
     if (pVideo)
     {
-        if ((IODecoding == BLOCK_IO) && (pVideo->size[1] < 8))
+        if ((IODecoding == BLOCK_IO) &&
+            ((pVideo->size[1] < 8) ||
+             (IOBase >= (CARD32)(-1 << pVideo->size[1]))))
             return NULL;
 
         ChipType = pVideo->chipType;
@@ -1308,7 +1315,7 @@ ATIProbe
             {
                 if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                     (pVideo->chipType == PCI_CHIP_MACH32) ||
-                    IsATIBlockIOBase(pVideo->ioBase[1]))
+                    pVideo->size[1])
                     continue;
 
                 pPCI = pVideo->thisCard;
@@ -1344,10 +1351,10 @@ ATIProbe
             {
                 if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                     (pVideo->chipType == PCI_CHIP_MACH32) ||
-                    !IsATIBlockIOBase(pVideo->ioBase[1]))
+                    !pVideo->size[1])
                     continue;
 
-                /* For now, ignore Rage128's */
+                /* For now, ignore Rage128's and Radeon's */
                 Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
                 if (Chip > ATI_CHIP_Mach64)
                     continue;
@@ -1521,7 +1528,7 @@ ATIProbe
             {
                 if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                     (pVideo->chipType == PCI_CHIP_MACH32) ||
-                    IsATIBlockIOBase(pVideo->ioBase[1]))
+                    pVideo->size[1])
                     continue;
 
                 pPCI = pVideo->thisCard;
@@ -1617,7 +1624,7 @@ ATIProbe
             {
                 if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                     (pVideo->chipType == PCI_CHIP_MACH32) ||
-                    IsATIBlockIOBase(pVideo->ioBase[1]))
+                    pVideo->size[1])
                     continue;
 
                 /* Check if this one has already been detected */
@@ -1672,7 +1679,7 @@ ATIProbe
         {
             if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                 (pVideo->chipType == PCI_CHIP_MACH32) ||
-                !IsATIBlockIOBase(pVideo->ioBase[1]))
+                !pVideo->size[1])
                 continue;
 
             /* Check for Rage128's, Radeon's and later adapters */
@@ -2241,6 +2248,7 @@ NoVGAWonder:;
 
             xf86LoaderReqSymLists(ATISymbols, NULL);
 
+#ifndef ELFDEBUG
             /* Workaround for possible loader bug */
 #           define ATIPreInit     \
                 (xf86PreInitProc*)    LoaderSymbol("ATIPreInit")
@@ -2258,6 +2266,7 @@ NoVGAWonder:;
                 (xf86FreeScreenProc*) LoaderSymbol("ATIFreeScreen")
 #           define ATIValidMode   \
                 (xf86ValidModeProc*)  LoaderSymbol("ATIValidMode")
+#endif
 
 #endif
 

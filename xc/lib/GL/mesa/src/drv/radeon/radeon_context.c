@@ -61,7 +61,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010322"
+#define RADEON_DATE	"20010326"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0
@@ -72,6 +72,7 @@ int RADEON_DEBUG = (0
 /*		    | DEBUG_VERBOSE_DRI */
 /*		    | DEBUG_VERBOSE_IOCTL */
 /*		    | DEBUG_VERBOSE_2D */
+/*		    | DEBUG_VERBOSE_TEXTURE */
    );
 #endif
 
@@ -239,6 +240,25 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 }
 
 
+#ifdef CONTEXT_PRIVATE_SAREA
+static GLubyte *radeonGetContextPrivateSAREA( int fd,
+					      drmContext hHWContext,
+					      drmSize size )
+{
+   drmHandle handle;
+   drmAddress address;
+
+   if ( drmGetContextPrivateMapping( fd, hHWContext, &handle ) < 0 ) {
+      return NULL;
+   }
+   if ( drmMap( fd, handle, size, &address ) < 0 ) {
+      return NULL;
+   }
+
+   return (GLubyte *)address;
+}
+#endif
+
 /* Create the device specific context.
  */
 static GLboolean
@@ -284,10 +304,19 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->dri.fd = sPriv->fd;
 
    rmesa->radeonScreen = radeonScreen;
-   rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
-				       sizeof(XF86DRISAREARec));
+   rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
+				       radeonScreen->sarea_priv_offset);
 
-   make_empty_list( &rmesa->texture.swapped );
+#ifdef CONTEXT_PRIVATE_SAREA
+   rmesa->private_sarea =
+      radeonGetContextPrivateSAREA( rmesa->dri.fd, rmesa->dri.hwContext,
+				    radeonScreen->private_sarea_size );
+   if ( !rmesa->private_sarea ) {
+      fprintf( stderr, "Can't map private SAREA\n" );
+      FREE( rmesa );
+      return GL_FALSE;
+   }
+#endif
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
@@ -295,6 +324,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       rmesa->texture.age[i] = -1;
    }
    rmesa->texture.numHeaps = radeonScreen->numTexHeaps;
+   make_empty_list( &rmesa->texture.swapped );
 
    rmesa->RenderIndex = ~0;
    rmesa->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
@@ -316,7 +346,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       ctx->Const.MaxTextureSize = (1 << 10);
    }
 
-   /* FIXME: Support all available texture units... */
    ctx->Const.MaxTextureUnits = 2;
    ctx->Const.MaxTextureMaxAnisotropy = 16.0;
 
@@ -365,6 +394,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitTextureFuncs( ctx );
    radeonInitTriFuncs( ctx );
    radeonInitTnlModule( ctx );
+
    radeonInitState( rmesa );
 
    return GL_TRUE;
@@ -409,6 +439,13 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
          }
       }
 
+#ifdef CONTEXT_PRIVATE_SAREA
+      if ( rmesa->private_sarea ) {
+	 drmUnmap( (drmAddress)rmesa->private_sarea,
+		   radeonScreen->private_sarea_size );
+	 rmesa->private_sarea = NULL;
+      }
+#endif
       _swsetup_DestroyContext( rmesa->glCtx );
       _tnl_DestroyContext( rmesa->glCtx );
       _ac_DestroyContext( rmesa->glCtx );
@@ -418,7 +455,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
-      _mesa_destroy_context(rmesa->glCtx);
+      _mesa_destroy_context( rmesa->glCtx );
 
       FREE( rmesa );
    }

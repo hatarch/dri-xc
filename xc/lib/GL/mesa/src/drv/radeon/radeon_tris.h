@@ -40,5 +40,4 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern void radeonInitTriFuncs( GLcontext *ctx );
 
-
-#endif /* __RADEON_TRIS_H__ */
+#endif

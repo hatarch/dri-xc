@@ -4,7 +4,7 @@
 
 #include "glheader.h"
 #include "context.h"
-#include "mtypes.h"
+#include "macros.h"
 #include "enums.h"
 #include "dd.h"
 
@@ -23,15 +23,15 @@
 
 #include "tnl/t_pipeline.h"
 
-static __inline__ GLuint i810PackColor(GLuint format, 
-				       GLubyte r, GLubyte g, 
+static __inline__ GLuint i810PackColor(GLuint format,
+				       GLubyte r, GLubyte g,
 				       GLubyte b, GLubyte a)
 {
    switch (format) {
    case DV_PF_555:
-      return I810PACKCOLOR1555(r,g,b,a);
+      return PACK_COLOR_1555( a, r, g, b );
    case DV_PF_565:
-      return I810PACKCOLOR565(r,g,b);
+      return PACK_COLOR_565( r, g, b );
    default:
       fprintf(stderr, "unknown format %d\n", (int)format);
       return 0;
@@ -63,16 +63,16 @@ static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
    imesa->Setup[I810_CTXREG_ZA] |= a;
 }
 
-static void i810BlendEquation(GLcontext *ctx, GLenum mode) 
+static void i810BlendEquation(GLcontext *ctx, GLenum mode)
 {
    /* Can only do GL_ADD equation in hardware */
    FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_BLEND_EQ, mode != GL_FUNC_ADD_EXT);
 
-   /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
-    * manner.  
+   /* BlendEquation sets ColorLogicOpEnabled in an unexpected
+    * manner.
     */
    FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_LOGICOP,
-	     (ctx->Color.ColorLogicOpEnabled && 
+	     (ctx->Color.ColorLogicOpEnabled &&
 	      ctx->Color.LogicOp != GL_COPY));
 }
 
@@ -118,7 +118,7 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
       fallback = GL_TRUE;
       break;
    default:
-      return;      
+      return;
    }
 
    FALLBACK( imesa, I810_FALLBACK_BLEND_FUNC, fallback);
@@ -132,7 +132,7 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 /* Shouldn't be called as the extension is disabled.
  */
-static void i810BlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB, 
+static void i810BlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB,
 				     GLenum dfactorRGB, GLenum sfactorA,
 				     GLenum dfactorA )
 {
@@ -150,10 +150,10 @@ static void i810DepthFunc(GLcontext *ctx, GLenum func)
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    int zmode;
 
-   switch(func)  { 
+   switch(func)  {
    case GL_NEVER: zmode = LCS_Z_NEVER; break;
    case GL_ALWAYS: zmode = LCS_Z_ALWAYS; break;
-   case GL_LESS: zmode = LCS_Z_LESS; break; 
+   case GL_LESS: zmode = LCS_Z_LESS; break;
    case GL_LEQUAL: zmode = LCS_Z_LEQUAL; break;
    case GL_EQUAL: zmode = LCS_Z_EQUAL; break;
    case GL_GREATER: zmode = LCS_Z_GREATER; break;
@@ -161,10 +161,10 @@ static void i810DepthFunc(GLcontext *ctx, GLenum func)
    case GL_NOTEQUAL: zmode = LCS_Z_NOTEQUAL; break;
    default: return;
    }
-   
+
    I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
    imesa->Setup[I810_CTXREG_LCS] &= ~LCS_Z_MASK;
-   imesa->Setup[I810_CTXREG_LCS] |= zmode;   
+   imesa->Setup[I810_CTXREG_LCS] |= zmode;
 }
 
 static void i810DepthMask(GLcontext *ctx, GLboolean flag)
@@ -180,10 +180,10 @@ static void i810DepthMask(GLcontext *ctx, GLboolean flag)
 
 
 /* =============================================================
- * Polygon stipple 
- * 
- * The i810 supports a 4x4 stipple natively, GL wants 32x32. 
- * Fortunately stipple is usually a repeating pattern.  
+ * Polygon stipple
+ *
+ * The i810 supports a 4x4 stipple natively, GL wants 32x32.
+ * Fortunately stipple is usually a repeating pattern.
  */
 static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
@@ -191,7 +191,7 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
    const GLubyte *m = mask;
    GLubyte p[4];
    int i,j,k;
-   int active = (ctx->Polygon.StippleFlag && 
+   int active = (ctx->Polygon.StippleFlag &&
 		 imesa->reduced_primitive == GL_TRIANGLES);
    GLuint newMask;
 
@@ -206,13 +206,13 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
    p[3] = mask[0] & 0xf; p[3] |= p[3] << 4;
 
    for (k = 0 ; k < 8 ; k++)
-      for (j = 0 ; j < 4; j++) 
-	 for (i = 0 ; i < 4 ; i++) 
+      for (j = 0 ; j < 4; j++)
+	 for (i = 0 ; i < 4 ; i++)
 	    if (*m++ != p[j]) {
 	       imesa->stipple_in_hw = 0;
 	       return;
 	    }
-   
+
    newMask = ((p[0] & 0xf) << 0) |
              ((p[1] & 0xf) << 4) |
              ((p[2] & 0xf) << 8) |
@@ -239,9 +239,9 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
  */
 
 
-static void i810Scissor( GLcontext *ctx, GLint x, GLint y, 
+static void i810Scissor( GLcontext *ctx, GLint x, GLint y,
 			 GLsizei w, GLsizei h )
-{ 
+{
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
    if (ctx->Scissor.Enabled) {
@@ -259,7 +259,7 @@ static void i810Scissor( GLcontext *ctx, GLint x, GLint y,
 static void i810LogicOp( GLcontext *ctx, GLenum opcode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   FALLBACK( imesa, I810_FALLBACK_LOGICOP, 
+   FALLBACK( imesa, I810_FALLBACK_LOGICOP,
 	     (ctx->Color.ColorLogicOpEnabled && opcode != GL_COPY) );
 }
 
@@ -276,23 +276,23 @@ static GLboolean i810SetDrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   if (mode == GL_FRONT_LEFT) 
+   if (mode == GL_FRONT_LEFT)
    {
       I810_FIREVERTICES(imesa);
       I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
-      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset | 
+      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset |
 					      imesa->i810Screen->backPitchBits);
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
       i810XMesaSetFrontClipRects( imesa );
       FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
-   } 
-   else if (mode == GL_BACK_LEFT) 
+   }
+   else if (mode == GL_BACK_LEFT)
    {
       I810_FIREVERTICES(imesa);
       I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
-      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset | 
+      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset |
 					      imesa->i810Screen->backPitchBits);
       imesa->drawMap = imesa->i810Screen->back.map;
       imesa->readMap = imesa->i810Screen->back.map;
@@ -311,7 +311,7 @@ static GLboolean i810SetDrawBuffer(GLcontext *ctx, GLenum mode )
 static void i810ClearColor(GLcontext *ctx, const GLchan color[4] )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat, 
+   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat,
 				      color[0], color[1],
 				      color[2], color[3] );
 }
@@ -325,7 +325,7 @@ static void i810CullFaceFrontFace(GLcontext *ctx, GLenum unused)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint mode = LCS_CULL_BOTH;
-   
+
    if (ctx->Polygon.CullFaceMode != GL_FRONT_AND_BACK) {
       mode = LCS_CULL_CW;
       if (ctx->Polygon.CullFaceMode == GL_FRONT)
@@ -353,7 +353,7 @@ static void i810LineWidth( GLcontext *ctx, GLfloat widthf )
    imesa->LcsLineWidth = 0;
    if (width & 1) imesa->LcsLineWidth |= LCS_LINEWIDTH_1_0;
    if (width & 2) imesa->LcsLineWidth |= LCS_LINEWIDTH_2_0;
-   
+
    if (imesa->reduced_primitive == GL_LINES) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0;
@@ -369,10 +369,10 @@ static void i810PointSize( GLcontext *ctx, GLfloat sz )
    imesa->LcsPointSize = 0;
    if (size & 1) imesa->LcsPointSize |= LCS_LINEWIDTH_1_0;
    if (size & 2) imesa->LcsPointSize |= LCS_LINEWIDTH_2_0;
-   
+
    if (imesa->reduced_primitive == GL_POINTS) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
-      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0; 
+      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0;
       imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsPointSize;
    }
 }
@@ -381,8 +381,8 @@ static void i810PointSize( GLcontext *ctx, GLfloat sz )
  * Color masks
  */
 
-static void i810ColorMask(GLcontext *ctx, 
-			  GLboolean r, GLboolean g, 
+static void i810ColorMask(GLcontext *ctx,
+			  GLboolean r, GLboolean g,
 			  GLboolean b, GLboolean a )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
@@ -399,7 +399,7 @@ static void i810ColorMask(GLcontext *ctx,
       FALLBACK( imesa, I810_FALLBACK_COLORMASK, GL_TRUE );
       return;
    }
-      
+
    if (tmp != imesa->Setup[I810_CTXREG_B2]) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_B2] = tmp;
@@ -408,13 +408,13 @@ static void i810ColorMask(GLcontext *ctx,
 
 /* Seperate specular not fully implemented on the i810.
  */
-static void i810LightModelfv(GLcontext *ctx, GLenum pname, 
+static void i810LightModelfv(GLcontext *ctx, GLenum pname,
 			       const GLfloat *param)
 {
-   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
-   {            
+   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL)
+   {
       i810ContextPtr imesa = I810_CONTEXT( ctx );
-      FALLBACK( imesa, I810_FALLBACK_SPECULAR, 
+      FALLBACK( imesa, I810_FALLBACK_SPECULAR,
 		(ctx->Light.Enabled &&
 		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR));
    }
@@ -422,11 +422,11 @@ static void i810LightModelfv(GLcontext *ctx, GLenum pname,
 
 /* But the 815 has it...
  */
-static void i810LightModelfv_i815(GLcontext *ctx, GLenum pname, 
+static void i810LightModelfv_i815(GLcontext *ctx, GLenum pname,
 				    const GLfloat *param)
 {
-   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
-   {            
+   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL)
+   {
       i810ContextPtr imesa = I810_CONTEXT( ctx );
 
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
@@ -442,14 +442,14 @@ static void i810LightModelfv_i815(GLcontext *ctx, GLenum pname,
 static void i810ShadeModel(GLcontext *ctx, GLenum mode)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   I810_STATECHANGE(imesa, I810_UPLOAD_CTX);   
+   I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
    if (mode == GL_FLAT)
       imesa->Setup[I810_CTXREG_LCS] |= LCS_INTERP_FLAT;
    else
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_INTERP_FLAT;
 }
 
-  
+
 
 /* =============================================================
  * Fog
@@ -463,7 +463,7 @@ static void i810Fogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 		      ((GLubyte)(ctx->Fog.Color[1]*255.0F) << 8) |
 		      ((GLubyte)(ctx->Fog.Color[2]*255.0F) << 0));
 
-      I810_STATECHANGE(imesa, I810_UPLOAD_CTX);   
+      I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_FOG] = ((GFX_OP_FOG_COLOR | color) &
 				      ~FOG_RESERVED_MASK);
    }
@@ -492,7 +492,7 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
       /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
        */
       FALLBACK( imesa, I810_FALLBACK_LOGICOP,
-		(ctx->Color.ColorLogicOpEnabled && 
+		(ctx->Color.ColorLogicOpEnabled &&
 		 ctx->Color.LogicOp != GL_COPY));
       break;
    case GL_DEPTH_TEST:
@@ -509,8 +509,8 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
       imesa->upload_cliprects = GL_TRUE;
       imesa->scissor = state;
       break;
-   case GL_POLYGON_STIPPLE:      
-      if (imesa->stipple_in_hw && imesa->reduced_primitive == GL_TRIANGLES) 
+   case GL_POLYGON_STIPPLE:
+      if (imesa->stipple_in_hw && imesa->reduced_primitive == GL_TRIANGLES)
       {
 	 I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
 	 imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
@@ -537,7 +537,7 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
 	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5;
 	 if (state) {
-	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE; 
+	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
 	    imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5;
 	 }
       }
@@ -546,7 +546,7 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
       if (imesa->reduced_primitive == GL_TRIANGLES) {
 	 I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
 	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
-	 if (state) 
+	 if (state)
 	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
       }
       break;
@@ -564,7 +564,7 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
       else
 	 imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
       break;
-   case GL_TEXTURE_2D:      
+   case GL_TEXTURE_2D:
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       if (ctx->Texture.CurrentUnit == 0) {
 	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL0_ENABLE;
@@ -577,15 +577,15 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_COLOR_LOGIC_OP:
-      FALLBACK( imesa, I810_FALLBACK_LOGICOP, 
+      FALLBACK( imesa, I810_FALLBACK_LOGICOP,
 		(state && ctx->Color.LogicOp != GL_COPY));
       break;
    case GL_STENCIL_TEST:
       FALLBACK( imesa, I810_FALLBACK_STENCIL, state );
       break;
    default:
-      ; 
-   }    
+      ;
+   }
 }
 
 
@@ -614,7 +614,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
 
    /* Coordinate origin of the window - may be offscreen.
     */
-   dr4 = imesa->BufferSetup[I810_DESTREG_DR4] = ((y0<<16) | 
+   dr4 = imesa->BufferSetup[I810_DESTREG_DR4] = ((y0<<16) |
 						 (((unsigned)x0)&0xFFFF));
 
    /* Clip to screen.
@@ -630,7 +630,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
    dr2 = imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
    dr3 = imesa->BufferSetup[I810_DESTREG_DR3] = (((y1+1)<<16) | (x1+1));
 
-  
+
    /* Constant over all GL states.
     */
    if (imesa->primnr) {
@@ -664,14 +664,14 @@ static void i810CalcViewport( GLcontext *ctx )
    m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0xffff);
 }
 
-static void i810Viewport( GLcontext *ctx, 
-			  GLint x, GLint y, 
+static void i810Viewport( GLcontext *ctx,
+			  GLint x, GLint y,
 			  GLsizei width, GLsizei height )
 {
    i810CalcViewport( ctx );
 }
 
-static void i810DepthRange( GLcontext *ctx, 
+static void i810DepthRange( GLcontext *ctx,
 			    GLclampd nearval, GLclampd farval )
 {
    i810CalcViewport( ctx );
@@ -681,7 +681,7 @@ static void i810DepthRange( GLcontext *ctx,
 
 void i810PrintDirty( const char *msg, GLuint state )
 {
-   fprintf(stderr, "%s (0x%x): %s%s%s%s\n",	   
+   fprintf(stderr, "%s (0x%x): %s%s%s%s\n",
 	   msg,
 	   (unsigned int) state,
 	   (state & I810_UPLOAD_TEX0)  ? "upload-tex0, " : "",
@@ -717,7 +717,7 @@ void i810InitState( GLcontext *ctx )
 				     MC_UPDATE_DEST |
 				     MC_DEST_CURRENT |
 				     MC_UPDATE_ARG1 |
-				     MC_ARG1_ITERATED_COLOR | 
+				     MC_ARG1_ITERATED_COLOR |
 				     MC_ARG1_DONT_REPLICATE_ALPHA |
 				     MC_ARG1_DONT_INVERT |
 				     MC_UPDATE_ARG2 |
@@ -726,13 +726,13 @@ void i810InitState( GLcontext *ctx )
 				     MC_ARG2_DONT_INVERT |
 				     MC_UPDATE_OP |
 				     MC_OP_ARG1 );
-				     
+
    imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
 				     MC_STAGE_1 |
 				     MC_UPDATE_DEST |
 				     MC_DEST_CURRENT |
 				     MC_UPDATE_ARG1 |
-				     MC_ARG1_ONE | 
+				     MC_ARG1_ONE |
 				     MC_ARG1_DONT_REPLICATE_ALPHA |
 				     MC_ARG1_DONT_INVERT |
 				     MC_UPDATE_ARG2 |
@@ -741,14 +741,14 @@ void i810InitState( GLcontext *ctx )
 				     MC_ARG2_DONT_INVERT |
 				     MC_UPDATE_OP |
 				     MC_OP_DISABLE );
-				     
+
 
    imesa->Setup[I810_CTXREG_MC2] = ( GFX_OP_MAP_COLOR_STAGES |
 				     MC_STAGE_2 |
 				     MC_UPDATE_DEST |
 				     MC_DEST_CURRENT |
 				     MC_UPDATE_ARG1 |
-				     MC_ARG1_CURRENT_COLOR | 
+				     MC_ARG1_CURRENT_COLOR |
 				     MC_ARG1_REPLICATE_ALPHA |
 				     MC_ARG1_DONT_INVERT |
 				     MC_UPDATE_ARG2 |
@@ -757,7 +757,7 @@ void i810InitState( GLcontext *ctx )
 				     MC_ARG2_DONT_INVERT |
 				     MC_UPDATE_OP |
 				     MC_OP_DISABLE );
-				     
+
 
    imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
 				     MA_STAGE_0 |
@@ -798,7 +798,7 @@ void i810InitState( GLcontext *ctx )
    imesa->Setup[I810_CTXREG_SDM] = ( GFX_OP_SRC_DEST_MONO |
 				     SDM_UPDATE_MONO_ENABLE |
 				     0 |
-				     SDM_UPDATE_SRC_BLEND | 
+				     SDM_UPDATE_SRC_BLEND |
 				     SDM_SRC_ONE |
 				     SDM_UPDATE_DST_BLEND |
 				     SDM_DST_ZERO );
@@ -816,7 +816,7 @@ void i810InitState( GLcontext *ctx )
 				   ZA_UPDATE_ALPHAREF |
 				   0x0);
 
-   imesa->Setup[I810_CTXREG_FOG] = (GFX_OP_FOG_COLOR | 
+   imesa->Setup[I810_CTXREG_FOG] = (GFX_OP_FOG_COLOR |
 				    (0xffffff & ~FOG_RESERVED_MASK));
 
    /* Choose a pipe
@@ -895,7 +895,7 @@ void i810InitState( GLcontext *ctx )
 
    imesa->Setup[I810_CTXREG_AA] = ( GFX_OP_ANTIALIAS |
 				    AA_UPDATE_EDGEFLAG |
-				    0 | 
+				    0 |
 				    AA_UPDATE_POLYWIDTH |
 				    AA_POLYWIDTH_05 |
 				    AA_UPDATE_LINEWIDTH |
@@ -911,12 +911,12 @@ void i810InitState( GLcontext *ctx )
    if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
       imesa->drawMap = i810Screen->back.map;
       imesa->readMap = i810Screen->back.map;
-      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
+      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset |
 					      i810Screen->backPitchBits);
    } else {
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
-      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset | 
+      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset |
 					      i810Screen->backPitchBits);
    }
 

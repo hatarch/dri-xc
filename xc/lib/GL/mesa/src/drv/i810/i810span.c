@@ -1,4 +1,5 @@
 #include "glheader.h"
+#include "macros.h"
 #include "mtypes.h"
 #include "i810span.h"
 #include "i810ioctl.h"
@@ -30,7 +31,7 @@
 			dPriv->y * pitch)
 
 #define INIT_MONO_PIXEL(p, color) \
-  p = I810PACKCOLOR565( color[0], color[1], color[2] )
+   p = PACK_COLOR_565( color[0], color[1], color[2] )
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
@@ -84,43 +85,17 @@
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch) = p
 
-#define READ_RGBA( rgba, _x, _y )				\
-do {								\
-   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 8) & 0xf8;					\
-   rgba[1] = (p >> 3) & 0xfc;					\
-   rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 255;						\
+#define READ_RGBA( rgba, _x, _y )					\
+do {									\
+   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
+   rgba[0] = ((p >> 8) & 0xf8) * 255 / 0xf8;				\
+   rgba[1] = ((p >> 3) & 0xfc) * 255 / 0xfc;				\
+   rgba[2] = ((p << 3) & 0xf8) * 255 / 0xf8;				\
+   rgba[3] = 255;							\
 } while(0)
 
 #define TAG(x) i810##x##_565
 #include "spantmp.h"
-
-
-
-
-/* 15 bit, 555 rgb color spanline and pixel functions
- */
-#define WRITE_RGBA( _x, _y, r, g, b, a )			\
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = (((r & 0xf8) << 7) |	\
-		                            ((g & 0xf8) << 3) |	\
-                         		    ((b & 0xf8) >> 3))
-
-#define WRITE_PIXEL( _x, _y, p )  \
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = p
-
-#define READ_RGBA( rgba, _x, _y )				\
-do {								\
-   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 7) & 0xf8;					\
-   rgba[1] = (p >> 3) & 0xf8;					\
-   rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 255;						\
-} while(0)
-
-#define TAG(x) i810##x##_555
-#include "spantmp.h"
-
 
 
 
@@ -130,9 +105,7 @@ do {								\
    *(GLushort *)(buf + _x*2 + _y*pitch)  = d;
 
 #define READ_DEPTH( d, _x, _y )	\
-   d = *(GLushort *)(buf + _x*2 + _y*pitch);	 
-
-/*     d = 0xffff; */
+   d = *(GLushort *)(buf + _x*2 + _y*pitch);
 
 #define TAG(x) i810##x##_16
 #include "depthtmp.h"
@@ -145,7 +118,7 @@ static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
    if (mode == GL_FRONT_LEFT) {
       imesa->readMap = (char *)imesa->driScreen->pFB;
-   } 
+   }
    else if (mode == GL_BACK_LEFT) {
       imesa->readMap = imesa->i810Screen->back.map;
    }
@@ -161,23 +134,13 @@ void i810InitSpanFuncs( GLcontext *ctx )
 
    swdd->SetReadBuffer = i810SetReadBuffer;
 
-   if (1) {
-      swdd->WriteRGBASpan = i810WriteRGBASpan_565;
-      swdd->WriteRGBSpan = i810WriteRGBSpan_565;
-      swdd->WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
-      swdd->WriteRGBAPixels = i810WriteRGBAPixels_565;
-      swdd->WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565; 
-      swdd->ReadRGBASpan = i810ReadRGBASpan_565;
-      swdd->ReadRGBAPixels = i810ReadRGBAPixels_565;
-   } else {
-      swdd->WriteRGBASpan = i810WriteRGBASpan_555;
-      swdd->WriteRGBSpan = i810WriteRGBSpan_555;
-      swdd->WriteMonoRGBASpan = i810WriteMonoRGBASpan_555;
-      swdd->WriteRGBAPixels = i810WriteRGBAPixels_555;
-      swdd->WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_555;
-      swdd->ReadRGBASpan = i810ReadRGBASpan_555;
-      swdd->ReadRGBAPixels = i810ReadRGBAPixels_555;
-   }
+   swdd->WriteRGBASpan = i810WriteRGBASpan_565;
+   swdd->WriteRGBSpan = i810WriteRGBSpan_565;
+   swdd->WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
+   swdd->WriteRGBAPixels = i810WriteRGBAPixels_565;
+   swdd->WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565;
+   swdd->ReadRGBASpan = i810ReadRGBASpan_565;
+   swdd->ReadRGBAPixels = i810ReadRGBAPixels_565;
 
    swdd->ReadDepthSpan = i810ReadDepthSpan_16;
    swdd->WriteDepthSpan = i810WriteDepthSpan_16;

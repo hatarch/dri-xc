@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_ioctl.c,v 1.2 2000/12/12 17:17:07 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_ioctl.c,v 1.3 2001/01/08 01:07:21 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -239,8 +239,8 @@ void r128SwapBuffer( r128ContextPtr rmesa )
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
-   
-   nbox = rmesa->numClipRects;
+
+   nbox = rmesa->numClipRects;	/* must be in locked region */
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
@@ -406,6 +406,8 @@ static void r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       LOCK_HARDWARE( rmesa );
 
+      /* FIXME: Do we actually need this?
+       */
       if ( rmesa->dirty & ~R128_UPLOAD_CLIPRECTS ) {
 	 r128EmitHwStateLocked( rmesa );
       }
@@ -439,7 +441,7 @@ static void r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    }
 	 } else {
 	    for ( ; i < nr ; i++ ) {
-	       *b++ = *(XF86DRIClipRectRec *)&box[i];
+	       *b++ = *(XF86DRIClipRectPtr)&box[i];
 	       n++;
 	    }
 	 }
@@ -456,8 +458,9 @@ static void r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 }
 
 	 ret = drmR128Clear( rmesa->driFd, flags,
-			     cx, cy, cw, ch,
-			     rmesa->ClearColor, rmesa->ClearDepth );
+			     rmesa->ClearColor,
+			     rmesa->setup.plane_3d_mask_c,
+			     rmesa->ClearDepth );
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( rmesa );
@@ -471,7 +474,7 @@ static void r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       rmesa->dirty |= R128_UPLOAD_CLIPRECTS;
    }
 
-   if ( mask ) 
+   if ( mask )
       _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
 }
 

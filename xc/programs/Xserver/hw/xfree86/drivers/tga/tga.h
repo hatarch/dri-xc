@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga.h,v 1.15 2000/10/20 12:57:26 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga.h,v 1.16 2001/02/15 11:03:58 alanh Exp $ */
 
 #ifndef _TGA_H_
 #define _TGA_H_
@@ -120,7 +120,9 @@ struct monitor_data {
   unsigned int ibm561_ref;
 };
 
-extern struct monitor_data crystal_table;
+extern struct monitor_data tga_crystal_table[];
+extern int tga_crystal_table_entries;
+extern struct monitor_data *tga_c_table;
 
 /* Prototypes */
 
@@ -131,6 +133,7 @@ void DEC21030Save(ScrnInfoPtr pScrn, /*vgaRegPtr vgaReg,*/ TGARegPtr tgaReg/*,
 		   Bool saveFonts*/);
 Bool DEC21030Init(ScrnInfoPtr pScrn, DisplayModePtr mode);
 void write_av9110(ScrnInfoPtr pScrn, unsigned int *);
+void TGA2SetupMode(ScrnInfoPtr pScrn);
 
 /* tga_accel.c */
 Bool DEC21030AccelInit(ScreenPtr pScreen);

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.35 2000/11/22 07:19:44 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.36 2001/01/21 21:19:37 tsi Exp $ */
 
 
 /*
@@ -49,11 +49,8 @@
 #ifdef XV
 #include "xvmodproc.h"
 #endif
-#ifdef XFreeXDGA
 #include "dgaproc.h"
-#endif
 #ifdef RENDER
-#include "picturestr.h"
 #include "mipict.h"
 #endif
 
@@ -158,7 +155,6 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(VerifyRectOrder)
   SYMFUNC(SetDashes)
   /* globals.c */
-#ifdef DPMSExtension
   SYMVAR(DPMSEnabled)
   SYMVAR(DPMSCapableFlag)
   SYMVAR(DPMSOffTime)
@@ -168,7 +164,6 @@ LOOKUP dixLookupTab[] = {
   SYMVAR(DPMSEnabledSwitch)
   SYMVAR(DPMSDisabledSwitch)
   SYMVAR(defaultDPMSEnabled)
-#endif
 #ifdef XV
   SYMVAR(XvScreenInitProc)
   SYMVAR(XvGetScreenIndexProc)
@@ -303,10 +298,8 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(AssignTypeAndName)
 #endif
 
-#ifdef XFreeXDGA
   /* xf86DGA.c */
   SYMVAR(XDGAEventBase)
-#endif
 
   /* libfont.a */
   SYMFUNC(GetGlyphs)

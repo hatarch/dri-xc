@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.70 2000/12/14 00:55:25 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.72 2001/02/09 03:23:29 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -52,11 +52,9 @@ in this Software without prior written authorization from the XFree86 Project.
 #include	"s3v.h"
 		
 
-#ifdef DPMSExtension
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
-#endif /* DPMSExtension */
 
 /*
  * Internals
@@ -97,11 +95,9 @@ static void S3VInitSTREAMS(ScrnInfoPtr pScrn, unsigned int *streams, DisplayMode
 /* s3v.h - static Bool S3VSwitchMode(int scrnIndex, DisplayModePtr mode, int flags); */
 static void S3VLoadPalette(ScrnInfoPtr pScrn, int numColors, int *indicies, LOCO *colors, VisualPtr pVisual);
 
-#ifdef DPMSExtension
 static void S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					 int PowerManagementMode,
 					 int flags);
-#endif
 static Bool S3Vddc1(int scrnIndex);
 static Bool S3Vddc2(int scrnIndex);
 
@@ -116,9 +112,9 @@ static int pix24bpp = 0;
  
 #define S3VIRGE_NAME "S3VIRGE"
 #define S3VIRGE_DRIVER_NAME "s3virge"
-#define S3VIRGE_VERSION_NAME "1.5.0"
+#define S3VIRGE_VERSION_NAME "1.6.0"
 #define S3VIRGE_VERSION_MAJOR   1
-#define S3VIRGE_VERSION_MINOR   5
+#define S3VIRGE_VERSION_MINOR   6
 #define S3VIRGE_PATCHLEVEL      0
 #define S3VIRGE_DRIVER_VERSION ((S3VIRGE_VERSION_MAJOR << 24) | \
 				(S3VIRGE_VERSION_MINOR << 16) | \
@@ -319,9 +315,7 @@ static const char *vbeSymbols[] = {
 static const char *fbSymbols[] = {
   "fbScreenInit",
   "fbBres",
-#ifdef RENDER
   "fbPictureInit",
-#endif
   NULL
 };
 
@@ -1302,9 +1296,7 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 
 
 #if 0
-#ifdef XFreeXDGA
    vga256InfoRec.directMode = XF86DGADirectPresent;
-#endif
 #endif
 
 
@@ -2544,10 +2536,8 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
   ps3v->CloseScreen = pScreen->CloseScreen;
   pScreen->CloseScreen = S3VCloseScreen;
 
-#ifdef DPMSExtension
   if(xf86DPMSInit(pScreen, S3VDisplayPowerManagementSet, 0) == FALSE)
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "DPMS initialization failed!\n");
-#endif
   
 #ifndef XvExtension
     {
@@ -2633,10 +2623,8 @@ S3VInternalScreenInit( int scrnIndex, ScreenPtr pScreen)
 	  ret = FALSE;
 	  break;
 	}
-#ifdef RENDER
       if (ret)
 	fbPictureInit (pScreen, 0, 0);
-#endif
     }
   else
     {
@@ -3073,7 +3061,7 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
       S3VCommonCalcClock(dclk, 1, 1, 31, 0, 4,
                      230000, 460000, &new->SR13, &new->SR12);
    } /* end TRIO_3D if() */
-   else {           /* Is this correct for DX/GX as well? */
+   else if(ps3v->Chipset == S3_ViRGE_DXGX) {
       if (pScrn->bitsPerPixel == 8) {
          if(dclk > 80000) {                     /* We need pixmux */
             new->CR67 = 0x10;
@@ -3110,7 +3098,39 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
          }
       S3VCommonCalcClock(dclk, 1, 1, 31, 0, 3, 
 	135000, 270000, &new->SR13, &new->SR12);
-      }
+   } /* end DXGX if() */
+   else {           /* Everything else ... (only ViRGE) */
+      if (pScrn->bitsPerPixel == 8) {
+         if(dclk > 80000) {                     /* We need pixmux */
+            new->CR67 = 0x10;
+            new->SR15 |= 0x10;                   /* Set DCLK/2 bit */
+            new->SR18 = 0x80;                   /* Enable pixmux */
+            }
+         }
+      else if ((pScrn->bitsPerPixel == 16) && (pScrn->weight.green == 5)) {
+         new->CR67 = 0x30;                       /* 15bpp */
+         }
+      else if (pScrn->bitsPerPixel == 16) {
+         new->CR67 = 0x50;
+         }
+      else if (pScrn->bitsPerPixel == 24) { 
+         new->CR67 = 0xd0 | 0x0c;
+	  					/* Flag STREAMS proc. required */
+         ps3v->NeedSTREAMS = TRUE;
+         S3VInitSTREAMS(pScrn, new->STREAMS, mode);
+	 new->MMPR0 = 0xc000;            /* Adjust FIFO slots */
+         }
+      else if (pScrn->bitsPerPixel == 32) { 
+         new->CR67 = 0xd0 | 0x0c;
+	  					/* Flag STREAMS proc. required */
+         ps3v->NeedSTREAMS = TRUE;
+         S3VInitSTREAMS(pScrn, new->STREAMS, mode);
+         new->MMPR0 = 0x10000;            /* Still more FIFO slots */
+         }
+      S3VCommonCalcClock(dclk, 1, 1, 31, 0, 3, 
+	135000, 270000, &new->SR13, &new->SR12);
+      } /* end great big if()... */
+
 
    /* Now adjust the value of the FIFO based upon options specified */
    if( ps3v->fifo_moderate ) {
@@ -3727,7 +3747,6 @@ print_subsys_stat(void *s3vMmioMem)
  *
  * Sets VESA Display Power Management Signaling (DPMS) Mode.
  */
-#ifdef DPMSExtension
 static void
 S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 			     int flags)
@@ -3776,7 +3795,6 @@ S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 
   return;
 }
-#endif /* DPMSExtension */
 
 static unsigned int
 S3Vddc1Read(ScrnInfoPtr pScrn)

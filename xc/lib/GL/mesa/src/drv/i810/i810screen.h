@@ -75,8 +75,9 @@ typedef struct {
    __DRIscreenPrivate *driScrnPriv;
    drmBufMapPtr  bufs;
    int use_copy_buf;
+   unsigned int sarea_priv_offset;
 } i810ScreenPrivate;
-     
+
 
 extern GLboolean
 i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,

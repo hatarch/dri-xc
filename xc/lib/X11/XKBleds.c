@@ -1,4 +1,4 @@
-/* $XConsortium: XKBleds.c /main/6 1996/01/14 16:43:58 kaleb $ */
+/* $Xorg: XKBleds.c,v 1.3 2000/08/17 19:45:03 cpqbld Exp $ */
 /************************************************************
 Copyright (c) 1993 by Silicon Graphics Computer Systems, Inc.
 

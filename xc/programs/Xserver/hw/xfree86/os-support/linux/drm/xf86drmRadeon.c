@@ -154,8 +154,11 @@ int drmRadeonStopCP( int fd )
 
    ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
 
-   if ( ret && errno != EBUSY )
+   if ( ret == 0 ) {
+      return 0;
+   } else if ( errno != EBUSY ) {
       return -errno;
+   }
 
    stop.flush = 0;
 
@@ -163,8 +166,11 @@ int drmRadeonStopCP( int fd )
       ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 
-   if ( ret && errno != EBUSY )
+   if ( ret == 0 ) {
+      return 0;
+   } else if ( errno != EBUSY ) {
       return -errno;
+   }
 
    stop.idle = 0;
 
@@ -235,33 +241,35 @@ int drmRadeonSwapBuffers( int fd )
 }
 
 int drmRadeonClear( int fd, unsigned int flags,
-		    int x, int y, int w, int h,
 		    unsigned int clear_color,
 		    unsigned int clear_colormask,
 		    unsigned int clear_depth,
-		    unsigned int clear_stencil )
+		    unsigned int clear_stencil,
+		    void *b, int nbox )
 {
    drm_radeon_clear_t clear;
+   drm_radeon_clear_rect_t depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
+   drm_clip_rect_t *boxes = (drm_clip_rect_t *)b;
+   int i;
 
    clear.flags = flags;
-   clear.x = x;
-   clear.y = y;
-   clear.w = w;
-   clear.h = h;
-   clear.clear_color = clear_color;
-   clear.clear_colormask = clear_colormask;
-   clear.clear_depth = clear_depth;
-   clear.clear_stencil = clear_stencil;
+   clear.color = clear_color;
+   clear.colormask = clear_colormask;
+   clear.depth = clear_depth;
+   clear.stencil = clear_stencil;
+   clear.depth_boxes = depth_boxes;
 
    /* We can remove this when we do real depth clears, instead of
     * rendering a rectangle into the depth buffer.  This prevents
     * floating point calculations being done in the kernel.
     */
-   clear.rect.f[CLEAR_X1] = (float)x;
-   clear.rect.f[CLEAR_Y1] = (float)y;
-   clear.rect.f[CLEAR_X2] = (float)x + w;
-   clear.rect.f[CLEAR_Y2] = (float)y + h;
-   clear.rect.f[CLEAR_DEPTH] = (float)clear_depth;
+   for ( i = 0 ; i < nbox ; i++ ) {
+      depth_boxes[i].f[CLEAR_X1] = (float)boxes[i].x1;
+      depth_boxes[i].f[CLEAR_Y1] = (float)boxes[i].y1;
+      depth_boxes[i].f[CLEAR_X2] = (float)boxes[i].x2;
+      depth_boxes[i].f[CLEAR_Y2] = (float)boxes[i].y2;
+      depth_boxes[i].f[CLEAR_DEPTH] = (float)clear_depth;
+   }
 
    if ( ioctl( fd, DRM_IOCTL_RADEON_CLEAR, &clear ) < 0 ) {
       return -errno;
@@ -284,26 +292,32 @@ int drmRadeonFlushPrims( int fd, int index, int discard )
    }
 }
 
-
-int drmRadeonTextureBlit( int fd, int index,
-			  int offset, int pitch, int format,
-			  int x, int y, int width, int height )
+int drmRadeonLoadTexture( int fd, int offset, int pitch,
+			  int format, int width, int height,
+			  drmRadeonTexImage *image, const void *data )
 {
-   drm_radeon_blit_t blit;
+   drm_radeon_texture_t tex;
+   int ret;
 
-   blit.idx = index;
-   blit.offset = offset;
-   blit.pitch = pitch;
-   blit.format = format;
-   blit.x = x;
-   blit.y = y;
-   blit.width = width;
-   blit.height = height;
+   tex.offset = offset;
+   tex.pitch = pitch;
+   tex.format = format;
+   tex.width = width;
+   tex.height = height;
+   tex.data = data;
 
-   if ( ioctl( fd, DRM_IOCTL_RADEON_BLIT, &blit ) < 0 ) {
-      return -errno;
-   } else {
+   /* This gets updated by the kernel when a multipass blit is needed.
+    */
+   memcpy( &tex.blit, image, sizeof(drm_radeon_tex_image_t) );
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_RADEON_TEXTURE, &tex );
+   } while ( ret && errno == EAGAIN );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
    }
 }
 
