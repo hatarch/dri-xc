@@ -37,6 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
+
 /* Turn DEBUG_LOCKING on to find locking conflicts (see r128_init.h) */
 #if DEBUG_LOCKING
 extern char *prevLockFile;
@@ -77,6 +79,7 @@ extern int   prevLockLine;
  * could be used to improve performance for those things commands that
  * do not do any drawing !!!
  */
+#if 1
 
 /* Lock the hardware using the current context */
 #define LOCK_HARDWARE(CC)                                               \
@@ -106,6 +109,31 @@ extern int   prevLockLine;
 	DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock, cPriv->hHWContext); \
 	DEBUG_RESET();                                                  \
     } while (0)
+
+#else
+
+/* Lock the hardware and validate our state.
+ */
+#define LOCK_HARDWARE( r128ctx )					\
+   do {									\
+      char __ret = 0;							\
+      DEBUG_CHECK_LOCK();						\
+      DRM_CAS( r128ctx->driHwLock, r128ctx->hHWContext,			\
+	       (DRM_LOCK_HELD | r128ctx->hHWContext), __ret );		\
+      if ( __ret )							\
+	 r128GetLock( r128ctx, 0 );					\
+      DEBUG_LOCK();							\
+   } while (0)
+
+/* Unlock the hardware.
+ */
+#define UNLOCK_HARDWARE( r128ctx )					     \
+   do {									     \
+      DRM_UNLOCK( r128ctx->driFd, r128ctx->driHwLock, r128ctx->hHWContext ); \
+      DEBUG_RESET();							     \
+   } while (0)
+
+#endif
 
 /*
  * This pair of macros makes a loop over the drawing operations, so it

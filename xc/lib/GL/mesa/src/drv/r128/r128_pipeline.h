@@ -43,4 +43,7 @@ extern GLuint r128DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 extern void r128DDFastPathInit( void );
 extern void r128DDFastPath( struct vertex_buffer *VB );
 
+extern void r128DDEltPathInit( void );
+extern void r128DDEltPath( struct vertex_buffer *VB );
+
 #endif /* _R128_PIPELINE_H_ */

@@ -35,9 +35,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_init.h"
 #include "r128_state.h"
 #include "r128_vb.h"
+#include "r128_pipeline.h"
 #include "r128_cce.h"
 #include "r128_tris.h"
-#include "r128_pipeline.h"
 
 #include "mmath.h"
 #include "cva.h"
@@ -51,13 +51,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
    isn't necesary here.
 */
 
-typedef void (*r128BuildVerticesFunc)( struct vertex_buffer *VB,
-				       GLuint do_cliptest );
-
-typedef struct r128_fast_table {
-    r128BuildVerticesFunc build_vertices;
-    r128InterpFunc        interp;
-} r128FastPathTable;
+struct r128_fast_tab {
+   void (*build_vertices)( struct vertex_buffer *VB, GLuint do_cliptest );
+   void (*interp)( GLfloat t, GLfloat *O, const GLfloat *I, const GLfloat *J );
+};
 
 #define POINT(x)   r128DrawPointVB(r128ctx, &vert[x], psize)
 #define LINE(x,y)  r128DrawLineVB(r128ctx, &vert[x], &vert[y], lwidth)
@@ -65,45 +62,45 @@ typedef struct r128_fast_table {
 
 /* Direct, and no clipping required.  The clip funcs have not been
   written yet, so this is only useful for the fast path. */
-#define RENDER_POINTS(start, count)                                       \
-do {                                                                      \
-    GLuint e;                                                             \
-    for (e = start; e <= count; e++)                                      \
-	POINT(elt[e]);                                                    \
+#define RENDER_POINTS(start, count)					\
+do {									\
+   GLuint e;								\
+   for (e = start; e <= count; e++)					\
+      POINT(elt[e]);							\
 } while (0)
 
-#define RENDER_LINE(i1, i)                                                \
-do {                                                                      \
-    GLuint e1 = elt[i1], e = elt[i];                                      \
-    LINE(e1, e);                                                          \
+#define RENDER_LINE(i1, i)						\
+do {									\
+   GLuint e1 = elt[i1], e = elt[i];					\
+   LINE(e1, e);								\
 } while (0)
 
-#define RENDER_TRI(i2, i1, i, pv, parity)                                 \
-do {                                                                      \
-    GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];                        \
-    if (parity) {                                                         \
-	GLuint tmp = e2;                                                  \
-	e2 = e1;                                                          \
-	e1 = tmp;                                                         \
-    }                                                                     \
-    TRI(e2, e1, e);                                                       \
+#define RENDER_TRI(i2, i1, i, pv, parity)				\
+do {									\
+   GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];			\
+   if (parity) {							\
+      GLuint tmp = e2;							\
+      e2 = e1;								\
+      e1 = tmp;								\
+   }									\
+   TRI(e2, e1, e);							\
 } while (0)
 
-#define RENDER_QUAD(i3, i2, i1, i, pv)                                    \
-do {                                                                      \
-    GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];          \
-    TRI(e3, e2, e);                                                       \
-    TRI(e2, e1, e);                                                       \
+#define RENDER_QUAD(i3, i2, i1, i, pv)					\
+do {									\
+   GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];		\
+   TRI(e3, e2, e);							\
+   TRI(e2, e1, e);							\
 } while (0)
 
-#define LOCAL_VARS                                                        \
-    r128VertexPtr   vert    = R128_DRIVER_DATA(VB)->verts;                \
-    const GLuint   *elt     = VB->EltPtr->data;                           \
-    GLcontext      *ctx     = VB->ctx;                                    \
-    r128ContextPtr  r128ctx = R128_CONTEXT(ctx);                          \
-    const GLfloat   lwidth  = ctx->Line.Width;                            \
-    const GLfloat   psize   = ctx->Point.Size;                            \
-    (void) lwidth; (void)psize; (void) vert;
+#define LOCAL_VARS							\
+   r128VertexPtr	vert = R128_DRIVER_DATA(VB)->verts;		\
+   const GLuint		*elt = VB->EltPtr->data;			\
+   GLcontext		*ctx = VB->ctx;					\
+   r128ContextPtr	r128ctx = R128_CONTEXT(ctx);			\
+   const GLfloat	lwidth = ctx->Line.Width;			\
+   const GLfloat	psize = ctx->Point.Size;			\
+   (void) lwidth; (void) psize; (void) vert;
 
 #define TAG(x) r128_##x##_smooth_indirect
 #include "render_tmp.h"
@@ -115,196 +112,196 @@ do {                                                                      \
 #define LINTERP(T, A, B)     ((A) + (T) * ((B) - (A)))
 
 
-#define INTERP_RGBA(t, out, a, b)                                         \
-do {                                                                      \
-    int i;                                                                \
-    for (i = 0; i < 4; i++) {                                             \
-	GLfloat fa = UBYTE_COLOR_TO_FLOAT_COLOR(a[i]);                    \
-	GLfloat fb = UBYTE_COLOR_TO_FLOAT_COLOR(b[i]);                    \
-	GLfloat fo = LINTERP(t, fa, fb);                                  \
-	FLOAT_COLOR_TO_UBYTE_COLOR(out[i], fo);                           \
-   }                                                                      \
+#define INTERP_RGBA(t, out, a, b)					\
+do {									\
+   int i;								\
+   for (i = 0; i < 4; i++) {						\
+      GLfloat fa = UBYTE_COLOR_TO_FLOAT_COLOR(a[i]);			\
+      GLfloat fb = UBYTE_COLOR_TO_FLOAT_COLOR(b[i]);			\
+      GLfloat fo = LINTERP(t, fa, fb);					\
+      FLOAT_COLOR_TO_UBYTE_COLOR(out[i], fo);				\
+   }									\
 } while (0)
 
 
-#define CLIP(SGN, V, PLANE)                                               \
-do {                                                                      \
-    if (mask & PLANE) {                                                   \
-	GLuint   *indata  = inlist[in];                                   \
-	GLuint   *outdata = inlist[in ^= 1];                              \
-	GLuint   nr       = n;                                            \
-	GLfloat *J        = verts[indata[nr-1]].f;                        \
-	GLfloat  dpJ      = (SGN J[V]) + J[3];                            \
-                                                                          \
-	inlist[0] = vlist1;                                               \
-	for (i = n = 0 ; i < nr ; i++) {                                  \
-	    GLuint   elt_i = indata[i];                                   \
-	    GLfloat *I     = verts[elt_i].f;                              \
-	    GLfloat  dpI   = (SGN I[V]) + I[3];                           \
-                                                                          \
-	    if (DIFFERENT_SIGNS(dpI, dpJ)) {                              \
-		GLfloat *O = verts[next_vert].f;                          \
-		GLfloat t, *in, *out;                                     \
-                                                                          \
-		if (NEGATIVE(dpI)) {                                      \
-		    t = dpI / (dpI - dpJ);                                \
-		    in = I;                                               \
-		    out = J;                                              \
-		} else {                                                  \
-		    t = dpJ / (dpJ - dpI);                                \
-		    in = J;                                               \
-		    out = I;                                              \
-		}                                                         \
-                                                                          \
-		interp(t, O, in, out);                                    \
-                                                                          \
-		clipmask[next_vert] = 0;                                  \
-		outdata[n++] = next_vert++;                               \
-	    }                                                             \
-                                                                          \
-	    clipmask[elt_i] |= PLANE;      /* don't set up */             \
-                                                                          \
-	    if (!NEGATIVE(dpI)) {                                         \
-		outdata[n++] = elt_i;                                     \
-		clipmask[elt_i] &= ~PLANE; /* set up after all */         \
-	    }                                                             \
-                                                                          \
-	    J = I;                                                        \
-	    dpJ = dpI;                                                    \
-	}                                                                 \
-                                                                          \
-	if (n < 3) return;                                                \
-    }                                                                     \
+#define CLIP(SGN, V, PLANE)						\
+do {									\
+   if (mask & PLANE) {							\
+      GLuint *indata = inlist[in];					\
+      GLuint *outdata = inlist[in ^= 1];				\
+      GLuint nr = n;							\
+      GLfloat *J = verts[indata[nr-1]].f;				\
+      GLfloat dpJ = (SGN J[V]) + J[3];					\
+									\
+      inlist[0] = vlist1;						\
+      for (i = n = 0 ; i < nr ; i++) {					\
+	 GLuint elt_i = indata[i];					\
+	 GLfloat *I = verts[elt_i].f;					\
+	 GLfloat dpI = (SGN I[V]) + I[3];				\
+									\
+	 if (DIFFERENT_SIGNS(dpI, dpJ)) {				\
+	    GLfloat *O = verts[next_vert].f;				\
+	    GLfloat t, *in, *out;					\
+									\
+	    if (NEGATIVE(dpI)) {					\
+	       t = dpI / (dpI - dpJ);					\
+	       in = I;							\
+	       out = J;							\
+	    } else {							\
+	       t = dpJ / (dpJ - dpI);					\
+	       in = J;							\
+	       out = I;							\
+	    }								\
+									\
+	    interp(t, O, in, out);					\
+									\
+	    clipmask[next_vert] = 0;					\
+	    outdata[n++] = next_vert++;					\
+	 }								\
+									\
+	 clipmask[elt_i] |= PLANE;      /* don't set up */		\
+									\
+	 if (!NEGATIVE(dpI)) {						\
+	    outdata[n++] = elt_i;					\
+	    clipmask[elt_i] &= ~PLANE; /* set up after all */		\
+	 }								\
+									\
+	 J = I;								\
+	 dpJ = dpI;							\
+      }									\
+									\
+      if (n < 3) return;						\
+   }									\
 } while (0)
 
-#define LINE_CLIP(x,y,z,w,PLANE)                                          \
-do {                                                                      \
-    if (mask & PLANE) {                                                   \
-	GLfloat dpI = DOT4V(I,x,y,z,w);                                   \
-	GLfloat dpJ = DOT4V(J,x,y,z,w);                                   \
-                                                                          \
-	if (DIFFERENT_SIGNS(dpI, dpJ)) {                                  \
-	    GLfloat *O = verts[next_vert].f;                              \
-	    GLfloat  t = dpI / (dpI - dpJ);                               \
-                                                                          \
-	    interp(t, O, I, J);                                           \
-                                                                          \
-	    clipmask[next_vert] = 0;                                      \
-                                                                          \
-	    if (NEGATIVE(dpI)) {                                          \
-		clipmask[elts[0]] |= PLANE;                               \
-		I = O;                                                    \
-		elts[0] = next_vert++;                                    \
-	    } else {                                                      \
-		clipmask[elts[1]] |= PLANE;                               \
-		J = O;                                                    \
-		elts[1] = next_vert++;                                    \
-	    }                                                             \
-	} else if (NEGATIVE(dpI)) return;                                 \
-    }                                                                     \
+#define LINE_CLIP(x,y,z,w,PLANE)					\
+do {									\
+   if (mask & PLANE) {							\
+      GLfloat dpI = DOT4V(I,x,y,z,w);					\
+      GLfloat dpJ = DOT4V(J,x,y,z,w);					\
+									\
+      if (DIFFERENT_SIGNS(dpI, dpJ)) {					\
+	 GLfloat *O = verts[next_vert].f;				\
+	 GLfloat t = dpI / (dpI - dpJ);					\
+									\
+	 interp(t, O, I, J);						\
+									\
+	 clipmask[next_vert] = 0;					\
+									\
+	 if (NEGATIVE(dpI)) {						\
+	    clipmask[elts[0]] |= PLANE;					\
+	    I = O;							\
+	    elts[0] = next_vert++;					\
+	 } else {							\
+	    clipmask[elts[1]] |= PLANE;					\
+	    J = O;							\
+	    elts[1] = next_vert++;					\
+	 }								\
+      } else if (NEGATIVE(dpI)) return;					\
+   }									\
 } while (0)
 
 
-static void r128TriClip(GLuint **p_elts,
-			r128Vertex *verts,
-			GLubyte *clipmask,
-			GLuint *p_next_vert,
-			GLubyte mask,
-			r128InterpFunc interp)
+static __inline void r128_tri_clip( GLuint **p_elts,
+				    r128Vertex *verts,
+				    GLubyte *clipmask,
+				    GLuint *p_next_vert,
+				    GLubyte mask,
+				    r128_interp_func interp )
 {
-    GLuint *elts      = *p_elts;
-    GLuint  next_vert = *p_next_vert;
-    GLuint  in        = 0;
-    GLuint  n         = 3;
-    GLuint  vlist1[VB_MAX_CLIPPED_VERTS];
-    GLuint  vlist2[VB_MAX_CLIPPED_VERTS];
-    GLuint *inlist[2];
-    GLuint *out;
-    GLuint  i;
+   GLuint *elts = *p_elts;
+   GLuint next_vert = *p_next_vert;
+   GLuint in = 0;
+   GLuint n = 3;
+   GLuint vlist1[VB_MAX_CLIPPED_VERTS];
+   GLuint vlist2[VB_MAX_CLIPPED_VERTS];
+   GLuint *inlist[2];
+   GLuint *out;
+   GLuint i;
 
-    inlist[0] = elts;
-    inlist[1] = vlist2;
+   inlist[0] = elts;
+   inlist[1] = vlist2;
 
-    CLIP(-,0,CLIP_RIGHT_BIT);
-    CLIP(+,0,CLIP_LEFT_BIT);
-    CLIP(-,1,CLIP_TOP_BIT);
-    CLIP(+,1,CLIP_BOTTOM_BIT);
-    CLIP(-,2,CLIP_FAR_BIT);
-    CLIP(+,2,CLIP_NEAR_BIT);
+   CLIP(-,0,CLIP_RIGHT_BIT);
+   CLIP(+,0,CLIP_LEFT_BIT);
+   CLIP(-,1,CLIP_TOP_BIT);
+   CLIP(+,1,CLIP_BOTTOM_BIT);
+   CLIP(-,2,CLIP_FAR_BIT);
+   CLIP(+,2,CLIP_NEAR_BIT);
 
-    /* Convert the planar polygon to a list of triangles */
-    out = inlist[in];
+   /* Convert the planar polygon to a list of triangles */
+   out = inlist[in];
 
-    for (i = 2 ; i < n ; i++) {
-	elts[0] = out[0];
-	elts[1] = out[i-1];
-	elts[2] = out[i];
-	elts += 3;
-    }
+   for (i = 2 ; i < n ; i++) {
+      elts[0] = out[0];
+      elts[1] = out[i-1];
+      elts[2] = out[i];
+      elts += 3;
+   }
 
-    *p_next_vert = next_vert;
-    *p_elts      = elts;
+   *p_next_vert = next_vert;
+   *p_elts = elts;
 }
 
 
-static void r128LineClip(GLuint **p_elts,
-			 r128Vertex *verts,
-			 GLubyte *clipmask,
-			 GLuint *p_next_vert,
-			 GLubyte mask,
-			 r128InterpFunc interp)
+static __inline void r128_line_clip( GLuint **p_elts,
+				     r128Vertex *verts,
+				     GLubyte *clipmask,
+				     GLuint *p_next_vert,
+				     GLubyte mask,
+				     r128_interp_func interp )
 {
-    GLuint  *elts      = *p_elts;
-    GLfloat *I         = verts[elts[0]].f;
-    GLfloat *J         = verts[elts[1]].f;
-    GLuint   next_vert = *p_next_vert;
+   GLuint *elts = *p_elts;
+   GLfloat *I = verts[elts[0]].f;
+   GLfloat *J = verts[elts[1]].f;
+   GLuint next_vert = *p_next_vert;
 
-    LINE_CLIP(1,0,0,-1,CLIP_LEFT_BIT);
-    LINE_CLIP(-1,0,0,1,CLIP_RIGHT_BIT);
-    LINE_CLIP(0,1,0,-1,CLIP_TOP_BIT);
-    LINE_CLIP(0,-1,0,1,CLIP_BOTTOM_BIT);
-    LINE_CLIP(0,0,1,-1,CLIP_FAR_BIT);
-    LINE_CLIP(0,0,-1,1,CLIP_NEAR_BIT);
+   LINE_CLIP(1,0,0,-1,CLIP_LEFT_BIT);
+   LINE_CLIP(-1,0,0,1,CLIP_RIGHT_BIT);
+   LINE_CLIP(0,1,0,-1,CLIP_TOP_BIT);
+   LINE_CLIP(0,-1,0,1,CLIP_BOTTOM_BIT);
+   LINE_CLIP(0,0,1,-1,CLIP_FAR_BIT);
+   LINE_CLIP(0,0,-1,1,CLIP_NEAR_BIT);
 
-    *p_next_vert  = next_vert;
-    *p_elts      += 2;
+   *p_next_vert = next_vert;
+   *p_elts += 2;
 }
 
 
 
-#define CLIP_POINT(e)                                                     \
-do {                                                                      \
-   if (mask[e]) *out++ = e;                                               \
+#define CLIP_POINT(e)							\
+do {									\
+   if (mask[e]) *out++ = e;						\
 } while (0)
 
-#define CLIP_LINE(e1, e0)                                                 \
-do {                                                                      \
-    GLubyte ormask = mask[e0] | mask[e1];                                 \
-    out[0] = e1;                                                          \
-    out[1] = e0;                                                          \
-    out += 2;                                                             \
-    if (ormask) {                                                         \
-	out-=2;                                                           \
-	if (!(mask[e0] & mask[e1])) {                                     \
-	    r128LineClip(&out, verts, mask, &next_vert, ormask, interp);  \
-	}                                                                 \
-    }                                                                     \
+#define CLIP_LINE(e1, e0)						\
+do {									\
+   GLubyte ormask = mask[e0] | mask[e1];				\
+   out[0] = e1;								\
+   out[1] = e0;								\
+   out += 2;								\
+   if (ormask) {							\
+      out-=2;								\
+      if (!(mask[e0] & mask[e1])) {					\
+	 r128_line_clip(&out, verts, mask, &next_vert, ormask, interp);	\
+      }									\
+   }									\
 } while (0)
 
-#define CLIP_TRIANGLE(e2, e1, e0)                                         \
-do {                                                                      \
-    GLubyte ormask;                                                       \
-    out[0] = e2;                                                          \
-    out[1] = e1;                                                          \
-    out[2] = e0;                                                          \
-    out += 3;                                                             \
-    ormask = mask[e2] | mask[e1] | mask[e0];                              \
-    if (ormask) {                                                         \
-	out -= 3;                                                         \
-	if (!(mask[e2] & mask[e1] & mask[e0])) {                          \
-	    r128TriClip(&out, verts, mask, &next_vert, ormask, interp);   \
-	}                                                                 \
-    }                                                                     \
+#define CLIP_TRIANGLE(e2, e1, e0)					\
+do {									\
+   GLubyte ormask;							\
+   out[0] = e2;								\
+   out[1] = e1;								\
+   out[2] = e0;								\
+   out += 3;								\
+   ormask = mask[e2] | mask[e1] | mask[e0];				\
+   if (ormask) {							\
+      out -= 3;								\
+      if (!(mask[e2] & mask[e1] & mask[e0])) {				\
+	 r128_tri_clip(&out, verts, mask, &next_vert, ormask, interp);	\
+      }									\
+   }									\
 } while (0)
 
 
@@ -314,47 +311,47 @@ do {                                                                      \
  * ie (points, lines, triangles) containing all the clipped and
  * unclipped primitives from the original list.
  */
-#define LOCAL_VARS                                                        \
-    r128ContextPtr       r128ctx   = R128_CONTEXT(VB->ctx);               \
-    r128VertexBufferPtr  r128VB    = R128_DRIVER_DATA(VB);                \
-    GLuint              *elt       = VB->EltPtr->data;                    \
-    r128Vertex          *verts     = r128VB->verts;                       \
-    GLuint               next_vert = r128VB->last_vert;                   \
-    GLuint              *out       = r128VB->clipped_elements.data;       \
-    GLubyte             *mask      = VB->ClipMask;                        \
-    r128InterpFunc       interp    = r128ctx->interp;                     \
-    (void) interp; (void) verts;
+#define LOCAL_VARS							 \
+   r128ContextPtr	r128ctx = R128_CONTEXT(VB->ctx);		 \
+   r128VertexBufferPtr	r128VB = R128_DRIVER_DATA(VB);			 \
+   GLuint		*elt = VB->EltPtr->data;			 \
+   r128Vertex		*verts = r128VB->verts;				 \
+   GLuint		next_vert = r128VB->last_vert;			 \
+   GLuint		*out = r128VB->clipped_elements.data;		 \
+   GLubyte		*mask = VB->ClipMask;				 \
+   r128_interp_func	interp = r128ctx->interp;			 \
+   (void) interp; (void) verts;
 
-#define POSTFIX                                                           \
-    r128VB->clipped_elements.count = out - r128VB->clipped_elements.data; \
-    r128VB->last_vert = next_vert;
+#define POSTFIX								 \
+   r128VB->clipped_elements.count = out - r128VB->clipped_elements.data; \
+   r128VB->last_vert = next_vert;
 
 
 #define INIT(x)
 
-#define RENDER_POINTS(start, count)                                       \
-do {                                                                      \
-    GLuint i;                                                             \
-    for (i = start; i < count; i++)                                       \
-	CLIP_POINT(elt[i]);                                               \
+#define RENDER_POINTS(start, count)					 \
+do {									 \
+   GLuint i;								 \
+   for (i = start; i < count; i++)					 \
+      CLIP_POINT(elt[i]);						 \
 } while (0)
 
-#define RENDER_LINE(i1, i0)                                               \
-do {                                                                      \
-    CLIP_LINE(elt[i1], elt[i0]);                                          \
+#define RENDER_LINE(i1, i0)						 \
+do {									 \
+   CLIP_LINE(elt[i1], elt[i0]);						 \
 } while (0)
 
-#define RENDER_TRI(i2, i1, i0, pv, parity)                                \
-do {                                                                      \
-    GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];                      \
-    if (parity) e2 = elt[i1], e1 = elt[i2];                               \
-    CLIP_TRIANGLE(e2, e1, e0);                                            \
+#define RENDER_TRI(i2, i1, i0, pv, parity)				 \
+do {									 \
+   GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];			 \
+   if (parity) e2 = elt[i1], e1 = elt[i2];				 \
+   CLIP_TRIANGLE(e2, e1, e0);						 \
 } while (0)
 
-#define RENDER_QUAD(i3, i2, i1, i0, pv)                                   \
-do {                                                                      \
-  CLIP_TRIANGLE(elt[i3], elt[i2], elt[i0]);                               \
-  CLIP_TRIANGLE(elt[i2], elt[i1], elt[i0]);                               \
+#define RENDER_QUAD(i3, i2, i1, i0, pv)					 \
+do {									 \
+   CLIP_TRIANGLE(elt[i3], elt[i2], elt[i0]);				 \
+   CLIP_TRIANGLE(elt[i2], elt[i1], elt[i0]);				 \
 } while (0)
 
 #define TAG(x) r128_##x##_clip_elt
@@ -363,15 +360,15 @@ do {                                                                      \
 
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
-#define CLIP_UBYTE_COLOR  4
-#define CLIP_UBYTE_B 0
-#define CLIP_UBYTE_G 1
-#define CLIP_UBYTE_R 2
-#define CLIP_UBYTE_A 3
-#define CLIP_S0 6
-#define CLIP_T0 7
-#define CLIP_S1 8
-#define CLIP_T1 9
+#define CLIP_UBYTE_COLOR	4
+#define CLIP_UBYTE_B		0
+#define CLIP_UBYTE_G		1
+#define CLIP_UBYTE_R		2
+#define CLIP_UBYTE_A		3
+#define CLIP_S0			6
+#define CLIP_T0			7
+#define CLIP_S1			8
+#define CLIP_T1			9
 
 #define TYPE (0)
 #define TAG(x) x
@@ -404,135 +401,141 @@ do {                                                                      \
 
 
 /* Render elements directly from original list of vertices. */
-static void r128RenderElementsDirect(struct vertex_buffer *VB)
+static void r128_render_elements_direct(struct vertex_buffer *VB)
 {
-    GLcontext           *ctx     = VB->ctx;
-    r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
-    GLenum               prim    = ctx->CVA.elt_mode;
-    GLuint               nr      = VB->EltPtr->count;
-    render_func          func    = r128_render_tab_smooth_indirect[prim];
-    GLuint               p       = 0;
+   GLcontext		*ctx = VB->ctx;
+   r128ContextPtr	r128ctx = R128_CONTEXT(ctx);
+   GLenum		prim = ctx->CVA.elt_mode;
+   GLuint		nr = VB->EltPtr->count;
+   render_func		func = r128_render_tab_smooth_indirect[prim];
+   GLuint		p = 0;
 
-    if (r128ctx->dirty) r128UpdateHWState(r128ctx);
+   if ( r128ctx->new_state )
+      r128DDUpdateHWState( ctx );
 
-    do {
-	func(VB, 0, nr, 0);
-    } while (ctx->Driver.MultipassFunc &&
-	     ctx->Driver.MultipassFunc(VB, ++p));
+   do {
+      func( VB, 0, nr, 0 );
+   } while ( ctx->Driver.MultipassFunc &&
+	     ctx->Driver.MultipassFunc( VB, ++p ) );
 }
 
 /* Project vertices from clip to device space */
-static void r128ProjectVertices(struct vertex_buffer *VB)
+static void r128_project_vertices( struct vertex_buffer *VB )
 {
-    GLcontext           *ctx     = VB->ctx;
-    GLmatrix            *mat     = &ctx->Viewport.WindowMap;
-    r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
-    r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
-    GLfloat              m[16];
+   GLcontext           *ctx     = VB->ctx;
+   GLmatrix            *mat     = &ctx->Viewport.WindowMap;
+   r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
+   r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
+   GLfloat              m[16];
 
-    m[MAT_SX] =  mat->m[MAT_SX];
-    m[MAT_TX] =  mat->m[MAT_TX];
-    m[MAT_SY] = -mat->m[MAT_SY];
-    m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
-    m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
+   m[MAT_SX] =  mat->m[MAT_SX];
+   m[MAT_TX] =  mat->m[MAT_TX];
+   m[MAT_SY] = -mat->m[MAT_SY];
+   m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
+   m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
+   m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
 
-    gl_project_v16(r128VB->verts[VB->CopyStart].f,
+   gl_project_v16( r128VB->verts[VB->CopyStart].f,
 		   r128VB->verts[r128VB->last_vert].f,
 		   m,
-		   16 * 4);
+		   16 * 4 );
 }
 
 /* Project clipped vertices from clip to device space */
-static void r128ProjectClippedVertices(struct vertex_buffer *VB)
+static void r128_project_clipped_vertices( struct vertex_buffer *VB )
 {
-    GLcontext           *ctx     = VB->ctx;
-    GLmatrix            *mat     = &ctx->Viewport.WindowMap;
-    r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
-    r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
-    GLfloat              m[16];
+   GLcontext           *ctx     = VB->ctx;
+   GLmatrix            *mat     = &ctx->Viewport.WindowMap;
+   r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
+   r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
+   GLfloat              m[16];
 
-    m[MAT_SX] =  mat->m[MAT_SX];
-    m[MAT_TX] =  mat->m[MAT_TX];
-    m[MAT_SY] = -mat->m[MAT_SY];
-    m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
-    m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
+   m[MAT_SX] =  mat->m[MAT_SX];
+   m[MAT_TX] =  mat->m[MAT_TX];
+   m[MAT_SY] = -mat->m[MAT_SY];
+   m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
+   m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
+   m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
 
-    gl_project_clipped_v16(r128VB->verts[VB->CopyStart].f,
+   gl_project_clipped_v16( r128VB->verts[VB->CopyStart].f,
 			   r128VB->verts[r128VB->last_vert].f,
 			   m,
 			   16 * 4,
-			   VB->ClipMask + VB->CopyStart);
+			   VB->ClipMask + VB->CopyStart );
 }
 
-static r128FastPathTable r128FastTab[0x80];
+static struct r128_fast_tab r128FastTab[0x80];
 
 /* Initialize the table of fast path support functions */
-void r128DDFastPathInit(void)
+void r128DDFastPathInit( void )
 {
    r128_render_init_clip_elt();
    r128_render_init_smooth_indirect();
 
-   r128_init_fastpath(&r128FastTab[0]);
-   r128_init_fastpath_RGBA(&r128FastTab[R128_RGBA_BIT]);
-   r128_init_fastpath_TEX0(&r128FastTab[R128_TEX0_BIT]);
-   r128_init_fastpath_RGBA_TEX0(&r128FastTab[R128_RGBA_BIT|R128_TEX0_BIT]);
-   r128_init_fastpath_TEX0_TEX1(&r128FastTab[R128_TEX0_BIT|R128_TEX1_BIT]);
-   r128_init_fastpath_RGBA_TEX0_TEX1(&r128FastTab[R128_RGBA_BIT|R128_TEX0_BIT|
-						  R128_TEX1_BIT]);
+   r128_init_fastpath( &r128FastTab[0] );
+   r128_init_fastpath_RGBA( &r128FastTab[R128_RGBA_BIT] );
+   r128_init_fastpath_TEX0( &r128FastTab[R128_TEX0_BIT] );
+   r128_init_fastpath_RGBA_TEX0( &r128FastTab[R128_RGBA_BIT|R128_TEX0_BIT] );
+   r128_init_fastpath_TEX0_TEX1( &r128FastTab[R128_TEX0_BIT|R128_TEX1_BIT] );
+   r128_init_fastpath_RGBA_TEX0_TEX1( &r128FastTab[R128_RGBA_BIT|R128_TEX0_BIT|
+						   R128_TEX1_BIT] );
 }
 
 #define VALID_SETUP (R128_RGBA_BIT | R128_TEX0_BIT | R128_TEX1_BIT)
 
-void r128DDFastPath(struct vertex_buffer *VB)
+void r128DDFastPath( struct vertex_buffer *VB )
 {
-    GLcontext         *ctx  = VB->ctx;
-    GLenum             prim = ctx->CVA.elt_mode;
-    r128ContextPtr     r128ctx = R128_CONTEXT(ctx);
-    r128FastPathTable *tab  = &r128FastTab[r128ctx->SetupIndex & VALID_SETUP];
-    GLuint             do_cliptest = 1;
+   GLcontext *ctx  = VB->ctx;
+   GLenum prim = ctx->CVA.elt_mode;
+   r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   struct r128_fast_tab *tab = &r128FastTab[r128ctx->SetupIndex & VALID_SETUP];
+   GLuint do_cliptest = 1;
 
-    gl_prepare_arrays_cva(VB);   /* still need this */
+   gl_prepare_arrays_cva( VB );   /* still need this */
 
 #if 0
-    if ((gl_reduce_prim[prim] == GL_TRIANGLES) &&
-	(VB->Count < (r128ctx->r128Screen->vbBufSize / 48)) &&
-	(ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
-					  MAT_FLAG_PERSPECTIVE)))
-    {
-	r128EltPath( VB );
-	return;
-    }
+   if ( ( gl_reduce_prim[prim] == GL_TRIANGLES ) &&
+	( VB->Count < (r128ctx->r128Screen->vbBufSize /
+		       (r128ctx->vertsize * sizeof(GLuint))) ) &&
+	( ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
+					   MAT_FLAG_PERSPECTIVE) ) )
+   {
+      r128DDEltPath( VB );
+      return;
+   }
 #endif
 
-    /* Reserve enough space for the pathological case */
-    if (VB->EltPtr->count * 12 > R128_DRIVER_DATA(VB)->size) {
-	r128DDResizeVB(VB, VB->EltPtr->count * 12);
-	do_cliptest = 1;
-    }
+   /* Reserve enough space for the pathological case */
+   if ( VB->EltPtr->count * 12 > R128_DRIVER_DATA(VB)->size ) {
+      r128DDResizeVB( VB, VB->EltPtr->count * 12 );
+      do_cliptest = 1;
+   }
 
-    tab->build_vertices(VB, do_cliptest);         /* object->clip space */
+   tab->build_vertices( VB, do_cliptest );	/* object->clip space */
 
-    if (r128ctx->dirty) r128UpdateHWState(r128ctx);
+   if ( r128ctx->new_state )
+      r128DDUpdateHWState( ctx );
 
-    if (VB->ClipOrMask) {
-	if (!VB->ClipAndMask) {
-	    render_func *clip = r128_render_tab_clip_elt;
+   if ( VB->ClipOrMask ) {
+      if ( !VB->ClipAndMask ) {
+	 render_func *clip = r128_render_tab_clip_elt;
 
-	    r128ctx->interp = tab->interp;
-	    clip[prim](VB, 0, VB->EltPtr->count, 0); /* build new elts */
-	    ctx->CVA.elt_mode = gl_reduce_prim[prim];
-	    VB->EltPtr = &(R128_DRIVER_DATA(VB)->clipped_elements);
-	    r128ProjectClippedVertices(VB);    /* clip->device space */
-	    r128RenderElementsDirect(VB);      /* render using new list */
-	}
-    } else {
-	r128ProjectVertices(VB);               /* clip->device space  */
-	r128RenderElementsDirect(VB);          /* render using orig list */
-    }
+	 r128ctx->interp = tab->interp;
 
-    /* This indicates that there is no cached data to reuse */
-    VB->pipeline->data_valid = 0;
-    VB->pipeline->new_state = 0;
+	 clip[prim]( VB, 0, VB->EltPtr->count, 0 ); /* build new elts */
+
+	 ctx->CVA.elt_mode = gl_reduce_prim[prim];
+	 VB->EltPtr = &(R128_DRIVER_DATA(VB)->clipped_elements);
+
+	 r128_project_clipped_vertices( VB );	/* clip->device space */
+	 r128_render_elements_direct( VB );	/* render using new list */
+      }
+   } else {
+      r128_project_vertices( VB );		/* clip->device space  */
+      r128_render_elements_direct( VB );	/* render using orig list */
+   }
+
+   /* This indicates that there is no cached data to reuse */
+   VB->pipeline->data_valid = 0;
+   VB->pipeline->new_state = 0;
 }

@@ -41,26 +41,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_tex.h"
 #include "r128_swap.h"
+#include "r128_lock.h"
 
 /* Mesa src includes */
 #include "context.h"
 #include "simple_list.h"
 #include "mmath.h"
 
-#ifndef R128_DEBUG_FLAGS
-int R128_DEBUG_FLAGS = (0
-/*			| DEBUG_ALWAYS_SYNC */
-/*			| DEBUG_VERBOSE_CCE */
-/*			| DEBUG_VERBOSE_OUTREG */
-/*			| DEBUG_VERBOSE_MSG */
-/*			| DEBUG_NO_OUTRING */
-/*			| DEBUG_NO_OUTREG */
-/*			| DEBUG_VERBOSE_API */
-/*			| DEBUG_VERBOSE_2D */
-/*			| DEBUG_VERBOSE_DRI */
-/*			| DEBUG_VALIDATE_RING */
-/*			| DEBUG_VERBOSE_IOCTL */
-    );
+#ifndef R128_DEBUG
+int R128_DEBUG = (0
+/*		  | DEBUG_ALWAYS_SYNC */
+		  | DEBUG_VERBOSE_API
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*		  | DEBUG_VERBOSE_DRI */
+/*		  | DEBUG_VERBOSE_IOCTL */
+/*		  | DEBUG_VERBOSE_2D */
+   );
 #endif
 
 #if DEBUG_LOCKING
@@ -232,6 +229,8 @@ void XMesaUpdateState(__DRIcontextPrivate *driContextPriv)
     __DRIscreenPrivate   *sPriv   = R128_DRISCREEN(r128ctx);
     __DRIdrawablePrivate *dPriv   = R128_DRIDRAWABLE(r128ctx);
     int                   stamp   = dPriv->lastStamp;
+    R128SAREAPriv *sarea = r128ctx->sarea;
+    int              i;
 
     /* The window might have moved, so we might need to get new clip
        rects.
@@ -242,7 +241,18 @@ void XMesaUpdateState(__DRIcontextPrivate *driContextPriv)
        clip rects, all state checking must be done _after_ this call. */
     XMESA_VALIDATE_DRAWABLE_INFO(r128ctx->display, sPriv, dPriv);
 
-    r128UpdateState(r128ctx, (stamp != dPriv->lastStamp));
+    if ( sarea->ctxOwner != r128ctx->driContext->hHWContext ) {
+	sarea->ctxOwner = r128ctx->driContext->hHWContext;
+	r128ctx->dirty = ~0;
+	r128EmitHwStateLocked( r128ctx );
+    }
+
+    for ( i = 0 ; i < r128ctx->r128Screen->NRTexHeaps ; i++ ) {
+	r128AgeTextures( r128ctx, i );
+    }
+
+    if ( stamp != dPriv->lastStamp )
+       r128UpdateWindow( r128ctx->glCtx );
 }
 
 /* This function is called by libGL.so as soon as libGL.so is loaded.

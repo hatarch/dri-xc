@@ -42,10 +42,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void r128DDChooseRenderState(GLcontext *ctx);
 extern void r128DDTriangleFuncsInit(void);
 
-#define R128_FLAT_BIT        0x01
-#define R128_OFFSET_BIT      0x02
-#define R128_TWOSIDE_BIT     0x04
-#define R128_FALLBACK_BIT    0x08
+#define R128_ANTIALIAS_BIT	0x00	/* Ignored for now */
+#define R128_FLAT_BIT		0x01
+#define R128_OFFSET_BIT		0x02
+#define R128_TWOSIDE_BIT	0x04
+#define R128_NODRAW_BIT		0x08
+#define R128_FALLBACK_BIT	0x10
 
 /* Draw a triangle from the vertices in the vertex buffer */
 static __inline void r128DrawTriangleVB( r128ContextPtr r128ctx,

@@ -58,7 +58,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
 #if (IND & R128_TWOSIDE_BIT)
     int c[3];
 
-    c[0] = c[1] = c[2] = *(int *)&r128verts[pv].vert1.dif_argb;
+    c[0] = c[1] = c[2] = *(int *)&r128verts[pv].vert1.color;
 #endif
 
     v[0] = &r128verts[e0];
@@ -158,15 +158,15 @@ static void TAG(line)(GLcontext *ctx,
 	 GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
 
 	 if (IND & R128_FLAT_BIT) {
- 	    R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[pv]);
-	    *(int *)&tmp1.vert1.dif_argb = *(int *)&tmp0.vert1.dif_argb;
+ 	    R128_COLOR((char *)&tmp0.vert1.color, vbcolor[pv]);
+	    *(int *)&tmp1.vert1.color = *(int *)&tmp0.vert1.color;
 	 } else {
-	    R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[v0]);
-	    R128_COLOR((char *)&tmp1.vert1.dif_argb, vbcolor[v1]);
+	    R128_COLOR((char *)&tmp0.vert1.color, vbcolor[v0]);
+	    R128_COLOR((char *)&tmp1.vert1.color, vbcolor[v1]);
 	 }
       } else if (IND & R128_FLAT_BIT) {
-	 *(int *)&tmp0.vert1.dif_argb = *(int *)&r128verts[pv].vert1.dif_argb;
-	 *(int *)&tmp1.vert1.dif_argb = *(int *)&r128verts[pv].vert1.dif_argb;
+	 *(int *)&tmp0.vert1.color = *(int *)&r128verts[pv].vert1.color;
+	 *(int *)&tmp1.vert1.color = *(int *)&r128verts[pv].vert1.color;
       }
 
       if (IND & R128_OFFSET_BIT) {
@@ -176,9 +176,9 @@ static void TAG(line)(GLcontext *ctx,
       }
 
       r128DrawLineVB( r128ctx, &tmp0, &tmp1, width );
-   }
-   else
+   } else {
       r128DrawLineVB( r128ctx, &r128verts[v0], &r128verts[v1], width );
+   }
 }
 
 /* Draw a set of points.  Note that the device-dependent vertex data
@@ -200,7 +200,7 @@ static void TAG(points)(GLcontext *ctx,
 
 	      if (IND & R128_TWOSIDE_BIT) {
 		 GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
-		 R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[i]);
+		 R128_COLOR((char *)&tmp0.vert1.color, vbcolor[i]);
 	      }
 	      if (IND & R128_OFFSET_BIT) {
 		 GLfloat offset = ctx->PointZoffset * r128ctx->depth_scale;

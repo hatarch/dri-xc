@@ -417,6 +417,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_GMC_BRUSH_1X8_MONO_FG_LA  (5    <<  4)
 #       define R128_GMC_BRUSH_32x1_MONO_FG_BG (6    <<  4)
 #       define R128_GMC_BRUSH_32x1_MONO_FG_LA (7    <<  4)
+#       define R128_GMC_BRUSH_32x32_MONO_FG_BG (8    <<  4)
+#       define R128_GMC_BRUSH_32x32_MONO_FG_LA (9    <<  4)
 #       define R128_GMC_BRUSH_8x8_COLOR       (10   <<  4)
 #       define R128_GMC_BRUSH_1X8_COLOR       (12   <<  4)
 #       define R128_GMC_BRUSH_SOLID_COLOR     (13   <<  4)
@@ -1041,6 +1043,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_ANTI_ALIAS                 (1 << 21)
 #       define R128_TEX_CACHE_FLUSH            (1 << 23)
 #       define R128_LOD_BIAS_SHIFT             24
+#       define R128_LOD_BIAS_MASK			(0xff << 24)
 #define R128_MISC_3D_STATE_CNTL_REG       0x1ca0
 #       define R128_REF_ALPHA_MASK                  0xff
 #       define R128_MISC_SCALE_3D_NOOP              (0  <<  8)

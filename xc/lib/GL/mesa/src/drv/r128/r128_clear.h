@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -37,11 +37,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
-				 GLint x, GLint y, GLint width, GLint height);
-extern void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
-				 GLint x, GLint y, GLint width, GLint height,
-				 GLint drawX, GLint drawY);
+extern void r128ClearDepthBuffer( r128ContextPtr r128ctx, GLboolean all,
+				  GLint cx, GLint cy, GLint cw, GLint ch );
+
+extern void r128ClearColorBuffer( r128ContextPtr r128ctx, GLboolean all,
+				  GLint cx, GLint cy, GLint cw, GLint ch,
+				  GLint drawX, GLint drawY );
 
 #endif
 #endif /* _R128_CLEAR_H_ */

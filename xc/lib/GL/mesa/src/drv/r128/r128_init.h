@@ -47,40 +47,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_screen.h"
 #include "r128_context.h"
 
-#define DEBUG			0
+#define DEBUG			1
 #define DEBUG_LOCKING		0
 #define ENABLE_PERF_BOXES	0
 
-
 #if DEBUG
-
-#include <stdio.h>
-#define R128_DEBUG(p)                                                       \
-    do {                                                                    \
-	printf p ;                                                          \
-	fflush(stdout);                                                     \
-    } while (0)
-
-extern int R128_DEBUG_FLAGS;
-
+extern int R128_DEBUG;
 #else
-
-#define R128_DEBUG_FLAGS            0
-
+#define R128_DEBUG		0
 #endif
 
-#define DEBUG_VERBOSE_2D            0x0001
-#define DEBUG_VERBOSE_CCE           0x0008
-#define DEBUG_VERBOSE_OUTREG        0x0010
-#define DEBUG_ALWAYS_SYNC           0x0040
-#define DEBUG_VERBOSE_MSG           0x0080
-#define DEBUG_NO_OUTRING            0x0100
-#define DEBUG_NO_OUTREG             0x0200
-#define DEBUG_VERBOSE_API           0x0400
-#define DEBUG_VALIDATE_RING         0x0800
-#define DEBUG_VERBOSE_LRU           0x1000
-#define DEBUG_VERBOSE_DRI           0x2000
-#define DEBUG_VERBOSE_IOCTL         0x4000
+#define DEBUG_ALWAYS_SYNC	0x01
+#define DEBUG_VERBOSE_API	0x02
+#define DEBUG_VERBOSE_MSG	0x04
+#define DEBUG_VERBOSE_LRU	0x08
+#define DEBUG_VERBOSE_DRI	0x10
+#define DEBUG_VERBOSE_IOCTL	0x20
+#define DEBUG_VERBOSE_2D	0x40
 
 #endif
 #endif /* _R128_INIT_H_ */

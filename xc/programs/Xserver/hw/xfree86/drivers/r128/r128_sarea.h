@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -35,19 +35,107 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _R128_SAREA_H_
 #define _R128_SAREA_H_
 
+/* WARNING: If you change any of these defines, make sure to change the
+ * defines in the kernel file (r128_drm.h)
+ */
+#ifndef __R128_SAREA_DEFINES__
+#define __R128_SAREA_DEFINES__
+
+/* What needs to be changed for the current vertex buffer?
+ */
+#define R128_UPLOAD_CONTEXT		0x001
+#define R128_UPLOAD_SETUP		0x002
+#define R128_UPLOAD_TEX0		0x004
+#define R128_UPLOAD_TEX1		0x008
+#define R128_UPLOAD_TEX0IMAGES		0x010
+#define R128_UPLOAD_TEX1IMAGES		0x020
+#define R128_UPLOAD_CORE		0x040
+#define R128_UPLOAD_MASKS		0x080
+#define R128_UPLOAD_WINDOW		0x100
+#define R128_UPLOAD_CLIPRECTS		0x200	/* handled client-side */
+#define R128_REQUIRE_QUIESCENCE		0x400
+
+/* What needs to be changed on a context switch?
+ */
+#define R128_UPLOAD_SWAP		(R128_UPLOAD_CONTEXT |		\
+					 R128_UPLOAD_SETUP |		\
+					 R128_UPLOAD_TEX0 |		\
+					 R128_UPLOAD_TEX1 |		\
+					 R128_UPLOAD_CORE |		\
+					 R128_UPLOAD_MASKS |		\
+					 R128_UPLOAD_WINDOW)
+
+#define R128_FRONT	0x1
+#define R128_BACK	0x2
+#define R128_DEPTH	0x4
+
+/* Keep these small for testing.
+ */
+#define R128_NR_SAREA_CLIPRECTS		12
+
 /* There are 2 heaps (local/AGP).  Each region within a heap is a
-   minimum of 64k, and there are at most 64 of them per heap. */
-#define R128_LOCAL_TEX_HEAP       0
-#define R128_AGP_TEX_HEAP         1
-#define R128_NR_TEX_HEAPS         2
-#define R128_NR_TEX_REGIONS      64
-#define R128_LOG_TEX_GRANULARITY 16
+ *  minimum of 64k, and there are at most 64 of them per heap.
+ */
+#define R128_LOCAL_TEX_HEAP		0
+#define R128_AGP_TEX_HEAP		1
+#define R128_NR_TEX_HEAPS		2
+#define R128_NR_TEX_REGIONS		64
+#define R128_LOG_TEX_GRANULARITY	16
+
+#define R128_NR_CONTEXT_REGS		12
+#define R128_TEX_MAXLEVELS		11
+
+#endif /* __R128_SAREA_DEFINES__ */
+
+typedef struct {
+   /* Context state - can be written in one large chunk */
+   unsigned long dst_pitch_offset_c;
+   unsigned long dp_gui_master_cntl_c;
+   unsigned long sc_top_left_c;
+   unsigned long sc_bottom_right_c;
+   unsigned long z_offset_c;
+   unsigned long z_pitch_c;
+   unsigned long z_sten_cntl_c;
+   unsigned long tex_cntl_c;
+   unsigned long misc_3d_state_cntl_reg;
+   unsigned long texture_clr_cmp_clr_c;
+   unsigned long texture_clr_cmp_msk_c;
+   unsigned long fog_color_c;
+
+   /* Setup state */
+   unsigned long pm4_vc_fpu_setup;
+   unsigned long setup_cntl;
+
+   /* Texture state */
+   unsigned long tex_size_pitch_c;
+   unsigned long constant_color_c;
+
+   /* Mask state */
+   unsigned long dp_write_mask;
+   unsigned long sten_ref_mask_c;
+   unsigned long plane_3d_mask_c;
+
+   /* Window state */
+   unsigned long window_xy_offset;
+
+   /* Core state */
+   unsigned long scale_3d_cntl;
+} r128_context_regs_t;
+
+/* Setup registers for each texture unit */
+typedef struct {
+   unsigned long tex_cntl;
+   unsigned long tex_combine_cntl;
+   unsigned long tex_size_pitch;
+   unsigned long tex_offset[R128_TEX_MAXLEVELS];
+   unsigned long tex_border_color;
+} r128_texture_regs_t;
 
 typedef struct {
     unsigned char next, prev; /* indices to form a circular LRU  */
     unsigned char in_use;     /* owned by a client, or free? */
     int           age;        /* tracked by clients to update local LRU's */
-} R128TexRegion;
+} r128_tex_region_t;
 
 typedef struct {
     /* Maintain an LRU of contiguous regions of texture space.  If you
@@ -65,7 +153,7 @@ typedef struct {
      * else's - simply eject them all in LRU order.
      */
 				/* Last elt is sentinal */
-    R128TexRegion texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
+    r128_tex_region_t texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
 				/* last time texture was uploaded */
     int           texAge[R128_NR_TEX_HEAPS];
 

@@ -181,7 +181,7 @@ static void TAG(r128_interp_vert)(GLfloat t,
 }
 
 
-static void TAG(r128_init_fastpath)(r128FastPathTable *tab)
+static void TAG(r128_init_fastpath)(struct r128_fast_tab *tab)
 {
    tab->build_vertices = TAG(r128_setup_full);
    tab->interp         = TAG(r128_interp_vert);

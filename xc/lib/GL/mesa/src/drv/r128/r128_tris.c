@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tris.c,v 1.1 2000/06/17 00:03:08 martin Exp $ */ /* -*- c-basic-offset: 4 -*- */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tris.c,v 1.1 2000/06/17 00:03:08 martin Exp $ */ /* -*- c-basic-offset: 3 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -42,6 +42,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tris.h"
 #include "r128_state.h"
 
+#include "pipeline.h"
+
 static struct {
     points_func   points;
     line_func     line;
@@ -51,11 +53,34 @@ static struct {
 
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
-    (to)[0] = (from)[2];                                                    \
-    (to)[1] = (from)[1];                                                    \
-    (to)[2] = (from)[0];                                                    \
-    (to)[3] = (from)[3];                                                    \
+   (to)[0] = (from)[2];                                                    \
+   (to)[1] = (from)[1];                                                    \
+   (to)[2] = (from)[0];                                                    \
+   (to)[3] = (from)[3];                                                    \
 } while (0)
+
+static void r128_null_quad( GLcontext *ctx, GLuint v0,
+			    GLuint v1, GLuint v2, GLuint v3, GLuint pv ) {
+}
+static void r128_null_triangle( GLcontext *ctx, GLuint v0,
+				GLuint v1, GLuint v2, GLuint pv ) {
+}
+static void r128_null_line( GLcontext *ctx, GLuint v1, GLuint v2, GLuint pv ) {
+}
+
+static void r128_null_points( GLcontext *ctx, GLuint first, GLuint last ) {
+}
+
+static void r128PrintRenderState( const char *msg, GLuint state )
+{
+   fprintf( stderr, "%s: (%x) %s%s%s%s%s\n",
+	    msg, state,
+	    (state & R128_FLAT_BIT)       ? "flat, "       : "",
+	    (state & R128_OFFSET_BIT)     ? "offset, "     : "",
+	    (state & R128_TWOSIDE_BIT)    ? "twoside, "    : "",
+	    (state & R128_NODRAW_BIT)     ? "no-draw, "    : "",
+	    (state & R128_FALLBACK_BIT)   ? "fallback"     : "" );
+}
 
 #define IND (0)
 #define TAG(x) x
@@ -90,46 +115,58 @@ do {                                                                        \
 #include "r128_tritmp.h"
 
 /* Initialize the table of points, line and triangle drawing functions */
-void r128DDTriangleFuncsInit(void)
+void r128DDTriangleFuncsInit( void )
 {
-    init();
-    init_flat();
-    init_offset();
-    init_offset_flat();
-    init_twoside();
-    init_twoside_flat();
-    init_twoside_offset();
-    init_twoside_offset_flat();
+   int i;
+
+   init();
+   init_flat();
+   init_offset();
+   init_offset_flat();
+   init_twoside();
+   init_twoside_flat();
+   init_twoside_offset();
+   init_twoside_offset_flat();
+
+   for ( i = 0 ; i < 0x20 ; i++ ) {
+      if ( (i & (R128_NODRAW_BIT | R128_FALLBACK_BIT)) == R128_NODRAW_BIT ) {
+	 rast_tab[i].points = r128_null_points;
+	 rast_tab[i].line   = r128_null_line;
+	 rast_tab[i].tri    = r128_null_triangle;
+	 rast_tab[i].quad   = r128_null_quad;
+      }
+   }
 }
 
 
-
 /* FIXME: Only enable software fallback for stencil in 16 bpp mode after
-   we have hardware stencil support */
-#define ALL_FALLBACK (DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
-#define POINT_FALLBACK (ALL_FALLBACK | DD_POINT_SMOOTH)
-#define LINE_FALLBACK (ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
-#define TRI_FALLBACK (ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
-#define ANY_FALLBACK (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
+ * we have hardware stencil support.
+ */
+#define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
+#define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH)
+#define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
+#define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
+#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
-   current rendering state.  Wherever possible, use the hardware to
-   render the primitive.  Otherwise, fallback to software rendering. */
-void r128DDChooseRenderState(GLcontext *ctx)
+ * current rendering state.  Wherever possible, use the hardware to
+ * render the primitive.  Otherwise, fallback to software rendering.
+ */
+void r128DDChooseRenderState( GLcontext *ctx )
 {
-    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
-    GLuint         flags   = ctx->TriangleCaps;
-    CARD32 index    = 0;
+   r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   GLuint flags = ctx->TriangleCaps;
+   CARD32 index = 0;
 
-    if (r128ctx->Fallback) {
+    if ( r128ctx->Fallback ) {
 	r128ctx->RenderIndex = R128_FALLBACK_BIT;
 	return;
     }
 
-    if (flags & (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET)) {
-	if (flags & DD_FLATSHADE)               index |= R128_FLAT_BIT;
-	if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= R128_TWOSIDE_BIT;
-	if (flags & DD_TRI_OFFSET)              index |= R128_OFFSET_BIT;
+    if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
+	if ( flags & DD_FLATSHADE )             index |= R128_FLAT_BIT;
+	if ( flags & DD_TRI_LIGHT_TWOSIDE )     index |= R128_TWOSIDE_BIT;
+	if ( flags & DD_TRI_OFFSET )            index |= R128_OFFSET_BIT;
     }
 
     r128ctx->PointsFunc = rast_tab[index].points;
@@ -140,24 +177,29 @@ void r128DDChooseRenderState(GLcontext *ctx)
     r128ctx->RenderIndex = index;
     r128ctx->IndirectTriangles = 0;
 
-    if (flags & ANY_FALLBACK) {
+    if ( flags & ANY_FALLBACK ) {
 	r128ctx->RenderIndex |= R128_FALLBACK_BIT;
 
-	if (flags & POINT_FALLBACK) {
+	if ( flags & POINT_FALLBACK ) {
 	    r128ctx->PointsFunc = 0;
 	    r128ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 	}
 
-	if (flags & LINE_FALLBACK) {
+	if ( flags & LINE_FALLBACK ) {
 	    r128ctx->LineFunc = 0;
 	    r128ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
 	}
 
-	if (flags & TRI_FALLBACK) {
+	if ( flags & TRI_FALLBACK ) {
 	    r128ctx->TriangleFunc = 0;
 	    r128ctx->QuadFunc = 0;
 	    r128ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
 					   DD_QUAD_SW_RASTERIZE);
 	}
     }
+
+    if ( 0 ) {
+      gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
+      r128PrintRenderState( "r128: Render state", r128ctx->RenderIndex );
+   }
 }

@@ -427,16 +427,25 @@ static void R128DestroyContext(ScreenPtr pScreen, drmContext hwContext,
 static void R128EnterServer(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    R128InfoPtr pR128 = R128PTR(pScrn);
+    R128InfoPtr info = R128PTR(pScrn);
+    R128MMIO_VARS();
 
-    if (pR128->accel) pR128->accel->NeedToSync = TRUE;
+    if (info->accel) info->accel->NeedToSync = TRUE;
 
 #if 1
-    if (!pR128->CCE2D) R128CCEStop(pScrn);
+    if (!info->CCE2D) R128CCEStop(pScrn);
 #else
-    if (pR128->CCE2D) R128CCEWaitForIdle(pScrn);
-    else              R128CCEStop(pScrn);
+    if (info->CCE2D) R128CCEWaitForIdle(pScrn);
+    else             R128CCEStop(pScrn);
 #endif
+
+    if (!info->CCE2D) {
+       R128WaitForFifo(pScrn, 3);
+       OUTREG(R128_AUX_SC_CNTL, 0);
+       OUTREG(R128_SC_TOP_LEFT, 0);
+       OUTREG(R128_SC_BOTTOM_RIGHT, (R128_DEFAULT_SC_RIGHT_MAX
+				     | R128_DEFAULT_SC_BOTTOM_MAX));
+    }
 }
 
 /* Called when the X server goes to sleep to allow the X server's
@@ -987,7 +996,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     R128DRIPtr    pR128DRI;
     int           major, minor, patch;
     drmVersionPtr version;
-    
+
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
      * for known symbols in each module. */
     if (!xf86LoaderCheckSymbol("GlxSetVisualConfigs")) return FALSE;

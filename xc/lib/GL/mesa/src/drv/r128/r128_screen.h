@@ -79,6 +79,14 @@ typedef struct {
     int                 fbStride;
     int                 fbSize;
 
+    int                 frontX, frontY;	/* Start of front buffer */
+    int			frontOffset, frontPitch;
+    int                 backX, backY;	/* Start of shared back buffer */
+    int			backOffset, backPitch;
+    int                 depthX, depthY;	/* Start of shared depth buffer */
+    int			depthOffset, depthPitch;
+
+    int			chipset;
     int                 IsPCI;		/* Current card is a PCI card */
 
     int                 CCEMode;	/* CCE mode that server/clients use */
@@ -93,18 +101,9 @@ typedef struct {
 
     /* DRI screen private data */
     int                 deviceID;	/* PCI device ID */
-    int                 width;		/* Width in pixels of display */
-    int                 height;		/* Height in scanlines of display */
     int                 depth;		/* Depth of display (8, 15, 16, 24) */
     int                 bpp;		/* Bit depth of disp (8, 16, 24, 32) */
     int                 pixel_code;	/* 8, 15, 16, 24, 32 */
-
-    int                 fbX;		/* Start of frame buffer */
-    int                 fbY;
-    int                 backX;		/* Start of shared back buffer */
-    int                 backY;
-    int                 depthX;		/* Start of shared depth buffer */
-    int                 depthY;
 
     /* Shared texture data */
     int                 NRTexHeaps;
@@ -118,8 +117,6 @@ typedef struct {
     int                 CCEFifoAddr;    /* MMIO offset to write next CCE
 					   value (only used when CCE is
 					   in PIO mode). */
-    R128SAREAPrivPtr    SAREA;		/* Pointer to SAREA private data */
-
     __DRIscreenPrivate *driScreen;
 } r128ScreenRec, *r128ScreenPtr;
 

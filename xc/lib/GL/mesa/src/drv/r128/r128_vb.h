@@ -39,11 +39,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* FIXME: This is endian-specific */
 typedef struct {
-    GLubyte b;
-    GLubyte g;
-    GLubyte r;
-    GLubyte a;
-} r128Color;
+    GLubyte	blue;
+    GLubyte	green;
+    GLubyte	red;
+    GLubyte	alpha;
+} r128_color_t;
 
 /* Single texture vertex, single x86 cache line.
  *
@@ -52,8 +52,8 @@ typedef struct {
 typedef struct {
     GLfloat   x, y, z;		/* Coordinates in screen space */
     GLfloat   rhw;		/* Reciprocal homogeneous w */
-    r128Color dif_argb;		/* Diffuse color */
-    r128Color spec_frgb;	/* Specular color (alpha is fog) */
+    r128_color_t color;		/* Diffuse color */
+    r128_color_t specular;		/* Specular color (alpha is fog) */
     GLfloat   tu0, tv0;		/* Texture 0 coordinates */
 } r128_vertex1;
 
@@ -79,8 +79,8 @@ typedef struct {
 typedef struct {
     GLfloat   x, y, z;		/* Coordinates in screen space */
     GLfloat   rhw;		/* Reciprocal homogeneous w */
-    r128Color dif_argb;		/* Diffuse color */
-    r128Color spec_frgb;	/* Specular color (alpha is fog) */
+    r128_color_t color;		/* Diffuse color */
+    r128_color_t specular;		/* Specular color (alpha is fog) */
     GLfloat   tu0, tv0;		/* Texture 0 coordinates */
     GLfloat   tu1, tv1;		/* Texture 1 coordinates */
 } r128_vertex2;
@@ -93,8 +93,8 @@ typedef struct {
 typedef struct {
     GLfloat   x, y, z;		/* Coordinates in screen space */
     GLfloat   rhw;		/* Reciprocal homogeneous w */
-    r128Color dif_argb;		/* Diffuse color */
-    r128Color spec_frgb;	/* Specular color (alpha is fog) */
+    r128_color_t color;		/* Diffuse color */
+    r128_color_t specular;		/* Specular color (alpha is fog) */
     GLfloat   tu0, tv0;		/* Texture 0 coordinates */
     GLfloat   tu1, tv1;		/* Texture 1 coordinates */
     GLfloat   rhw2;		/* Reciprocal homogeneous w2 */

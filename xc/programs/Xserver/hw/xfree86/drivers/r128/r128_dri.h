@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -37,80 +37,86 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define _R128_DRI_
 
 #include <xf86drm.h>
+#include <xf86drmR128.h>
 
 /* DRI Driver defaults */
-#define R128_DEFAULT_CCE_PIO_MODE R128_PM4_64PIO_64VCBM_64INDBM
-#define R128_DEFAULT_CCE_BM_MODE  R128_PM4_64BM_64VCBM_64INDBM
-#define R128_DEFAULT_AGP_MODE     2
-#define R128_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
-#define R128_DEFAULT_RING_SIZE    1 /* MB (must be page aligned) */
-#define R128_DEFAULT_VB_SIZE      1 /* MB (must be page aligned) */
-#define R128_DEFAULT_IND_SIZE     1 /* MB (must be page aligned) */
-#define R128_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
+#define R128_DEFAULT_CCE_PIO_MODE	R128_PM4_64PIO_64VCBM_64INDBM
+#define R128_DEFAULT_CCE_BM_MODE	R128_PM4_64BM_64VCBM_64INDBM
+#define R128_DEFAULT_AGP_MODE		2
+#define R128_DEFAULT_AGP_SIZE		8 /* MB (must be power of two, >= 4) */
+#define R128_DEFAULT_RING_SIZE		1 /* MB (must be page aligned) */
+#define R128_DEFAULT_VB_SIZE		1 /* MB (must be page aligned) */
+#define R128_DEFAULT_IND_SIZE		1 /* MB (must be page aligned) */
+#define R128_DEFAULT_AGP_TEX_SIZE	1 /* MB (must be page aligned) */
 
-#define R128_DEFAULT_VB_BUF_SIZE  16384  /* bytes */
-#define R128_DEFAULT_CCE_TIMEOUT  10000  /* usecs */
+#define R128_DEFAULT_VB_BUF_SIZE	16384  /* bytes */
+#define R128_DEFAULT_CCE_TIMEOUT	10000  /* usecs */
 
-#define R128_AGP_MAX_MODE         2
+#define R128_AGP_MAX_MODE		4
 
-#define R128CCE_USE_RING_BUFFER(m)                                        \
-(((m) == R128_PM4_192BM) ||                                               \
- ((m) == R128_PM4_128BM_64INDBM) ||                                       \
- ((m) == R128_PM4_64BM_128INDBM) ||                                       \
- ((m) == R128_PM4_64BM_64VCBM_64INDBM))
+#define R128_CARD_TYPE_R128		1
+#define R128_CARD_TYPE_R128_PRO		2
+#define R128_CARD_TYPE_R128_MOBILITY	3
+
+#define R128CCE_USE_RING_BUFFER( m )		\
+   (((m) == R128_PM4_192BM) ||			\
+    ((m) == R128_PM4_128BM_64INDBM) ||		\
+    ((m) == R128_PM4_64BM_128INDBM) ||		\
+    ((m) == R128_PM4_64BM_64VCBM_64INDBM))
 
 typedef struct {
     /* MMIO register data */
-    drmHandle     registerHandle;
-    drmSize       registerSize;
+    drmHandle	registerHandle;
+    drmSize	registerSize;
 
     /* CCE ring buffer data */
-    drmHandle     ringHandle;
-    drmSize       ringMapSize;
-    int           ringSize;
+    drmHandle	ringHandle;
+    drmSize	ringMapSize;
+    int		ringSize;
 
     /* CCE ring read pointer data */
-    drmHandle     ringReadPtrHandle;
-    drmSize       ringReadMapSize;
+    drmHandle	ringReadPtrHandle;
+    drmSize	ringReadMapSize;
 
     /* CCE vertex buffer data */
-    drmHandle     vbHandle;
-    drmSize       vbMapSize;
-    int           vbOffset;
-    int           vbBufSize;
+    drmHandle	vbHandle;
+    drmSize	vbMapSize;
+    int		vbOffset;
+    int		vbBufSize;
 
     /* CCE indirect buffer data */
-    drmHandle     indHandle;
-    drmSize       indMapSize;
+    drmHandle	indHandle;
+    drmSize	indMapSize;
 
     /* CCE AGP Texture data */
-    drmHandle     agpTexHandle;
-    drmSize       agpTexMapSize;
-    int           log2AGPTexGran;
-    int           agpTexOffset;
+    drmHandle	agpTexHandle;
+    drmSize	agpTexMapSize;
+    int		log2AGPTexGran;
+    int		agpTexOffset;
 
     /* DRI screen private data */
-    int           deviceID;	/* PCI device ID */
-    int           width;	/* Width in pixels of display */
-    int           height;	/* Height in scanlines of display */
-    int           depth;	/* Depth of display (8, 15, 16, 24) */
-    int           bpp;		/* Bit depth of display (8, 16, 24, 32) */
+    int		deviceID;	/* PCI device ID */
+    int		width;		/* Width in pixels of display */
+    int		height;		/* Height in scanlines of display */
+    int		depth;		/* Depth of display (8, 15, 16, 24) */
+    int		bpp;		/* Bit depth of display (8, 16, 24, 32) */
 
-    int           fbX;		/* Start of frame buffer */
-    int           fbY;
-    int           backX;	/* Start of shared back buffer */
-    int           backY;
-    int           depthX;	/* Start of shared depth buffer */
-    int           depthY;
-    int           textureX;	/* Start of texture data in frame buffer */
-    int           textureY;
-    int           textureSize;
-    int           log2TexGran;
+    int		fbX;		/* Start of frame buffer */
+    int		fbY;
+    int		backX;		/* Start of shared back buffer */
+    int		backY;
+    int		depthX;		/* Start of shared depth buffer */
+    int		depthY;
+    int		textureX;	/* Start of texture data in frame buffer */
+    int		textureY;
+    int		textureSize;
+    int		log2TexGran;
 
-    int           IsPCI;	/* Current card is a PCI card */
+    int		chipset;
+    int		IsPCI;		/* Current card is a PCI card */
 
-    int           CCEMode;	/* CCE mode that server/clients use */
-    int           CCEFifoSize;	/* Size of the CCE command FIFO */
+    int		CCEMode;	/* CCE mode that server/clients use */
+    int		CCEFifoSize;	/* Size of the CCE command FIFO */
 } R128DRIRec, *R128DRIPtr;
 
 #endif

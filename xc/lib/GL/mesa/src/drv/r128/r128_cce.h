@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_lock.h"
 #include "r128_xmesa.h"
 
+#include "xf86drm.h"
 #include "xf86drmR128.h"
 
 #define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
@@ -122,7 +123,7 @@ static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
 
 /* Vertex buffer handling functions:
  */
-extern void r128InitVertexBuffers( r128ScreenPtr r128scrn );
+extern void r128VertexBuffersInit( r128ScreenPtr r128scrn );
 
 typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
 typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx );
@@ -154,11 +155,11 @@ static __inline CARD32 *r128AllocVertexDwordsInlined( r128ContextPtr r128ctx,
 
     if ( !r128ctx->vert_buf ) {
 	LOCK_HARDWARE( r128ctx );
-#if 0
+
 	if ( r128ctx->first_elt != r128ctx->next_elt ) {
 	    r128FlushEltsLocked( r128ctx );
 	}
-#endif
+
 	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
 
 	UNLOCK_HARDWARE( r128ctx );
@@ -201,10 +202,12 @@ do {						\
 
 #define FLUSH_BATCH( r128ctx )						\
 do {									\
-   if ( R128_DEBUG_FLAGS & DEBUG_VERBOSE_IOCTL )			\
+   if ( R128_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
    if ( r128ctx->vert_buf ) {						\
       r128FlushVertices( r128ctx );					\
+   } else if ( r128ctx->next_elt != r128ctx->first_elt ) {		\
+      r128FlushElts( r128ctx );						\
    }									\
 } while (0)
 

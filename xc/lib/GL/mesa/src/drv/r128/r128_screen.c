@@ -57,6 +57,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     /* This is first since which regions we map depends on whether or
        not we are using a PCI card */
+    r128Screen->chipset        = r128DRIPriv->chipset;
     r128Screen->IsPCI          = r128DRIPriv->IsPCI;
 
     r128Screen->mmioRgn.handle = r128DRIPriv->registerHandle;
@@ -95,7 +96,6 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
 	r128Screen->vbRgn.handle = r128DRIPriv->vbHandle;
 	r128Screen->vbRgn.size   = r128DRIPriv->vbMapSize;
-	r128Screen->vbOffset     = r128DRIPriv->vbOffset;
 	if (drmMap(sPriv->fd,
 		   r128Screen->vbRgn.handle,
 		   r128Screen->vbRgn.size,
@@ -164,8 +164,6 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     r128Screen->deviceID         = r128DRIPriv->deviceID;
 
-    r128Screen->width            = r128DRIPriv->width;
-    r128Screen->height           = r128DRIPriv->height;
     r128Screen->depth            = r128DRIPriv->depth;
     r128Screen->bpp              = r128DRIPriv->bpp;
     r128Screen->pixel_code       = (r128Screen->bpp != 16 ?
@@ -177,12 +175,29 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->fbStride         = sPriv->fbStride;
     r128Screen->fbSize           = sPriv->fbSize;
 
-    r128Screen->fbX              = r128DRIPriv->fbX;
-    r128Screen->fbY              = r128DRIPriv->fbY;
+    r128Screen->frontX           = r128DRIPriv->fbX;
+    r128Screen->frontY           = r128DRIPriv->fbY;
+    r128Screen->frontOffset      = (r128DRIPriv->fbY *
+				    r128Screen->fbStride +
+				    r128DRIPriv->fbX *
+				    (r128Screen->bpp / 8));
+    r128Screen->frontPitch       = r128DRIPriv->width;
+
     r128Screen->backX            = r128DRIPriv->backX;
     r128Screen->backY            = r128DRIPriv->backY;
+    r128Screen->backOffset       = (r128DRIPriv->backY *
+				    r128Screen->fbStride +
+				    r128Screen->backX *
+				    (r128Screen->bpp / 8));
+    r128Screen->backPitch        = r128DRIPriv->width;
+
     r128Screen->depthX           = r128DRIPriv->depthX;
     r128Screen->depthY           = r128DRIPriv->depthY;
+    r128Screen->depthOffset      = (r128DRIPriv->depthY *
+				    r128Screen->fbStride +
+				    r128Screen->depthX *
+				    (r128Screen->bpp / 8));
+    r128Screen->depthPitch       = r128DRIPriv->width;
 
     r128Screen->texOffset[R128_LOCAL_TEX_HEAP]     = (r128DRIPriv->textureY *
 						      r128Screen->fbStride +
@@ -230,14 +245,12 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     r128Screen->CCEFifoAddr      = R128_PM4_FIFO_DATA_EVEN;
 
-    r128Screen->SAREA            = (R128SAREAPrivPtr)((char *)sPriv->pSAREA +
-						      sizeof(XF86DRISAREARec));
-
     r128Screen->driScreen        = sPriv;
 
-    r128InitVertexBuffers(r128Screen);
+    r128VertexBuffersInit(r128Screen);
 
     r128DDFastPathInit();
+    r128DDEltPathInit();
     r128DDTriangleFuncsInit();
     r128DDSetupInit();
 
