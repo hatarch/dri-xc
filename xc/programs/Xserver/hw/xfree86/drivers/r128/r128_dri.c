@@ -87,9 +87,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128.h"
 #include "r128_reg.h"
 
-static char R128KernelDriverName[] = "r128";
-static char R128ClientDriverName[] = "r128";
-
+				/* FIXME: this routine is from tdfx */
 static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 {
     ScrnInfoPtr       pScrn            = xf86Screens[pScreen->myNum];
@@ -112,26 +110,26 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	numConfigs = 1;
 #endif
 	
-	if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(
-	    sizeof(__GLXvisualConfig),
-	    numConfigs))) {
+	if (!(pConfigs
+	      = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
+					      numConfigs))) {
 	    return FALSE;
 	}
-	if (!(pR128Configs = (R128ConfigPrivPtr)xnfcalloc(
-	    sizeof(R128ConfigPrivRec),
-	    numConfigs))) {
+	if (!(pR128Configs
+	      = (R128ConfigPrivPtr)xnfcalloc(sizeof(R128ConfigPrivRec),
+					     numConfigs))) {
 	    xfree(pConfigs);
 	    return FALSE;
 	}
-	if (!(pR128ConfigPtrs = (R128ConfigPrivPtr*)xnfcalloc(
-	    sizeof(R128ConfigPrivPtr),
-	    numConfigs))) {
+	if (!(pR128ConfigPtrs
+	      = (R128ConfigPrivPtr*)xnfcalloc(sizeof(R128ConfigPrivPtr),
+					      numConfigs))) {
 	    xfree(pConfigs);
 	    xfree(pR128Configs);
 	    return FALSE;
 	}
-	for (i=0; i<numConfigs; i++) 
-	    pR128ConfigPtrs[i] = &pR128Configs[i];
+	
+	for (i = 0; i < numConfigs; i++) pR128ConfigPtrs[i] = &pR128Configs[i];
 	
 	pConfigs[0].vid              = -1;
 	pConfigs[0].class            = -1;
@@ -216,6 +214,75 @@ static void R128DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 
 static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 {
+    unsigned long mode;
+    unsigned int  vendor, device;
+    int           ret;
+    
+    if (drmAgpAcquire(pR128->drmFD) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
+	return FALSE;
+    }
+
+				/* Modify the mode if the default mode is
+                                   not appropriate for this particular
+                                   combination of graphics card and AGP
+                                   chipset. */
+    
+    mode   = drmAgpGetMode(pR128->drmFD);	/* Default mode */
+    vendor = drmAgpVendorId(pR128->drmFD);
+    device = drmAgpDeviceId(pR128->drmFD);
+
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Mode 0x%08lx [AGP 0x%04x/0x%04x; Card 0x%04x/0x%04x]\n",
+	       mode, vendor, device,
+	       pR128->PciInfo->vendor,
+	       pR128->PciInfo->chipType);
+
+    if (drmAgpEnable(pR128->drmFD, mode) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n");
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+
+    pR128->agpSize = 64 * 1024;	/* FIXME -- arbitrary */
+    if ((ret = drmAgpAlloc(pR128->drmFD,
+			   pR128->agpSize, &pR128->agpMemHandle)) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] %d kB allocated with handle 0x%08x\n",
+	       pR128->agpSize / 1024, pR128->agpMemHandle);
+
+    pR128->agpOffset = 0;	/* FIXME -- arbitrary */
+    if (drmAgpBind(pR128->drmFD, pR128->agpMemHandle, pR128->agpOffset) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not bind\n");
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    if (drmAddMap(pR128->drmFD, pR128->agpOffset, pR128->agpSize,
+		  DRM_AGP, 0, &pR128->agpHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not add mapping\n");
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] handle = 0x%08lx\n", pR128->agpHandle);
+
+    if (drmMap(pR128->drmFD, pR128->agpHandle, pR128->agpSize,
+	       (drmAddressPtr)&pR128->AGP) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not map\n");
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Aperture mapped at 0x%08lx\n",
+	       (unsigned long)pR128->AGP);
+    
     return TRUE;
 }
 
@@ -245,8 +312,8 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     if (!(pDRIInfo = DRICreateInfoRec())) return FALSE;
 
     pR128->pDRIInfo                      = pDRIInfo;
-    pDRIInfo->drmDriverName              = R128KernelDriverName;
-    pDRIInfo->clientDriverName           = R128ClientDriverName;
+    pDRIInfo->drmDriverName              = R128_NAME;
+    pDRIInfo->clientDriverName           = R128_NAME;
     pDRIInfo->busIdString                = xalloc(64);
     sprintf(pDRIInfo->busIdString,
 	    "PCI:%d:%d:%d",

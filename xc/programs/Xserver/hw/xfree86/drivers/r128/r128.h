@@ -41,6 +41,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_TIMEOUT  2000000	/* Fall out of wait loops after this count */
 #define R128_MMIOSIZE 0x80000
 
+				/* R128_NAME is used for the server-side
+                                   ddx driver, the client-side DRI driver,
+                                   and the kernel-level DRM driver. */
 #define R128_NAME "r128"
 #define R128_VERSION_MAJOR 3
 #define R128_VERSION_MINOR 0
@@ -204,8 +207,17 @@ typedef struct {
     int               numVisualConfigs;
     __GLXvisualConfig *pVisualConfigs;
     R128ConfigPrivPtr pVisualConfigsPriv;
-    drmHandle         registerHandle, agpHandle, fbHandle;
-    drmSize           registerSize, agpSize;
+    
+    drmHandle         fbHandle;
+    
+    drmSize           registerSize;
+    drmHandle         registerHandle;
+    
+    drmSize           agpSize;
+    drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
+    unsigned long     agpOffset;
+    drmHandle         agpHandle;        /* Handle from drmAddMap   */
+    unsigned char     *AGP;	        /* Map */
 #endif
 } R128InfoRec, *R128InfoPtr;
 

@@ -40,7 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 typedef struct {
-				/* FIXME */
+				/* FIXME: this has been kludged up just
+                                   enough to do an AGP test case... */
     drmHandle     registerHandle;
     drmSize       registerSize;
     drmHandle     agpHandle;
