@@ -571,7 +571,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 # ifndef DriDrivers
-#  define DriDrivers		gamma tdfx mga r128 radeon sis
+#  define DriDrivers		gamma tdfx mga mach64 r128 radeon sis
 # endif
 #endif
 
