@@ -71,14 +71,14 @@ ffb_bitmap(GLcontext *ctx, GLint px, GLint py,
 
 	ppc = fmesa->ppc;
 
-	FFBWait(fmesa, ffb);
+	FFBFifo(fmesa, 4);
 	ffb->ppc = ((ppc &
-		     ~(FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK | FFB_PPC_XS_MASK))
-		    | (FFB_PPC_ZS_CONST | FFB_PPC_CS_VAR |
-		       (ctx->Color.BlendEnabled ? FFB_PPC_XS_VAR : FFB_PPC_XS_WID)));
+		     ~(FFB_PPC_TBE_MASK | FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK | FFB_PPC_XS_MASK))
+		    | (FFB_PPC_TBE_TRANSPARENT | FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST |
+		       (ctx->Color.BlendEnabled ? FFB_PPC_XS_CONST : FFB_PPC_XS_WID)));
 	ffb->constz = ((GLuint) (ctx->Current.RasterPos[2] * 0x0fffffff));
-	fmesa->ffbScreen->rp_active = 1;
-	FFBWait(fmesa, ffb);
+	ffb->fg = pixel;
+	ffb->fontinc = (0 << 16) | 32;
 
 	buf = (char *)(fmesa->sfb32 + (dPriv->x << 2) + (dPriv->y << 13));
 
@@ -88,46 +88,61 @@ ffb_bitmap(GLcontext *ctx, GLint px, GLint py,
 				 (unpack->SkipPixels / 8));
 	if (unpack->LsbFirst == GL_TRUE) {
 		for (row = 0; row < height; row++, src += row_stride) {
-			GLubyte mask = 1U;
-			GLint y_flipped = (dPriv->h - (py + row));
 			const GLubyte *row_src = src;
+			GLuint base_x, base_y;
 
-			for (col = 0; col < width; col++) {
-				if (*row_src & mask) {
-					*(GLuint *) (buf +
-						     ((px + col) << 2) +
-						     ((y_flipped << 13))) = pixel;
+			base_x = dPriv->x + px;
+			base_y = dPriv->y + (dPriv->h - (py + row));
+
+			FFBFifo(fmesa, 1);
+			ffb->fontxy = (base_y << 16) | base_x;
+
+			for (col = 0; col < width; col += 32, row_src += 4) {
+				GLint bitnum, font_w = (width - col);
+				GLuint font_data;
+
+				if (font_w > 32)
+					font_w = 32;
+				font_data = 0;
+				for (bitnum = 0; bitnum < 32; bitnum++) {
+					const GLubyte val = row_src[bitnum >> 3];
+
+					if (val & (1 << (bitnum & (8 - 1))))
+						font_data |= (1 << (31 - bitnum));
 				}
-				if (mask == 128U) {
-					row_src++;
-					mask = 1U;
-				} else {
-					mask <<= 1;
-				}
+
+				FFBFifo(fmesa, 2);
+				ffb->fontw = font_w;
+				ffb->font = font_data;
 			}
 		}
 	} else {
 		for (row = 0; row < height; row++, src += row_stride) {
-			GLubyte mask = 128U;
-			GLint y_flipped = (dPriv->h - (py + row));
 			const GLubyte *row_src = src;
+			GLuint base_x, base_y;
 
-			for (col = 0; col < width; col++) {
-				if (*row_src & mask) {
-					*(GLuint *) (buf +
-						     ((px + col) << 2) +
-						     ((y_flipped << 13))) = pixel;
-				}
-				if (mask == 1U) {
-					row_src++;
-					mask = 128U;
-				} else {
-					mask >>= 1;
-				}
+			base_x = dPriv->x + px;
+			base_y = dPriv->y + (dPriv->h - (py + row));
+
+			FFBFifo(fmesa, 1);
+			ffb->fontxy = (base_y << 16) | base_x;
+
+			for (col = 0; col < width; col += 32, row_src += 4) {
+				GLint font_w = (width - col);
+
+				if (font_w > 32)
+					font_w = 32;
+				FFBFifo(fmesa, 2);
+				ffb->fontw = font_w;
+				ffb->font = (((unsigned int)row_src[0]) << 24 |
+					     ((unsigned int)row_src[1]) << 16 |
+					     ((unsigned int)row_src[2]) <<  8 |
+					     ((unsigned int)row_src[3]) <<  0);
 			}
 		}
 	}
 
+	FFBFifo(fmesa, 1);
 	ffb->ppc = ppc;
 	fmesa->ffbScreen->rp_active = 1;
 
