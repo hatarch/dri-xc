@@ -28,14 +28,7 @@ LinkSourceFile(size.h,../../../../../../lib/GL/glx)
                 -I$(LIBSRC)/GL/include \
                 -I$(XF86SRC) -I$(XTOP)/include
 
-#ifdef AlphaArchitecture
-XCOMM Need this to ensure accuracy
-   FLOAT_DEFS = -mieee
-#else
-   FLOAT_DEFS =
-#endif
-
-      DEFINES = $(FLOAT_DEFS) $(GLX_DEFINES) /*-DUSE_X86_ASM*/
+      DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM*/
 
 #if DoLoadableServer
 ModuleObjectRule()
