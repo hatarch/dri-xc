@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -43,6 +43,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_swap.h"
 
+static void delay(void) {
+   /* stop the compiler from optimizing our spin loop away */
+}
+
 /* Copy the back color buffer to the front color buffer */
 void r128SwapBuffers(r128ContextPtr r128ctx)
 {
@@ -52,6 +56,7 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     XF86DRIClipRectPtr    c;
     int                   dst_bpp;
     CARD32                swapAge;
+    int                   i, to = 0;
 
     switch (r128ctx->r128Screen->bpp) {
     case 8:
@@ -73,11 +78,15 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     LOCK_HARDWARE(r128ctx);
 
     /* Flush any outstanding vertex buffers */
-    R128CCE_FLUSH_VB(r128ctx);
+    r128FlushVerticesLocked(r128ctx);
 
     /* Throttle the frame rate -- only allow one pending swap buffers
        request at a time */
-    while (r128ctx->lastSwapAge > (swapAge = INREG(R128_SWAP_AGE_REG)));
+    while ((r128ctx->lastSwapAge > (swapAge = INREG(R128_SWAP_AGE_REG))) &&
+	   (to++ < r128ctx->CCEtimeout)) {
+	/* Don't just sit here hammering the register */
+	for (i = 0; i < 1000; i++) delay();
+    }
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
@@ -118,7 +127,7 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
 			       R128_CTX_ENGINESTATE |
 			       R128_CTX_ALPHASTATE);
 
-    R128CCE_SUBMIT_PACKETS();
+    R128CCE_SUBMIT_PACKET();
 
     UNLOCK_HARDWARE(r128ctx);
 }

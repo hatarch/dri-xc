@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -110,7 +110,7 @@ static void r128DDFlush(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    R128CCE_FLUSH_VB_LOCK(r128ctx);
+    r128FlushVertices(r128ctx);
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -120,7 +120,7 @@ static void r128DDFinish(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
     r128DDFlush(ctx);
-    R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
+    r128WaitForIdle(r128ctx);
 }
 
 /* Return various parameters requested by Mesa (this is deprecated) */
@@ -132,7 +132,7 @@ static GLint r128DDGetParameteri(const GLcontext *ctx, GLint param)
 	* It is less confusing to simply have it never work until it
 	* is actually fixed.
 	*/
-    case DD_HAVE_HARDWARE_FOG: return 1; 
+    case DD_HAVE_HARDWARE_FOG: return 1;
     default:                   return 0;
     }
 }

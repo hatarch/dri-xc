@@ -28,7 +28,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@precisioninsight.com>
  *
  */
 
@@ -37,353 +37,297 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_xmesa.h"
 #include "r128_context.h"
 #include "r128_lock.h"
+#include "r128_state.h"
 #include "r128_reg.h"
 #include "r128_cce.h"
 
-#if USE_USER_SPACE_RING
-
-#define USE_IOCTLS          0
-#define DO_SECURITY_CHECK   1
 #define R128_TIMEOUT        2000000
 
-#if DEBUG
-static void r128RingStatus(r128ScreenPtr pScrn)
+typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
+
+static r128_get_buffer_func	r128GetBufferLocked;
+r128_fire_vertices_func		r128FireVerticesLocked;
+
+
+static void r128RingStatus( r128ContextPtr r128ctx )
 {
-    unsigned char *R128MMIO = pScrn->mmio;
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;
+   unsigned char *R128MMIO = r128scrn->mmio;
 
-    R128_DEBUG(("GUI_STAT           = 0x%08x\n",
-		(unsigned int)INREG(R128_GUI_STAT)));
-    R128_DEBUG(("PM4_STAT           = 0x%08x\n",
-		(unsigned int)INREG(R128_PM4_STAT)));
-    R128_DEBUG(("PM4_BUFFER_DL_WPTR = 0x%08x\n",
-		(unsigned int)INREG(R128_PM4_BUFFER_DL_WPTR)));
-    R128_DEBUG(("PM4_BUFFER_DL_RPTR = 0x%08x\n",
-		(unsigned int)INREG(R128_PM4_BUFFER_DL_RPTR)));
-    R128_DEBUG(("ringWrite          = 0x%08x\n", pScrn->SAREA->ringWrite));
-    R128_DEBUG(("*ringReadPtr       = 0x%08x\n", *pScrn->ringReadPtr));
-}
-#endif
-
-/* FIXME: Requires access to secure registers */
-static int INPLL(r128ScreenPtr pScrn, int addr)
-{
-    unsigned char *R128MMIO = pScrn->mmio;
-
-    OUTREG8(R128_CLOCK_CNTL_INDEX, addr & 0x1f);
-    return INREG(R128_CLOCK_CNTL_DATA);
+   fprintf( stderr, "GUI_STAT           = 0x%08x\n",
+	    (unsigned int) INREG( R128_GUI_STAT ) );
+   fprintf( stderr, "PM4_STAT           = 0x%08x\n",
+	    (unsigned int) INREG( R128_PM4_STAT ) );
+   fprintf( stderr, "PM4_BUFFER_DL_WPTR = 0x%08x\n",
+	    (unsigned int) INREG( R128_PM4_BUFFER_DL_WPTR ) );
+   fprintf( stderr, "PM4_BUFFER_DL_RPTR = 0x%08x\n",
+	    (unsigned int) INREG( R128_PM4_BUFFER_DL_RPTR ) );
+   fprintf( stderr, "ringWrite          = 0x%08x\n",
+	    r128scrn->SAREA->ringWrite );
+   fprintf( stderr, "*ringReadPtr       = 0x%08x\n",
+	    *r128scrn->ringReadPtr );
 }
 
-/* FIXME: Requires access to secure registers */
-static void r128EngineFlush(r128ScreenPtr pScrn)
-{
-    unsigned char *R128MMIO = pScrn->mmio;
-    int           i;
 
-    OUTREGP(R128_PC_NGUI_CTLSTAT, R128_PC_FLUSH_ALL, ~R128_PC_FLUSH_ALL);
-    for (i = 0; i < R128_TIMEOUT; i++) {
-	if (!(INREG(R128_PC_NGUI_CTLSTAT) & R128_PC_BUSY)) break;
+/* Get a new VB from the pool of vertex buffers in AGP space.
+ */
+static drmBufPtr r128_get_buffer_locked( r128ContextPtr r128ctx )
+{
+   int fd = r128ctx->r128Screen->driScreen->fd;
+   int num;
+   int index = 0;
+   int size = 0;
+   int to = 0;
+   drmBufPtr buf = NULL;
+
+   while ( !buf && ( to++ < r128ctx->CCEtimeout ) ) {
+      num = drmR128GetVertexBuffers( fd, 1, &index, &size );
+
+      if ( num > 0 ) {
+	 buf = &r128ctx->r128Screen->vbBufs->list[index];
+	 buf->used = 0;
+	 return buf;
+      }
+   }
+
+   if ( !buf ) {
+      drmR128EngineReset( fd );
+      fprintf( stderr, "Error: Could not get new VB... exiting\n" );
+      exit( -1 );
+   }
+
+   return buf;
+}
+
+static void r128_fire_vertices_locked( r128ContextPtr r128ctx )
+{
+   int vertsize = r128ctx->vertsize;
+   int format = r128ctx->vc_format;
+   int index = r128ctx->vert_buf->idx;
+   int offset = r128ctx->r128Screen->vbOffset +
+      index * r128ctx->r128Screen->vbBufSize;
+   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
+   int fd = r128ctx->r128Screen->driScreen->fd;
+   int to = 0;
+   int ret;
+   CARD32 prim;
+
+   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
+
+   /* Send the vertex buffer to the hardware */
+   BEGIN_CLIP_LOOP( r128ctx );
+   {
+      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, 3 );
+      R128CCE( offset );
+      R128CCE( size );
+      R128CCE( format );
+      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_LIST |
+	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
+
+      R128CCE_SUBMIT_PACKET();
+   }
+   END_CLIP_LOOP( r128ctx );
+
+   /* Tell the kernel to release the vertex buffer */
+   do {
+      ret = drmR128FlushVertexBuffers( fd, 1, &index, &size, 0 );
+   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
+
+   if ( ret < 0 ) {
+      drmR128EngineReset( fd );
+      fprintf( stderr, "Error: Could not flush VB... exiting\n" );
+      exit( -1 );
+   }
+
+   r128ctx->vert_buf = NULL;
+}
+
+static drmBufPtr r128_get_ring_locked( r128ContextPtr r128ctx )
+{
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;
+   drmBufPtr buf = NULL;
+
+   buf = (drmBufPtr) malloc( sizeof(*buf) );
+
+   buf->idx = -666;
+   buf->total = r128scrn->vbBufSize;
+   buf->used = 0;
+   buf->address = (drmAddress *) malloc( r128scrn->vbBufSize );
+
+   return buf;
+}
+
+static void r128_fire_ring_locked( r128ContextPtr r128ctx )
+{
+   int vertsize = r128ctx->vertsize;
+   int format = r128ctx->vc_format;
+   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
+   drmBufPtr buf = r128ctx->vert_buf;
+   CARD32 prim;
+
+   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
+
+   /* Send the vertex buffer to the hardware */
+   BEGIN_CLIP_LOOP( r128ctx );
+   {
+      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 3 );
+      R128CCE( format );
+      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_RING |
+	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
+
+      memcpy( &r128ctx->CCEbuf[r128ctx->CCEcount], buf->address, buf->used );
+      r128ctx->CCEcount += (buf->used >> 2);
+
+      R128CCE_SUBMIT_PACKET();
+   }
+   END_CLIP_LOOP( r128ctx );
+
+   free( buf->address );
+   free( buf );
+
+   r128ctx->vert_buf = NULL;
+}
+
+
+void r128FlushVerticesLocked( r128ContextPtr r128ctx )
+{
+    if ( r128ctx->vert_buf && r128ctx->vert_buf->used ) {
+       r128FireVerticesLocked( r128ctx );
     }
 }
 
-/* FIXME: Requires access to secure registers */
-static void r128EngineReset(r128ScreenPtr pScrn)
+CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords )
 {
-#if USE_IOCTLS
-#if DEBUG
-    r128RingStatus(pScrn);
-#endif
+    int bytes = dwords * 4;
+    CARD32 *head;
 
-    (void)drmR128EngineReset(pScrn->driScreen->fd);
-#else
-    unsigned char *R128MMIO = pScrn->mmio;
-    CARD32        clock_cntl_index;
-    CARD32        mclk_cntl;
-    CARD32        gen_reset_cntl;
-	
-#if DEBUG
-    r128RingStatus(pScrn);
-#endif
+    if ( !r128ctx->vert_buf ) {
+	LOCK_HARDWARE( r128ctx );
 
-    r128EngineFlush(pScrn);
+	if ( r128ctx->first_elt != r128ctx->next_elt ) {
+	    r128FlushEltsLocked( r128ctx );
+	}
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
 
-    clock_cntl_index = INREG(R128_CLOCK_CNTL_INDEX);
-    mclk_cntl        = INPLL(pScrn, R128_MCLK_CNTL);
+	UNLOCK_HARDWARE( r128ctx );
+    } else if ( r128ctx->vert_buf->used + bytes > r128ctx->vert_buf->total ) {
+	LOCK_HARDWARE( r128ctx );
 
-    OUTPLL(R128_MCLK_CNTL, mclk_cntl | R128_FORCE_GCP | R128_FORCE_PIPE3D_CPP);
+	r128FlushVerticesLocked( r128ctx );
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
 
-    gen_reset_cntl   = INREG(R128_GEN_RESET_CNTL);
-
-    OUTREG(R128_GEN_RESET_CNTL, gen_reset_cntl | R128_SOFT_RESET_GUI);
-    INREG(R128_GEN_RESET_CNTL);
-    OUTREG(R128_GEN_RESET_CNTL, gen_reset_cntl & ~R128_SOFT_RESET_GUI);
-    INREG(R128_GEN_RESET_CNTL);
-
-    OUTPLL(R128_MCLK_CNTL,        mclk_cntl);
-    OUTREG(R128_CLOCK_CNTL_INDEX, clock_cntl_index);
-    OUTREG(R128_GEN_RESET_CNTL,   gen_reset_cntl);
-
-    /* Reset the ring buffer status */
-    if (R128CCE_USE_RING_BUFFER(pScrn->CCEMode)) {
-	OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
-	OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
-	pScrn->SAREA->ringWrite = 0;
-	*pScrn->ringReadPtr = 0;
+	UNLOCK_HARDWARE( r128ctx );
     }
-#endif
-    fprintf(stderr, "Error: Rage 128 timed out... exiting\n");
-    exit(-1);
+
+    head = (CARD32 *)((char *)r128ctx->vert_buf->address +
+		      r128ctx->vert_buf->used);
+
+    r128ctx->vert_buf->used += bytes;
+    return head;
 }
 
-#define r128CCEWaitForFifo(pScrn, entries)                                   \
-do {                                                                         \
-    if (pScrn->CCEFifoSlots < entries)                                       \
-	r128CCEWaitForFifoFunction(pScrn, entries);                          \
-    pScrn->CCEFifoSlots -= entries;                                          \
-} while (0)
 
-/* Wait for at least `entries' slots are free.  The actual number of
-   slots available is stored in info->CCEFifoSize. */
-static void r128CCEWaitForFifoFunction(r128ScreenPtr pScrn, int entries)
+/* ================================================================ */
+
+
+void r128GetEltBufLocked( r128ContextPtr r128ctx )
 {
-    unsigned char *R128MMIO = pScrn->mmio;
-    int           i;
-
-    for (;;) {
-	for (i = 0; i < R128_TIMEOUT; i++) {
-	    pScrn->CCEFifoSlots = INREG(R128_PM4_STAT) & R128_PM4_FIFOCNT_MASK;
-	    if (pScrn->CCEFifoSlots >= entries) return;
-	}
-	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-		    (unsigned int)INREG(R128_PM4_STAT)));
-	r128EngineReset(pScrn);
-    }
+    r128ctx->elt_buf = r128GetBufferLocked( r128ctx );
 }
 
-/* Wait until the CCE is completely idle: the FIFO has drained and the
-   CCE is idle. */
-void r128CCEWaitForIdle(r128ScreenPtr pScrn)
+void r128FireEltsLocked( r128ContextPtr r128ctx,
+			 GLuint num_elts, GLuint discard )
 {
-#if USE_IOCTLS
-    if (drmR128WaitForIdle(pScrn->driScreen->fd) < 0) {
-	fprintf(stderr, "Error: Rage 128 timed out... exiting\n");
-	exit(-1);
-    }
-#else
-    unsigned char *R128MMIO = pScrn->mmio;
-    int           i;
+   int vertsize = r128ctx->vertsize;
+   int format = r128ctx->vc_format;
+   int index = r128ctx->vert_buf->idx;
+   int offset = r128ctx->r128Screen->vbOffset +
+      index * r128ctx->r128Screen->vbBufSize;
+   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
+   int fd = r128ctx->r128Screen->driScreen->fd;
+   int to = 0;
+   int ret;
+   CARD32 prim;
 
-    if (R128CCE_USE_RING_BUFFER(pScrn->CCEMode)) {
-	OUTREGP(R128_PM4_BUFFER_DL_WPTR,
-		R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
+   fprintf( stderr, "Error: elt buffers not supported at this time...\n" );
+   return;
 
-	for (;;) {
-	    for (i = 0; i < R128_TIMEOUT; i++) {
-		if (*pScrn->ringReadPtr == pScrn->SAREA->ringWrite) {
-		    int pm4stat = INREG(R128_PM4_STAT);
-		    if ((pm4stat & R128_PM4_FIFOCNT_MASK) == pScrn->CCEFifoSize
-			&& !(pm4stat & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE)))
-			return;
-		}
-	    }
-	    R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-			(unsigned int)INREG(R128_PM4_STAT)));
-	    r128EngineReset(pScrn);
-	}
-    } else {
-	r128CCEWaitForFifoFunction(pScrn, pScrn->CCEFifoSize);
+   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
 
-	for (;;) {
-	    for (i = 0; i < R128_TIMEOUT; i++) {
-		if (!(INREG(R128_PM4_STAT)
-		      & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
-		    r128EngineFlush(pScrn);
-		    return;
-		}
-	    }
-	    R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-			(unsigned int)INREG(R128_PM4_STAT)));
-	    r128EngineReset(pScrn);
-	}
-    }
-#endif
+   /* Send the vertex buffer to the hardware */
+   BEGIN_CLIP_LOOP( r128ctx );
+   {
+      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, 3 );
+      R128CCE( offset );
+      R128CCE( size );
+      R128CCE( format );
+      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_IND |
+	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
+
+      R128CCE_SUBMIT_PACKET();
+   }
+   END_CLIP_LOOP( r128ctx );
+
+   if ( discard ) {
+      /* Tell the kernel to release the vertex buffer */
+      do {
+	 ret = drmR128FlushVertexBuffers( fd, 1, &index, &size, 0 );
+      } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
+
+      if ( ret < 0 ) {
+	 drmR128EngineReset( fd );
+	 fprintf( stderr, "Error: Could not flush VB... exiting\n" );
+	 exit( -1 );
+      }
+   }
+
+   r128ctx->vert_buf = NULL;
 }
 
-/* Send a packet to the CCE via the PIO registers */
-static void r128CCESubmitPacketPIO(r128ContextPtr r128ctx,
-				   CARD32 *buf, int count)
+void r128FlushEltsLocked( r128ContextPtr r128ctx )
 {
-    unsigned char *R128MMIO     = r128ctx->r128Screen->mmio;
-#if DO_SECURITY_CHECK
-    CARD32         tmp          = 0;
-    int            psize        = 0;
-    int            writing      = 1;
-    int            addr         = R128_PM4_FIFO_DATA_EVEN;
-#endif
-
-#if DO_SECURITY_CHECK
-    while (count > 0) {
-	tmp = *buf++;
-	if (!psize) {
-	    writing = 1;
-
-	    if ((tmp & R128_CCE_PACKET_MASK) == R128_CCE_PACKET0) {
-		if ((tmp & R128_CCE_PACKET0_REG_MASK) <= (0x1004 >> 2)) {
-		    if ((tmp & R128_CCE_PACKET0_REG_MASK) !=
-			(R128_PM4_VC_FPU_SETUP >> 2)) {
-			writing = 0;
-		    }
-		}
-		psize = ((tmp & R128_CCE_PACKET_COUNT_MASK) >> 16) + 2;
-	    } else if ((tmp & R128_CCE_PACKET_MASK) == R128_CCE_PACKET1) {
-		if ((tmp & R128_CCE_PACKET1_REG0_MASK) <= (0x1004 >> 2)) {
-		    if ((tmp & R128_CCE_PACKET1_REG0_MASK) !=
-			(R128_PM4_VC_FPU_SETUP >> 2)) {
-			writing = 0;
-		    }
-		} else if ((tmp & R128_CCE_PACKET1_REG1_MASK) <=
-			   (0x1004 << 9)) {
-		    if ((tmp & R128_CCE_PACKET1_REG1_MASK) !=
-			(R128_PM4_VC_FPU_SETUP << 9)) {
-			writing = 0;
-		    }
-		}
-		psize = 3;
-	    } else {
-		psize = ((tmp & R128_CCE_PACKET_COUNT_MASK) >> 16) + 2;
-	    }
-	}
-	psize--;
-
-	if (writing) {
-	    r128CCEWaitForFifo(r128ctx->r128Screen, 1);
-	    OUTREG(addr, tmp);
-	    addr ^= 0x0004;
-	}
-
-	count--;
-    }
-
-    if (addr == R128_PM4_FIFO_DATA_ODD) {
-	    r128CCEWaitForFifo(r128ctx->r128Screen, 1);
-	    OUTREG(addr, R128_CCE_PACKET2);
-    }
-#else
-    while (count > 1) {
-	r128CCEWaitForFifo(r128ctx->r128Screen, 2);
-	OUTREG(R128_PM4_FIFO_DATA_EVEN, *buf++);
-	OUTREG(R128_PM4_FIFO_DATA_ODD,  *buf++);
-	count -= 2;
-    }
-
-    if (count) {
-	r128CCEWaitForFifo(r128ctx->r128Screen, 2);
-	OUTREG(R128_PM4_FIFO_DATA_EVEN, *buf);
-	OUTREG(R128_PM4_FIFO_DATA_ODD,  R128_CCE_PACKET2);
-    }
-#endif
+   if ( r128ctx->first_elt != r128ctx->next_elt ) {
+      r128FireEltsLocked( r128ctx,
+			  (GLuint)r128ctx->next_elt -
+			  (GLuint)r128ctx->first_elt,
+			  0 );
+      r128ctx->first_elt = r128ctx->next_elt;
+   }
 }
 
-/* Send a packet to the CCE via the ring */
-static void r128CCESubmitPacketRing(r128ContextPtr r128ctx,
-				    CARD32 *buf, int count)
+void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
 {
-    r128ScreenPtr     r128scrn  = r128ctx->r128Screen;
-    unsigned char    *R128MMIO  = r128ctx->r128Screen->mmio;
-    int            ringWrite    = r128scrn->SAREA->ringWrite;
-    int           *ringWritePtr = r128scrn->ringStartPtr + ringWrite;
-    int            timeout;
-#if DO_SECURITY_CHECK
-    CARD32         tmp          = 0;
-    int            psize        = 0;
-    int            writing      = 1;
-#endif
+   int index;
+   int size;
+   int fd = r128ctx->r128Screen->driScreen->fd;
+   int to = 0;
+   int ret;
 
-    if (count > r128scrn->ringEntries) {
-	/* FIXME */
-	return;
-    }
+   if ( !buffer ) return;
 
-    while (count > 0) {
-#if DO_SECURITY_CHECK
-	tmp = *buf++;
-	if (!psize) {
-	    writing = 1;
+   index = buffer->idx;
+   size = buffer->used = 0;
 
-	    if ((tmp & R128_CCE_PACKET_MASK) == R128_CCE_PACKET0) {
-		if ((tmp & R128_CCE_PACKET0_REG_MASK) <= (0x1004 >> 2)) {
-		    if ((tmp & R128_CCE_PACKET0_REG_MASK) !=
-			(R128_PM4_VC_FPU_SETUP >> 2)) {
-			writing = 0;
-		    }
-		}
-		psize = ((tmp & R128_CCE_PACKET_COUNT_MASK) >> 16) + 2;
-	    } else if ((tmp & R128_CCE_PACKET_MASK) == R128_CCE_PACKET1) {
-		if ((tmp & R128_CCE_PACKET1_REG0_MASK) <= (0x1004 >> 2)) {
-		    if ((tmp & R128_CCE_PACKET1_REG0_MASK) !=
-			(R128_PM4_VC_FPU_SETUP >> 2)) {
-			writing = 0;
-		    }
-		} else if ((tmp & R128_CCE_PACKET1_REG1_MASK) <=
-			   (0x1004 << 9)) {
-		    if ((tmp & R128_CCE_PACKET1_REG1_MASK) !=
-			(R128_PM4_VC_FPU_SETUP << 9)) {
-			writing = 0;
-		    }
-		}
-		psize = 3;
-	    } else {
-		psize = ((tmp & R128_CCE_PACKET_COUNT_MASK) >> 16) + 2;
-	    }
-	}
-	psize--;
+   /* Tell the kernel to release the vertex buffer */
+   do {
+      ret = drmR128FlushVertexBuffers( fd, 1, &index, &size, 0 );
+   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
 
-	if (writing) {
-	    ringWrite++;
-	    *ringWritePtr++ = tmp;
-	}
-#else
-	ringWrite++;
-	*ringWritePtr++ = *buf++;
-#endif
-	if (ringWrite >= r128scrn->ringEntries) {
-	    ringWrite    = 0;
-	    ringWritePtr = r128scrn->ringStartPtr;
-	}
-	timeout = 0;
-	while (ringWrite == *r128scrn->ringReadPtr) {
-	    (void)INREG(R128_PM4_BUFFER_DL_RPTR);
-	    if (timeout++ >= R128_TIMEOUT) r128EngineReset(r128scrn);
-	}
-
-	count--;
-    }
-
-    if (ringWrite < 32) {
-	memcpy(r128scrn->ringEndPtr,
-	       r128scrn->ringStartPtr,
-	       ringWrite * sizeof(int));
-    }
-
-    r128scrn->SAREA->ringWrite = ringWrite;
-    OUTREG(R128_PM4_BUFFER_DL_WPTR, ringWrite);
+   if ( ret < 0 ) {
+      drmR128EngineReset( fd );
+      fprintf( stderr, "Error: Could not release VB... exiting\n" );
+      exit( -1 );
+   }
 }
 
-void r128CCESubmitPackets(r128ContextPtr r128ctx, CARD32 *buf, int count)
-{
-#if USE_IOCTLS
-    if (drmR128SubmitPackets(r128ctx->r128Screen->driScreen->fd,
-			     r128ctx->CCEbuf, r128ctx->CCEcount,
-			     0) < 0) {
-	r128EngineReset(r128ctx->r128Screen);
-	fprintf(stderr, "Error: Illegal CCE packet... exiting\n");
-	exit(-1);
-    }
-#else
-    if (R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	r128CCESubmitPacketRing(r128ctx, buf, count);
-    else
-	r128CCESubmitPacketPIO(r128ctx, buf, count);
-#endif
-}
 
-#endif
+void r128InitVertexBuffers( r128ScreenPtr r128scrn )
+{
+   if ( !r128scrn->IsPCI ) {
+      r128GetBufferLocked = r128_get_buffer_locked;
+      r128FireVerticesLocked = r128_fire_vertices_locked;
+   } else {
+      r128GetBufferLocked = r128_get_ring_locked;
+      r128FireVerticesLocked = r128_fire_ring_locked;
+   }
+}

@@ -29,6 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@precisioninsight.com>
  *
  */
 
@@ -42,88 +43,28 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "xf86drmR128.h"
 
+#define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
+
 typedef union {
     float f;
     int   i;
 } floatTOint;
 
-#define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
-
 /* Insert an integer value into the CCE ring buffer. */
-#define R128CCE(v)                                                           \
-    do {                                                                     \
-	r128ctx->CCEbuf[r128ctx->CCEcount] = (v);                            \
-	r128ctx->CCEcount++;                                                 \
-    } while (0)
+#define R128CCE(v)				\
+do {						\
+   r128ctx->CCEbuf[r128ctx->CCEcount] = (v);	\
+   r128ctx->CCEcount++;				\
+} while (0)
 
 /* Insert an floating point value into the CCE ring buffer. */
-#define R128CCEF(v)                                                          \
-    do {                                                                     \
-	floatTOint fTi;                                                      \
-	fTi.f = (v);                                                         \
-	r128ctx->CCEbuf[r128ctx->CCEcount] = fTi.i;                          \
-	r128ctx->CCEcount++;                                                 \
-    } while (0)
-
-#if USE_USER_SPACE_RING
-
-#define R128CCE_SUBMIT_PACKETS()                                             \
-    do {                                                                     \
-	r128CCESubmitPackets(r128ctx, r128ctx->CCEbuf, r128ctx->CCEcount);   \
-	r128ctx->CCEcount = 0;                                               \
-    } while (0)
-
-#define R128CCE_WAIT_FOR_IDLE(r128ctx)                                       \
-    r128CCEWaitForIdle(r128ctx->r128Screen)
-
-#else /* if !USE_USER_SPACE_RING */
-
-#define R128CCE_SUBMIT_PACKETS()                                             \
-    do {                                                                     \
-	CARD32 *_buf;                                                        \
-	int     _c   = r128ctx->CCEcount;                                    \
-	int     _fd  = r128ctx->r128Screen->driScreen->fd;                   \
-	int     _to  = 0;                                                    \
-	int     _ret;                                                        \
-                                                                             \
-	do {                                                                 \
-	    _buf = r128ctx->CCEbuf + (r128ctx->CCEcount - _c);               \
-	    _ret = drmR128SubmitPackets(_fd, _buf, &_c, 0);                  \
-	} while (_ret < 0 && _ret == -EBUSY && _to++ < r128ctx->CCEtimeout); \
-	if (_ret < 0) {                                                      \
-	    (void)drmR128EngineReset(_fd);                                   \
-	    fprintf(stderr, "Error: Could not submit packet... exiting\n");  \
-	    exit(-1);                                                        \
-	}                                                                    \
-	r128ctx->CCEcount = 0;                                               \
-    } while (0)
-
-#define R128CCE_WAIT_FOR_IDLE(r128ctx)                                       \
-    do {                                                                     \
-	int    _fd  = r128ctx->r128Screen->driScreen->fd;                    \
-	int    _to  = 0;                                                     \
-	int    _ret;                                                         \
-                                                                             \
-	(void)drmR128EngineFlush(_fd);                                       \
-	do {                                                                 \
-	    _ret = drmR128CCEWaitForIdle(_fd);                               \
-	} while (_ret < 0 && _ret == -EBUSY && _to++ < r128ctx->CCEtimeout); \
-	if (_ret < 0) {                                                      \
-	    (void)drmR128EngineReset(_fd);                                   \
-	    fprintf(stderr, "Error: Rage 128 timed out... exiting\n");       \
-	    exit(-1);                                                        \
-	}                                                                    \
-    } while (0)
-
-#endif
-
-#define R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx)                                  \
-    do {                                                                     \
-	LOCK_HARDWARE(r128ctx);                                              \
-	R128CCE_WAIT_FOR_IDLE(r128ctx);                                      \
-	UNLOCK_HARDWARE(r128ctx);                                            \
-    } while (0)
-
+#define R128CCEF(v)				\
+do {						\
+   floatTOint fTi;				\
+   fTi.f = (v);					\
+   r128ctx->CCEbuf[r128ctx->CCEcount] = fTi.i;	\
+   r128ctx->CCEcount++;				\
+} while (0)
 
 /* Insert a type-[0123] packet header into the ring buffer */
 #define R128CCE0(p,r,n)   R128CCE((p) | ((n) << 16) | ((r) >> 2))
@@ -131,12 +72,89 @@ typedef union {
 #define R128CCE2(p)       R128CCE((p))
 #define R128CCE3(p,n)     R128CCE((p) | ((n) << 16))
 
+#define R128CCE_SUBMIT_PACKET()						  \
+do {									  \
+   r128SubmitPacketLocked( r128ctx, r128ctx->CCEbuf, r128ctx->CCEcount ); \
+   r128ctx->CCEcount = 0;						  \
+} while (0)
 
-#if USE_USER_SPACE_RING
-extern void r128CCEWaitForIdle(r128ScreenPtr pScrn);
-extern void r128CCESubmitPackets(r128ContextPtr r128ctx,
-				 CARD32 *buf, int count);
-#endif
+static __inline void r128SubmitPacketLocked( r128ContextPtr r128ctx,
+					     CARD32 *buf, GLuint count )
+{
+   CARD32 *b;
+   int c = count;
+   int fd = r128ctx->r128Screen->driScreen->fd;
+   int to = 0;
+   int ret;
+
+   do {
+      b = buf + (count - c);
+      ret = drmR128SubmitPacket( fd, b, &c, 0 );
+   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
+
+   if ( ret < 0 ) {
+      drmR128EngineReset( fd );
+      fprintf( stderr, "Error: Could not submit packet... exiting\n" );
+      exit( -1 );
+   }
+}
+
+static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
+{
+    int fd = r128ctx->r128Screen->driScreen->fd;
+    int to = 0;
+    int ret;
+
+    drmR128EngineFlush( fd );
+
+    do {
+	ret = drmR128WaitForIdle( fd );
+    } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
+
+    if ( ret < 0 ) {
+	drmR128EngineReset( fd );
+	fprintf( stderr, "Error: Rage 128 timed out... exiting\n" );
+	exit( -1 );
+    }
+}
+
+#define r128WaitForIdle( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128WaitForIdleLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+
+extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
+extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
+
+typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx );
+extern r128_fire_vertices_func r128FireVerticesLocked;
+
+#define r128FlushVertices( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128FlushVerticesLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+
+extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
+extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
+extern void r128FireEltsLocked( r128ContextPtr r128ctx,
+				GLuint num_elts, GLuint discard );
+extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
+
+#define r128FlushElts( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128FlushEltsLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+
+extern void r128InitVertexBuffers( r128ScreenPtr r128scrn );
 
 #endif
 #endif /* _R128_CCE_H_ */

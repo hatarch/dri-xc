@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -228,6 +228,8 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 						      sizeof(XF86DRISAREARec));
 
     r128Screen->driScreen        = sPriv;
+
+    r128InitVertexBuffers(r128Screen);
 
     r128FastPathInit();
     r128TriangleFuncsInit();

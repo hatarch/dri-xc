@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -126,7 +126,7 @@ extern int   prevLockLine;
 #define END_CLIP_LOOP(CC)                                               \
 	    R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);            \
 	    R128CCE(0x00000000);                                        \
-	    R128CCE_SUBMIT_PACKETS();                                   \
+	    R128CCE_SUBMIT_PACKET();                                    \
 	}                                                               \
     } while (0)
 

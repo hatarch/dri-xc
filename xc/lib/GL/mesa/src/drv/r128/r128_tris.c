@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86$ */ /* -*- c-basic-offset: 4 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -43,73 +43,136 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tris.h"
 #include "r128_state.h"
 
-static triangle_func tri_tab[0x10];   
-static quad_func     quad_tab[0x10];  
-static line_func     line_tab[0x10];  
+static triangle_func tri_tab[0x10];
+static quad_func     quad_tab[0x10];
+static line_func     line_tab[0x10];
 static points_func   points_tab[0x10];
 
 /* Draw a triangle from the vertices in the vertex buffer */
-void r128DrawTriangleVB(r128ContextPtr r128ctx,
-			r128_vertex *v0,
-			r128_vertex *v1,
-			r128_vertex *v2)
+__inline void r128DrawTriangleVB(r128ContextPtr r128ctx,
+				 r128Vertex *v0,
+				 r128Vertex *v1,
+				 r128Vertex *v2)
 {
-    r128_vertex *vbptr;
+    int vertsize = r128ctx->vertsize;
+    CARD32 *vb = r128AllocVertexDwords( r128ctx, 3 * vertsize );
+    int j;
 
-    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
+    for (j = 0 ; j < vertsize ; j++)
+        vb[j] = v0->ui[j];
 
-    *vbptr++ = *v0;
-    *vbptr++ = *v1;
-    *vbptr++ = *v2;
+    vb += vertsize;
+    for (j = 0 ; j < vertsize ; j++)
+        vb[j] = v1->ui[j];
+
+    vb += vertsize;
+    for (j = 0 ; j < vertsize ; j++)
+        vb[j] = v2->ui[j];
 }
 
 /* Draw a line from the vertices in the vertex buffer */
-void r128DrawLineVB(r128ContextPtr r128ctx,
-		    r128_vertex *v0, r128_vertex *v1,
-		    float width)
+__inline void r128DrawLineVB( r128ContextPtr r128ctx,
+			      r128Vertex *tmp0,
+			      r128Vertex *tmp1,
+			      float width )
 {
-    float        dx, dy, ix, iy;
-    r128_vertex *vbptr;
+    int vertsize = r128ctx->vertsize;
+    CARD32 *vb = r128AllocVertexDwords( r128ctx, 6 * vertsize );
+    float dx, dy, ix, iy;
+    int j;
 
-    /* FIXME: Use r128's line primitive for width 1 lines */
+    dx = tmp0->vert1.x - tmp1->vert1.x;
+    dy = tmp0->vert1.y - tmp1->vert1.y;
 
-    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 6);
+    ix = width * .5; iy = 0;
 
-    dx = v0->x - v1->x;
-    dy = v0->y - v1->y;
+    if ((ix<.5) && (ix>0.1)) ix = .5; /* I want to see lines with width
+					 0.5 also */
 
-    ix = width * 0.5; iy = 0;
-    if (dx*dx > dy*dy) {
-	iy = ix; ix = 0;
+    if (dx * dx > dy * dy) {
+        iy = ix; ix = 0;
     }
 
-    *vbptr   = *v0; vbptr->x = v0->x - ix; vbptr->y = v0->y - iy;
-    *++vbptr = *v1; vbptr->x = v1->x + ix; vbptr->y = v1->y + iy;
-    *++vbptr = *v0; vbptr->x = v0->x + ix; vbptr->y = v0->y + iy;
-    *++vbptr = *v0; vbptr->x = v0->x - ix; vbptr->y = v0->y - iy;
-    *++vbptr = *v1; vbptr->x = v1->x - ix; vbptr->y = v1->y - iy;
-    *++vbptr = *v1; vbptr->x = v1->x + ix; vbptr->y = v1->y + iy;
+    *(float *)&vb[0] = tmp0->vert1.x - ix;
+    *(float *)&vb[1] = tmp0->vert1.y - iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp0->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp1->vert1.x + ix;
+    *(float *)&vb[1] = tmp1->vert1.y + iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp1->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp0->vert1.x + ix;
+    *(float *)&vb[1] = tmp0->vert1.y + iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp0->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp0->vert1.x - ix;
+    *(float *)&vb[1] = tmp0->vert1.y - iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp0->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp1->vert1.x - ix;
+    *(float *)&vb[1] = tmp1->vert1.y - iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp1->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp1->vert1.x + ix;
+    *(float *)&vb[1] = tmp1->vert1.y + iy;
+    for (j = 2 ; j < vertsize ; j++)
+        vb[j] = tmp1->ui[j];
 }
 
 
 /* Draw a point from the vertices in the vertex buffer */
-void r128DrawPointVB(r128ContextPtr r128ctx,
-		     r128_vertex *v0, float size)
+__inline void r128DrawPointVB( r128ContextPtr r128ctx,
+			       r128Vertex *tmp, float sz )
 {
-    r128_vertex *vbptr;
+    int vertsize = r128ctx->vertsize;
+    CARD32 *vb = r128AllocVertexDwords( r128ctx, 6 * vertsize );
+    int j;
 
-    /* FIXME: Use r128's point primitive for diameter 1 points */
+    *(float *)&vb[0] = tmp->vert1.x - sz;
+    *(float *)&vb[1] = tmp->vert1.y - sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
+    vb += vertsize;
 
-    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 6);
+    *(float *)&vb[0] = tmp->vert1.x + sz;
+    *(float *)&vb[1] = tmp->vert1.y - sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
+    vb += vertsize;
 
-    *vbptr   = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y - size;
-    *++vbptr = *v0; vbptr->x = v0->x + size; vbptr->y = v0->y - size;
-    *++vbptr = *v0; vbptr->x = v0->x + size; vbptr->y = v0->y + size;
-    *++vbptr = *v0; vbptr->x = v0->x + size; vbptr->y = v0->y + size;
-    *++vbptr = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y + size;
-    *++vbptr = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y - size;
+    *(float *)&vb[0] = tmp->vert1.x + sz;
+    *(float *)&vb[1] = tmp->vert1.y + sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp->vert1.x + sz;
+    *(float *)&vb[1] = tmp->vert1.y + sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp->vert1.x - sz;
+    *(float *)&vb[1] = tmp->vert1.y + sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
+    vb += vertsize;
+
+    *(float *)&vb[0] = tmp->vert1.x - sz;
+    *(float *)&vb[1] = tmp->vert1.y - sz;
+    for (j = 2 ; j < vertsize ; j++)
+	vb[j] = tmp->ui[j];
 }
-
 
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
@@ -172,9 +235,9 @@ void r128ChooseRenderState(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     GLuint         flags   = ctx->TriangleCaps;
 
-    /* KW: Includes handling of SWonly rendering:  
+    /* KW: Includes handling of SWonly rendering:
      */
-    if (r128ctx->Fallback) 
+    if (r128ctx->Fallback)
        return;
 
     r128ctx->IndirectTriangles = 0;
@@ -183,20 +246,20 @@ void r128ChooseRenderState(GLcontext *ctx)
 	CARD32 index    = 0;
 	CARD32 shared   = 0;
  	CARD32 fallback = R128_FALLBACK_BIT;
- 
+
 	/* KW: I'd prefer to remove SWfallbackDisable & just use
 	 * R128_FALLBACK_BIT throughout this routine.
 	 */
-  	if (r128ctx->SWfallbackDisable) fallback = 0; 
+  	if (r128ctx->SWfallbackDisable) fallback = 0;
 
 	if (flags & DD_FLATSHADE)               shared |= R128_FLAT_BIT;
 	if (flags & DD_TRI_LIGHT_TWOSIDE)       shared |= R128_TWOSIDE_BIT;
 
 	/* TODO: Fix mesa so that these can be handled in
-	 * r128ctx->Fallback.  
+	 * r128ctx->Fallback.
 	 */
 	if (flags & (DD_MULTIDRAW |
-		     DD_SELECT | 
+		     DD_SELECT |
 		     DD_FEEDBACK))              shared |= R128_FALLBACK_BIT;
 
 	/* Setup PointFunc */

@@ -63,6 +63,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern int R128_DEBUG_FLAGS;
 
+#else
+
+#define R128_DEBUG_FLAGS            0
+
+#endif
+
 #define DEBUG_VERBOSE_2D            0x0001
 #define DEBUG_VERBOSE_CCE           0x0008
 #define DEBUG_VERBOSE_OUTREG        0x0010
@@ -75,12 +81,6 @@ extern int R128_DEBUG_FLAGS;
 #define DEBUG_VERBOSE_LRU           0x1000
 #define DEBUG_VERBOSE_DRI           0x2000
 #define DEBUG_VERBOSE_IOCTL         0x4000
-
-#else
-
-#define R128_DEBUG_FLAGS            0
-
-#endif
 
 #endif
 #endif /* _R128_INIT_H_ */

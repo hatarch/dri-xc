@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -43,63 +43,60 @@ static void TAG(triangle)(GLcontext *ctx,
 			  GLuint pv)
 {
     r128ContextPtr        r128ctx   = R128_CONTEXT(ctx);
+    int                   vertsize  = r128ctx->vertsize;
+    CARD32               *vb        = r128AllocVertexDwords(r128ctx,
+							    3 * vertsize);
     struct vertex_buffer *VB        = ctx->VB;
     r128VertexPtr         r128verts = R128_DRIVER_DATA(VB)->verts;
-    const r128_vertex    *v0        = &r128verts[e0].v;  
-    const r128_vertex    *v1        = &r128verts[e1].v;  
-    const r128_vertex    *v2        = &r128verts[e2].v;  
+    const r128Vertex     *v[3];
+    int                   i, j;
 
 #if (IND & R128_OFFSET_BIT)
-    GLfloat offset;
+    GLfloat offset = ctx->Polygon.OffsetUnits * r128ctx->depth_scale;
 #endif
 
 #if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-    int c0 = *(int *)&r128verts[pv].v.dif_argb; 
-    int c1 = c0;
-    int c2 = c0;
+    int c[3];
+
+    c[0] = c[1] = c[2] = *(int *)&r128verts[pv].vert1.dif_argb;
 #endif
 
-#if (IND & R128_OFFSET_BIT)
-    switch (ctx->Visual->DepthBits) {
-    case 16: offset = ctx->Polygon.OffsetUnits / 65536.0;      break;
-    case 24: offset = ctx->Polygon.OffsetUnits / 16777216.0;   break;
-    case 32: offset = ctx->Polygon.OffsetUnits / 4294967296.0; break;
-    default: offset = ctx->Polygon.OffsetUnits / 65536.0;      break;
-    }
-#endif
+    v[0] = &r128verts[e0];
+    v[1] = &r128verts[e1];
+    v[2] = &r128verts[e2];
 
-#if (IND & (R128_TWOSIDE_BIT | R128_OFFSET_BIT)) 
+#if (IND & (R128_TWOSIDE_BIT | R128_OFFSET_BIT))
     {
-	GLfloat ex = v0->x - v2->x;
-	GLfloat ey = v0->y - v2->y;
-	GLfloat fx = v1->x - v2->x;
-	GLfloat fy = v1->y - v2->y;
-	GLfloat c  = ex*fy - ey*fx;
-         
-#if (IND & R128_TWOSIDE_BIT) 
+	GLfloat ex = v[0]->vert1.x - v[2]->vert1.x;
+	GLfloat ey = v[0]->vert1.y - v[2]->vert1.y;
+	GLfloat fx = v[1]->vert1.x - v[2]->vert1.x;
+	GLfloat fy = v[1]->vert1.y - v[2]->vert1.y;
+	GLfloat cc  = ex*fy - ey*fx;
+
+#if (IND & R128_TWOSIDE_BIT)
 	{
-	    GLuint  facing        = (c > 0.0) ^ ctx->Polygon.FrontBit;
+	    GLuint  facing        = (cc > 0.0) ^ ctx->Polygon.FrontBit;
 	    GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
 	    if (IND & R128_FLAT_BIT) {
-		R128_COLOR((char *)&c0, vbcolor[pv]);
-		c2 = c1 = c0;
+		R128_COLOR((char *)&c[0], vbcolor[pv]);
+		c[2] = c[1] = c[0];
 	    } else {
-		R128_COLOR((char *)&c0, vbcolor[e0]);
-		R128_COLOR((char *)&c1, vbcolor[e1]);
-		R128_COLOR((char *)&c2, vbcolor[e2]);
+		R128_COLOR((char *)&c[0], vbcolor[e0]);
+		R128_COLOR((char *)&c[1], vbcolor[e1]);
+		R128_COLOR((char *)&c[2], vbcolor[e2]);
 	    }
 	}
 #endif
-      
-#if (IND & R128_OFFSET_BIT) 
+
+#if (IND & R128_OFFSET_BIT)
 	{
-	    if (c * c > 1e-16) {
+	    if (cc * cc > 1e-16) {
 		GLfloat factor = ctx->Polygon.OffsetFactor;
-		GLfloat ez     = v0->z - v2->z;
-		GLfloat fz     = v1->z - v2->z;
+		GLfloat ez     = v[0]->vert1.z - v[2]->vert1.z;
+		GLfloat fz     = v[1]->vert1.z - v[2]->vert1.z;
 		GLfloat a      = ey*fz - ez*fy;
 		GLfloat b      = ez*fx - ex*fz;
-		GLfloat ic     = 1.0 / c;
+		GLfloat ic     = 1.0 / cc;
 		GLfloat ac     = a * ic;
 		GLfloat bc     = b * ic;
 		if (ac < 0.0f) ac = -ac;
@@ -109,34 +106,18 @@ static void TAG(triangle)(GLcontext *ctx,
 	}
 #endif
     }
-#endif  
+#endif
 
-   {
-      r128_vertex *vbptr;
-      R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
+    for (j = 0 ; j < 3 ; j++, vb += vertsize) {
 
-      vbptr[0] = *v0;
+       for (i = 0 ; i < vertsize ; i++)
+	  vb[i] = v[j]->ui[i];
+
 #if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
-      *((int *)(&vbptr[0].dif_argb)) = c0;
+       vb[4] = c[j];		/* color is the fifth element... */
 #endif
 #if (IND & R128_OFFSET_BIT)
-      vbptr[0].z = v0->z + offset;
-#endif
-
-      vbptr[1] = *v1;
-#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
-      *((int *)(&vbptr[1].dif_argb)) = c1;
-#endif
-#if (IND & R128_OFFSET_BIT)
-      vbptr[1].z = v1->z + offset;
-#endif
-
-      vbptr[2] = *v2;
-#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
-      *((int *)(&vbptr[2].dif_argb)) = c2;
-#endif
-#if (IND & R128_OFFSET_BIT)
-      vbptr[2].z = v2->z + offset;
+       *(float *)&vb[2] = v[j]->vert1.z + offset;
 #endif
    }
 }
@@ -169,21 +150,21 @@ static void TAG(line)(GLcontext *ctx,
 	 GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
 
 	 if (IND & R128_FLAT_BIT) {
- 	    R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[pv]);
-	    *(int *)&tmp1.v.dif_argb = *(int *)&tmp0.v.dif_argb;
+ 	    R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[pv]);
+	    *(int *)&tmp1.vert1.dif_argb = *(int *)&tmp0.vert1.dif_argb;
 	 } else {
-	    R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[v0]);
-	    R128_COLOR((char *)&tmp1.v.dif_argb, vbcolor[v1]);
+	    R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[v0]);
+	    R128_COLOR((char *)&tmp1.vert1.dif_argb, vbcolor[v1]);
 	 }
       } else {
-	 *(int *)&tmp0.v.dif_argb = *(int *)&r128verts[pv].v.dif_argb;
-	 *(int *)&tmp1.v.dif_argb = *(int *)&r128verts[pv].v.dif_argb;
+	 *(int *)&tmp0.vert1.dif_argb = *(int *)&r128verts[pv].vert1.dif_argb;
+	 *(int *)&tmp1.vert1.dif_argb = *(int *)&r128verts[pv].vert1.dif_argb;
       }
 
-      r128DrawLineVB( r128ctx, &tmp0.v, &tmp1.v, width );
+      r128DrawLineVB( r128ctx, &tmp0, &tmp1, width );
    }
    else
-      r128DrawLineVB( r128ctx, &r128verts[v0].v, &r128verts[v1].v, width );
+      r128DrawLineVB( r128ctx, &r128verts[v0], &r128verts[v1], width );
 }
 
 /* Draw a set of points.  Note that the device-dependent vertex data
@@ -199,13 +180,13 @@ static void TAG(points)(GLcontext *ctx,
 
     for(i = first; i <= last; i++) {
 	if(VB->ClipMask[i] == 0) {
-	   if (IND & R128_TWOSIDE_BIT) {	
+	   if (IND & R128_TWOSIDE_BIT) {
 	      GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
 	      r128Vertex tmp0 = r128verts[i];
-	      R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[i]);
-	      r128DrawPointVB( r128ctx, &tmp0.v, size );
+	      R128_COLOR((char *)&tmp0.vert1.dif_argb, vbcolor[i]);
+	      r128DrawPointVB( r128ctx, &tmp0, size );
 	   } else
-	      r128DrawPointVB( r128ctx, &r128verts[i].v, size );
+	      r128DrawPointVB( r128ctx, &r128verts[i], size );
 	}
     }
 }

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -44,15 +44,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_TWOSIDE_BIT     0x04
 #define R128_FALLBACK_BIT    0x08
 
-extern void r128DrawTriangleVB(r128ContextPtr r128ctx,
-			       r128_vertex *v0,
-			       r128_vertex *v1,
-			       r128_vertex *v2);
-extern void r128DrawLineVB(r128ContextPtr r128ctx,
-			   r128_vertex *tmp0, r128_vertex *tmp1,
-			   float width);
-extern void r128DrawPointVB(r128ContextPtr r128ctx,
-			    r128_vertex *tmp, float size);
+extern __inline void r128DrawTriangleVB(r128ContextPtr r128ctx,
+					r128Vertex *v0,
+					r128Vertex *v1,
+					r128Vertex *v2);
+extern __inline void r128DrawLineVB(r128ContextPtr r128ctx,
+				    r128Vertex *tmp0, r128Vertex *tmp1,
+				    float width);
+extern __inline void r128DrawPointVB(r128ContextPtr r128ctx,
+				     r128Vertex *tmp, float size);
 
 extern void r128ChooseRenderState(GLcontext *ctx);
 extern void r128TriangleFuncsInit(void);

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -95,7 +95,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HW_LOCK()                                                             \
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);                               \
     LOCK_HARDWARE(r128ctx);                                                   \
-    R128CCE_WAIT_FOR_IDLE(r128ctx);
+    r128WaitForIdleLocked(r128ctx);
 
 #define HW_CLIPLOOP()                                                         \
     do {                                                                      \
