@@ -276,9 +276,9 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFXDRI->textureSize=pTDFX->texSize;
   pTDFXDRI->fbOffset=pTDFX->fbOffset;
   pTDFXDRI->backOffset=pTDFX->backOffset=(pTDFX->lowMemLoc+4095)&~0xFFF;
-  size=2*pScrn->virtualX*pScrn->virtualY;
+  size=(pScrn->virtualX*pScrn->virtualY+4095)&~0xFFF;
+  size*=2;
   pTDFXDRI->depthOffset=pTDFX->depthOffset=(pTDFXDRI->backOffset+size+4095)&~0xFFF;
-
   return DRIFinishScreenInit(pScreen);
 }
 

@@ -230,6 +230,11 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 void XMesaSwapBuffers(XMesaBuffer b)
 {
   FxI32 result;
+#ifdef STATS
+  int stalls;
+  extern int texSwaps;
+  static int prevStalls=0;
+#endif
   /*
   ** NOT_DONE: This assumes buffer is currently bound to a context.
   ** This needs to be able to swap buffers when not currently bound.
@@ -239,6 +244,17 @@ void XMesaSwapBuffers(XMesaBuffer b)
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
   if (gCCPriv->haveDoubleBuffer) {
+#ifdef STATS
+    stalls=grFifoGetStalls();
+    if (stalls!=prevStalls) {
+      fprintf(stderr, "%d stalls occurred\n", stalls-prevStalls);
+      prevStalls=stalls;
+    }
+    if (texSwaps) {
+      fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
+      texSwaps=0;
+    }
+#endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
     do {
       result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
