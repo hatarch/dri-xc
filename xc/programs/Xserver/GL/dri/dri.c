@@ -75,6 +75,12 @@ static unsigned int DRIDrawableValidationStamp = 0;
    -1, flags that we are in this initialization case */
 static int lockRefCount=-1;
 
+				/* Support cleanup for fullscreen mode,
+                                   independent of the DRICreateDrawable
+                                   resource management. */
+static Bool    _DRICloseFullScreen(pointer pResource, XID id);
+static RESTYPE DRIFullScreenResType;
+
 static RESTYPE DRIDrawablePrivResType;
 static RESTYPE DRIContextPrivResType;
 
@@ -457,6 +463,7 @@ DRIExtensionInit(void)
 
     DRIDrawablePrivResType = CreateNewResourceType(DRIDrawablePrivDelete);
     DRIContextPrivResType = CreateNewResourceType(DRIContextPrivDelete);
+    DRIFullScreenResType = CreateNewResourceType(_DRICloseFullScreen);
 
     for (i = 0; i < screenInfo.numScreens; i++)
     {
@@ -862,9 +869,6 @@ DRIDrawablePrivDelete(pointer pResource, XID id)
     if (pDrawable->type == DRAWABLE_WINDOW) {
 	pWin = (WindowPtr)pDrawable;
 	pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
-
-	if (pDRIPriv->fullscreen == pDrawable)
-	    DRICloseFullScreen(pDrawable->pScreen, pDrawable);
 
 	if (pDRIDrawablePriv->drawableIndex != -1) {
 	    /* release drawable table entry */
@@ -1786,6 +1790,8 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     
     _DRIAdjustFrame(pScrn, pDRIPriv, pScrn->frameX0, pScrn->frameY0);
 
+    if (pDrawable->type != DRAWABLE_WINDOW) return FALSE;
+
     if (!pScrn->vtSema) return FALSE; /* switched away */
 
     if (pDrawable->x != pScrn->frameX0
@@ -1803,6 +1809,8 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 	return FALSE;
     }
 
+    AddResource(pDrawable->id, DRIFullScreenResType, (pointer)pWin);
+
     xf86EnableVTSwitch(FALSE);
     pScrn->EnableDisableFBAccess(pScreen->myNum, FALSE);
     pScrn->vtSema        = FALSE;
@@ -1816,16 +1824,18 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     return TRUE;
 }
 
-Bool
-DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
+static Bool
+_DRICloseFullScreen(pointer pResource, XID id)
 {
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
-    WindowPtr	     pWin     = (WindowPtr)pDrawable;
-    WindowOptPtr     optional = pWin->optional;
-    Mask             mask     = pWin->eventMask;
+    DrawablePtr      pDrawable = (DrawablePtr)pResource;
+    ScreenPtr        pScreen   = pDrawable->pScreen;
+    DRIScreenPrivPtr pDRIPriv  = DRI_SCREEN_PRIV(pScreen);
+    ScrnInfoPtr      pScrn     = xf86Screens[pScreen->myNum];
+    WindowPtr	     pWin      = (WindowPtr)pDrawable;
+    WindowOptPtr     optional  = pWin->optional;
+    Mask             mask      = pWin->eventMask;
 
-    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] CloseFullScreen\n");
+    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] _CloseFullScreen\n");
     
     if (pDRIPriv->pDriverInfo->CloseFullScreen)
 	pDRIPriv->pDriverInfo->CloseFullScreen(pScreen);
@@ -1841,5 +1851,12 @@ DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     pWin->optional   = optional;
     
     xf86EnableVTSwitch(TRUE);
+    return TRUE;
+}
+
+Bool
+DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
+{
+    FreeResourceByType(pDrawable->id, DRIFullScreenResType, FALSE);
     return TRUE;
 }
