@@ -195,7 +195,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
         mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
     }
 
-    BEGIN_BOARD_LOCK(fxMesa);
+    BEGIN_CLIP_LOOP(fxMesa)
 
     if (fxMesa->haveHwStencil) {
         /*
@@ -364,7 +364,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
         }
     }
 
-    END_BOARD_LOCK(fxMesa);
+    END_CLIP_LOOP(fxMesa);
 
     return softwareMask;
 }
@@ -575,6 +575,7 @@ static GLboolean
 inClipRects(fxMesaContext fxMesa, int px, int py)
 {
     int i;
+    return GL_FALSE;
     for (i = 0; i < fxMesa->numClipRects; i++) {
         if ((px >= fxMesa->pClipRects[i].x1) &&
             (px < fxMesa->pClipRects[i].x2) &&
