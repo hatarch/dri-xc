@@ -175,6 +175,7 @@ extern XErrorEvent      dmxLastErrorEvent;
 extern Bool             dmxErrorOccurred;
 extern Bool             dmxOffScreenOpt;
 extern Bool             dmxSubdividePrimitives;
+extern Bool             dmxLazyWindowCreation;
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
 do {									\

@@ -102,10 +102,16 @@ Bool dmxCreateGC(GCPtr pGC)
 
 	for (i = 0; i < dmxScreen->numPixmapFormats; i++) {
 	    if (pGC->depth == dmxScreen->pixmapFormats[i].depth) {
+		unsigned long  mask;
+		XGCValues      gcvals;
+
+		mask = GCGraphicsExposures;
+		gcvals.graphics_exposures = FALSE;
+
 		/* Create GC in the back-end servers */
 		pGCPriv->gc = XCreateGC(dmxScreen->display,
 					dmxScreen->defDrawables[i],
-					0L, NULL);
+					mask, &gcvals);
 
 		/* Check for "magic special case"
 		 * 1. see CreateGC in dix/gc.c for more info
@@ -228,8 +234,11 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
 	v.font = pFontPriv->font[pScreen->myNum]->fid;
     }
     if (mask & GCSubwindowMode)     v.subwindow_mode = pGC->subWindowMode;
-    if (mask & GCGraphicsExposures) v.graphics_exposures =
-					pGC->graphicsExposures;
+
+    /* Graphics exposures are not needed on the back-ends since they can
+       be generated on the front-end thereby saving bandwidth. */
+    if (mask & GCGraphicsExposures) mask &= ~GCGraphicsExposures;
+
     if (mask & GCClipXOrigin)       v.clip_x_origin = pGC->clipOrg.x;
     if (mask & GCClipYOrigin)       v.clip_y_origin = pGC->clipOrg.y;
     if (mask & GCClipMask)          mask &= ~GCClipMask; /* See ChangeClip */

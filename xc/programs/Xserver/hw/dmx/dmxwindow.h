@@ -38,8 +38,13 @@
 #include "windowstr.h"
 
 typedef struct _dmxWinPriv {
-    Window   window;
-    Bool     offscreen;
+    Window         window;
+    Bool           offscreen;
+    Bool           mapped;
+    Bool           restacked;
+    unsigned long  attribMask;
+    Colormap       cmap;
+    Visual        *visual;
 } dmxWinPrivRec, *dmxWinPrivPtr;
 
 

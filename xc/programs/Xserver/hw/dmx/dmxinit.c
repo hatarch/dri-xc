@@ -69,6 +69,8 @@ Bool            dmxOffScreenOpt = TRUE;
 
 Bool            dmxSubdividePrimitives = TRUE;
 
+Bool            dmxLazyWindowCreation = TRUE;
+
 /* dmxErrorHandler catches errors that occur when calling one of the
  * back-end servers. */
 static int dmxErrorHandler(Display *dpy, XErrorEvent *ev)
@@ -379,6 +381,18 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     if (!dmxNumInputs)
         dmxLog(dmxInfo, "InitOutput: no inputs found\n");
     
+    /* Disable lazy window creation optimization if offscreen
+     * optimization is disabled */
+    if (!dmxOffScreenOpt && dmxLazyWindowCreation) {
+        dmxLog(dmxInfo,
+	       "InitOutput: Disabling lazy window creation optimization\n");
+        dmxLog(dmxInfo,
+	       "            since it requires the offscreen optimization\n");
+        dmxLog(dmxInfo,
+	       "            to function properly.\n");
+	dmxLazyWindowCreation = FALSE;
+    }
+
     /* Open each display and gather information about it. */
     for (i = 0; i < dmxNumScreens; i++)
 	dmxDisplayInit(pScreenInfo, &dmxScreens[i], argc, argv);
@@ -509,6 +523,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-nosubdivprims")) {
 	dmxSubdividePrimitives = FALSE;
         return 1;
+    } else if (!strcmp(argv[i], "-nowindowopt")) {
+	dmxLazyWindowCreation = FALSE;
+        return 1;
     }
     return 0;
 }
@@ -526,7 +543,9 @@ void ddxUseMsg(void)
     ErrorF("-stat inter scrns    Print out performance statistics\n");
     ErrorF("-syncbatch inter     Set interval for XSync batching\n");
     ErrorF("-nooffscreenopt      Disable offscreen optimization\n");
-    ErrorF("-nosubdivprims       Disable primitive subdivision optimization\n");
+    ErrorF("-nosubdivprims       Disable primitive subdivision\n");
+    ErrorF("                     optimization\n");
+    ErrorF("-nowindowopt         Disable lazy window creation optimization\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");

@@ -39,6 +39,7 @@
 #include "dmxwindow.h"
 #include "dmxpixmap.h"
 
+#include "mi.h"
 #include "gcstruct.h"
 #include "pixmapstr.h"
 #include "dixfontstr.h"
@@ -59,7 +60,8 @@ do {									\
 #define DMX_GCOPS_OFFSCREEN(_pDraw)					\
     (dmxOffScreenOpt &&							\
      (_pDraw)->type == DRAWABLE_WINDOW &&				\
-     DMX_GET_WINDOW_PRIV((WindowPtr)(_pDraw))->offscreen)
+     (DMX_GET_WINDOW_PRIV((WindowPtr)(_pDraw))->offscreen ||		\
+      !DMX_GET_WINDOW_PRIV((WindowPtr)(_pDraw))->window))
 
 
 void dmxFillSpans(DrawablePtr pDrawable, GCPtr pGC,
@@ -142,55 +144,6 @@ void dmxPutImage(DrawablePtr pDrawable, GCPtr pGC,
     }
 }
 
-static Bool dmxHandleBltExpPredicate(Display *display, XEvent *event,
-				     char *args)
-{
-    return (event->type == GraphicsExpose || event->type == NoExpose);
-}
-
-static RegionPtr dmxHandleBltExposures(GCPtr pGC)
-{
-    ScreenPtr      pScreen = pGC->pScreen;
-    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    XEvent         event;
-    RegionPtr      pReg, pTmpReg;
-    BoxRec         box;
-    Bool           pending, overlap;
-
-    if (!pGC->graphicsExposures)
-	return NullRegion;
-
-    pReg    = REGION_CREATE(pScreen, NULL, 1);
-    pTmpReg = REGION_CREATE(pScreen, NULL, 1);
-    if (!pReg || !pTmpReg) return NullRegion;
-
-    pending = TRUE;
-    while (pending) {
-	XIfEvent(dmxScreen->display, &event, dmxHandleBltExpPredicate, NULL);
-
-	switch (event.type) {
-	case NoExpose:
-	    pending = FALSE;
-	    break;
-
-	case GraphicsExpose:
-	    box.x1 = event.xgraphicsexpose.x;
-	    box.y1 = event.xgraphicsexpose.y;
-	    box.x2 = event.xgraphicsexpose.x + event.xgraphicsexpose.width;
-	    box.y2 = event.xgraphicsexpose.y + event.xgraphicsexpose.height;
-	    REGION_RESET(pScreen, pTmpReg, &box);
-	    REGION_APPEND(pScreen, pReg, pTmpReg);
-	    pending = event.xgraphicsexpose.count;
-	    break;
-	}
-    }
-
-    REGION_DESTROY(pScreen, pTmpReg);
-    REGION_VALIDATE(pScreen, pReg, &overlap);
-
-    return pReg;
-}
-
 RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 		      int srcx, int srcy, int w, int h, int dstx, int dsty)
 {
@@ -198,8 +151,9 @@ RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       srcDraw, dstDraw;
 
-    if (DMX_GCOPS_OFFSCREEN(pSrc) && DMX_GCOPS_OFFSCREEN(pDst))
-	return NullRegion;
+    if (DMX_GCOPS_OFFSCREEN(pSrc) || DMX_GCOPS_OFFSCREEN(pDst))
+	return miHandleExposures(pSrc, pDst, pGC, srcx, srcy, w, h,
+				 dstx, dsty, 0L);
 
     DMX_GCOPS_SET_DRAWABLE(pSrc, srcDraw);
     DMX_GCOPS_SET_DRAWABLE(pDst, dstDraw);
@@ -208,7 +162,8 @@ RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 	      srcx, srcy, w, h, dstx, dsty);
     dmxSync(dmxScreen, False);
 
-    return dmxHandleBltExposures(pGC);
+    return miHandleExposures(pSrc, pDst, pGC, srcx, srcy, w, h,
+			     dstx, dsty, 0L);
 }
 
 RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
@@ -219,8 +174,9 @@ RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       srcDraw, dstDraw;
 
-    if (DMX_GCOPS_OFFSCREEN(pSrc) && DMX_GCOPS_OFFSCREEN(pDst))
-	return NullRegion;
+    if (DMX_GCOPS_OFFSCREEN(pSrc) || DMX_GCOPS_OFFSCREEN(pDst))
+	return miHandleExposures(pSrc, pDst, pGC, srcx, srcy, width, height,
+				 dstx, dsty, bitPlane);
 
     DMX_GCOPS_SET_DRAWABLE(pSrc, srcDraw);
     DMX_GCOPS_SET_DRAWABLE(pDst, dstDraw);
@@ -229,7 +185,8 @@ RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 	       srcx, srcy, width, height, dstx, dsty, bitPlane);
     dmxSync(dmxScreen, False);
 
-    return dmxHandleBltExposures(pGC);
+    return miHandleExposures(pSrc, pDst, pGC, srcx, srcy, width, height,
+			     dstx, dsty, bitPlane);
 }
 
 void dmxPolyPoint(DrawablePtr pDrawable, GCPtr pGC,
