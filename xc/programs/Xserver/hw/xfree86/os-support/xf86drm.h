@@ -295,7 +295,8 @@ extern int           drmAddMap(int fd,
 			       drmMapFlags flags,
 			       drmHandlePtr handle);
 extern int           drmAddBufs(int fd, int count, int size, 
-				drmBufDescFlags flags);
+				drmBufDescFlags flags,
+				int agp_offset);
 extern int           drmMarkBufs(int fd, double low, double high);
 extern int           drmCreateContext(int fd, drmContextPtr handle);
 extern int           drmSetContextFlags(int fd, drmContext context,

@@ -270,6 +270,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
     DRIDestroyInfoRec(pMGA->pDRIInfo);
     pMGA->pDRIInfo=0;
+    ErrorF("Failed to allocate memory for private record \n");
     return FALSE;
   }
   pDRIInfo->devPrivate = pMGADRI;
@@ -302,22 +303,25 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->devPrivate = 0;
     DRIDestroyInfoRec(pMGA->pDRIInfo);
     pMGA->pDRIInfo = 0;
+    ErrorF("DRIScreenInit Failed\n");
     return FALSE;
   }
 
   pMGADRI->regsSize = MGAIOMAPSIZE;
-  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->IOBase, 
+  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->IOAddress, 
 		pMGADRI->regsSize, DRM_REGISTERS, 0, &pMGADRI->regs)<0) {
     DRICloseScreen(pScreen);
+    ErrorF("drmAddMap failed Register MMIO region\n");
     return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
 	     pMGADRI->regs);
 
   pMGADRI->iloadSize = MGAILOADMAPSIZE;
-  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->ILOADBase,
+  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->ILOADAddress,
 		pMGADRI->iloadSize, DRM_REGISTERS, 0, &pMGADRI->iload)<0) {
      DRICloseScreen(pScreen);
+     ErrorF("drmAddMap failed on ILOAD aperture\n");
      return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] ILOAD = 0x%08lx\n",
@@ -326,6 +330,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   /* Agp Support */
   if(drmAgpAcquire(pMGA->drmSubFD) < 0) {
      DRICloseScreen(pScreen);
+     ErrorF("drmAgpAcquire failed\n");
      return FALSE;
   }
   pMGADRI->agpSize = drmAgpSize(pMGA->drmSubFD);
@@ -333,30 +338,35 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRI->agpBase,
 		pMGADRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, &pMGADRI->agp) < 0) {
     DRICloseScreen(pScreen);
+    ErrorF("drmAddMap failed on AGP aperture\n");
     return FALSE;
   }
   pMGADRI->agpMode = drmAgpGetMode(pMGA->drmSubFD);
   /* Default to 1X agp mode */
   pMGADRI->agpMode &= ~0x00000002;
   if (drmAgpEnable(pMGA->drmSubFD, pMGADRI->agpMode) < 0) {
+     ErrorF("drmAgpEnable failed\n");
      DRICloseScreen(pScreen);
      return FALSE;
   }
   /* Now allocate and bind a default of 8 megs */
   pMGADRI->agpHandle = drmAgpAlloc(pMGA->drmSubFD, 0x00800000);
   if(pMGADRI->agpHandle == 0) {
+    ErrorF("drmAgpAlloc failed\n");
     DRICloseScreen(pScreen);
     return FALSE;
   }
   if(drmAgpBind(pMGA->drmSubFD, pMGADRI->agpHandle, 0) < 0) {
     DRICloseScreen(pScreen);
+    ErrorF("drmAgpBind failed\n");
     return FALSE;
   }
    
   if((bufs = drmAddBufs(pMGA->drmSubFD,
-			/*63*/ 3,
+			/*63*/ 15,
 			/* 65536 */ 524288,
-			DRM_AGP_BUFFER)) <= 0) {
+			DRM_AGP_BUFFER,
+			65536)) <= 0) {
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] failure adding %d %d byte DMA buffers\n",
 	       /* 63 */ 3,
@@ -367,6 +377,14 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	     "[drm] added %d %d byte DMA buffers\n",
 	     bufs, /* 65536 */ 524288);
+   
+  if(drmMarkBufs(pMGA->drmSubFD, 0.94, 1) != 0) {
+     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		"[drm] failure marking DMA buffers\n");
+     DRICloseScreen(pScreen);
+     return FALSE;
+  }
+     
   if (!(pMGADRI->drmBufs = drmMapBufs(pMGA->drmSubFD))) { 
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] failure mapping DMA buffers\n");
@@ -407,7 +425,16 @@ MGADRICloseScreen(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
-
+  MGADRIPtr pMGADRI = pMGA->pDRIInfo->devPrivate;
+  
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	     "[drm] unmapping %d buffers\n",
+	     pMGADRI->drmBufs->count);
+  if (drmUnmapBufs(pMGADRI->drmBufs)) {
+     xf86DrvMsg(pScreen->myNum, X_INFO,
+		"[drm] unable to unmap DMA buffers\n");
+  }
+   
   DRICloseScreen(pScreen);
 
   if (pMGA->pDRIInfo) {
