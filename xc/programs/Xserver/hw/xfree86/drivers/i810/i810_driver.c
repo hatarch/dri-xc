@@ -262,6 +262,7 @@ static const char *drmSymbols[] = {
    "drmCommandWriteRead",
    "drmCreateContext",
    "drmCtlInstHandler",
+   "drmCtlUninstHandler",
    "drmDestroyContext",
    "drmFreeVersion",
    "drmGetInterruptFromBusID",
