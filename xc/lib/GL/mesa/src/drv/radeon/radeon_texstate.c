@@ -54,7 +54,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 				struct gl_texture_object *tObj )
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
-   struct gl_texture_image *image = tObj->Image[0];
+   struct gl_texture_image *image = tObj->Image[tObj->BaseLevel];
    GLint log2Width, log2Height, log2Size, log2MinSize;
    GLint totalSize;
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
@@ -161,6 +161,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    x = 0;
    y = 0;
 
+   /* XXX loop from tObj->BaseLevel to tObj->MaxLevel! */
    for ( i = 0 ; i <= log2Size ; i++ ) {
       GLuint size;
 
@@ -733,8 +734,9 @@ do {									\
 static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   struct gl_texture_object *tObj = texUnit->_Current;
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
    GLuint color_arg[3], alpha_arg[3];
    GLuint i, numColorArgs = 0, numAlphaArgs = 0;
@@ -754,7 +756,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
     */
    switch ( texUnit->EnvMode ) {
    case GL_REPLACE:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_RGB:
       case GL_LUMINANCE:
@@ -774,7 +776,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_MODULATE:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_RGB:
       case GL_LUMINANCE:
@@ -794,7 +796,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_DECAL:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_RGB:
 	 color_combine = radeon_color_combine[unit][RADEON_DECAL];
@@ -814,7 +816,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_BLEND:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_RGB:
       case GL_LUMINANCE:
@@ -837,7 +839,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_ADD:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_RGB:
       case GL_LUMINANCE:
@@ -1084,6 +1086,7 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       struct gl_texture_object *tObj = texUnit->_Current;
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLuint flag = RADEON_UPLOAD_TEX0<<unit;
+      GLenum format;
 
       /* fallback if there's a texture border */
       if (tObj->Image[tObj->BaseLevel]->Border > 0) {
@@ -1116,16 +1119,18 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 	 radeonUpdateTexLRU( rmesa, t ); /* done too often */
       } 
 
-      if (rmesa->texunit[unit].last_image_fmt != tObj->Image[0]->Format) {
-	 rmesa->texunit[unit].last_image_fmt = tObj->Image[0]->Format;
+      format = tObj->Image[tObj->BaseLevel]->Format;
+      if (rmesa->texunit[unit].last_image_fmt != format) {
+	 rmesa->texunit[unit].last_image_fmt = format;
 	 radeonUpdateTextureEnv( ctx, unit );
       }
-   } 
+   }
    else if (texUnit->_ReallyEnabled) {
       FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
-   else if (rmesa->texunit[unit].texobj) {
+   else {
+      /* texture unit disabled */
       rmesa->texunit[unit].texobj = 0;
       rmesa->dirty &= ~(RADEON_UPLOAD_TEX0<<unit); 
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
@@ -1141,5 +1146,3 @@ void radeonUpdateTextureState( GLcontext *ctx )
    radeonUpdateTextureUnit( ctx, 0 );
    radeonUpdateTextureUnit( ctx, 1 );
 }
-
-
