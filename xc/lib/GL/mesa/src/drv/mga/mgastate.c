@@ -573,10 +573,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 		mmesa->CurrentTexObj[1]->Setup,
 		sizeof(mmesa->sarea->TexState[1]));
 
-   mmesa->sarea->WarpPipe = ((mmesa->setupindex & MGA_WARP_T2GZSAF) | 
-			     MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT);
-
-
+   mmesa->sarea->WarpPipe = mmesa->warp_pipe;
    mmesa->sarea->dirty |= mmesa->dirty;
 
 #if 0
@@ -627,7 +624,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
       FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
+      mmesa->new_state |= (MGA_NEW_TEXTURE|MGA_NEW_ALPHA);
       break;
    case GL_POLYGON_STIPPLE:
       if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
@@ -658,10 +655,11 @@ static void mgaWarpUpdateState( GLcontext *ctx )
    int index = mmesa->setupindex;
  
    index &= ~(MGA_WIN_BIT|MGA_TEX0_BIT|MGA_RGBA_BIT);
-   index |= MGA_ALPHA_BIT;
+   index |= MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT;
 
    if (index != mmesa->warp_pipe)
    {
+      FLUSH_BATCH(mmesa);      
       mmesa->warp_pipe = index;
       mmesa->new_state |= MGA_NEW_WARP;
       mmesa->dirty |= MGA_UPLOAD_PIPE;
@@ -737,6 +735,7 @@ void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
    if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
    {
+      mmesa->dirty |= MGA_UPLOAD_CTX;
       mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
       if (ctx->PB->primitive == GL_POLYGON)
 	 mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
