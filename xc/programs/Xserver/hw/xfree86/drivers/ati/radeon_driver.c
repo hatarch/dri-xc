@@ -52,7 +52,7 @@
  * This server does not yet support these XFree86 4.0 features:
  * !!!! FIXME !!!!
  *   DDC1 & DDC2
- *   shadowfb (Note: dri uses shadow for another purpose in radeon_dri.c)
+ *   shadowfb (Note: dri uses shadowfb for another purpose in radeon_dri.c)
  *   overlay planes
  *
  * Modified by Marc Aurele La France (tsi@xfree86.org) for ATI driver merge.
@@ -319,8 +319,8 @@ static const char *driSymbols[] = {
     NULL
 };
 
-static const char *driShadowSymbols[] = {
-    "shadowInit",
+static const char *driShadowFBSymbols[] = {
+    "ShadowFBInit2",
     NULL
 };
 #endif
@@ -370,7 +370,7 @@ void RADEONLoaderRefSymLists(void)
 			  int10Symbols,
 			  ddcSymbols,
 			  /* i2csymbols, */
-			  /* shadowSymbols, */
+			  /* driShadowFBSymbols, */
 			  NULL);
 }
 
@@ -2979,18 +2979,18 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 					      OPTION_NO_BACKBUFFER, 
 					      FALSE);
 
-    if (!xf86LoadSubModule(pScrn, "shadow")) {
+    if (info->noBackBuffer) {
+	info->allowPageFlip = 0;
+    } else if (!xf86LoadSubModule(pScrn, "shadowfb")) {
 	info->allowPageFlip = 0;
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "Couldn't load shadowfb module: disabling page flipping\n");
-    } else if (info->noBackBuffer) {
-	info->allowPageFlip = 0;
     } else {
-	xf86LoaderReqSymLists(driShadowSymbols, NULL);
+	xf86LoaderReqSymLists(driShadowFBSymbols, NULL);
 
 	if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
 							OPTION_PAGE_FLIP,
-							FALSE))) {
+							TRUE))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Page flipping enabled\n");
 	} else {
