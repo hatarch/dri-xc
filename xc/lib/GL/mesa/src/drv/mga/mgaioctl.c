@@ -253,6 +253,7 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    UNLOCK_HARDWARE( mmesa );
+   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
    return mask;
 }
@@ -326,6 +327,7 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       mgaWaitAge(mmesa, mmesa->lastSwap);
 
    mmesa->lastSwap = tmp;
+   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
 
 
@@ -437,7 +439,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
    if (nbox == 0 
-/*         || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS) */
+       || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS)
       ) {
       vertex.idx = vertex.real_idx;
       vertex.discard = (nbox == 0);      
