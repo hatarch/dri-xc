@@ -1,0 +1,40 @@
+Radeon Conformance results
+Date: 22 March 2001
+Tester:  Brian Paul
+
+
+32bpp:
+
+conform -d 38 -v 2 -direct
+
+-p 0
+
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Texture LOD test (Test number #77) failed.
+
+-p 1
+
+    Line Stipple test (Test number #35) failed.
+
+-p 2
+
+    Line Stipple test (Test number #35) failed.
+    Anti-aliased Line test (Test number #36) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Texture LOD test (Test number #77) failed.
+
+-p 3
+
+    Line Stipple test (Test number #35) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Texture LOD test (Test number #77) failed.
+
+-p 4
+
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Texture LOD test (Test number #77) failed.
