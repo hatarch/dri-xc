@@ -33,7 +33,6 @@
 #include "types.h"
 
 #include "mgacommon.h"
-#include "mgabuf.h"
 #include "mm.h"
 #include "mgalog.h"
 #include "mgadma.h"
@@ -149,7 +148,10 @@ struct mga_context_t {
    GLuint        new_state; 
    GLuint        reg_dirty;
 
-   GLfloat       map[16];
+/*     GLfloat       map[16]; */
+
+   GLubyte clearcolor[4];
+
 };
 
 
@@ -216,10 +218,6 @@ typedef struct {
 } mgaGlx_t;
 
 extern mgaGlx_t	mgaglx;
-
-int	usec( void );
-void mgaLibInit();
-void mgaSoftReset();
 
 
 #define MGAPACKCOLOR555(r,g,b,a) \

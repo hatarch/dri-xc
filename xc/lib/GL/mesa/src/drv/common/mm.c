@@ -26,8 +26,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include "os.h" /* ErrorF */
-
 #include "mm.h"
 #include "hwlog.h"
 

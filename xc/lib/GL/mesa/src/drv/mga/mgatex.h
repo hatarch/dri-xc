@@ -30,7 +30,6 @@
 #include "types.h"
 
 #include "mgacommon.h"
-#include "mgabuf.h"
 #include "mm.h"
 
 #define MGA_TEXTURE_OBJECT_MAGIC 0x9a0b3fd2

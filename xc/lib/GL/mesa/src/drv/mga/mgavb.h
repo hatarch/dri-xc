@@ -97,7 +97,7 @@ struct mga_vertex_buffer_t {
    
 typedef struct mga_vertex_buffer_t *mgaVertexBufferPtr;
 
-#define MGA_CONTEXT(ctx)    ((mgaContextPtr)(((XSMesaContext)(ctx)->DriverCtx)->hw_ctx))
+#define MGA_CONTEXT(ctx)    ((mgaContextPtr)((ctx)->DriverCtx))
 #define MGA_DRIVER_DATA(vb) ((mgaVertexBufferPtr)((vb)->driver_data))
 
 

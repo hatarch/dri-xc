@@ -30,17 +30,9 @@
 
 #include "context.h"
 
-#include "mgabuf.h"
-
-int mgaCanUseHardware( GLcontext *ctx );
-
-void mga_setup_DD_pointers( GLcontext *ctx );
 void mgaDDRegisterVB( struct vertex_buffer *VB );
-
 void mgaDDFastPath( struct vertex_buffer *VB );
-void mgaDDImmediateFastPath( struct vertex_buffer *VB );
-void mgaDDFastPathInit();
+void mgaDDFastPathInit( void );
 void mgaDDExtensionsInit( GLcontext *ctx );
-void mgaDisableHW(GLcontext *ctx);
 
 #endif
