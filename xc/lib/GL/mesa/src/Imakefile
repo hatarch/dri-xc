@@ -368,7 +368,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 #endif
 
 #if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-  MESASUBDIRS = drv
+  MESASUBDIRS =
 #ifdef i386Architecture
   ASMSUBDIRS = X86
 #endif
@@ -386,11 +386,13 @@ AllTarget($(OBJS))
 
 #endif
 
+SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS)
+
+#if SUBDIRS
 #define IHaveSubdirs
 #define PassCDebugFlags
-
-SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS)
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
 DependTarget()
+#endif
