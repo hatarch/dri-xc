@@ -74,10 +74,12 @@ extern void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width);
 extern int dmxWinPrivateIndex;
 
 
+#define DMX_GET_WINDOW_PRIV(_pWin)					\
+    (dmxWinPrivPtr)(_pWin)->devPrivates[dmxWinPrivateIndex].ptr
+
 #define DMX_WINDOW_FUNC_PROLOGUE(_pGC)					\
 do {									\
-    dmxGCPrivPtr pGCPriv =						\
-	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    dmxGCPrivPtr pGCPriv = DMX_GET_GC_PRIV(_pGC);			\
     DMX_UNWRAP(funcs, pGCPriv, (_pGC));					\
     if (pGCPriv->ops)							\
 	DMX_UNWRAP(ops, pGCPriv, (_pGC));				\
@@ -85,14 +87,10 @@ do {									\
 
 #define DMX_WINDOW_FUNC_EPILOGUE(_pGC)					\
 do {									\
-    dmxGCPrivPtr pGCPriv =						\
-	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    dmxGCPrivPtr pGCPriv = DMX_GET_GC_PRIV(_pGC);			\
     DMX_WRAP(funcs, &dmxGCFuncs, pGCPriv, (_pGC));			\
     if (pGCPriv->ops)							\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
 } while (0)
-
-#define DMX_GET_WINDOW_PRIV(_pWin)					\
-    (dmxWinPrivPtr)(_pWin)->devPrivates[dmxWinPrivateIndex].ptr
 
 #endif /* DMXWINDOW_H */

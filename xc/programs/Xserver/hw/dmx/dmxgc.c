@@ -86,8 +86,7 @@ Bool dmxCreateGC(GCPtr pGC)
 {
     ScreenPtr      pScreen = pGC->pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxGCPrivPtr   pGCPriv =
-	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
+    dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Bool           ret;
     int            i;
 
@@ -116,8 +115,7 @@ Bool dmxCreateGC(GCPtr pGC)
 
 void dmxValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 {
-    dmxGCPrivPtr pGCPriv =
-	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
+    dmxGCPrivPtr pGCPriv = DMX_GET_GC_PRIV(pGC);
 
     DMX_GC_FUNC_PROLOGUE(pGC);
 #if 0
@@ -141,8 +139,7 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
 {
     ScreenPtr      pScreen = pGC->pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxGCPrivPtr   pGCPriv =
-	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
+    dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     XGCValues      v;
 
     DMX_GC_FUNC_PROLOGUE(pGC);
@@ -207,10 +204,8 @@ void dmxCopyGC(GCPtr pGCSrc, unsigned long changes, GCPtr pGCDst)
 {
     ScreenPtr      pScreen = pGCSrc->pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxGCPrivPtr   pGCSrcPriv =
-	(dmxGCPrivPtr)pGCSrc->devPrivates[dmxGCPrivateIndex].ptr;
-    dmxGCPrivPtr   pGCDstPriv =
-	(dmxGCPrivPtr)pGCDst->devPrivates[dmxGCPrivateIndex].ptr;
+    dmxGCPrivPtr   pGCSrcPriv = DMX_GET_GC_PRIV(pGCSrc);
+    dmxGCPrivPtr   pGCDstPriv = DMX_GET_GC_PRIV(pGCDst);
 
     DMX_GC_FUNC_PROLOGUE(pGCDst);
     pGCDst->funcs->CopyGC(pGCSrc, changes, pGCDst);
@@ -225,8 +220,7 @@ void dmxDestroyGC(GCPtr pGC)
 {
     ScreenPtr      pScreen = pGC->pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxGCPrivPtr   pGCPriv =
-	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
+    dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
 
     DMX_GC_FUNC_PROLOGUE(pGC);
     pGC->funcs->DestroyGC(pGC);

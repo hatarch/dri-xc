@@ -60,13 +60,12 @@ extern void dmxCopyClip(GCPtr pGCDst, GCPtr pGCSrc);
 extern int dmxGCPrivateIndex;
 
 
-#define DMX_GC_OP_PROLOGUE()
-#define DMX_GC_OP_EPILOGUE()
+#define DMX_GET_GC_PRIV(_pGC)						\
+    (dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr
 
 #define DMX_GC_FUNC_PROLOGUE(_pGC)					\
 do {									\
-    dmxGCPrivPtr pGCPriv =						\
-	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    dmxGCPrivPtr pGCPriv = DMX_GET_GC_PRIV(_pGC);			\
     DMX_UNWRAP(funcs, pGCPriv, (_pGC));					\
     if (pGCPriv->ops)							\
 	DMX_UNWRAP(ops, pGCPriv, (_pGC));				\
@@ -74,8 +73,7 @@ do {									\
 
 #define DMX_GC_FUNC_EPILOGUE(_pGC)					\
 do {									\
-    dmxGCPrivPtr pGCPriv =						\
-	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    dmxGCPrivPtr pGCPriv = DMX_GET_GC_PRIV(_pGC);			\
     DMX_WRAP(funcs, &dmxGCFuncs, pGCPriv, (_pGC));			\
     if (pGCPriv->ops)							\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
