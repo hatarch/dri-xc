@@ -1,0 +1,47 @@
+XCOMM $XFree86$
+
+#ifdef i386Architecture
+XCOMM Determine at runtime whether 3dNow, Katmai, MMX, etc are really present.
+      X86_SRCS =
+
+      X86_OBJS =
+
+      X86_DEFS = -DUSE_X86_ASM
+
+#ifdef MesaUse3DNow
+   3DNOW_SRCS =
+
+   3DNOW_OBJS =
+
+   3DNOW_DEFS = -DUSE_3DNOW_ASM
+#endif
+
+#ifdef MesaUseKatmai
+  KATMAI_SRCS = mga_katmai_fastpath.S
+
+  KATMAI_OBJS = mga_katmai_fastpath.o
+
+  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#endif
+#endif
+
+      DEFINES = GlxDefines $(X86_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+     INCLUDES = -I../../../../include -I../../../ -I../../../X86
+         SRCS = $(X86_SRCS) $(3DNOW_SRCS) $(KATMAI_SRCS)
+         OBJS = $(X86_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
+
+#include <Library.tmpl>
+
+STD_CPP_DEFINES = StandardDefines $(PROJECT_DEFINES)
+
+SubdirLibraryRule($(OBJS))
+NormalLintTarget($(SRCS))
+
+#ifdef MesaUse3DNow
+#endif
+
+#ifdef MesaUseKatmai
+ObjectFromAsmSource(mga_katmai_fastpath, NullParameter)
+#endif
+
+DependTarget()
