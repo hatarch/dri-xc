@@ -35,8 +35,6 @@
 #ifndef _DMXEXT_H_
 #define _DMXEXT_H_
 
-_XFUNCPROTOBEGIN
-
 typedef struct {
     char         *displayName;
     unsigned int width;
@@ -48,11 +46,13 @@ typedef struct {
     int          yorigin;
 } DMXScreenInformation;
 
-typedef struct {
+typedef struct DMXWindowInformationStruct {
     int          screen;
     Window       window;
-    XRectangle   rectangle;
+    XRectangle   pos, vis;
 } DMXWindowInformation;
+
+_XFUNCPROTOBEGIN
 
 extern Bool DMXQueryExtension(Display *dpy,
                               int *event_basep, int *error_basep);

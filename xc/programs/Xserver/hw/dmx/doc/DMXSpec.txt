@@ -2,7 +2,7 @@
 
             Client-to-Server DMX Extension to the X Protocol
 
-                           $Date$, $Revision$
+           $Date$, $Revision$
 
                Rickard E. (Rik) Faith (faith@redhat.com)
                     Kevin E. Martin (kem@redhat.com)
@@ -123,7 +123,8 @@
         screenCount: CARD32
         screens: LISTofCARD32
         windows: LISTofCARD32
-        rects: LISTofRECTANGLE
+        pos: LISTofRECTANGLE
+        vis: LISTofRECTANGLE
 
         Errors: Window, Alloc
 
@@ -135,9 +136,10 @@
            (which can be used with the DMXGetScreenInformation request
            to obtain more information about the screen),
         2) the window ID on the back-end server of the window containing
-           that portion, and
-        3) the rectangle on the DMX window that that portion describes
-           (in the coordinate system of the Xdmx window).
+           that portion,
+        3) the position and dimensions of the window on the backend, and
+        4) the visible area of the window on the backend (all zeros for
+           windows that are not visible)
     Note that DMX allows multiple back-end windows to overlap in their
     view of the DMX logical window.  Further, a logical window does not
     have to be completely covered by back-end windows -- there may be
@@ -178,40 +180,46 @@
         1                           unused
         2           CARD16          sequence number
         4           0               reply length
-        2           CARD16          screenCount
-        22                          unused
+        4           CARD32          screenCount
+        20                          unused
 
     DMXGetScreenInformation
         1           CARD8           opcode (X assigned)
         1           2               DMX opcode
-        2           2               request length         FIXME???
-        2           CARD16          physicalScreen
+        2           2               request length
+        4           CARD32          physicalScreen
     ==>
         1           1               Reply
         1                           unused
         2           CARD16          sequence number
         4           n/4             reply length
-        2           n               displayNameLength
+        4           n               displayNameLength
         2           CARD16          width
         2           CARD16          height
         2           INT16           xoffset
         2           INT16           yoffset
-        2           CARD16          logicalScreen
+        4           CARD32          logicalScreen
         2           INT16           xorigin
         2           INT16           yorigin
-        8                           unused
+        4                           unused
         n                           displayName
 
     DMXGetWindowInformation
         1           CARD8           opcode (X assigned)
         1           2               DMX opcode
-        2           2               request length          FIXME?
-        2           WINDOW          window
+        2           2               request length
+        4           CARD32          window
     ==>
         1           1               Reply
         1                           unused
         2           CARD16          sequence number
-        4                           reply length
+        4           n*6             reply length
+        4           n               screenCount
+        20                          unused
+        n*4         LISTofCARD32    screens
+        n*4         LISTofCARD32    windows
+        n*8         LISTofRECTANGLE pos
+        n*8         LISTofRECTANGLE vis
 
 
 

@@ -190,7 +190,8 @@ Bool DMXGetWindowInformation(Display *dpy, Window window,
     unsigned long                 current;
     CARD32                        *screens; /* Must match protocol size */
     CARD32                        *windows; /* Must match protocol size */
-    XRectangle                    *rectangles; /* Must match protocol size */
+    XRectangle                    *pos;     /* Must match protocol size */
+    XRectangle                    *vis;     /* Must match protocol size */
 
     DMXCheckExtension(dpy, info, False);
 
@@ -205,13 +206,16 @@ Bool DMXGetWindowInformation(Display *dpy, Window window,
         return False;
     }
 
+                                /* FIXME: check for NULL? */
     screens    = Xmalloc(rep.screenCount * sizeof(*screens));
     windows    = Xmalloc(rep.screenCount * sizeof(*windows));
-    rectangles = Xmalloc(rep.screenCount * sizeof(*rectangles));
+    pos        = Xmalloc(rep.screenCount * sizeof(*pos));
+    vis        = Xmalloc(rep.screenCount * sizeof(*vis));
 
-    _XRead(dpy, (char *)screens,    rep.screenCount * sizeof(*screens));
-    _XRead(dpy, (char *)windows,    rep.screenCount * sizeof(*windows));
-    _XRead(dpy, (char *)rectangles, rep.screenCount * sizeof(*rectangles));
+    _XRead(dpy, (char *)screens, rep.screenCount * sizeof(*screens));
+    _XRead(dpy, (char *)windows, rep.screenCount * sizeof(*windows));
+    _XRead(dpy, (char *)pos,     rep.screenCount * sizeof(*pos));
+    _XRead(dpy, (char *)vis,     rep.screenCount * sizeof(*vis));
     
     *screen_count = rep.screenCount;
     for (current = 0;
@@ -219,10 +223,12 @@ Bool DMXGetWindowInformation(Display *dpy, Window window,
          current++, inf++) {
         inf->screen    = screens[current];
         inf->window    = windows[current];
-        inf->rectangle = rectangles[current];
+        inf->pos       = pos[current];
+        inf->vis       = vis[current];
     }
 
-    Xfree(rectangles);
+    Xfree(vis);
+    Xfree(pos);
     Xfree(windows);
     Xfree(screens);
 

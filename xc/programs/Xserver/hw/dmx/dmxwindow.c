@@ -600,17 +600,45 @@ void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width)
 }
 
 Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
-                             xRectangle *rectangle)
+                             xRectangle *pos, xRectangle *vis)
 {
     dmxWinPrivPtr pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
 
-                                /* FIXME: compute visible area */
-    *screen           = pWindow->drawable.pScreen->myNum;
-    *window           = pWinPriv->window;
-    rectangle->x      = pWindow->drawable.x;
-    rectangle->y      = pWindow->drawable.y;
-    rectangle->width  = pWindow->drawable.width;
-    rectangle->height = pWindow->drawable.height;
-    if (pWinPriv->offscreen == TRUE) return False;
+    *screen         = pWindow->drawable.pScreen->myNum;
+    *window         = pWinPriv->window;
+    
+    pos->x          = pWindow->drawable.x;
+    pos->y          = pWindow->drawable.y;
+    pos->width      = pWindow->drawable.width;
+    pos->height     = pWindow->drawable.height;
+
+    if (pWinPriv->offscreen == TRUE) {
+        vis->x      = 0;
+        vis->y      = 0;
+        vis->height = 0;
+        vis->width  = 0;
+        return False;
+    }
+
+                                /* FIXME: check for OBO errors */
+    vis->x          = pWindow->drawable.x;
+    vis->y          = pWindow->drawable.y;
+    vis->width      = pWindow->drawable.width;
+    vis->height     = pWindow->drawable.height;
+
+    if (pos->x < 0) {
+        vis->x      = -pos->x;
+        vis->width  = pos->width - vis->x;
+    }
+    if (pos->x + pos->width > pWindow->drawable.pScreen->width) {
+        vis->width  = pWindow->drawable.pScreen->width - pos->x;
+    }
+    if (pos->y < 0) {
+        vis->y      = -pos->y;
+        vis->height = pos->height - vis->y;
+    }
+    if (pos->y + pos->height > pWindow->drawable.pScreen->height) {
+        vis->height = pWindow->drawable.pScreen->height - pos->y;
+    }
     return True;
 }

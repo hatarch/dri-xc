@@ -80,7 +80,6 @@ void DMXExtensionInit(void)
 
 static int ProcDMXQueryVersion(ClientPtr client)
 {
-    /* REQUEST(xDMXQueryVersionReq); */
     xDMXQueryVersionReply rep;
     int                   n;
 
@@ -171,11 +170,11 @@ static int ProcDMXGetScreenInformation(ClientPtr client)
 #ifdef PANORAMIX
 static int dmxPopulatePanoramiX(ClientPtr client, Window window,
                                 CARD32 *screens, CARD32 *windows,
-                                xRectangle *rectangles)
+                                xRectangle *pos, xRectangle *vis)
 {
-    WindowPtr    pWin;
-    PanoramiXRes *win;
-    int          i, count = 0;
+    WindowPtr            pWin;
+    PanoramiXRes         *win;
+    int                  i;
     
     if (!(win = SecurityLookupIDByType(client, window, XRT_WINDOW,
                                        SecurityReadAccess)))
@@ -183,35 +182,30 @@ static int dmxPopulatePanoramiX(ClientPtr client, Window window,
     
     FOR_NSCREENS(i) {
         if (!(pWin = SecurityLookupWindow(win->info[i].id, client,
-                                          SecurityReadAccess))) {
-            DEALLOCATE_LOCAL(rectangles);
-            DEALLOCATE_LOCAL(windows);
-            DEALLOCATE_LOCAL(screens);
-            return BadWindow;
-        }
-        if (dmxGetWindowInformation(pWin, &screens[count], &windows[count],
-                                    &rectangles[count]))
-            ++count;            /* Count non-offscreen windows */
+                                          SecurityReadAccess)))
+            return -1;          /* BadWindow */
+        dmxGetWindowInformation(pWin, &screens[i], &windows[i],
+                                &pos[i], &vis[i]);
     }
-    return count;
+    return PanoramiXNumScreens;
 }
 #endif
 
 static int dmxPopulate(ClientPtr client, Window window, CARD32 *screens,
-                       CARD32 *windows, xRectangle *rectangles)
+                       CARD32 *windows, xRectangle *pos, xRectangle *vis)
 {
-    WindowPtr    pWin;
+    WindowPtr            pWin;
 
 #ifdef PANORAMIX
     if (!noPanoramiXExtension)
         return dmxPopulatePanoramiX(client, window, screens, windows,
-                                    rectangles);
+                                    pos, vis);
 #endif
     
     if (!(pWin = SecurityLookupWindow(window, client, SecurityReadAccess)))
         return -1;               /* BadWindow */
     
-    dmxGetWindowInformation(pWin, screens, windows, rectangles);
+    dmxGetWindowInformation(pWin, screens, windows, pos, vis);
     return 1;
 }
 
@@ -230,7 +224,7 @@ static int ProcDMXGetWindowInformation(ClientPtr client)
     int                           i, n;
     CARD32                        *screens;
     CARD32                        *windows;
-    xRectangle                    *rectangles;
+    xRectangle                    *pos, *vis;
     int                           count = dmxMaxNumScreens();
 
     REQUEST_SIZE_MATCH(xDMXGetWindowInformationReq);
@@ -241,19 +235,30 @@ static int ProcDMXGetWindowInformation(ClientPtr client)
         DEALLOCATE_LOCAL(screens);
         return BadAlloc;
     }
-    if (!(rectangles = ALLOCATE_LOCAL(count * sizeof(*rectangles)))) {
+    if (!(pos = ALLOCATE_LOCAL(count * sizeof(*pos)))) {
+        DEALLOCATE_LOCAL(windows);
+        DEALLOCATE_LOCAL(screens);
+        return BadAlloc;
+    }
+    if (!(vis = ALLOCATE_LOCAL(count * sizeof(*vis)))) {
+        DEALLOCATE_LOCAL(pos);
         DEALLOCATE_LOCAL(windows);
         DEALLOCATE_LOCAL(screens);
         return BadAlloc;
     }
 
     if ((count = dmxPopulate(client, stuff->window, screens, windows,
-                             rectangles)) < 0)
+                             pos, vis)) < 0) {
+        DEALLOCATE_LOCAL(vis);
+        DEALLOCATE_LOCAL(pos);
+        DEALLOCATE_LOCAL(windows);
+        DEALLOCATE_LOCAL(screens);
         return BadWindow;
+    }
 
     rep.type           = X_Reply;
     rep.sequenceNumber = client->sequence;
-    rep.length         = count * 4;
+    rep.length         = count * 6;
     rep.screenCount    = count;
     if (client->swapped) {
     	swaps(&rep.sequenceNumber, n);
@@ -262,75 +267,34 @@ static int ProcDMXGetWindowInformation(ClientPtr client)
         for (i = 0; i < count; i++) {
             swapl(&screens[i], n);
             swapl(&windows[i], n);
-            swaps(&rectangles[i].x, n);
-            swaps(&rectangles[i].y, n);
-            swaps(&rectangles[i].width, n);
-            swaps(&rectangles[i].height, n);
+            
+            swaps(&pos[i].x, n);
+            swaps(&pos[i].y, n);
+            swaps(&pos[i].width, n);
+            swaps(&pos[i].height, n);
+            
+            swaps(&vis[i].x, n);
+            swaps(&vis[i].y, n);
+            swaps(&vis[i].width, n);
+            swaps(&vis[i].height, n);
         }
     }
 
     WriteToClient(client, sizeof(xDMXGetWindowInformationReply), (char *)&rep);
     if (count) {
-        WriteToClient(client, count * sizeof(*screens),    (char *)screens);
-        WriteToClient(client, count * sizeof(*windows),    (char *)windows);
-        WriteToClient(client, count * sizeof(*rectangles), (char *)rectangles);
+        WriteToClient(client, count * sizeof(*screens), (char *)screens);
+        WriteToClient(client, count * sizeof(*windows), (char *)windows);
+        WriteToClient(client, count * sizeof(*pos),     (char *)pos);
+        WriteToClient(client, count * sizeof(*vis),     (char *)vis);
     }
 
-    DEALLOCATE_LOCAL(rectangles);
+    DEALLOCATE_LOCAL(vis);
+    DEALLOCATE_LOCAL(pos);
     DEALLOCATE_LOCAL(windows);
     DEALLOCATE_LOCAL(screens);
 
     return client->noClientException;
 }
-
-#if 0
-static int ProcDMXGetWindowInformation(ClientPtr client)
-{
-    REQUEST(xDMXGetWindowInformationReq);
-    xDMXGetWindowInformationReply rep;
-    int                           n;
-    CARD32                        screen;
-    CARD32                        window;
-    xRectangle                    rectangle;
-    WindowPtr                     pWin;
-
-#ifdef PANORAMIX
-    if (!noPanoramiXExtension)
-        return ProcPanoramiXDMXGetWindowInformation(client);
-#endif
-
-    REQUEST_SIZE_MATCH(xDMXGetWindowInformationReq);
-
-    if (!(pWin = SecurityLookupWindow(stuff->window, client,
-                                      SecurityReadAccess)))
-        return BadWindow;
-
-    dmxGetWindowInformation(pWin, &screen, &window, &rectangle);
-
-    rep.type           = X_Reply;
-    rep.sequenceNumber = client->sequence;
-    rep.length         = 4;
-    rep.screenCount    = 1;
-    if (client->swapped) {
-    	swaps(&rep.sequenceNumber, n);
-        swapl(&rep.length, n);
-        swapl(&rep.screenCount, n);
-        swapl(&screen, n);
-        swapl(&window, n);
-        swaps(&rectangle.x, n);
-        swaps(&rectangle.y, n);
-        swaps(&rectangle.width, n);
-        swaps(&rectangle.height, n);
-    }
-
-    WriteToClient(client, sizeof(xDMXGetWindowInformationReply), (char *)&rep);
-    WriteToClient(client, sizeof(screen),    (char *)&screen);
-    WriteToClient(client, sizeof(window),    (char *)&window);
-    WriteToClient(client, sizeof(rectangle), (char *)&rectangle);
-
-    return client->noClientException;
-}
-#endif
 
 static int ProcDMXDispatch (ClientPtr client)
 {
@@ -371,6 +335,7 @@ static int SProcDMXGetScreenInformation(ClientPtr client)
     REQUEST(xDMXGetScreenInformationReq);
 
     swaps(&stuff->length, n);
+    swapl(&stuff->physicalScreen, n);
     REQUEST_SIZE_MATCH(xDMXGetScreenInformationReq);
     return ProcDMXGetScreenInformation(client);
 }
@@ -381,6 +346,7 @@ static int SProcDMXGetWindowInformation(ClientPtr client)
     REQUEST(xDMXGetWindowInformationReq);
 
     swaps(&stuff->length, n);
+    swapl(&stuff->window, n);
     REQUEST_SIZE_MATCH(xDMXGetWindowInformationReq);
     return ProcDMXGetWindowInformation(client);
 }

@@ -88,7 +88,7 @@ int main(int argc, char **argv)
     }
 
     if (!DMXGetWindowInformation(display,
-#if 0
+#if 1
                                  0x200001,
 #else
                                  DefaultRootWindow(display),
@@ -98,12 +98,12 @@ int main(int argc, char **argv)
         return -1;
     }
     for (i = 0; i < count; i++) {
-        printf("%d: %d %lu origin=%dx%d dims=%dx%d\n",
+        printf("%d: %d %lu pos=%dx%d+%d+%d vis=%dx%d+%d+%d\n",
                i, winf[i].screen, winf[i].window,
-               winf[i].rectangle.x,
-               winf[i].rectangle.y,
-               winf[i].rectangle.width,
-               winf[i].rectangle.height);
+               winf[i].pos.width, winf[i].pos.height,
+               winf[i].pos.x, winf[i].pos.y,
+               winf[i].vis.width, winf[i].vis.height,
+               winf[i].vis.x, winf[i].vis.y);
     }
     
     XCloseDisplay(display);
