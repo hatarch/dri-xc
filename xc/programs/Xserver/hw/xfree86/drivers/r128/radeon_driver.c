@@ -1410,6 +1410,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    g   = colors[idx].green;
 	    b   = colors[idx].blue;
 	    OUTPAL(idx * 8, r, g, b);
+	    RADEONWaitForFifo(pScrn, 1); /* delay */
 	}
     }
     else if (info->CurrentLayout.depth == 16) {
@@ -1425,6 +1426,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    g   = colors[idx].green;
 	    b   = colors[idx / 2].blue;
 	    OUTPAL(idx * 4, r, g, b);
+	    RADEONWaitForFifo(pScrn, 1); /* delay */
 	}
     }
     else {
@@ -1435,6 +1437,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    b   = colors[idx].blue;
 	    g   = colors[idx].green;
 	    OUTPAL(idx, r, g, b);
+	    RADEONWaitForFifo(pScrn, 1); /* delay */
 	}
     }
 }
@@ -1750,6 +1753,9 @@ static Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen,
 				/* Backing store setup */
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
+
+				/* Set Silken Mouse */
+    xf86SetSilkenMouse(pScreen);
 
 				/* Acceleration setup */
     if (!xf86ReturnOptValBool(RADEONOptions, OPTION_NOACCEL, FALSE)) {

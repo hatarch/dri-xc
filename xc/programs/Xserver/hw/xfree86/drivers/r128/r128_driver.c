@@ -1733,6 +1733,9 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
 
+				/* Set Silken Mouse */
+    xf86SetSilkenMouse(pScreen);
+
 				/* Acceleration setup */
     if (!xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
 	if (R128AccelInit(pScreen)) {

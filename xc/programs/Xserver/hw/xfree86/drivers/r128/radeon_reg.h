@@ -700,6 +700,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_OVR_WID_TOP_BOTTOM           0x0238
 
 #define RADEON_PALETTE_DATA                 0x00b4
+#define RADEON_PALETTE_30_DATA              0x00b8
 #define RADEON_PALETTE_INDEX                0x00b0
 #define RADEON_PC_DEBUG_MODE                0x1760
 #define RADEON_PC_GUI_CTLSTAT               0x1748
