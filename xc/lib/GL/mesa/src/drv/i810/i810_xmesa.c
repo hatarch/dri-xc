@@ -601,9 +601,11 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * more broken than usual.
     */
    if (sarea->ctxOwner != me) {
-      imesa->dirty |= I810_UPLOAD_CTX;
-      imesa->dirty |= I810_UPLOAD_CLIPRECTS;
-      imesa->dirty |= I810_UPLOAD_BUFFERS;
+      imesa->dirty |= (I810_UPLOAD_CTX |
+		       I810_UPLOAD_CLIPRECTS |
+		       I810_UPLOAD_BUFFERS |
+		       I810_UPLOAD_TEX0 |
+		       I810_UPLOAD_TEX1);
       sarea->ctxOwner = me;
    }
 

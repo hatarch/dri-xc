@@ -1114,7 +1114,9 @@ void i810UpdateTextureState( GLcontext *ctx )
    imesa->CurrentTexObj[1] = 0;   
    i810UpdateTex0State( ctx );
    i810UpdateTex1State( ctx );
-   I810_CONTEXT( ctx )->dirty |= I810_UPLOAD_CTX;
+   I810_CONTEXT( ctx )->dirty |= (I810_UPLOAD_CTX |
+				  I810_UPLOAD_TEX0 | 
+				  I810_UPLOAD_TEX1);
 }
 
 
