@@ -54,8 +54,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void do_usleep( int nr, const char *caller )
 {
-   if (1) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   if (1) fprintf(stderr, "sleep %d in %s\n", nr, caller );
    if (1) usleep( nr );
+   sched_yield();
 }
 
 static void r200WaitForIdle( r200ContextPtr rmesa );
@@ -449,6 +450,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    UNLOCK_HARDWARE( rmesa );
    rmesa->lost_context = 1;
+   sched_yield();		/* Try and give other threads a shot */
 }
 
 void r200PageFlip( const __DRIdrawablePrivate *dPriv )
