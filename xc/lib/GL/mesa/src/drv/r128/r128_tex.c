@@ -98,10 +98,10 @@ static void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf )
       t->setup.tex_cntl |= R128_MIN_BLEND_MIPNEAREST;
       break;
    case GL_LINEAR_MIPMAP_NEAREST:
-      t->setup.tex_cntl |= R128_MIN_BLEND_LINEARMIPNEAREST;
+      t->setup.tex_cntl |= R128_MIN_BLEND_MIPLINEAR;
       break;
    case GL_NEAREST_MIPMAP_LINEAR:
-      t->setup.tex_cntl |= R128_MIN_BLEND_MIPLINEAR;
+      t->setup.tex_cntl |= R128_MIN_BLEND_LINEARMIPNEAREST;
       break;
    case GL_LINEAR_MIPMAP_LINEAR:
       t->setup.tex_cntl |= R128_MIN_BLEND_LINEARMIPLINEAR;
@@ -121,104 +121,6 @@ static void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf )
 static void r128SetTexBorderColor( r128TexObjPtr t, GLubyte c[4] )
 {
    t->setup.tex_border_color = r128PackColor( 4, c[0], c[1], c[2], c[3] );
-}
-
-
-
-/* ================================================================
- * DD interface texturing functions
- *
- * FIXME: Many of these are deprecated -- we should move to the new
- * single-copy texture interface.
- */
-
-static void r128DDTexEnv( GLcontext *ctx, GLenum target,
-			  GLenum pname, const GLfloat *param )
-{
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit;
-   GLubyte c[4];
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
-   }
-
-   switch ( pname ) {
-   case GL_TEXTURE_ENV_MODE:
-      FLUSH_BATCH( rmesa );
-      rmesa->new_state |= R128_NEW_TEXTURE | R128_NEW_ALPHA;
-      break;
-
-   case GL_TEXTURE_ENV_COLOR:
-      texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      CLAMPED_FLOAT_TO_UBYTE( c[0], texUnit->EnvColor[0] );
-      CLAMPED_FLOAT_TO_UBYTE( c[1], texUnit->EnvColor[1] );
-      CLAMPED_FLOAT_TO_UBYTE( c[2], texUnit->EnvColor[2] );
-      CLAMPED_FLOAT_TO_UBYTE( c[3], texUnit->EnvColor[3] );
-      rmesa->env_color = r128PackColor( 4, c[0], c[1], c[2], c[3] );
-      if ( rmesa->setup.constant_color_c != rmesa->env_color ) {
-	 FLUSH_BATCH( rmesa );
-	 rmesa->setup.constant_color_c = rmesa->env_color;
-
-	 rmesa->new_state |= R128_NEW_TEXTURE;
-
-	 /* More complex multitexture/multipass fallbacks for GL_BLEND
-	  * can be done later, but this allows a single pass GL_BLEND
-	  * in some cases (ie. Performer town demo).  This is only
-	  * applicable to the regular Rage 128, as the Pro and M3 can
-	  * handle true single-pass GL_BLEND texturing.
-	  */
-	 rmesa->blend_flags &= ~R128_BLEND_ENV_COLOR;
-	 if ( R128_IS_PLAIN( rmesa ) &&
-	      rmesa->env_color != 0x00000000 &&
-	      rmesa->env_color != 0xff000000 &&
-	      rmesa->env_color != 0x00ffffff &&
-	      rmesa->env_color != 0xffffffff ) {
-	    rmesa->blend_flags |= R128_BLEND_ENV_COLOR;
-	 }
-      }
-      break;
-
-   case GL_TEXTURE_LOD_BIAS_EXT:
-      do {
-	 CARD32 t = rmesa->setup.tex_cntl_c;
-	 GLint bias;
-	 CARD32 b;
-
-	 /* GTH: This isn't exactly correct, but gives good results up to a
-	  * certain point.  It is better than completely ignoring the LOD
-	  * bias.  Unfortunately there isn't much range in the bias, the
-	  * spec mentions strides that vary between 0.5 and 2.0 but these
-	  * numbers don't seem to relate the the GL LOD bias value at all.
-	  */
-	 if ( param[0] >= 1.0 ) {
-	    bias = -128;
-	 } else if ( param[0] >= 0.5 ) {
-	    bias = -64;
-	 } else if ( param[0] >= 0.25 ) {
-	    bias = 0;
-	 } else if ( param[0] >= 0.0 ) {
-	    bias = 63;
-	 } else {
-	    bias = 127;
-	 }
-
-	 b = (CARD32)bias & 0xff;
-	 t &= ~R128_LOD_BIAS_MASK;
-	 t |= (b << R128_LOD_BIAS_SHIFT);
-
-	 if ( rmesa->setup.tex_cntl_c != t ) {
-	    FLUSH_BATCH( rmesa );
-	    rmesa->setup.tex_cntl_c = t;
-	    rmesa->dirty |= R128_UPLOAD_CONTEXT;
-	 }
-      } while (0);
-      break;
-
-   default:
-      return;
-   }
 }
 
 
@@ -341,9 +243,9 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
-   if (t) {
+
+   if ( t ) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
-      /*r128DestroyTexObj( rmesa, t);*/
    }
    else {
       t = r128AllocTexObj(texObj);
@@ -378,9 +280,9 @@ static void r128TexSubImage1D( GLcontext *ctx,
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
 
-   if (t) {
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
-      /*r128DestroyTexObj( rmesa, t);*/
       t->dirty_images |= (1 << level);
    }
    else {
@@ -412,9 +314,8 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
 
-   if (t) {
+   if ( t ) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
-      /*r128DestroyTexObj( rmesa, t);*/
    }
    else {
       t = r128AllocTexObj(texObj);
@@ -449,9 +350,9 @@ static void r128TexSubImage2D( GLcontext *ctx,
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
 
-   if (t) {
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
-      /*r128DestroyTexObj( rmesa, t);*/
    }
    else {
       t = r128AllocTexObj(texObj);
@@ -467,6 +368,96 @@ static void r128TexSubImage2D( GLcontext *ctx,
 			     texImage);
    t->dirty_images |= (1 << level);
    rmesa->new_state |= R128_NEW_TEXTURE;
+}
+
+
+static void r128DDTexEnv( GLcontext *ctx, GLenum target,
+			  GLenum pname, const GLfloat *param )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit;
+   GLubyte c[4];
+
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s( %s )\n",
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
+   }
+
+   switch ( pname ) {
+   case GL_TEXTURE_ENV_MODE:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= R128_NEW_TEXTURE | R128_NEW_ALPHA;
+      break;
+
+   case GL_TEXTURE_ENV_COLOR:
+      texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
+      CLAMPED_FLOAT_TO_UBYTE( c[0], texUnit->EnvColor[0] );
+      CLAMPED_FLOAT_TO_UBYTE( c[1], texUnit->EnvColor[1] );
+      CLAMPED_FLOAT_TO_UBYTE( c[2], texUnit->EnvColor[2] );
+      CLAMPED_FLOAT_TO_UBYTE( c[3], texUnit->EnvColor[3] );
+      rmesa->env_color = r128PackColor( 4, c[0], c[1], c[2], c[3] );
+      if ( rmesa->setup.constant_color_c != rmesa->env_color ) {
+	 FLUSH_BATCH( rmesa );
+	 rmesa->setup.constant_color_c = rmesa->env_color;
+
+	 rmesa->new_state |= R128_NEW_TEXTURE;
+
+	 /* More complex multitexture/multipass fallbacks for GL_BLEND
+	  * can be done later, but this allows a single pass GL_BLEND
+	  * in some cases (ie. Performer town demo).  This is only
+	  * applicable to the regular Rage 128, as the Pro and M3 can
+	  * handle true single-pass GL_BLEND texturing.
+	  */
+	 rmesa->blend_flags &= ~R128_BLEND_ENV_COLOR;
+	 if ( R128_IS_PLAIN( rmesa ) &&
+	      rmesa->env_color != 0x00000000 &&
+	      rmesa->env_color != 0xff000000 &&
+	      rmesa->env_color != 0x00ffffff &&
+	      rmesa->env_color != 0xffffffff ) {
+	    rmesa->blend_flags |= R128_BLEND_ENV_COLOR;
+	 }
+      }
+      break;
+
+   case GL_TEXTURE_LOD_BIAS_EXT:
+      do {
+	 CARD32 t = rmesa->setup.tex_cntl_c;
+	 GLint bias;
+	 CARD32 b;
+
+	 /* GTH: This isn't exactly correct, but gives good results up to a
+	  * certain point.  It is better than completely ignoring the LOD
+	  * bias.  Unfortunately there isn't much range in the bias, the
+	  * spec mentions strides that vary between 0.5 and 2.0 but these
+	  * numbers don't seem to relate the the GL LOD bias value at all.
+	  */
+	 if ( param[0] >= 1.0 ) {
+	    bias = -128;
+	 } else if ( param[0] >= 0.5 ) {
+	    bias = -64;
+	 } else if ( param[0] >= 0.25 ) {
+	    bias = 0;
+	 } else if ( param[0] >= 0.0 ) {
+	    bias = 63;
+	 } else {
+	    bias = 127;
+	 }
+
+	 b = (CARD32)bias & 0xff;
+	 t &= ~R128_LOD_BIAS_MASK;
+	 t |= (b << R128_LOD_BIAS_SHIFT);
+
+	 if ( rmesa->setup.tex_cntl_c != t ) {
+	    FLUSH_BATCH( rmesa );
+	    rmesa->setup.tex_cntl_c = t;
+	    rmesa->dirty |= R128_UPLOAD_CONTEXT;
+	 }
+      } while (0);
+      break;
+
+   default:
+      return;
+   }
 }
 
 
