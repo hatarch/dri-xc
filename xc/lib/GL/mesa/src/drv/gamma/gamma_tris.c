@@ -1,0 +1,559 @@
+/*
+ * Copyright 2001 by Alan Hourihane.
+ *
+ * Permission to use, copy, modify, distribute, and sell this software and its
+ * documentation for any purpose is hereby granted without fee, provided that
+ * the above copyright notice appear in all copies and that both that
+ * copyright notice and this permission notice appear in supporting
+ * documentation, and that the name of Alan Hourihane not be used in
+ * advertising or publicity pertaining to distribution of the software without
+ * specific, written prior permission.  Alan Hourihane makes no representations
+ * about the suitability of this software for any purpose.  It is provided
+ * "as is" without express or implied warranty.
+ *
+ * ALAN HOURIHANE DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+ * INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
+ * EVENT SHALL ALAN HOURIHANE BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+ * CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+ * DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+ * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+ * PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ *
+ * 3DLabs Gamma driver.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "gamma_context.h"
+#include "gamma_vb.h"
+#include "gamma_tris.h"
+
+#include "glheader.h"
+#include "mtypes.h"
+#include "macros.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/t_context.h"
+#include "tnl/t_pipeline.h"
+
+
+/***********************************************************************
+ *                   Build hardware rasterization functions            *
+ ***********************************************************************/
+
+#define GAMMA_RAST_ALPHA_BIT	0x01
+#define GAMMA_RAST_TEX_BIT	0x02
+
+static line_func gamma_line_tab[0x4];
+static triangle_func gamma_tri_tab[0x4];
+static quad_func gamma_quad_tab[0x4];
+
+#define IND (0)
+#define TAG(x) x
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_ALPHA_BIT)
+#define TAG(x) x##_alpha
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_TEX_BIT)
+#define TAG(x) x##_tex
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_ALPHA_BIT|GAMMA_RAST_TEX_BIT)
+#define TAG(x) x##_alpha_tex
+#include "gamma_tritmp.h"
+
+static void init_rast_funcs( void )
+{
+   init();
+   init_alpha();
+   init_tex();
+   init_alpha_tex();
+}
+
+/***********************************************************************
+ *                    Rasterization fallback helpers                   *
+ ***********************************************************************/
+
+
+/* This code is hit only when a mix of accelerated and unaccelerated
+ * primitives are being drawn, and only for the unaccelerated
+ * primitives.  
+ */
+static void 
+gamma_fallback_tri( gammaContextPtr gmesa, 
+		   gammaVertex *v0, 
+		   gammaVertex *v1, 
+		   gammaVertex *v2 )
+{
+   GLcontext *ctx = gmesa->glCtx;
+   SWvertex v[3];
+   gamma_translate_vertex( ctx, v0, &v[0] );
+   gamma_translate_vertex( ctx, v1, &v[1] );
+   gamma_translate_vertex( ctx, v2, &v[2] );
+   _swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
+}
+
+
+static void 
+gamma_fallback_line( gammaContextPtr gmesa,
+		    gammaVertex *v0,
+		    gammaVertex *v1 )
+{
+   GLcontext *ctx = gmesa->glCtx;
+   SWvertex v[2];
+   gamma_translate_vertex( ctx, v0, &v[0] );
+   gamma_translate_vertex( ctx, v1, &v[1] );
+   _swrast_Line( ctx, &v[0], &v[1] );
+}
+
+
+static void 
+gamma_fallback_point( gammaContextPtr gmesa, 
+		     gammaVertex *v0 )
+{
+   GLcontext *ctx = gmesa->glCtx;
+   SWvertex v[1];
+   gamma_translate_vertex( ctx, v0, &v[0] );
+   _swrast_Point( ctx, &v[0] );
+}
+
+
+/***********************************************************************
+ *                    Choose rasterization functions                   *
+ ***********************************************************************/
+
+#define _GAMMA_NEW_RASTER_STATE (_NEW_TEXTURE | 
+				 _DD_NEW_TRI_STIPPLE |
+				 _NEW_FOG |
+				 _NEW_COLOR )
+
+#define LINE_FALLBACK (0)
+#define TRI_FALLBACK (0)
+
+void gammaDDChooseRasterState(GLcontext *ctx)
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   GLuint flags = ctx->_TriangleCaps;
+   GLuint ind = 0;
+
+   if ( ctx->Texture._ReallyEnabled & ENABLE_TEX0 ) {
+      ind |= GAMMA_TRI_TEX_BIT;
+      gmesa->Begin |= B_TextureEnable;
+   } else
+      gmesa->Begin &= ~B_TextureEnable;
+
+   if (flags & DD_TRI_STIPPLE)
+      gmesa->Begin |= B_AreaStippleEnable;
+   else
+      gmesa->Begin &= ~B_AreaStippleEnable;
+
+   if (ctx->Fog.Enabled) 
+      gmesa->Begin |= B_FogEnable;
+   else
+      gmesa->Begin &= ~B_FogEnable;
+
+   if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
+      ind |= GAMMA_TRI_ALPHA_BIT;
+
+   gmesa->draw_line = gamma_line_tab[ind];
+   gmesa->draw_tri = gamma_tri_tab[ind];
+   gmesa->draw_quad = gamma_quad_tab[ind];
+   gmesa->draw_point = gamma_fallback_point;
+
+   /* Hook in fallbacks for specific primitives.  CURRENTLY DISABLED
+    */
+   if (flags & LINE_FALLBACK) 
+      gmesa->draw_line = gamma_fallback_line;
+	 
+   if (flags & TRI_FALLBACK) {
+      gmesa->draw_tri = gamma_fallback_tri;
+      gmesa->draw_quad = gamma_fallback_quad;
+   }
+}
+
+
+void gammaPipelineStart( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   if ( ctx->NewState & INTERESTED ) {
+      gammaDDChooseRenderState( ctx );
+      gammaDDChooseRasterSetupFunc( ctx );
+   }
+
+   if ( gmesa->new_state ) {
+      gammaDDUpdateHWState( ctx );
+   }
+
+}
+
+
+/***********************************************************************
+ *          Macros for t_dd_tritmp.h to draw basic primitives          *
+ ***********************************************************************/
+
+#define TRI( a, b, c )				\
+do {						\
+   gmesa->draw_tri( gmesa, a, b, c );	\
+} while (0)
+
+#define QUAD( a, b, c, d )			\
+do {						\
+   gmesa->draw_quad( gmesa, a, b, c, d );	\
+} while (0)
+
+#define LINE( v0, v1 )				\
+do {						\
+   gmesa->draw_line( gmesa, v0, v1 );	\
+} while (0)
+
+#define POINT( v0 )				\
+do {						\
+   gmesa->draw_point( gmesa, v0 );		\
+} while (0)
+
+
+/***********************************************************************
+ *              Build render functions from dd templates               *
+ ***********************************************************************/
+
+#define GAMMA_OFFSET_BIT 	0x01
+#define GAMMA_TWOSIDE_BIT	0x02
+#define GAMMA_UNFILLED_BIT	0x04
+#define GAMMA_FALLBACK_BIT	0x08
+#define GAMMA_MAX_TRIFUNC	0x10
+
+
+static struct {
+   triangle_func	triangle;
+   quad_func		quad;
+} rast_tab[GAMMA_MAX_TRIFUNC];
+
+
+#define DO_FALLBACK (IND & GAMMA_FALLBACK_BIT)
+#define DO_OFFSET   (IND & GAMMA_OFFSET_BIT)
+#define DO_UNFILLED (IND & GAMMA_UNFILLED_BIT)
+#define DO_TWOSIDE  (IND & GAMMA_TWOSIDE_BIT)
+#define DO_FLAT      0
+#define DO_TRI       1
+#define DO_QUAD      1
+#define DO_LINE      0
+#define DO_POINTS    0
+#define DO_FULL_QUAD 1
+
+#define HAVE_RGBA         1
+#define HAVE_SPEC         0
+#define HAVE_BACK_COLORS  0
+#define HAVE_HW_FLATSHADE 1
+#define VERTEX            gammaVertex
+#define TAB               rast_tab
+
+#define DEPTH_SCALE (1.0/0xffff)
+#define UNFILLED_TRI unfilled_tri
+#define UNFILLED_QUAD unfilled_quad
+#define VERT_X(_v) _v->v.x
+#define VERT_Y(_v) _v->v.y
+#define VERT_Z(_v) _v->v.z
+#define AREA_IS_CCW( a ) (a > 0)
+#define GET_VERTEX(e) (gmesa->verts + (e<<gmesa->vertex_stride_shift))
+
+#define VERT_SET_RGBA( v, c )    v->ui[4] = *(GLuint *)c
+#define VERT_COPY_RGBA( v0, v1 ) v0->ui[4] = v1->ui[4]
+#define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[4]
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[4] = color[idx]   
+
+
+#define LOCAL_VARS(n)					\
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);	\
+   GLuint color[n];				\
+   (void) color;
+
+
+/***********************************************************************
+ *                Helpers for rendering unfilled primitives            *
+ ***********************************************************************/
+
+static const GLuint hw_prim[GL_POLYGON+1] = {
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES
+};
+
+#define RASTERIZE(x) if (gmesa->hw_primitive != hw_prim[x]) \
+                        gammaRasterPrimitive( ctx, x, hw_prim[x] )
+#define RENDER_PRIMITIVE gmesa->render_primitive
+#define TAG(x) x
+#define IND GAMMA_FALLBACK_BIT
+#include "tnl_dd/t_dd_unfilled.h"
+#undef IND
+
+/***********************************************************************
+ *                      Generate GL render functions                   *
+ ***********************************************************************/
+
+#define IND (0)
+#define TAG(x) x
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_OFFSET_BIT)
+#define TAG(x) x##_offset
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_TWOSIDE_BIT)
+#define TAG(x) x##_twoside
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_TWOSIDE_BIT|GAMMA_OFFSET_BIT)
+#define TAG(x) x##_twoside_offset
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_UNFILLED_BIT)
+#define TAG(x) x##_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_OFFSET_BIT|GAMMA_UNFILLED_BIT)
+#define TAG(x) x##_offset_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_TWOSIDE_BIT|GAMMA_UNFILLED_BIT)
+#define TAG(x) x##_twoside_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (GAMMA_TWOSIDE_BIT|GAMMA_OFFSET_BIT|GAMMA_UNFILLED_BIT)
+#define TAG(x) x##_twoside_offset_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+
+
+static void init_render_tab( void )
+{
+   init();
+   init_offset();
+   init_twoside();
+   init_twoside_offset();
+   init_unfilled();
+   init_offset_unfilled();
+   init_twoside_unfilled();
+   init_twoside_offset_unfilled();
+}
+
+/**********************************************************************/
+/*                   Render clipped primitives                        */
+/**********************************************************************/
+
+static void gammaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+				   GLuint n )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLuint prim = gmesa->render_primitive;
+
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+
+   /* Render the new vertices as an unclipped polygon. 
+    */
+   {
+      GLuint *tmp = VB->Elts;
+      VB->Elts = (GLuint *)elts;
+      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      VB->Elts = tmp;
+   }
+
+   /* Restore the render primitive
+    */
+   if (prim != GL_POLYGON)
+      ctx->Driver.RenderPrimitive( ctx, prim );
+}
+
+static void gammaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
+{
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+   ctx->Driver.LineFunc( ctx, ii, jj );
+}
+
+
+/**********************************************************************/
+/*                    Choose render functions                         */
+/**********************************************************************/
+
+
+
+#define _GAMMA_NEW_RENDERSTATE (_DD_NEW_TRI_UNFILLED |		\
+			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			       _DD_NEW_TRI_OFFSET)
+
+#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
+
+static void gammaChooseRenderState(GLcontext *ctx)
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   GLuint flags = ctx->_TriangleCaps;
+   GLuint index = 0;
+
+   if (flags & ANY_RASTER_FLAGS) {
+      if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= GAMMA_TWOSIDE_BIT;
+      if (flags & DD_TRI_OFFSET)	      index |= GAMMA_OFFSET_BIT;
+      if (flags & DD_TRI_UNFILLED)	      index |= GAMMA_UNFILLED_BIT;
+   }
+
+
+   if (gmesa->renderindex != index) {
+      gmesa->renderindex = index;
+
+      ctx->Driver.PointsFunc = rast_tab[index].points;
+      ctx->Driver.LineFunc = rast_tab[index].line;
+      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
+      ctx->Driver.QuadFunc = rast_tab[index].quad;
+         
+      ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+      ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+      ctx->Driver.RenderClippedLine = gammaRenderClippedLine;
+      ctx->Driver.RenderClippedPolygon = gammaRenderClippedPoly;
+   }
+}
+
+
+/**********************************************************************/
+/*                 High level hooks for t_vb_render.c                 */
+/**********************************************************************/
+
+
+
+/* Determine the rasterized primitive when not drawing unfilled 
+ * polygons.
+ *
+ * Used only for the default render stage which always decomposes
+ * primitives to trianges/lines/points.  For the accelerated stage,
+ * which renders strips as strips, the equivalent calculations are
+ * performed in gammarender.c.
+ */
+static void gammaRenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   gmesa->render_primitive = prim;
+}
+
+static void gammaPipelineStart( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   if (gmesa->new_state) {
+      if (gmesa->new_state & _NEW_TEXTURE) 
+	 gammaUpdateTextureState( ctx );	/* may modify gmesa->new_state */
+    
+      if (gmesa->new_state & _GAMMA_NEW_VERTEX)
+	 gammaChooseVertexState( ctx );
+      
+      if (gmesa->new_state & _GAMMA_NEW_RENDERSTATE)
+	 gammaChooseRenderState( ctx );
+      
+      gmesa->new_state = 0;
+   }
+}
+
+static void gammaRenderStart( GLcontext *ctx )
+{
+   /* Check for projective textureing.  Make sure all texcoord
+    * pointers point to something.  (fix in mesa?)  
+    */
+   gammaCheckTexSizes( ctx );
+
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
+}
+
+static void gammaRenderFinish( GLcontext *ctx )
+{
+   _swrast_flush( ctx );
+}
+
+
+
+/**********************************************************************/
+/*           Transition to/from hardware rasterization.               */
+/**********************************************************************/
+
+
+void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
+{
+   GLcontext *ctx = gmesa->glCtx;
+   GLuint oldfallback = gmesa->Fallback;
+
+
+   if (mode) {
+      gmesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 GAMMA_FIREVERTICES(gmesa);
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.PipelineStart = 0;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 gmesa->renderindex = ~0;
+      }
+   }
+   else {
+      gmesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 _swrast_flush( ctx );
+	 ctx->Driver.PipelineStart = gammaPipelineStart;
+	 ctx->Driver.RenderStart = gammaRenderStart;
+	 ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
+	 ctx->Driver.RenderFinish = gammaRenderFinish;
+	 ctx->Driver.BuildProjectedVertices = gammaBuildVertices;
+	 gmesa->new_state |= (_GAMMA_NEW_RENDERSTATE|_GAMMA_NEW_VERTEX);
+      }
+   }
+}
+
+
+/**********************************************************************/
+/*                            Initialization.                         */
+/**********************************************************************/
+
+
+void gammaInitTriFuncs( GLcontext *ctx )
+{
+   static int firsttime = 1;
+
+   if (firsttime) {
+      init_rast_tab();
+      firsttime = 0;
+   }
+
+   ctx->Driver.PipelineStart = gammaPipelineStart;
+   ctx->Driver.RenderStart = gammaRenderStart;
+   ctx->Driver.RenderFinish = gammaRenderFinish; 
+   ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
+   ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   ctx->Driver.BuildProjectedVertices = gammaBuildVertices;
+}

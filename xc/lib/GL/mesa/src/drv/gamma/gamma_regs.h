@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_regs.h,v 1.3 2000/06/17 00:02:56 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_regs.h,v 1.2 2000/02/23 04:46:45 martin Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -139,6 +139,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define AB_AlphaConversionScale       0x00000000
 #define AB_AlphaConversionShift       0x00020000
 
+/* AreaStippleMode */
+#define AreaStippleModeDisable        0x00000000
+#define AreaStippleModeEnable         0x00000001
+#define ASM_X32                       0x00000008
+#define ASM_Y32                       0x00000040
+
 /* DepthMode */
 #define DepthModeDisable              0x00000000
 #define DepthModeEnable               0x00000001
@@ -173,6 +179,42 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define LBW_UploadNone                0x00000000
 #define LBW_UploadDepth               0x00000002
 #define LBW_UploadStencil             0x00000004
+
+/* LBRead/Write Format */
+#define LBRF_DepthWidth15   0x03  /* only permedia */
+#define LBRF_DepthWidth16   0x00
+#define LBRF_DepthWidth24   0x01
+#define LBRF_DepthWidth32   0x02
+#define LBRF_StencilWidth0  (0 << 2)
+#define LBRF_StencilWidth4  (1 << 2)
+#define LBRF_StencilWidth8  (2 << 2)
+#define LBRF_StencilPos16   (0 << 4)
+#define LBRF_StencilPos20   (1 << 4)
+#define LBRF_StencilPos24   (2 << 4)
+#define LBRF_StencilPos28   (3 << 4)
+#define LBRF_StencilPos32   (4 << 4)
+#define LBRF_FrameCount0    (0 << 7)
+#define LBRF_FrameCount4    (1 << 7)
+#define LBRF_FrameCount8    (2 << 7)
+#define LBRF_FrameCountPos16  (0 << 9)
+#define LBRF_FrameCountPos20  (1 << 9)
+#define LBRF_FrameCountPos24  (2 << 9)
+#define LBRF_FrameCountPos28  (3 << 9)
+#define LBRF_FrameCountPos32  (4 << 9)
+#define LBRF_FrameCountPos36  (5 << 9)
+#define LBRF_FrameCountPos40  (6 << 9)
+#define LBRF_GIDWidth0 (0 << 12)
+#define LBRF_GIDWidth4 (1 << 12)
+#define LBRF_GIDPos16  (0 << 13)
+#define LBRF_GIDPos20  (1 << 13)
+#define LBRF_GIDPos24  (2 << 13)
+#define LBRF_GIDPos28  (3 << 13)
+#define LBRF_GIDPos32  (4 << 13)
+#define LBRF_GIDPos36  (5 << 13)
+#define LBRF_GIDPos40  (6 << 13)
+#define LBRF_GIDPos44  (7 << 13)
+#define LBRF_GIDPos48  (8 << 13)
+#define LBRF_Compact32  (1 << 17)
 
 /* StencilMode */
 #define StencilDisable                0x00000000
@@ -382,7 +424,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define TF_LUTOffsetMask              0x0003fc00
 #define TF_OneCompFmt_Lum             0x00000000
 #define TF_OneCompFmt_Alpha           0x00040000
-#define TF_OneCompFmt_Intesity        0x00080000
+#define TF_OneCompFmt_Intensity        0x00080000
 #define TF_OneCompFmt_Mask            0x000c0000
 /**************** MX FLAGS ****************/
 
@@ -487,8 +529,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* LightingMode */
 #define LightingModeDisable           0x00000000
 #define LightingModeEnable            0x00000001
-#define LightingModeTwoSides          0x00000002
+#define LightingModeTwoSides          0x00000004
 #define LightingModeLocalViewer       0x00000008
+#define LightingModeSpecularEnable    0x00008000
 
 /* Light0Mode */
 #define Light0ModeDisable             0x00000000
@@ -552,6 +595,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PM_AntialiasQuality_4x4       0x00000000
 #define PM_AntialiasQuality_8x8       0x00000002
 
+/* LogicalOpMode */
+#define LogicalOpModeDisable          0x00000000
+#define LogicalOpModeEnable           0x00000001
+#define LogicalOpModeMask             0x0000001e
+
 /* LineMode */
 #define LM_StippleDisable             0x00000000
 #define LM_StippleEnable              0x00000001
@@ -577,6 +625,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define XM_XformNormals               0x00000004
 #define XM_XformFaceNormals           0x00000008
 #define XM_XformTexture               0x00000010
+#define XM_XMask                      0x00000013
 #define XM_TexGenModeS_None           0x00000000
 #define XM_TexGenModeS_ObjLinear      0x00000020
 #define XM_TexGenModeS_EyeLinear      0x00000040
