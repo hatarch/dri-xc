@@ -160,6 +160,7 @@ I810AccelInit( ScreenPtr pScreen )
       infoPtr->SubsequentScreenToScreenCopy = I810SubsequentScreenToScreenCopy;
    }
 
+
    /* 8x8 pattern fills 
     */
    {
@@ -221,7 +222,6 @@ I810AccelInit( ScreenPtr pScreen )
    /* Possible todo: Image writes w/ non-GXCOPY rop.
     */
 
-
    I810SelectBuffer(pScrn, I810_FRONT);
 
    return XAAInit(pScreen, infoPtr);
@@ -237,15 +237,18 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
    int start = 0;
    int now = 0;
    int last_head = 0;
-   
+   int first = 0;
+
    /* If your system hasn't moved the head pointer in 2 seconds, I'm going to
     * call it crashed.
     */
    if (timeout_millis == 0)
       timeout_millis = 2000;
 
-   if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
+   if (I810_DEBUG & DEBUG_VERBOSE_ACCEL) {
       ErrorF( "I810WaitLpRing %d\n", n);
+      first = GetTimeInMillis();
+   }
 
    while (ring->space < n) 
    {
@@ -260,6 +263,9 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
       iters++;
       now = GetTimeInMillis();
       if ( start == 0 || now < start || ring->head != last_head) {
+	 if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
+	    if (now > start) 
+	       ErrorF( "space: %d wanted %d\n", ring->space, n ); 
 	 start = now;
 	 last_head = ring->head;
       } else if ( now - start > timeout_millis ) { 
@@ -278,6 +284,15 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
 	 ;
    }
 
+   if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
+   {
+      now = GetTimeInMillis();
+      if (now - first) {
+	 ErrorF("Elapsed %d ms\n", now - first);
+	 ErrorF( "space: %d wanted %d\n", ring->space, n );
+      }
+   }
+
    return iters;
 }
 
@@ -292,7 +307,14 @@ I810Sync( ScrnInfoPtr pScrn )
 #ifdef XF86DRI
    /* VT switching tries to do this.  
     */
-   if (!pI810->LockHeld) return;   
+   if (!pI810->LockHeld) {
+      ErrorF("\n\n\nLOCK NOT HELD\n\n\n");
+      return;   
+   }
+
+
+/*     if (pI810->directRenderingEnabled)  */
+/*        DRIUnlockLockQueiscent( pScrn->pScreen ); */
 #endif
 
    /* Send a flush instruction and then wait till the ring is empty.
@@ -301,7 +323,7 @@ I810Sync( ScrnInfoPtr pScrn )
     */
    {
       BEGIN_LP_RING(2);   
-      OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+      OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH | INST_FLUSH_MAP_CACHE );
       OUT_RING( 0 );		/* pad to quadword */
       ADVANCE_LP_RING();
    }
@@ -575,7 +597,7 @@ I810EmitFlush( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
    
    BEGIN_LP_RING(2);
-   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH | INST_FLUSH_MAP_CACHE);
    OUT_RING( 0 );
    ADVANCE_LP_RING();
 }
@@ -627,9 +649,9 @@ I810EmitInvarientState(ScrnInfoPtr pScrn)
    I810Ptr pI810 = I810PTR(pScrn);
    BEGIN_LP_RING( 8 );
 
-   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH | INST_FLUSH_MAP_CACHE );
    OUT_RING( GFX_CMD_CONTEXT_SEL | CS_UPDATE_USE | CS_USE_CTX0 );
-   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH | INST_FLUSH_MAP_CACHE);
    OUT_RING( 0 );
 
 

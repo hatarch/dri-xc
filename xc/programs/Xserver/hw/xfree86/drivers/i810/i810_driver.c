@@ -1567,7 +1567,7 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
 	   pScrn->virtualX);
    
    xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
-   if(I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4*4096 )) {
+   if(I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 16*4096 )) {
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
 	    ErrorF( "ring buffer at local %lx\n", 
@@ -1750,7 +1750,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	  pI810->FbMemBox.y2,
 	  pScrn->virtualX,
 	  pScrn->virtualY);
-
 
    if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 

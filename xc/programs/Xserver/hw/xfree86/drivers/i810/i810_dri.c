@@ -114,12 +114,12 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[0].vid = -1;
       pConfigs[0].class = -1;
       pConfigs[0].rgba = TRUE;
-      pConfigs[0].redSize = 8;
-      pConfigs[0].greenSize = 8;
-      pConfigs[0].blueSize = 8;
-      pConfigs[0].redMask =   0x00FF0000;
-      pConfigs[0].greenMask = 0x0000FF00;
-      pConfigs[0].blueMask =  0x000000FF;
+      pConfigs[0].redSize = 5;
+      pConfigs[0].greenSize = 6;
+      pConfigs[0].blueSize = 5;
+      pConfigs[0].redMask = 0x0000F800;
+      pConfigs[0].greenMask = 0x000007E0;
+      pConfigs[0].blueMask = 0x0000001F;
       pConfigs[0].alphaMask = 0;
       pConfigs[0].accumRedSize = 0;
       pConfigs[0].accumGreenSize = 0;
@@ -128,7 +128,7 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[0].doubleBuffer = FALSE;
       pConfigs[0].stereo = FALSE;
       pConfigs[0].bufferSize = 16;
-      pConfigs[0].depthSize = 0;
+      pConfigs[0].depthSize = 16;
       pConfigs[0].stencilSize = 0;
       pConfigs[0].auxBuffers = 0;
       pConfigs[0].level = 0;
@@ -143,12 +143,12 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[1].vid = -1;
       pConfigs[1].class = -1;
       pConfigs[1].rgba = TRUE;
-      pConfigs[1].redSize = 8;
-      pConfigs[1].greenSize = 8;
-      pConfigs[1].blueSize = 8;
-      pConfigs[1].redMask = 0x00FF0000;
-      pConfigs[1].greenMask = 0x0000FF00;
-      pConfigs[1].blueMask = 0x000000FF;
+      pConfigs[1].redSize = 5;
+      pConfigs[1].greenSize = 6;
+      pConfigs[1].blueSize = 5;
+      pConfigs[1].redMask = 0x0000F800;
+      pConfigs[1].greenMask = 0x000007E0;
+      pConfigs[1].blueMask = 0x0000001F;
       pConfigs[1].alphaMask = 0;
       pConfigs[1].accumRedSize = 0;
       pConfigs[1].accumGreenSize = 0;
@@ -172,12 +172,12 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[2].vid = -1;
       pConfigs[2].class = -1;
       pConfigs[2].rgba = TRUE;
-      pConfigs[2].redSize = 8;
-      pConfigs[2].greenSize = 8;
-      pConfigs[2].blueSize = 8;
-      pConfigs[2].redMask = 0x00FF0000;
-      pConfigs[2].greenMask = 0x0000FF00;
-      pConfigs[2].blueMask = 0x000000FF;
+      pConfigs[2].redSize = 5;
+      pConfigs[2].greenSize = 6;
+      pConfigs[2].blueSize = 5;
+      pConfigs[2].redMask = 0x0000F800;
+      pConfigs[2].greenMask = 0x000007E0;
+      pConfigs[2].blueMask = 0x0000001F;
       pConfigs[2].alphaMask = 0;
       pConfigs[2].accumRedSize = 0;
       pConfigs[2].accumGreenSize = 0;
@@ -186,7 +186,7 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[2].doubleBuffer = TRUE;
       pConfigs[2].stereo = FALSE;
       pConfigs[2].bufferSize = 16;
-      pConfigs[2].depthSize = 0;
+      pConfigs[2].depthSize = 16;
       pConfigs[2].stencilSize = 0;
       pConfigs[2].auxBuffers = 0;
       pConfigs[2].level = 0;
@@ -201,12 +201,12 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       pConfigs[3].vid = -1;
       pConfigs[3].class = -1;
       pConfigs[3].rgba = TRUE;
-      pConfigs[3].redSize = 8;
-      pConfigs[3].greenSize = 8;
-      pConfigs[3].blueSize = 8;
-      pConfigs[3].redMask = 0x00FF0000;
-      pConfigs[3].greenMask = 0x0000FF00;
-      pConfigs[3].blueMask = 0x000000FF;
+      pConfigs[3].redSize = 5;
+      pConfigs[3].greenSize = 6;
+      pConfigs[3].blueSize = 5;
+      pConfigs[3].redMask = 0x0000F800;
+      pConfigs[3].greenMask = 0x000007E0;
+      pConfigs[3].blueMask = 0x0000001F;
       pConfigs[3].alphaMask = 0;
       pConfigs[3].accumRedSize = 0;
       pConfigs[3].accumGreenSize = 0;
@@ -268,6 +268,10 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       ErrorF("DRICreateInfoRec failed\n");
       return FALSE;
    }
+
+
+/*     pDRIInfo->wrap.ValidateTree = 0;    */
+/*     pDRIInfo->wrap.PostValidateTree = 0;    */
 
    pI810->pDRIInfo = pDRIInfo;
    pI810->LockHeld = 0;
@@ -429,7 +433,9 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    if (dcacheHandle != 0) {
       /* The Z buffer is always aligned to the 48 mb mark in the aperture */
-      ErrorF("dcacheHandle : %p, aligned to : %lx\n", dcacheHandle, 48*1024*1024);
+      ErrorF("dcacheHandle : %p, aligned to : %lx\n",
+	     dcacheHandle, 48*1024*1024);
+
       if(drmAgpBind(pI810->drmSubFD, dcacheHandle, 48*1024*1024) == 0) {
 	 xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
@@ -437,8 +443,12 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 	 pI810->DcacheMem.Start = 48*1024*1024;
 	 pI810->DcacheMem.Size = 1024 * 4096;
 	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
-	 if(I810AllocLow(&(pI810->DepthBuffer), &(pI810->DcacheMem), back_size) == FALSE) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Depth buffer allocation failed\n");
+	 if (!I810AllocLow(&(pI810->DepthBuffer), 
+			   &(pI810->DcacheMem),
+			   back_size)) 
+	 {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		       "Depth buffer allocation failed\n");
 	    DRICloseScreen(pScreen);
 	    return FALSE;
 	 }
@@ -451,8 +461,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: no dcache memory found\n");
    }
 
-   agpHandle = drmAgpAlloc(pI810->drmSubFD, back_size, 0,
-			   NULL);
+   agpHandle = drmAgpAlloc(pI810->drmSubFD, back_size, 0, NULL);
    pI810->backHandle = agpHandle;
    
    if(agpHandle != 0) {
@@ -464,7 +473,8 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 	 
 	 pI810->BackBuffer.Start = 56*1024*1024;
 	 pI810->BackBuffer.Size = back_size;
-	 pI810->BackBuffer.End = pI810->BackBuffer.Start + pI810->BackBuffer.Size;
+	 pI810->BackBuffer.End = (pI810->BackBuffer.Start + 
+				  pI810->BackBuffer.Size);
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Unable to bind backbuffer\n");
 	 DRICloseScreen(pScreen);
@@ -484,16 +494,18 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       pI810->zHandle = agpHandle;
 
       if(agpHandle != 0) {
-	 ErrorF("agpHandle : %p, aligned to : %lx\n", dcacheHandle, 48*1024*1024);
+	 ErrorF("agpHandle : %p, aligned to : %lx\n", dcacheHandle, 
+		48*1024*1024);
 
 	 if(drmAgpBind(pI810->drmSubFD, agpHandle, 48*1024*1024) == 0) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		       "Bound depthbuffer memory\n");
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Bound depthbuffer memory\n");
 	    pI810->DepthBuffer.Start = 48*1024*1024;
 	    pI810->DepthBuffer.Size = back_size;
-	    pI810->DepthBuffer.End = pI810->DepthBuffer.Start + pI810->DepthBuffer.Size;
+	    pI810->DepthBuffer.End = (pI810->DepthBuffer.Start + 
+				      pI810->DepthBuffer.Size);
 	 } else {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Unable to bind depthbuffer\n");
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		       "Unable to bind depthbuffer\n");
 	    DRICloseScreen(pScreen);
 	    return FALSE;
 	 }
