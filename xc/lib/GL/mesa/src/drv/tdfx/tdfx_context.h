@@ -145,6 +145,7 @@
 #define TDFX_Q0_OFFSET		40
 #define TDFX_Q1_OFFSET		44
 
+
 /* Flags for buffer clears
  */
 #define TDFX_FRONT		0x1
@@ -548,7 +549,7 @@ struct tdfx_context {
     */
    struct tdfx_texsource	TexSource[TDFX_NUM_TMU];
    struct tdfx_texparams	TexParams[TDFX_NUM_TMU];
-   struct tdfx_texpalette	TexPalette[TDFX_NUM_TMU];
+   struct tdfx_texpalette	TexPalette;
 
    /* Voodoo3 texture/color combine state */
    struct tdfx_combine		ColorCombine;

@@ -764,21 +764,16 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PARAMS;
    }
 
+   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PALETTE ) {
+      if (fxMesa->TexPalette.Data) {
+         grTexDownloadTable(fxMesa->TexPalette.Type, fxMesa->TexPalette.Data);
+      }
+      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
+   }
+
    if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_SOURCE ) {
       uploadTextureSource(fxMesa);
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_SOURCE;
-   }
-
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PALETTE ) {
-      int u;
-      for (u = 0; u < TDFX_NUM_TMU; u++) {
-         if (fxMesa->TexPalette[u].Data) {
-            FX_grTexDownloadTable_NoLock(TDFX_TMU0 + u,
-                                         fxMesa->TexPalette[u].Type,
-                                         fxMesa->TexPalette[u].Data);
-         }
-      }
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
    }
 
    fxMesa->dirty = 0;

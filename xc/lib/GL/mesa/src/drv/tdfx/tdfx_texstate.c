@@ -1304,10 +1304,8 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          if (MESA_VERBOSE & VERBOSE_DRIVER) {
             fprintf(stderr, "fxmesa: uploading texture palette\n");
          }
-         fxMesa->TexPalette[0].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-         fxMesa->TexPalette[0].Data = &(ti->palette);
-         fxMesa->TexPalette[1].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-         fxMesa->TexPalette[1].Data = &(ti->palette);
+         fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+         fxMesa->TexPalette.Data = &(ti->palette);
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
       }
 
@@ -1344,8 +1342,8 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
       }
 
       if (ti->info.format == GR_TEXFMT_P_8 && !ctx->Texture.SharedPalette) {
-         fxMesa->TexPalette[tmu].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-         fxMesa->TexPalette[tmu].Data = &(ti->palette);
+         fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+         fxMesa->TexPalette.Data = &(ti->palette);
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
       }
 
@@ -1672,14 +1670,17 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
 
     if (!ctx->Texture.SharedPalette) {
         if (ti0->info.format == GR_TEXFMT_P_8) {
-            fxMesa->TexPalette[tmu0].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-            fxMesa->TexPalette[tmu0].Data = &(ti0->palette);
+            fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+            fxMesa->TexPalette.Data = &(ti0->palette);
             fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
         }
-        if (ti1->info.format == GR_TEXFMT_P_8) {
-            fxMesa->TexPalette[tmu1].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-            fxMesa->TexPalette[tmu1].Data = &(ti1->palette);
+        else if (ti1->info.format == GR_TEXFMT_P_8) {
+            fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+            fxMesa->TexPalette.Data = &(ti1->palette);
             fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
+        }
+        else {
+            fxMesa->TexPalette.Data = NULL;
         }
     }
 

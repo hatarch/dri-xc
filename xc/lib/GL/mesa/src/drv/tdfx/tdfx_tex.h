@@ -40,8 +40,10 @@ tdfxDDIsTextureResident(GLcontext *ctx, struct gl_texture_object *tObj);
 extern void
 tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj);
 
+#if 000 /* DEAD? */
 extern void
 fxDDTexUseGlobalPalette(GLcontext * ctx, GLboolean state);
+#endif
 
 extern void
 tdfxDDTexEnv(GLcontext * ctx, GLenum target, GLenum pname,

@@ -214,14 +214,14 @@ extern FxI32 FX_grGetInteger(tdfxContextPtr fxMesa, FxU32 pname);
 extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 
 
-#define FX_grTexDownloadTable(fxMesa, TMU, type, data)	\
+#define FX_grTexDownloadTable(fxMesa, type, data)	\
   do { 							\
     LOCK_HARDWARE(fxMesa); 				\
     grTexDownloadTable(type,data); 			\
     UNLOCK_HARDWARE(fxMesa); 				\
   } while (0);
 
-#define FX_grTexDownloadTable_NoLock(TMU, type, data) \
+#define FX_grTexDownloadTable_NoLock(type, data) \
   grTexDownloadTable(type, data)
 
 

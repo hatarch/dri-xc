@@ -569,6 +569,7 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
 }
 
 
+#if 000 /* DEAD? */
 /*
  * Enable/disable the shared texture palette feature.
  */
@@ -582,10 +583,10 @@ fxDDTexUseGlobalPalette(GLcontext * ctx, GLboolean state)
     }
 
     if (state) {
-        FX_grTexDownloadTable(fxMesa, GR_TMU0, GR_TEXTABLE_PALETTE_6666_EXT,
+        FX_grTexDownloadTable(fxMesa, GR_TEXTABLE_PALETTE_6666_EXT,
                               &(fxMesa->glbPalette));
         if (fxMesa->haveTwoTMUs)
-            FX_grTexDownloadTable(fxMesa, GR_TMU1, GR_TEXTABLE_PALETTE_6666_EXT,
+            FX_grTexDownloadTable(fxMesa, GR_TEXTABLE_PALETTE_6666_EXT,
                                   &(fxMesa->glbPalette));
     }
     else {
@@ -600,6 +601,7 @@ fxDDTexUseGlobalPalette(GLcontext * ctx, GLboolean state)
         }
     }
 }
+#endif
 
 
 /*

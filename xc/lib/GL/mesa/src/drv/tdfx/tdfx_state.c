@@ -1183,13 +1183,13 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    fxMesa->sScale0 = fxMesa->tScale0 = 1.0;
    fxMesa->sScale1 = fxMesa->tScale1 = 1.0;
 
+   fxMesa->TexPalette.Type = 0;
+   fxMesa->TexPalette.Data = NULL;
+
    for ( i = 0 ; i < TDFX_NUM_TMU ; i++ ) {
       fxMesa->TexSource[i].StartAddress	= 0;
       fxMesa->TexSource[i].EvenOdd	= GR_MIPMAPLEVELMASK_EVEN;
       fxMesa->TexSource[i].Info		= NULL;
-
-      fxMesa->TexPalette[i].Type	= 0;
-      fxMesa->TexPalette[i].Data	= NULL;
 
       fxMesa->TexCombine[i].FunctionRGB		= 0;
       fxMesa->TexCombine[i].FactorRGB		= 0;
