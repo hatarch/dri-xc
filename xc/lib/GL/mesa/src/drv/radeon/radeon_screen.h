@@ -42,7 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "xf86drm.h"
-#include "xf86drmRadeon.h"
+#include "radeon_common.h"
 #include "radeon_sarea.h"
 
 typedef struct {
@@ -50,6 +50,11 @@ typedef struct {
    drmSize size;			/* Size of the DRM region */
    drmAddress map;			/* Mapping of the DRM region */
 } radeonRegionRec, *radeonRegionPtr;
+
+#define RADEON_CHIPSET_RADEON   1
+#define RADEON_CHIPSET_MOBILITY 2
+
+#define RADEON_DRM_CURRENT 3	       /* Current drm minor version */
 
 typedef struct {
 

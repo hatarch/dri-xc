@@ -303,9 +303,9 @@ void tdfxChooseVertexState( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint ind = TDFX_XYZ_BIT|TDFX_RGBA_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0xf0) 
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) 
       ind |= TDFX_W_BIT|TDFX_TEX1_BIT|TDFX_TEX0_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0xf) 
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) 
       ind |= TDFX_W_BIT|TDFX_TEX0_BIT;
    else if (ctx->Fog.Enabled)
       ind |= TDFX_W_BIT;

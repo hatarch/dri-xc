@@ -18,7 +18,6 @@
 #define BuildXFree86ConfigTools YES
 
 #define XF86CardDrivers s3virge /* tdfx i810 mga ati glint vga */
-
 #define DriDrivers s3v /* ffb tdfx mga i810 r128 radeon gamma i830 sis */
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \

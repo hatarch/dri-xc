@@ -1,5 +1,3 @@
-/* $Id$ */
-
 /*
  * Intel i810 DRI driver for Mesa 3.5
  *
@@ -41,6 +39,9 @@
 #include "mmath.h"
 
 #include "tnl/t_context.h"
+
+#include "i810screen.h"
+#include "i810_dri.h"
 
 #include "i810context.h"
 #include "i810tris.h"

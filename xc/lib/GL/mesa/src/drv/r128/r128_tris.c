@@ -88,7 +88,7 @@ do {									\
 #define COPY_DWORDS( j, vb, vertsize, v )				\
 do {									\
    for ( j = 0 ; j < vertsize ; j++ )					\
-      vb[j] = ((GLuint *)v)[j];						\
+      vb[j] = CPU_TO_LE32(((GLuint *)v)[j]);				\
    vb += vertsize;							\
 } while (0)
 #endif
