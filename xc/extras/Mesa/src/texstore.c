@@ -115,7 +115,7 @@ components_in_intformat( GLint format )
       case GL_DEPTH_COMPONENT32_SGIX:
          return 1;
       case GL_YCBCR_MESA:
-         return 1; /* XXX YUV ok? */
+         return 2; /* Y + (Cb or Cr) */
       default:
          return -1;  /* error */
    }
