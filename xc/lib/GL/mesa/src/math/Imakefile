@@ -11,7 +11,6 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 LinkSourceFile(m_clip_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_copy_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_xform.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_debug_xform.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_dotprod_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_eval.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_eval.h, $(MESASRCDIR)/src/math)
