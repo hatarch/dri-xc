@@ -92,8 +92,6 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
    int sz = 1 << mmesa->mgaScreen->logTextureGranularity[heap];
    int i;
 
-   fprintf(stderr, "mgaRestGlobalLRU\n");
-
    /* (Re)initialize the global circular LRU list.  The last element
     * in the array (MGA_NR_TEX_REGIONS) is the sentinal.  Keeping it
     * at the end of the array allows it to be addressed rationally
@@ -127,7 +125,6 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
    
    mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
 
-   fprintf(stderr, "mgaUpdateTexLRU\n");
    if (!t->MemBlock) {
 	   fprintf(stderr, "no memblock\n\n");
 	   return;
@@ -174,8 +171,6 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
 {
    mgaTextureObjectPtr t, tmp;
 
-   fprintf(stderr, "mgaTexturesGone\n");
-   
    foreach_s ( t, tmp, &(mmesa->TexObjList[heap]) ) {
 
       if (t->MemBlock->ofs >= offset + size ||
@@ -213,8 +208,6 @@ void mgaAgeTextures( mgaContextPtr mmesa, int heap )
 	drm_mga_sarea_t *sarea = mmesa->sarea;
 	int sz = 1 << (mmesa->mgaScreen->logTextureGranularity[heap]);
 	int idx, nr = 0;
-
-   fprintf(stderr, "mgaAgeTextures\n");
 
 	/* Have to go right round from the back to ensure stuff ends up
 	 * LRU in our local list...  Fix with a cursor pointer.
@@ -915,7 +908,6 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 	if (t->dirty_images) 
 		mmesa->dirty |= (MGA_UPLOAD_TEX0IMAGE << unit);
 
-	if (mmesa->CurrentTexObj[unit]) mmesa->CurrentTexObj[unit]->bound = 0;
 	mmesa->CurrentTexObj[unit] = t;
 	t->bound = unit+1;
 
@@ -941,6 +933,11 @@ void mgaUpdateTextureState( GLcontext *ctx )
 {
 	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 	mmesa->Fallback &= ~MGA_FALLBACK_TEXTURE;
+
+	if (mmesa->CurrentTexObj[0]) mmesa->CurrentTexObj[0]->bound = 0;
+	if (mmesa->CurrentTexObj[1]) mmesa->CurrentTexObj[1]->bound = 0;
+	mmesa->CurrentTexObj[0] = 0;
+	mmesa->CurrentTexObj[1] = 0;   
 
 	if (MGA_IS_G400(mmesa)) {
 		mgaUpdateTextureObject( ctx, 0 );		

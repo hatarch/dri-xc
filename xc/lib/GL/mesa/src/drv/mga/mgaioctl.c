@@ -102,7 +102,7 @@ static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 	  dma.granted_count) 
 	 break;
 
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) 
+/*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  */
 	 fprintf(stderr, "\n\nflush");
 
       ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
@@ -419,7 +419,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       vertex.idx = vertex.real_idx;
       vertex.discard = (nbox == 0);      
 
-/*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  */
+       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  
 	 fprintf(stderr, "Firing vertex -- case a nbox %d\n", nbox);
 
       if (nbox == 1) nbox = 0;
@@ -430,7 +430,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       age_mmesa(mmesa, mmesa->sarea->last_enqueue);
    } else {      
 
-/*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) */
+       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) 
 	 fprintf(stderr, "Firing vertex -- case b, nbox %d dirty %x\n",
 		 nbox, mmesa->sarea->dirty);
 
