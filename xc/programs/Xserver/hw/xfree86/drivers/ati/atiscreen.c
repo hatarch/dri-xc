@@ -329,8 +329,7 @@ ATIScreenInit
 	 */
 	offscreenBytes = fbSize - ( 2 * bufferSize + zBufferSize );
 
-	if ( pATI->BusType == ATI_BUS_AGP && !pATI->OptionIsPCI &&
-	     !pATI->OptionLocalTextures ) {
+	if ( !pATIDRIServer->IsPCI && !pATI->OptionLocalTextures ) {
 	    /* Don't allocate a local texture heap for AGP unless requested */
 	    pATIDRIServer->textureSize = 0;
 	} else {
@@ -407,8 +406,7 @@ ATIScreenInit
 	scanlines = fbSize / widthBytes;
 	if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
 
-	if ( (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) && 
-	     pATIDRIServer->textureSize == 0 ) {
+	if ( pATIDRIServer->IsPCI && pATIDRIServer->textureSize == 0 ) {
 	    xf86DrvMsg(iScreen, X_WARNING,
 		       "Not enough memory for local textures, disabling DRI\n");
 	    ATIDRICloseScreen(pScreen);
