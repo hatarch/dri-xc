@@ -2026,8 +2026,8 @@ static void RADEONRestorePalette(ScrnInfoPtr pScrn, RADEONSavePtr restore)
 
     OUTPAL_START(0);
     for (i = 0; i < 256; i++) {
+	RADEONWaitForFifo(pScrn, 32); /* delay */
 	OUTPAL_NEXT_CARD32(restore->palette[i]);
-	RADEONWaitForFifo(pScrn, 2); /* delay */
     }
 }
 
