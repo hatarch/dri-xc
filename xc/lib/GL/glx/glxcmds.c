@@ -536,7 +536,9 @@ void glXSwapBuffers(Display *dpy, GLXDrawable drawable)
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
 
+#if defined(XTHREADS)
     xmutex_lock(&__glXSwapBuffersMutex);
+#endif
 
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
@@ -549,7 +551,9 @@ void glXSwapBuffers(Display *dpy, GLXDrawable drawable)
 	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable);
 	    if (pdraw) {
 		(*pdraw->swapBuffers)(dpy, pdraw->private);
+#if defined(XTHREADS)
                 xmutex_unlock(&__glXSwapBuffersMutex);
+#endif
 		return;
 	    }
 	}
@@ -558,7 +562,9 @@ void glXSwapBuffers(Display *dpy, GLXDrawable drawable)
 
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
         xmutex_unlock(&__glXSwapBuffersMutex);
+#endif
 	return;
     }
 
@@ -582,7 +588,9 @@ void glXSwapBuffers(Display *dpy, GLXDrawable drawable)
     UnlockDisplay(dpy);
     SyncHandle();
     XFlush(dpy);
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
     xmutex_unlock(&__glXSwapBuffersMutex);
+#endif
 }
 
 /*
