@@ -23,9 +23,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86OSSRC)/$(OS_SUBDIR)/drm \
 		-I$(XF86OSSRC)/$(OS_SUBDIR)/drm/kernel \
 		-I$(XF86OSSRC)/$(OS_SUBDIR2)/drm/kernel \
-		-I$(XF86OSSRC) \
-		-I$(XTOP)/include \
-		-I$(XTOP)/include/GL
+		-I$(XF86OSSRC)
          SRCS = xf86drm.c xf86drmHash.c xf86drmRandom.c xf86drmSL.c \
 		xf86drmMga.c xf86drmR128.c xf86drmRadeon.c xf86drmGamma.c
          OBJS = xf86drm.o xf86drmHash.o xf86drmRandom.o xf86drmSL.o \

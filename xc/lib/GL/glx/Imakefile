@@ -115,8 +115,6 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 		-I$(XINCLUDESRC) \
 		-I$(EXTINCSRC) \
 		-I$(INCLUDESRC)/GL \
-		-I$(XTOP)/include \
-		-I$(XTOP)/include/GL \
 		-I$(GLXLIBSRC)/glx \
 		-I$(MESASRCDIR)/src \
 		-I$(MESASRCDIR)/src/X \
