@@ -190,6 +190,7 @@ static void RevalidateTexture(GLcontext *ctx, struct gl_texture_object *tObj)
     else {
         /* not mipmapping: smallLodLog2 = largeLodLog2 */
         ti->info.smallLodLog2 = ti->info.largeLodLog2;
+        maxl = minl;
     }
 
     ti->minLevel = minl;
@@ -439,9 +440,11 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
 void
 tdfxDDDeleteTexture(GLcontext * ctx, struct gl_texture_object *tObj)
 {
-    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    tdfxTMFreeTexture(fxMesa, tObj);
-    fxMesa->new_state |= TDFX_NEW_TEXTURE;
+    if (ctx && ctx->DriverCtx) {
+        tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+        tdfxTMFreeTexture(fxMesa, tObj);
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
+    }
 }
 
 
@@ -758,9 +761,11 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
 
     /* Determine the appropriate GL internal texel format and Glide format
      */
-    texImage->TexFormat = tdfxTexGetFormat(texImage->IntFormat, allow32bpt,
+    texImage->TexFormat = tdfxTexGetFormat(texImage->TexFormat->IntFormat, allow32bpt,
                                            &gldformat);
+#if 0
     texImage->Type = 0; /* indicates a driver-specific format */
+#endif
 
     /* Determine width and height scale factors for texture.
      * Remember, Glide is limited to 8:1 aspect ratios.
@@ -778,7 +783,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
 
     if (texImage->IsCompressed) {
         texSize = tdfxDDCompressedImageSize(ctx,
-                                            texImage->IntFormat,
+                                            texImage->TexFormat->IntFormat,
                                             2,
                                             texImage->Width,
                                             texImage->Height,
@@ -942,7 +947,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
          * a simpler format now.
          */
 
-        GLenum simpleFormat = _mesa_base_tex_format(ctx, texImage->IntFormat);
+        GLenum simpleFormat = _mesa_base_tex_format(ctx, texImage->TexFormat->IntFormat);
         GLint comps = _mesa_components_in_format(simpleFormat);
         GLubyte *tempImage;
 
@@ -1192,7 +1197,9 @@ tdfxDDTestProxyTexImage(GLcontext *ctx, GLenum target,
             tObj->Image[level]->Width = width;
             tObj->Image[level]->Height = height;
             tObj->Image[level]->Border = border;
+#if 0
             tObj->Image[level]->IntFormat = internalFormat;
+#endif
             if (level == 0) {
                /* don't use mipmap levels > 0 */
                tObj->MinFilter = tObj->MagFilter = GL_NEAREST;
