@@ -282,6 +282,8 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	/* Clear part of the depth and FCP buffers */
 	{
 	    int y = gmesa->driScreen->fbHeight - gmesa->driDrawable->y - gmesa->driDrawable->h;
+	    int x = gmesa->driDrawable->x;
+	    int w = gmesa->driDrawable->w;
 	    int h = gmesa->driDrawable->h;
 #ifndef TURN_OFF_FCP
 	    float hsub = h;
@@ -308,19 +310,18 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		}
 	    }
 #endif
-
-	    if (h) {
+	    if (h && w) {
 #if 1
 		CHECK_DMA_BUFFER(gmesa, 2);
 		WRITE(gmesa->buf, Rectangle2DMode, ((h & 0xfff)<<12) |
-						   (gmesa->driDrawable->w & 0xfff) );
+						   (w & 0xfff) );
 		WRITE(gmesa->buf, DrawRectangle2D, ((y & 0xffff)<<16) |
-						   (gmesa->driDrawable->x & 0xffff) );
+						   (x & 0xffff) );
 #else
 		CHECK_DMA_BUFFER(gmesa, 8);
-		WRITE(gmesa->buf, StartXDom,   gmesa->x<<16);
+		WRITE(gmesa->buf, StartXDom,   x<<16);
 		WRITE(gmesa->buf, StartY,      y<<16);
-		WRITE(gmesa->buf, StartXSub,  (gmesa->x+gmesa->w)<<16);
+		WRITE(gmesa->buf, StartXSub,   (x+w)<<16);
 		WRITE(gmesa->buf, GLINTCount,  h);
 		WRITE(gmesa->buf, dY,          1<<16);
 		WRITE(gmesa->buf, dXDom,       0<<16);
@@ -352,11 +353,19 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
     }
 
     if (mask & (DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT)) {
+	int y = gmesa->driScreen->fbHeight - gmesa->driDrawable->y - gmesa->driDrawable->h;
+	int x = gmesa->driDrawable->x;
+	int w = gmesa->driDrawable->w;
+	int h = gmesa->driDrawable->h;
+
+	if (x < 0) { w -= -x; x = 0; }
+
 	/* Turn on GID clipping if window is clipped */
 	if (!gmesa->NotClipped) {
 	    CHECK_DMA_BUFFER(gmesa, 1);
 	    WRITE(gmesa->buf, Rectangle2DControl, 1);
 	}
+
         CHECK_DMA_BUFFER(gmesa, 18);
         WRITE(gmesa->buf, FBBlockColor, gmesa->ClearColor);
         WRITE(gmesa->buf, ColorDDAMode, ColorDDADisable);
@@ -368,10 +377,10 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	WRITE(gmesa->buf, dY,          1<<16);
 	WRITE(gmesa->buf, dXDom,       0<<16);
 	WRITE(gmesa->buf, dXSub,       0<<16);
-	WRITE(gmesa->buf, StartXSub,  (gmesa->driDrawable->x+gmesa->driDrawable->w)<<16);
-	WRITE(gmesa->buf, GLINTCount,  gmesa->driDrawable->h);
-	WRITE(gmesa->buf, StartXDom,   gmesa->driDrawable->x<<16);
-	WRITE(gmesa->buf, StartY,      (gmesa->driScreen->fbHeight - gmesa->driDrawable->y - gmesa->driDrawable->h)<<16);
+	WRITE(gmesa->buf, StartXSub,   (x+w)<<16);
+	WRITE(gmesa->buf, GLINTCount,  h);
+	WRITE(gmesa->buf, StartXDom,   x<<16);
+	WRITE(gmesa->buf, StartY,      y<<16);
 	WRITE(gmesa->buf, Render,      0x00000048); /* NOT_DONE */
 #else
 	WRITE(gmesa->buf, Rectangle2DMode, (((gmesa->h & 0xfff)<<12) |
@@ -651,7 +660,7 @@ static void gammaUpdateStipple( GLcontext *ctx )
       gmesa->AreaStippleMode &= ~AreaStippleModeEnable;
    }
 
-   gmesa->dirty = GAMMA_UPLOAD_STIPPLE;
+   gmesa->dirty |= GAMMA_UPLOAD_STIPPLE;
 }
 
 static void gammaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask)
@@ -994,8 +1003,6 @@ static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
       gmesa->drawOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }
-
-   gmesa->new_state |= GAMMA_NEW_WINDOW;
 
    return GL_TRUE;
 }
@@ -1458,15 +1465,6 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, TransformMode, gmesa->TransformMode);
     }
-#ifdef DO_VALIDATE
-    PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
-
-    DRM_SPINUNLOCK(&gmesa->driScreen->pSAREA->drawable_lock,
-		   gmesa->driScreen->drawLockID);
-    VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
-
-    PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
-#endif
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0) {
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
@@ -1502,6 +1500,15 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITE(gmesa->buf, TextureColorMode, TextureColorModeDisable);
 	}
     }
+#ifdef DO_VALIDATE
+    PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
+
+    DRM_SPINUNLOCK(&gmesa->driScreen->pSAREA->drawable_lock,
+		   gmesa->driScreen->drawLockID);
+    VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
+
+    PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
+#endif
 }
 
 void gammaDDUpdateHWState( GLcontext *ctx )
@@ -1568,7 +1575,7 @@ void gammaDDUpdateState( GLcontext *ctx, GLuint new_state )
  */
 void gammaDDInitState( gammaContextPtr gmesa )
 {
-   gmesa->new_state = 0; /* already setup */
+   gmesa->new_state = 0;
 }
 
 /* Initialize the driver's state functions.

@@ -7,6 +7,7 @@
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
+#include "texformat.h"
 #include "swrast/swrast.h"
 
 #include "mm.h"
@@ -365,6 +366,7 @@ static GLboolean gammaIsTextureResident( GLcontext *ctx,
 void gammaDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = gammaTexEnv;
+   ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;
    ctx->Driver.TexImage1D = _mesa_store_teximage1d;
    ctx->Driver.TexImage2D = gammaTexImage2D;
    ctx->Driver.TexImage3D = _mesa_store_teximage3d;
