@@ -600,7 +600,8 @@ static GLboolean tdfxDDColorMask( GLcontext *ctx,
       fxMesa->dirty |= TDFX_UPLOAD_COLOR_MASK;
    }
 
-   return GL_TRUE;
+   return GL_FALSE; /* This forces the software paths to do colormasking. */
+                    /* This function will return void when we use Mesa 3.5 */
 }
 
 static void tdfxDDColor( GLcontext *ctx,
