@@ -311,7 +311,7 @@ static GLuint copy_dma_verts( radeonContextPtr rmesa, GLfloat (*tmp)[15] )
 	 return 2;
       }
    case GL_TRIANGLE_STRIP:
-      ofv = MIN(nr, 2);
+      ofv = MIN2(nr, 2);
       for (i = 0 ; i < ovf ; i++)
 	 copy_vertex( rmesa, nr-ovf+i, tmp[i] );
       return i;
