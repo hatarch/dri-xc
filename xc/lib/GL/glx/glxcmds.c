@@ -1394,6 +1394,14 @@ Display *glXGetCurrentDisplay(void)
 }
 
 
+Display *glXGetCurrentDisplayEXT(void)
+{
+    GLXContext gc = __glXGetCurrentContext();
+    if (NULL == gc) return NULL;
+    return gc->currentDpy;
+}
+
+
 static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
 {
     xGLXVendorPrivateReq *vpreq;
