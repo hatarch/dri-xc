@@ -401,7 +401,7 @@ static void free_list( struct cnode *n )
  */
 void gl_read_config_file( GLcontext *ctx )
 {
-   const char *default_config = "mesa3.1beta1";
+   const char *default_config = "mesa3.1";
 
 #if defined(__WIN32__) || defined(__MSDOS__)
    const char *filename = "mesa.cnf";

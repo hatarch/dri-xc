@@ -100,10 +100,10 @@ do {									\
 
 
 #if !defined(CTX_ARG)
-  #define CTX_ARG 
-  #define CTX_VOID
-  #define CTX_PRM
-  #define CTX_VPRM
+#define CTX_ARG 
+#define CTX_VOID
+#define CTX_PRM
+#define CTX_VPRM
 #endif
 
 /*

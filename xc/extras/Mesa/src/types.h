@@ -2090,7 +2090,7 @@ enum _verbose {
 	VERBOSE_TRIANGLE_CHECKS = 0x80,
 	VERBOSE_CULL            = 0x100,
 	VERBOSE_DISPLAY_LIST    = 0x200,
-	VERBOSE_LIGHTING        = 0x400,
+	VERBOSE_LIGHTING        = 0x400
 }; 
 
 
