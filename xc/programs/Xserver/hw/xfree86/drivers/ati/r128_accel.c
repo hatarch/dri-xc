@@ -1548,11 +1548,11 @@ drmBufPtr R128CCEGetBuffer( ScrnInfoPtr pScrn )
     while ( 1 ) {
 	do {
 	    ret = drmDMA( info->drmFD, &dma );
-	    if ( ret && ret != -EBUSY ) {
+	    if ( ret && ret != -EAGAIN ) {
 		xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
 			    "%s: CCE GetBuffer %d\n", __FUNCTION__, ret );
 	    }
-	} while ( ( ret == -EBUSY ) && ( i++ < R128_TIMEOUT ) );
+	} while ( ( ret == -EAGAIN ) && ( i++ < R128_TIMEOUT ) );
 
 	if ( ret == 0 ) {
 	    buf = &info->buffers->list[indx];
