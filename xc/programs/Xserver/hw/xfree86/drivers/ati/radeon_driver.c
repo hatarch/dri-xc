@@ -130,9 +130,10 @@ typedef enum {
     OPTION_AGP_SIZE,
     OPTION_RING_SIZE,
     OPTION_BUFFER_SIZE,
-    OPTION_DEPTH_MOVE,
     OPTION_PAGE_FLIP,
+    OPTION_NO_BACKBUFFER,
 #endif
+    OPTION_NO_PIXCACHE,
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
     OPTION_FBDEV
@@ -152,9 +153,10 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
-    { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_PAGE_FLIP, "EnablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_PAGE_FLIP,    "EnablePageFlip",   OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_BACKBUFFER, "NoBackBuffer",    OPTV_BOOLEAN, {0}, FALSE },
 #endif
+    { OPTION_NO_PIXCACHE,  "NoPixmapCache",    OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
     { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
@@ -1986,19 +1988,23 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	/* This option checked by the RADEON DRM kernel module */
     }
 
-    /* Depth moves are disabled by default since they are extremely slow */
-    if ((info->depthMoves = xf86ReturnOptValBool(info->Options,
-						 OPTION_DEPTH_MOVE, FALSE))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling depth moves\n");
-    } else {
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Depth moves disabled by default\n");
-    }
+    /* Two options to try and squeeze as much texture memory as
+     * possible for dedicated 3d rendering boxes:
+     */
+    info->noBackBuffer = xf86ReturnOptValBool(info->Options,
+					      OPTION_NO_BACKBUFFER, 
+					      FALSE);
 
+    info->noPixCache = xf86ReturnOptValBool(info->Options,
+					    OPTION_NO_PIXCACHE, 
+					    FALSE);
 
     if (!xf86LoadSubModule(pScrn, "shadow")) {
        info->allowPageFlip = 0;
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+    }
+    else if (info->noBackBuffer) {
+       info->allowPageFlip = 0;
     }
     else {
        xf86LoaderReqSymLists(driShadowSymbols, NULL);
@@ -2666,7 +2672,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	 * pixmap cache.  Should be enough for a fullscreen background
 	 * image plus some leftovers.
 	 */
-	info->textureSize = info->FbMapSize - 4 * bufferSize;
+	info->textureSize = info->FbMapSize - 6 * bufferSize;
 
 	/* If that gives us less than half the available memory, let's
 	 * be greedy and grab some more.  Sorry, I care more about 3D
@@ -2677,7 +2683,14 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    info->textureSize = info->FbMapSize - 5 * bufferSize;
 	}
 	if (info->textureSize < (int)info->FbMapSize / 2) {
-	    info->textureSize = info->FbMapSize - 4 * bufferSize;
+ 	    info->textureSize = info->FbMapSize - 4 * bufferSize;
+	}
+	
+	/* If pixmap cache is disabled, don't allocate memory for it:
+	 */
+	if (info->noPixCache) {
+ 	    info->textureSize = info->FbMapSize - 3 * bufferSize;
+	    info->textureSize -= RADEON_BUFFER_ALIGN;
 	}
 
 	/* Check to see if there is more room available after the 8192nd
@@ -2686,6 +2699,12 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    > info->textureSize) {
 	    info->textureSize =
 		info->FbMapSize - 8192*width_bytes - bufferSize*2;
+	}
+
+	/* If backbuffer is disabled, don't allocate memory for it:
+	 */
+	if (info->noBackBuffer) {
+	   info->textureSize += bufferSize;
 	}
 
 	if (info->textureSize > 0) {
@@ -2722,10 +2741,16 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->depthPitch = pScrn->displayWidth;
 
 				/* Reserve space for the shared back buffer */
-	info->backOffset = (info->depthOffset - bufferSize +
-			    RADEON_BUFFER_ALIGN) &
-			   ~(CARD32)RADEON_BUFFER_ALIGN;
-	info->backPitch = pScrn->displayWidth;
+	if (info->noBackBuffer) {
+	   info->backOffset = info->depthOffset;
+	   info->backPitch = pScrn->displayWidth;
+	}
+	else {
+	   info->backOffset = (info->depthOffset - bufferSize +
+			       RADEON_BUFFER_ALIGN) &
+	                      ~(CARD32)RADEON_BUFFER_ALIGN;
+	   info->backPitch = pScrn->displayWidth;
+	}
 
 	scanlines = info->backOffset / width_bytes - 1;
 	if (scanlines > 8191) scanlines = 8191;

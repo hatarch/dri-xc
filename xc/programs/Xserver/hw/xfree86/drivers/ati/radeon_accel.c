@@ -1844,14 +1844,16 @@ static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
-#if 1
-    a->Flags                            = (PIXMAP_CACHE
-					   | OFFSCREEN_PIXMAPS
-					   | LINEAR_FRAMEBUFFER);
-#else
-    a->Flags                            = 0; /* GH: Do we really need this? */
-#endif
+    a->Flags = LINEAR_FRAMEBUFFER;
 
+    /* Actually, even when I try not to allocate pixcache, there seems
+     * to be a little bit of memory there, so I guess xaa might as
+     * well try and use it.  It may help if some fool turns that
+     * option on by mistake.
+     */
+    if (1 || !info->noPixCache)
+       a->Flags |= (PIXMAP_CACHE | OFFSCREEN_PIXMAPS);
+ 
 				/* Sync */
     a->Sync                             = RADEONCPWaitForIdle;
 
