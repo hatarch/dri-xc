@@ -1346,7 +1346,7 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
         grStencilMaskPtr = dlsym(handle, "grStencilMask");
         grStencilOpPtr = dlsym(handle, "grStencilOp");
         grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
-        grColorMaskExtPtr = dlsym(handle, "grColorMaskEXT");
+        grColorMaskExtPtr = dlsym(handle, "grColorMaskExt");
         /* call dlclose()? */
     }
 
