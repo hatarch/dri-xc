@@ -149,6 +149,7 @@ typedef struct _myPrivate {
     CARD32         kbdState[NUM_STATE_ENTRIES];
     CARD32         modState;
     DeviceIntPtr   pKeyboard;
+    unsigned char  prefix;
 
     int            switched;
     void           (*switch_return)(void *);
@@ -444,7 +445,7 @@ void kbdLinuxVTSwitch(pointer p, int vt,
     if (priv->switched) FATAL0("kbdLinuxVTSwitch: already switched...\n");
 
     PRIV                     = priv;
-    priv->switched           = 1;
+    priv->switched           = 0; /* Will switch to 1 in handler */
     priv->switch_return      = switch_return;
     priv->switch_return_data = switch_return_data;
     kbdLinuxActivate(priv->fd, vt, 0);
@@ -460,6 +461,8 @@ static void kbdLinuxVTSignalHandler(int sig)
         priv->switched = !priv->switched;
         LOG2("kbdLinuxVTSignalHandler: got signal %d, switched = %d\n",
              sig, priv->switched);
+        if (!priv->switched && priv->switch_return)
+            priv->switch_return(priv->switch_return_data);
     }
 }
 
@@ -489,6 +492,7 @@ static int kbdLinuxActivate(int fd, int vtno, int setSig)
 static void kbdLinuxOpenConsole(DevicePtr pDev)
 {
     GETPRIV;
+    char *msg = "\033c\n\n\nDMX taking input from this console...";
 
     LOG0("kbdLinuxOpenConsole\n");
     if (priv->fd >= 0) return;
@@ -498,6 +502,7 @@ static void kbdLinuxOpenConsole(DevicePtr pDev)
     LOG3("kbdLinuxOpenConsole: Free VT %d, fd %d, Current VT %d\n",
          priv->vtno, priv->fd, priv->vtcurrent);
     kbdLinuxActivate(priv->fd, priv->vtno, 1);
+    write(priv->fd, msg, strlen(msg));
 }
 
 static void kbdLinuxCloseConsole(DevicePtr pDev)
@@ -554,6 +559,90 @@ static int kbdLinuxModIgnore(myPrivate *priv, xEvent *xE, KeySym keySym)
     return 0;
 }
 
+
+static int kbdLinuxPrefix0Mapping(unsigned char *scanCode)
+{
+                                /* Table from xfree86/common/xf86Events.c */
+    switch (*scanCode) {
+    case KEY_KP_7:        *scanCode = KEY_Home;      break; /* curs home */
+    case KEY_KP_8:        *scanCode = KEY_Up;        break; /* curs up */
+    case KEY_KP_9:        *scanCode = KEY_PgUp;      break; /* curs pgup */
+    case KEY_KP_4:        *scanCode = KEY_Left;      break; /* curs left */
+    case KEY_KP_5:        *scanCode = KEY_Begin;     break; /* curs begin */
+    case KEY_KP_6:        *scanCode = KEY_Right;     break; /* curs right */
+    case KEY_KP_1:        *scanCode = KEY_End;       break; /* curs end */
+    case KEY_KP_2:        *scanCode = KEY_Down;      break; /* curs down */
+    case KEY_KP_3:        *scanCode = KEY_PgDown;    break; /* curs pgdown */
+    case KEY_KP_0:        *scanCode = KEY_Insert;    break; /* curs insert */
+    case KEY_KP_Decimal:  *scanCode = KEY_Delete;    break; /* curs delete */
+    case KEY_Enter:       *scanCode = KEY_KP_Enter;  break; /* keypad enter */
+    case KEY_LCtrl:       *scanCode = KEY_RCtrl;     break; /* right ctrl */
+    case KEY_KP_Multiply: *scanCode = KEY_Print;     break; /* print */
+    case KEY_Slash:       *scanCode = KEY_KP_Divide; break; /* keyp divide */
+    case KEY_Alt:         *scanCode = KEY_AltLang;   break; /* right alt */
+    case KEY_ScrollLock:  *scanCode = KEY_Break;     break; /* curs break */
+    case 0x5b:            *scanCode = KEY_LMeta;     break;
+    case 0x5c:            *scanCode = KEY_RMeta;     break;
+    case 0x5d:            *scanCode = KEY_Menu;      break;
+    case KEY_F3:          *scanCode = KEY_F13;       break;
+    case KEY_F4:          *scanCode = KEY_F14;       break;
+    case KEY_F5:          *scanCode = KEY_F15;       break;
+    case KEY_F6:          *scanCode = KEY_F16;       break;
+    case KEY_F7:          *scanCode = KEY_F17;       break;
+    case KEY_KP_Plus:     *scanCode = KEY_KP_DEC;    break;
+        /*
+         * Ignore virtual shifts (E0 2A, E0 AA, E0 36, E0 B6)
+         */
+    case 0x2A:
+    case 0x36:
+        return 1;
+    default:
+        /*
+         * "Internet" keyboards are generating lots of new codes.
+         * Let them pass.  There is little consistency between them,
+         * so don't bother with symbolic names at this level.
+         */
+        scanCode += 0x78;
+    }
+    return 0;
+}
+
+static int kbdLinuxPrefixMapping(myPrivate *priv, unsigned char *scanCode)
+{
+    int           pressed = *scanCode & 0x80;
+    unsigned char code    = *scanCode & 0x7f;
+
+                                /* If we don't have a prefix, check for one */
+    if (!priv->prefix) {
+        switch (code) {
+        case KEY_Prefix0:
+        case KEY_Prefix1:
+            priv->prefix = code;
+            return 1;
+        }
+        return 0;               /* No change */
+    }
+
+                                /* We have a prefix from the last scanCode */
+    switch (priv->prefix) {
+    case KEY_Prefix0:
+        priv->prefix = 0;
+        if (kbdLinuxPrefix0Mapping(&code)) return 1; /* Skip sequence */
+        break;
+    case KEY_Prefix1:
+        priv->prefix = (code = KEY_LCtrl) ? KEY_LCtrl : 0;
+        return 1;                                       /* Use new prefix */
+    case KEY_LCtrl:
+        priv->prefix = 0;
+        if (code != KEY_NumLock) return 1;              /* Skip sequence*/
+        code = KEY_Pause;
+        break;
+    }
+
+    *scanCode = code | (pressed ? 0x80 : 0x00);
+    return 0;                                           /* Use old scanCode */
+}
+
 static void kbdLinuxConvert(myPrivate *priv,
                             unsigned char scanCode,
                             dmxEnqueueProcPtr enqueue,
@@ -565,11 +654,18 @@ static void kbdLinuxConvert(myPrivate *priv,
     KeySym         keySym   = NoSymbol;
     int            keyCode;
     xEvent         xE;
-    
+    int            switching;
+
+    /* Do special PC/AT prefix mapping -- may change scanCode! */
+    if (kbdLinuxPrefixMapping(priv, &scanCode)) return;
+
+    /* Set up xEvent information */
     xE.u.keyButtonPointer.time = GetTimeInMillis();
     xE.u.u.type   = (scanCode & 0x80) ? KeyRelease : KeyPress;
     xE.u.u.detail = keyCode = (scanCode & 0x7f) + MIN_KEYCODE;
 
+    /* Handle repeats */
+    
     if (keyCode >= pKeySyms->minKeyCode && keyCode <= pKeySyms->maxKeyCode) {
         keySym = pKeySyms->map[(keyCode - pKeySyms->minKeyCode)
                                * pKeySyms->mapWidth];
@@ -607,10 +703,13 @@ static void kbdLinuxConvert(myPrivate *priv,
         /* If key is already up, ignore */
         if (xE.u.u.type == KeyRelease && !kbdLinuxKeyDown(priv, &xE)) return;
     }
-    
-    if (checkspecial) checkspecial(data, &xE, keySym, state);
-    if (enqueue)      enqueue(&xE);
-    kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
+
+    switching = 0;
+    if (checkspecial) switching = checkspecial(data, &xE, keySym, state);
+    if (!switching) {
+        if (enqueue)      enqueue(&xE);
+        kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
+    }
 }
 
 void kbdLinuxRead(pointer p,
