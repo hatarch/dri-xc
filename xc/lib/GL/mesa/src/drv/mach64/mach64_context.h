@@ -325,16 +325,24 @@ extern GLboolean mach64UnbindContext( __DRIcontextPrivate *driContextPriv );
 #include "X11/Xarch.h"
 
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
-#define LE32_OUT( x, y )	do { x = y; } while (0)
-#define LE32_OUT_FLOAT( x, y )	do { *(GLfloat *)&(x) = y; } while (0)
+#define LE32_IN( x )		( *(GLuint *)(x) )
+#define LE32_IN_FLOAT( x )	( *(GLfloat *)(x) )
+#define LE32_OUT( x, y )	do { *(GLuint *)(x) = (y); } while (0)
+#define LE32_OUT_FLOAT( x, y )	do { *(GLfloat *)(x) = (y); } while (0)
 #else
 #include <byteswap.h>
-#define LE32_OUT( x, y )	do { x = bswap_32( y ); } while (0)
+#define LE32_IN( x )		bswap_32( *(GLuint *)(x) )
+#define LE32_IN_FLOAT( x )						\
+({									\
+   GLuint __tmp = bswap_32( *(GLuint *)(x) );				\
+   *(GLfloat *)&__tmp;							\
+})
+#define LE32_OUT( x, y )	do { *(GLuint *)(x) = bswap_32( y ); } while (0)
 #define LE32_OUT_FLOAT( x, y )						\
 do {									\
    GLuint __tmp;							\
-   *(GLfloat *)&__tmp = y;						\
-   x = bswap_32( __tmp );						\
+   *(GLfloat *)&__tmp = (y);						\
+   *(GLuint *)(x) = bswap_32( __tmp );					\
 } while (0)
 #endif
 
@@ -354,8 +362,8 @@ do {								\
 
 #define DMAOUTREG( reg, val )				\
 do {							\
-   LE32_OUT( buf[outcount++], ADRINDEX( reg ) );	\
-   LE32_OUT( buf[outcount++], ( val ) );		\
+   LE32_OUT( &buf[outcount++], ADRINDEX( reg ) );	\
+   LE32_OUT( &buf[outcount++], ( val ) );		\
 } while(0)
 
 #define DMAADVANCE()						\

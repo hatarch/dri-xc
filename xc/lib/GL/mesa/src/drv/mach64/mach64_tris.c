@@ -95,7 +95,7 @@ do {									\
    Gluint coloroffset = (vertsize > 4) ? 4: 3;				\
    for ( j = 0 ; j < vertsize ; j++ ) {					\
        if (j!=coloroffset)						\
-          LE32_OUT( vb[j], ((GLuint *)v)[j] );				\
+          LE32_OUT( &vb[j], ((GLuint *)v)[j] );				\
        else								\
           vb[j] = ((GLuint *)v)[j];					\
    }									\
@@ -106,37 +106,37 @@ do {									\
 #if defined(USE_X86_ASM)
 #define COPY_VERTEX( vb, vertsize, v, n )				\
 do {									\
-   register const CARD32 *p __asm__( "esi" ) = (CARD32 *)v;		\
-   register int s __asm__( "ecx" ) = vertsize;				\
+   register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v;		\
+   register int __s __asm__( "ecx" ) = vertsize;			\
    if ( vertsize > 7 ) {						\
       *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );	\
       __asm__ __volatile__( "movsl ; movsl ; movsl"			\
-			    : "=c" (s), "=D" (vb), "=S" (p)		\
-			    : "0" (s), "1" (vb), "2" (p) );		\
+			    : "=c" (__s), "=D" (vb), "=S" (__p)		\
+			    : "0" (__s), "1" (vb), "2" (__p) );		\
    }									\
-   *vb++ = ((s - 1) << 16) |						\
-   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (s - 1) );		\
+   *vb++ = ((__s - 1) << 16) |						\
+   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );		\
    __asm__ __volatile__( "rep ; movsl"					\
-			 : "=%c" (s), "=D" (vb), "=S" (p)		\
-			 : "0" (s), "1" (vb), "2" (p) );		\
+			 : "=%c" (__s), "=D" (vb), "=S" (__p)		\
+			 : "0" (__s), "1" (vb), "2" (__p) );		\
 } while (0)
 #else
 #define COPY_VERTEX( vb, vertsize, v, n )				\
 do {									\
-   CARD32 *p = (CARD32 *)v;						\
-   int s = vertsize;							\
+   CARD32 *__p = (CARD32 *)v;						\
+   int __s = vertsize;							\
    if ( vertsize > 7 ) {						\
-      LE32_OUT( *vb++, (2 << 16) |					\
-	    	       ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S ) );	\
-      *vb++ = *p++;							\
-      *vb++ = *p++;							\
-      *vb++ = *p++;							\
-      s -= 3;								\
+      LE32_OUT( vb++, (2 << 16) |					\
+	    	      ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S ) );	\
+      *vb++ = *__p++;							\
+      *vb++ = *__p++;							\
+      *vb++ = *__p++;							\
+      __s -= 3;								\
    }									\
-   LE32_OUT( *vb++, ((s - 1) << 16) |					\
-	            (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (s - 1)) );	\
-   while ( s-- ) {							\
-      *vb++ = *p++;							\
+   LE32_OUT( vb++, ((__s - 1) << 16) |					\
+	           (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1)) );	\
+   while ( __s-- ) {							\
+      *vb++ = *__p++;							\
    }									\
 } while (0)
 #endif
@@ -198,8 +198,8 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    COPY_VERTEX( vb, vertsize, v1, 2 );
    COPY_VERTEX( vb, vertsize, v3, 3 );
 
-   LE32_OUT( *vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
-   LE32_OUT( *vb++, *(CARD32 *)&ooa );
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    xx[0] = MACH64_VERTEX( v2, vertsize )->x;
    yy[0] = MACH64_VERTEX( v2, vertsize )->y;
@@ -211,8 +211,8 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    
    COPY_VERTEX( vb, vertsize, v2, 1 );
    
-   LE32_OUT( *vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
-   LE32_OUT( *vb++, *(CARD32 *)&ooa );
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
 #else
@@ -283,101 +283,101 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v0->ui[coloridx];                            /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v0->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v0->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v0->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
-      LE32_OUT( vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
-      LE32_OUT( vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
+      LE32_OUT( &vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
    vb[vbidx++] = v1->ui[coloridx];                            /* MACH64_VERTEX_2_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v1->ui[8] ); /* MACH64_VERTEX_2_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v1->ui[9] ); /* MACH64_VERTEX_2_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v1->ui[8] ); /* MACH64_VERTEX_2_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[9] ); /* MACH64_VERTEX_2_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_SECONDARY_W */
    }
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v3->ui[6] ); /* MACH64_VERTEX_3_S */
-      LE32_OUT( vb[vbidx++], v3->ui[7] ); /* MACH64_VERTEX_3_T */
+      LE32_OUT( &vb[vbidx++], v3->ui[6] ); /* MACH64_VERTEX_3_S */
+      LE32_OUT( &vb[vbidx++], v3->ui[7] ); /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v3->ui[3] ); /* MACH64_VERTEX_3_W */
-      LE32_OUT( vb[vbidx++], v3->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v3->ui[3] ); /* MACH64_VERTEX_3_W */
+      LE32_OUT( &vb[vbidx++], v3->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v3->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v3->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
    vb[vbidx++] = v3->ui[coloridx];                             /* MACH64_VERTEX_3_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v3->ui[8] ); /* MACH64_VERTEX_3_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v3->ui[9] ); /* MACH64_VERTEX_3_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v3->ui[3] ); /* MACH64_VERTEX_3_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v3->ui[8] ); /* MACH64_VERTEX_3_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v3->ui[9] ); /* MACH64_VERTEX_3_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v3->ui[3] ); /* MACH64_VERTEX_3_SECONDARY_W */
    }
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    xx[0] = (GLint)(v2->v.x * 4);
    yy[0] = (GLint)(v2->v.y * 4);
@@ -389,37 +389,37 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v2->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v2->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v2->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v2->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v2->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v2->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v2->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v2->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v2->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v2->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v2->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v2->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v2->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
 #endif
@@ -480,8 +480,8 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    COPY_VERTEX( vb, vertsize, v1, 2 );
    COPY_VERTEX( vb, vertsize, v2, 3 );
 
-   LE32_OUT( *vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
-   LE32_OUT( *vb++, *(CARD32 *)&ooa );
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
 /*
@@ -554,101 +554,101 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v0->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v0->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v0->ui[8] ); /* MACH64_VERTEX_1_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[9] ); /* MACH64_VERTEX_1_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
-      LE32_OUT( vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
-      LE32_OUT( vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
+      LE32_OUT( &vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
    vb[vbidx++] = v1->ui[coloridx];                             /* MACH64_VERTEX_2_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v1->ui[8] ); /* MACH64_VERTEX_2_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v1->ui[9] ); /* MACH64_VERTEX_2_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v1->ui[8] ); /* MACH64_VERTEX_2_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[9] ); /* MACH64_VERTEX_2_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_SECONDARY_W */
    }
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v2->ui[6] ); /* MACH64_VERTEX_3_S */
-      LE32_OUT( vb[vbidx++], v2->ui[7] ); /* MACH64_VERTEX_3_T */
+      LE32_OUT( &vb[vbidx++], v2->ui[6] ); /* MACH64_VERTEX_3_S */
+      LE32_OUT( &vb[vbidx++], v2->ui[7] ); /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_3_W */
-      LE32_OUT( vb[vbidx++], v2->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_3_W */
+      LE32_OUT( &vb[vbidx++], v2->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v2->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v2->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
    vb[vbidx++] = v2->ui[coloridx];                             /* MACH64_VERTEX_3_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
 
    if (mmesa->multitex) {
       /* setup for 3 sequential reg writes */
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S) );
-      LE32_OUT( vb[vbidx++], v2->ui[8] ); /* MACH64_VERTEX_3_SECONDARY_S */
-      LE32_OUT( vb[vbidx++], v2->ui[9] ); /* MACH64_VERTEX_3_SECONDARY_T */
-      LE32_OUT( vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_3_SECONDARY_W */
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S) );
+      LE32_OUT( &vb[vbidx++], v2->ui[8] ); /* MACH64_VERTEX_3_SECONDARY_S */
+      LE32_OUT( &vb[vbidx++], v2->ui[9] ); /* MACH64_VERTEX_3_SECONDARY_T */
+      LE32_OUT( &vb[vbidx++], v2->ui[3] ); /* MACH64_VERTEX_3_SECONDARY_W */
    }
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
 /*
@@ -763,77 +763,77 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
-      LE32_OUT( vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_2_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
-      LE32_OUT( vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_2_W */
+      LE32_OUT( &vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
    vb[vbidx++] = v1->ui[coloridx];                             /* MACH64_VERTEX_2_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_3_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_3_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_3_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_3_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_3_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_3_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    xx[0] = (GLint)((x1 + ix) * 4);
    yy[0] = (GLint)((y1 + iy) * 4);
@@ -845,29 +845,29 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v1->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v1->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v1->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v1->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v1->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v1->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
 #endif
@@ -939,77 +939,77 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_2_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_2_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_2_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_2_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_2_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_2_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_2_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[1] << 16) | (yy[1] & 0xffff) ); /* MACH64_VERTEX_2_X_Y */
 
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_3_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_3_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_3_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_3_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_3_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_3_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_3_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[2] << 16) | (yy[2] & 0xffff) ); /* MACH64_VERTEX_3_X_Y */
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    xx[0] = (GLint)((v0->v.x + sz) * 4);
    yy[0] = (GLint)((v0->v.y + sz) * 4);
@@ -1021,29 +1021,29 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    /* setup for 3,5, or 7 sequential reg writes based on vertex format */
    switch (vertsize) {
    case 6:
-      LE32_OUT( vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
+      LE32_OUT( &vb[vbidx++], (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W) );
       break;
    case 4:
-      LE32_OUT( vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
+      LE32_OUT( &vb[vbidx++], (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z) );
       break;
    default: /* vertsize >= 8 */
-      LE32_OUT( vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
+      LE32_OUT( &vb[vbidx++], (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S) );
       break;
    }
    if (vertsize > 6) {
-      LE32_OUT( vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
-      LE32_OUT( vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
+      LE32_OUT( &vb[vbidx++], v0->ui[6] ); /* MACH64_VERTEX_1_S */
+      LE32_OUT( &vb[vbidx++], v0->ui[7] ); /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      LE32_OUT( vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
-      LE32_OUT( vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
+      LE32_OUT( &vb[vbidx++], v0->ui[3] ); /* MACH64_VERTEX_1_W */
+      LE32_OUT( &vb[vbidx++], v0->ui[5] ); /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   LE32_OUT( vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
+   LE32_OUT( &vb[vbidx++], ((GLint)(v0->v.z) << 15) );         /* MACH64_VERTEX_1_Z */
    vb[vbidx++] = v0->ui[coloridx];                             /* MACH64_VERTEX_1_ARGB */
-   LE32_OUT( vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
+   LE32_OUT( &vb[vbidx++], (xx[0] << 16) | (yy[0] & 0xffff) ); /* MACH64_VERTEX_1_X_Y */
 
-   LE32_OUT( vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
-   LE32_OUT( vb[vbidx++], *(GLuint *)&ooa );
+   LE32_OUT( &vb[vbidx++], ADRINDEX(MACH64_ONE_OVER_AREA_UC) );
+   LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
 #endif

@@ -45,9 +45,9 @@
  * already in this file.
  */
 
-#define VIEWPORT_X(dst,x) dst =   (GLint) ((s[0]  * x + s[12]) * 4.0)
-#define VIEWPORT_Y(dst,y) dst =   (GLint) ((s[5]  * y + s[13]) * 4.0)
-#define VIEWPORT_Z(dst,z) dst = (((GLuint) (s[10] * z + s[14])) << 15)
+#define VIEWPORT_X(x)   (GLint) ((s[0]  * (x) + s[12]) * 4.0)
+#define VIEWPORT_Y(y)   (GLint) ((s[5]  * (y) + s[13]) * 4.0)
+#define VIEWPORT_Z(z) (((GLuint) (s[10] * (z) + s[14])) << 15)
 
 #ifndef LOCALVARS
 #define LOCALVARS
@@ -89,11 +89,13 @@ static void TAG(emit)( GLcontext *ctx,
    GLfloat (*coord)[4];
    GLuint coord_stride;
    VERTEX *v = (VERTEX *)dest;
+#if DO_XYZW
    const GLfloat *s = GET_VIEWPORT_MAT();
+#endif
+#if DO_TEX1 || DO_TEX0 || DO_XYZW
    const GLubyte *mask = VB->ClipMask;
+#endif
    int i;
-
-   (void)s;
 
 /*     fprintf(stderr, "%s(big) importable %d %d..%d\n",  */
 /*  	   __FUNCTION__, VB->importable_data, start, end); */
@@ -165,9 +167,10 @@ static void TAG(emit)( GLcontext *ctx,
       }
 
       for (i=start; i < end; i++, v = (VERTEX *)((GLubyte *)v + stride)) {
-	 VERTEX *p = v;
+	 CARD32 *p = (CARD32 *)v;
 #if DO_TEX1 || DO_TEX0
 	 GLfloat w;
+
 	 if (mask[i] == 0) {
 	    /* unclipped */
 	    w = coord[0][3];
@@ -181,25 +184,25 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 if (tc1_size == 4) {
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc1[0][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = w*tc1[0][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w*tc1[0][3];			/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][3] );			/* VERTEX_?_SECONDARY_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
 	    float rhw = 1.0 / tc1[0][3];
-	    (*p++).f = rhw*tc1[0][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = rhw*tc1[0][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w*tc1[0][3];			/* VERTEX_?_SECONDARY_W */	
+	    LE32_OUT_FLOAT( p++, rhw*tc1[0][0] );		/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, rhw*tc1[0][1] );		/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][3] );			/* VERTEX_?_SECONDARY_W */	
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 	 } else {
 #endif /* DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc1[0][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = w*tc1[0][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w;				/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, w*tc1[0][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_SECONDARY_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
-	    (*p++).f = tc1[0][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = tc1[0][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w;				/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, tc1[0][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, tc1[0][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_SECONDARY_W */
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 #if DO_PTEX
 	 }
@@ -211,25 +214,25 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 if (tc0_size == 4) {
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc0[0][0];			/* VERTEX_?_S */
-	    (*p++).f = w*tc0[0][1];			/* VERTEX_?_T */
-	    (*p++).f = w*tc0[0][3];			/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][3] );			/* VERTEX_?_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
 	    float rhw = 1.0 / tc0[0][3];
-	    (*p++).f = rhw*tc0[0][0];			/* VERTEX_?_S */
-	    (*p++).f = rhw*tc0[0][1];			/* VERTEX_?_T */
-	    (*p++).f = w*tc0[0][3];			/* VERTEX_?_W */	
+	    LE32_OUT_FLOAT( p++, rhw*tc0[0][0] );		/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, rhw*tc0[0][1] );		/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][3] );			/* VERTEX_?_W */	
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 	 } else {
 #endif /* DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc0[0][0];			/* VERTEX_?_S */
-	    (*p++).f = w*tc0[0][1];			/* VERTEX_?_T */
-	    (*p++).f = w;				/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, w*tc0[0][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
-	    (*p++).f = tc0[0][0];			/* VERTEX_?_S */
-	    (*p++).f = tc0[0][1];			/* VERTEX_?_T */
-	    (*p++).f = w;				/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, tc0[0][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, tc0[0][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_W */
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 #if DO_PTEX
 	 }
@@ -240,13 +243,13 @@ static void TAG(emit)( GLcontext *ctx,
 #endif
 
 #if DO_SPEC
-	 p->ub4[0] = spec[0][2];			/* VERTEX_?_SPEC_B */
-	 p->ub4[1] = spec[0][1];			/* VERTEX_?_SPEC_G */
-	 p->ub4[2] = spec[0][0];			/* VERTEX_?_SPEC_R */
+	 ((GLubyte *)p)[0] = spec[0][2];			/* VERTEX_?_SPEC_B */
+	 ((GLubyte *)p)[1] = spec[0][1];			/* VERTEX_?_SPEC_G */
+	 ((GLubyte *)p)[2] = spec[0][0];			/* VERTEX_?_SPEC_R */
 	 STRIDE_4UB(spec, spec_stride);
 #endif
 #if DO_FOG
-	 p->ub4[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
+	 ((GLubyte *)p)[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
 	 STRIDE_F(fog, fog_stride);
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
@@ -256,7 +259,7 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    VIEWPORT_Z(p->ui, coord[0][2]);		/* VERTEX_?_Z */
+	    LE32_OUT( p, VIEWPORT_Z( coord[0][2] ) );		/* VERTEX_?_Z */
 	 }
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
@@ -264,10 +267,10 @@ static void TAG(emit)( GLcontext *ctx,
 #endif
 
 #if DO_RGBA
-	 p->ub4[0] = col[0][2];				/* VERTEX_?_B */
-	 p->ub4[1] = col[0][1];				/* VERTEX_?_G */
-	 p->ub4[2] = col[0][0];				/* VERTEX_?_R */
-	 p->ub4[3] = col[0][3];				/* VERTEX_?_A */
+	 ((GLubyte *)p)[0] = col[0][2];				/* VERTEX_?_B */
+	 ((GLubyte *)p)[1] = col[0][1];				/* VERTEX_?_G */
+	 ((GLubyte *)p)[2] = col[0][0];				/* VERTEX_?_R */
+	 ((GLubyte *)p)[3] = col[0][3];				/* VERTEX_?_A */
 	 STRIDE_4UB(col, col_stride);
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
@@ -277,17 +280,18 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    VIEWPORT_Y(p->us2[0], coord[0][1]);		/* VERTEX_?_Y */
-	    VIEWPORT_X(p->us2[1], coord[0][0]);		/* VERTEX_?_X */
+	    LE32_OUT( p,
+		      (VIEWPORT_X( coord[0][0] ) << 16) |	/* VERTEX_?_X */
+		      (VIEWPORT_Y( coord[0][1] ) & 0xffff) );	/* VERTEX_?_Y */
 	    
 	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
 	       fprintf( stderr, "%s: vert (importable) %d: %.2f %.2f %.2f %x\n",
 			__FUNCTION__,
 			i,
-			p->us2[1]/4.0,
-			p->us2[0]/4.0,
-			(p - 2)->ui/65536.0,
-			(p - 1)->ui );
+			(LE32_IN( p ) >> 16)/4.0,
+			(LE32_IN( p ) & 0xffff)/4.0,
+			LE32_IN( p - 2 )/65536.0,
+			*(GLuint *)(p - 1) );
 	    }
 	 }
 	 coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
@@ -295,14 +299,15 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
 	 p++;
 #endif
-	 assert( p == (VERTEX *)((GLuint *)v + mmesa->vertex_size));
+	 assert( p == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
       }
    }
    else {
       for (i=start; i < end; i++, v = (VERTEX *)((GLubyte *)v + stride)) {
-	 VERTEX *p = v;
+	 CARD32 *p = (CARD32 *)v;
 #if DO_TEX1 || DO_TEX0
 	 GLfloat w;
+
 	 if (mask[i] == 0) {
 	    /* unclipped */
 	    w = coord[i][3];
@@ -316,25 +321,25 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 if (tc1_size == 4) {
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc1[i][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = w*tc1[i][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w*tc1[i][3];			/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][3] );			/* VERTEX_?_SECONDARY_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
 	    float rhw = 1.0 / tc1[i][3];
-	    (*p++).f = rhw*tc1[i][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = rhw*tc1[i][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w*tc1[i][3];			/* VERTEX_?_SECONDARY_W */	
+	    LE32_OUT_FLOAT( p++, rhw*tc1[i][0] );		/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, rhw*tc1[i][1] );		/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][3] );			/* VERTEX_?_SECONDARY_W */	
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 	 } else {
 #endif /* DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc1[i][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = w*tc1[i][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w;				/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, w*tc1[i][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_SECONDARY_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
-	    (*p++).f = tc1[i][0];			/* VERTEX_?_SECONDARY_S */
-	    (*p++).f = tc1[i][1];			/* VERTEX_?_SECONDARY_T */
-	    (*p++).f = w;				/* VERTEX_?_SECONDARY_W */
+	    LE32_OUT_FLOAT( p++, tc1[i][0] );			/* VERTEX_?_SECONDARY_S */
+	    LE32_OUT_FLOAT( p++, tc1[i][1] );			/* VERTEX_?_SECONDARY_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_SECONDARY_W */
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 #if DO_PTEX
 	 }
@@ -345,25 +350,25 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 if (tc0_size == 4) {
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc0[i][0];			/* VERTEX_?_S */
-	    (*p++).f = w*tc0[i][1];			/* VERTEX_?_T */
-	    (*p++).f = w*tc0[i][3];			/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][3] );			/* VERTEX_?_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
 	    float rhw = 1.0 / tc0[i][3];
-	    (*p++).f = rhw*tc0[i][0];			/* VERTEX_?_S */
-	    (*p++).f = rhw*tc0[i][1];			/* VERTEX_?_T */
-	    (*p++).f = w*tc0[i][3];			/* VERTEX_?_W */	
+	    LE32_OUT_FLOAT( p++, rhw*tc0[i][0] );		/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, rhw*tc0[i][1] );		/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][3] );			/* VERTEX_?_W */	
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 	 } else {
 #endif /* DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-	    (*p++).f = w*tc0[i][0];			/* VERTEX_?_S */
-	    (*p++).f = w*tc0[i][1];			/* VERTEX_?_T */
-	    (*p++).f = w;				/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, w*tc0[i][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_W */
 #else /* !MACH64_PREMULT_TEXCOORDS */
-	    (*p++).f = tc0[i][0];			/* VERTEX_?_S */
-	    (*p++).f = tc0[i][1];			/* VERTEX_?_T */
-	    (*p++).f = w;				/* VERTEX_?_W */
+	    LE32_OUT_FLOAT( p++, tc0[i][0] );			/* VERTEX_?_S */
+	    LE32_OUT_FLOAT( p++, tc0[i][1] );			/* VERTEX_?_T */
+	    LE32_OUT_FLOAT( p++, w );				/* VERTEX_?_W */
 #endif /* !MACH64_PREMULT_TEXCOORDS */
 #if DO_PTEX
 	 }
@@ -373,12 +378,12 @@ static void TAG(emit)( GLcontext *ctx,
 #endif
 
 #if DO_SPEC
-	 p->ub4[0] = spec[i][2];			/* VERTEX_?_SPEC_B */
-	 p->ub4[1] = spec[i][1];			/* VERTEX_?_SPEC_G */
-	 p->ub4[2] = spec[i][0];			/* VERTEX_?_SPEC_R */
+	 ((GLubyte *)p)[0] = spec[i][2];			/* VERTEX_?_SPEC_B */
+	 ((GLubyte *)p)[1] = spec[i][1];			/* VERTEX_?_SPEC_G */
+	 ((GLubyte *)p)[2] = spec[i][0];			/* VERTEX_?_SPEC_R */
 #endif
 #if DO_FOG
-	 p->ub4[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
+	 ((GLubyte *)p)[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
 	 p++;
@@ -387,7 +392,7 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    VIEWPORT_Z(p->ui, coord[i][2]);		/* VERTEX_?_Z */
+	    LE32_OUT( p, VIEWPORT_Z( coord[i][2] ) );		/* VERTEX_?_Z */
 	 }
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
@@ -395,10 +400,10 @@ static void TAG(emit)( GLcontext *ctx,
 #endif
 
 #if DO_RGBA
-	 p->ub4[0] = col[i][2];				/* VERTEX_?_B */
-	 p->ub4[1] = col[i][1];				/* VERTEX_?_G */
-	 p->ub4[2] = col[i][0];				/* VERTEX_?_R */
-	 p->ub4[3] = col[i][3];				/* VERTEX_?_A */
+	 ((GLubyte *)p)[0] = col[i][2];				/* VERTEX_?_B */
+	 ((GLubyte *)p)[1] = col[i][1];				/* VERTEX_?_G */
+	 ((GLubyte *)p)[2] = col[i][0];				/* VERTEX_?_R */
+	 ((GLubyte *)p)[3] = col[i][3];				/* VERTEX_?_A */
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
 	 p++;
@@ -407,24 +412,25 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    VIEWPORT_Y(p->us2[0], coord[i][1]);		/* VERTEX_?_Y */
-	    VIEWPORT_X(p->us2[1], coord[i][0]);		/* VERTEX_?_X */
+	    LE32_OUT( p,
+		      (VIEWPORT_X( coord[i][0] ) << 16) |	/* VERTEX_?_X */
+		      (VIEWPORT_Y( coord[i][1] ) & 0xffff) );	/* VERTEX_?_Y */
 	    
 	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
 	       fprintf( stderr, "%s: vert %d: %.2f %.2f %.2f %x\n",
 			__FUNCTION__,
 			i,
-			p->us2[1]/4.0,
-			p->us2[0]/4.0,
-			(p - 2)->ui/65536.0,
-			(p - 1)->ui );
+			(LE32_IN( p ) >> 16)/4.0,
+			(LE32_IN( p ) & 0xffff)/4.0,
+			LE32_IN( p - 2 )/65536.0,
+			*(GLuint *)(p - 1) );
 	    }
 	 }
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
 	 p++;
 #endif
-	 assert( p == (VERTEX *)((GLuint *)v + mmesa->vertex_size));
+	 assert( p == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
       }
    }
 }
@@ -476,9 +482,9 @@ static void TAG(interp)( GLcontext *ctx,
    GLfloat w;
    const GLfloat *s = GET_VIEWPORT_MAT();
 
-   VERTEX *dst = (VERTEX *)(ddverts + (edst << shift));
-   VERTEX *in  = (VERTEX *)(ddverts + (ein << shift));
-   VERTEX *out = (VERTEX *)(ddverts + (eout << shift));
+   CARD32 *dst = (CARD32 *)(ddverts + (edst << shift));
+   CARD32 *in  = (CARD32 *)(ddverts + (ein << shift));
+   CARD32 *out = (CARD32 *)(ddverts + (eout << shift));
 
    (void)s;
 
@@ -486,41 +492,49 @@ static void TAG(interp)( GLcontext *ctx,
 
 #if DO_TEX1
    {
+      GLfloat temp;
 #if DO_PTEX
       GLfloat wout = VB->ProjectedClipPtr->data[eout][3];
       GLfloat win = VB->ProjectedClipPtr->data[ein][3];
-      GLfloat qout = out[2].f / wout;
-      GLfloat qin = in[2].f / win;
+      GLfloat qout = LE32_IN_FLOAT( out + 2 ) / wout;
+      GLfloat qin = LE32_IN_FLOAT( in + 2 ) / win;
       GLfloat qdst, rqdst;
 
       INTERP_F( t, qdst, qout, qin );
       rqdst = 1.0 / qdst;
       
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );
-      dst->f *= rqdst;						/* VERTEX_?_SECONDARY_S */
-      dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );
-      dst->f *= rqdst;						/* VERTEX_?_SECONDARY_S */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp*rqdst );			/* VERTEX_?_SECONDARY_S */
       dst++; out++; in++;
       
-      dst->f = w*rqdst;						/* VERTEX_?_SECONDARY_W */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp*rqdst );			/* VERTEX_?_SECONDARY_T */
+      dst++; out++; in++;
+      
+      LE32_OUT_FLOAT( dst, w*rqdst );				/* VERTEX_?_SECONDARY_W */
       dst++; out++; in++;
 #else /* !DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-      GLfloat qout = w / out[2].f;
-      GLfloat qin = w / in[2].f;
-
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );	/* VERTEX_?_SECONDARY_S */
+      GLfloat qout = w / LE32_IN_FLOAT( out + 2 );
+      GLfloat qin = w / LE32_IN_FLOAT( in + 2 );
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_SECONDARY_S */
       dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );	/* VERTEX_?_SECONDARY_S */
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_SECONDARY_T */
       dst++; out++; in++;
 #else /* !MACH64_PREMULT_TEXCOORDS */
-      INTERP_F( t, dst->f, out->f, in->f );			/* VERTEX_?_SECONDARY_S */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ), LE32_IN_FLOAT( in ) );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_SECONDARY_S */
       dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f, in->f );			/* VERTEX_?_SECONDARY_S */
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ), LE32_IN_FLOAT( in ) );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_SECONDARY_T */
       dst++; out++; in++;
 #endif /* !MACH64_PREMULT_TEXCOORDS */
-      dst->f = w;						/* VERTEX_?_SECONDARY_W */
+      LE32_OUT_FLOAT( dst, w );					/* VERTEX_?_SECONDARY_W */
       dst++; out++; in++;
 #endif /* !DO_PTEX */
    }
@@ -528,77 +542,108 @@ static void TAG(interp)( GLcontext *ctx,
 
 #if DO_TEX0
    {
+      GLfloat temp;
 #if DO_PTEX
       GLfloat wout = VB->ProjectedClipPtr->data[eout][3];
       GLfloat win = VB->ProjectedClipPtr->data[ein][3];
-      GLfloat qout = out[2].f / wout;
-      GLfloat qin = in[2].f / win;
+      GLfloat qout = LE32_IN_FLOAT( out + 2 ) / wout;
+      GLfloat qin = LE32_IN_FLOAT( in + 2 ) / win;
       GLfloat qdst, rqdst;
 
       INTERP_F( t, qdst, qout, qin );
       rqdst = 1.0 / qdst;
       
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );
-      dst->f *= rqdst;						/* VERTEX_?_S */
-      dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );
-      dst->f *= rqdst;						/* VERTEX_?_S */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp*rqdst );			/* VERTEX_?_S */
       dst++; out++; in++;
       
-      dst->f = w*rqdst;						/* VERTEX_?_W */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp*rqdst );			/* VERTEX_?_T */
+      dst++; out++; in++;
+      
+      LE32_OUT_FLOAT( dst, w*rqdst );				/* VERTEX_?_W */
       dst++; out++; in++;
 #else /* !DO_PTEX */
 #ifdef MACH64_PREMULT_TEXCOORDS
-      GLfloat qout = w / out[2].f;
-      GLfloat qin = w / in[2].f;
-
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );	/* VERTEX_?_S */
+      GLfloat qout = w / LE32_IN_FLOAT( out + 2 );
+      GLfloat qin = w / LE32_IN_FLOAT( in + 2 );
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_S */
       dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f * qout, in->f * qin );	/* VERTEX_?_S */
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ) * qout, LE32_IN_FLOAT( in ) * qin );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_T */
       dst++; out++; in++;
 #else /* !MACH64_PREMULT_TEXCOORDS */
-      INTERP_F( t, dst->f, out->f, in->f );			/* VERTEX_?_S */
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ), LE32_IN_FLOAT( in ) );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_S */
       dst++; out++; in++;
-      INTERP_F( t, dst->f, out->f, in->f );			/* VERTEX_?_S */
+      
+      INTERP_F( t, temp, LE32_IN_FLOAT( out ), LE32_IN_FLOAT( in ) );
+      LE32_OUT_FLOAT( dst, temp );				/* VERTEX_?_T */
       dst++; out++; in++;
 #endif /* !MACH64_PREMULT_TEXCOORDS */
-      dst->f = w;						/* VERTEX_?_W */
+      LE32_OUT_FLOAT( dst, w );					/* VERTEX_?_W */
       dst++; out++; in++;
 #endif /* !DO_PTEX */
    }
-#endif /* DO_TEX0 */
+#elif DO_TEX1
+   dst += 3; out += 3; in += 3;
+#endif /* DO_TEX1 */
    
 #if DO_SPEC
-   INTERP_UB( t, dst->ub4[0], out->ub4[0], in->ub4[0] );	/* VERTEX_?_SPEC_B */
-   INTERP_UB( t, dst->ub4[1], out->ub4[1], in->ub4[1] );	/* VERTEX_?_SPEC_G */
-   INTERP_UB( t, dst->ub4[2], out->ub4[2], in->ub4[2] );	/* VERTEX_?_SPEC_R */
-#endif
-#if DO_FOG
-   INTERP_UB( t, dst->ub4[3], out->ub4[3], in->ub4[3] );	/* VERTEX_?_SPEC_A */
-#endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
-   dst++; out++; in++;
-#endif
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_SPEC_B */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
 
-   VIEWPORT_Z( dst->ui, dstclip[2] * w );			/* VERTEX_?_Z */
-   dst++; out++; in++;
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_SPEC_G */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
    
-   INTERP_UB( t, dst->ub4[0], out->ub4[0], in->ub4[0] );	/* VERTEX_?_B */
-   INTERP_UB( t, dst->ub4[1], out->ub4[1], in->ub4[1] );	/* VERTEX_?_G */
-   INTERP_UB( t, dst->ub4[2], out->ub4[2], in->ub4[2] );	/* VERTEX_?_R */
-   INTERP_UB( t, dst->ub4[3], out->ub4[3], in->ub4[3] );	/* VERTEX_?_A */
-   dst++; /* out++; in++; */
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_SPEC_R */
+#if DO_FOG
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
+#else /* !DO_FOG */
+   ((GLubyte *)dst) += 2; ((GLubyte *)out) += 2; ((GLubyte *)in) += 2;
+#endif /* !DO_FOG */
+#elif DO_FOG
+   ((GLubyte *)dst) += 3; ((GLubyte *)out) += 3; ((GLubyte *)in) += 3;
+#endif
+   
+#if DO_FOG
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_SPEC_A */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
+#endif /* DO_FOG */
 
-   VIEWPORT_Y( dst->us2[0], dstclip[1] * w );			/* VERTEX_?_Y */
-   VIEWPORT_X( dst->us2[1], dstclip[0] * w );			/* VERTEX_?_X */
+#if (DO_TEX1 || DO_TEX0) && !DO_SPEC && !DO_FOG
+   dst++; out++; in++;
+#endif
+
+   LE32_OUT( dst, VIEWPORT_Z( dstclip[2] * w ) );		/* VERTEX_?_Z */
+   dst++; out++; in++;
+  
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_B */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
+
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_G */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
+
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_R */
+   ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
+
+   INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_A */
+   ((GLubyte *)dst)++; /* ((GLubyte *)out)++; ((GLubyte *)in)++; */
+
+   LE32_OUT( dst,
+	     (VIEWPORT_X( dstclip[0] * w ) << 16) |		/* VERTEX_?_X */
+	     (VIEWPORT_Y( dstclip[1] * w ) & 0xffff) );		/* VERTEX_?_Y */
    
    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
       fprintf( stderr, "%s: dst vert: %.2f %.2f %.2f %x\n",
 	       __FUNCTION__,
-	       dst->us2[1]/4.0,
-	       dst->us2[0]/4.0,
-	       (dst - 2)->ui/65536.0,
-	       (dst - 1)->ui );
+	       (LE32_IN( dst ) >> 16)/4.0,
+	       (LE32_IN( dst ) & 0xffff)/4.0,
+	       LE32_IN( dst - 2 )/65536.0,
+	       *(GLuint *)(dst - 1) );
    }
 }
 
