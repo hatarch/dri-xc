@@ -43,7 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "swrast/swrast.h"
 
-#define DBG 0
+#define DBG 1
 
 #define LOCAL_VARS							\
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
@@ -247,6 +247,8 @@ do {									\
    tmp &= 0xff000000;							\
    tmp |= ((d) & 0x00ffffff);						\
    *(GLuint *)(buf + offset) = tmp;					\
+  if (0) fprintf(stderr, "buf %x offt %x tmp %x val %x\n", buf, offset, tmp,	\
+	   *(GLuint *)(buf+offset));					\
 } while (0)
 
 #define READ_DEPTH( d, _x, _y )						\

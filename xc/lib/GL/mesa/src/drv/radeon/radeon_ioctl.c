@@ -81,6 +81,12 @@ static void emit_state( radeonContextPtr rmesa )
 
       rmesa->lost_context = 0;
    }
+   else {
+      /* This is a darstardly kludge to work around a lockup that I
+       * haven't otherwise figured out.
+       */
+      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.zbs) );
+   }
 
    /* Todo: don't maintain this state when tcl is disabled:
     */
@@ -662,6 +668,18 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       rmesa->sarea->nbox = n;
 
+      if (RADEON_DEBUG & DEBUG_IOCTL)
+	 fprintf(stderr, 
+		 "drmRadeonClear( flags %x, col %x dep %x, "
+		 "pmask %x sten %x nbox %d\n",
+		 flags,
+		 rmesa->state.color.clear,
+		 rmesa->state.depth.clear,
+		 rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK],
+		 rmesa->state.stencil.clear,
+		 rmesa->sarea->nbox );
+
+
       ret = drmRadeonClear( rmesa->dri.fd, flags,
 			    rmesa->state.color.clear,
 			    rmesa->state.depth.clear,
@@ -738,6 +756,7 @@ void radeonFinish( GLcontext *ctx )
 void radeonInitIoctlFuncs( GLcontext *ctx )
 {
     ctx->Driver.Clear = radeonClear;
+/*      ctx->Driver.Clear = _swrast_Clear; */
     ctx->Driver.Finish			= radeonFinish;
     ctx->Driver.Flush			= radeonFlush;
 }

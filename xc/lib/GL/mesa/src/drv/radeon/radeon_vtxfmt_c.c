@@ -469,7 +469,7 @@ static void choose_##FN ARGS1						\
    if (vb.rmesa->vertex_format & ACTIVE_PKCOLOR) {			\
       ctx->Exec->FN = radeon_##FN##_ub;					\
    }									\
-   else if ((vb.rmesa->vertex_format & 					\
+   else if ((vb.rmesa->vertex_format &					\
             (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
       if (vb.installed_color_3f_sz != NR) {				\
          radeon_copy_to_current( ctx );					\
@@ -484,10 +484,12 @@ static void choose_##FN ARGS1						\
       ctx->Exec->FN = radeon_##FN##_4f;					\
    }									\
 									\
-   if (dfn)								\
-      ctx->Exec->FN = (FNTYPE)dfn->code;				\
-   else									\
+   if (dfn) {								\
       if (RADEON_DEBUG & DEBUG_CODEGEN)					\
+         fprintf(stderr, "%s -- codegen version\n", __FUNCTION__ );	\
+      ctx->Exec->FN = (FNTYPE)dfn->code;				\
+   } 									\
+   else if (RADEON_DEBUG & DEBUG_CODEGEN)				\
          fprintf(stderr, "%s -- 'c' version\n", __FUNCTION__ );		\
 									\
    ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;			\

@@ -66,9 +66,6 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    radeonScreenPtr radeonScreen;
    RADEONDRIPtr radeonDRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-
-
    /* Check the DRI version */
    {
       int major, minor, patch;
