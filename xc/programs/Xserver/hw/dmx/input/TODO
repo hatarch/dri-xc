@@ -15,4 +15,4 @@ Fri May 24 00:14:59 2002
 
 4) The options line in the config file is processed once, just like the
    command-line options.  This needs to be documented, since it may be
-   unexpected.
+   unexpected. Done

@@ -222,7 +222,9 @@ The
 .B option
 line can be used to specify any command-line options (e.g.,
 .BR \-inputfrom ).
-(It cannot be used to specify the name of the front-end display.)
+(It cannot be used to specify the name of the front-end display.)  The
+option line is processed once at server startup, just line command line
+options.  This behavior may be unexpected.
 .SH "CONFIGURATION FILE EXAMPLES"
 Two displays being used for a desktop may be specified in any of the
 following formats:
