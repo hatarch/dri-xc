@@ -231,6 +231,54 @@ struct i830_context_t
 };
 
 
+#define DEBUG_LOCKING	1
+
+#if DEBUG_LOCKING
+extern char *prevLockFile;
+extern int prevLockLine;
+
+#define DEBUG_LOCK()							\
+   do {									\
+      prevLockFile = (__FILE__);					\
+      prevLockLine = (__LINE__);					\
+   } while (0)
+
+#define DEBUG_RESET()							\
+   do {									\
+      prevLockFile = 0;							\
+      prevLockLine = 0;							\
+   } while (0)
+
+/* Slightly less broken way of detecting recursive locking in a
+ * threaded environment.  The right way to do this would be to make
+ * prevLockFile, prevLockLine thread-local.
+ *
+ * This technique instead checks to see if the same context is
+ * requesting the lock twice -- this will not catch application
+ * breakages where the same context is active in two different threads
+ * at once, but it will catch driver breakages (recursive locking) in
+ * threaded apps.
+ */
+#define DEBUG_CHECK_LOCK()						\
+   do {									\
+      if ( *((volatile int *)imesa->driHwLock) == 			\
+	   (DRM_LOCK_HELD | imesa->hHWContext) ) {			\
+	 fprintf( stderr,						\
+		  "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
+		  prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
+	 abort();							\
+      }									\
+   } while (0)
+
+#else
+
+#define DEBUG_LOCK()
+#define DEBUG_RESET()
+#define DEBUG_CHECK_LOCK()
+
+#endif
+
+
 
 
 /* Lock the hardware and validate our state.  
@@ -238,10 +286,12 @@ struct i830_context_t
 #define LOCK_HARDWARE( imesa )          	    	\
 do {              					\
     char __ret=0;                   			\
+    DEBUG_CHECK_LOCK();					\
     DRM_CAS(imesa->driHwLock, imesa->hHWContext,    	\
         (DRM_LOCK_HELD|imesa->hHWContext), __ret);  	\
     if (__ret)                      			\
         i830GetLock( imesa, 0 );            	 	\
+      DEBUG_LOCK();						\
 }while (0)
  
   
@@ -251,6 +301,7 @@ do {              					\
 do {									\
    imesa->perf_boxes |= imesa->sarea->perf_boxes;			\
    DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	\
+   DEBUG_RESET();							\
 } while (0)
 
 

@@ -66,6 +66,11 @@
 int I830_DEBUG = (0);
 #endif
 
+#if DEBUG_LOCKING
+char *prevLockFile;
+int prevLockLine;
+#endif
+
 /***************************************
  * Mesa's Driver Functions
  ***************************************/
