@@ -20,7 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-/* $XFree86: xc/lib/font/fontfile/encparse.c,v 1.16 2001/08/16 14:33:46 dawes Exp $ */
+/* $XFree86: xc/lib/font/fontfile/encparse.c,v 1.18 2001/11/02 03:06:40 dawes Exp $ */
 
 /* Parser for encoding files */
 
@@ -32,7 +32,7 @@ THE SOFTWARE.
 #include <string.h>
 #include <stdio.h>
 
-#ifndef FONTENC_NO_FONTFILE
+#ifndef FONTENC_NO_LIBFONT
 
 #include "fntfilio.h"
 #include "fntfilst.h"
@@ -53,11 +53,6 @@ typedef gzFile FontFilePtr;
 #define MAXFONTFILENAMELEN 1024
 #define MAXFONTNAMELEN 1024
 
-#endif
-
-#ifndef FONTENC_ENCODINGS_DIRECTORY
-#define FONTENC_ENCODINGS_DIRECTORY \
-  "/usr/X11R6/lib/X11/fonts/encodings/encodings.dir"
 #endif
 
 #include "fontenc.h"
@@ -490,9 +485,11 @@ parseEncodingFile(FontFilePtr f, int headerOnly)
     char *aliases[MAXALIASES];
     int numaliases=0;
 
+#if 0
     /* GCC complains about unused labels.  Please fix GCC rather than
        obfuscating my code. */
   no_encoding:
+#endif
     line = getnextline(f);
     switch(line) {
     case EOF_LINE:

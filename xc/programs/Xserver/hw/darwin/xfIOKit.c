@@ -8,7 +8,7 @@
  * Significantly rewritten for XFree86 4.0.1 by Torrey Lyons
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.10 2001/08/12 00:10:01 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.14 2002/01/10 06:59:49 torrey Exp $ */
 
 #define NDEBUG 1
 
@@ -270,8 +270,11 @@ static Bool SetupFBandHID(
                                                 &modeInfo );
             if (kr != KERN_SUCCESS)
                 return FALSE;
-            if (modeInfo.maxDepthIndex < darwinDesiredDepth)
-                FatalError("Current screen resolution does not support desired pixel depth!\n");
+            if (modeInfo.maxDepthIndex < darwinDesiredDepth) {
+                ErrorF("Discarding screen %i:\n", index);
+                ErrorF("Current screen resolution does not support desired pixel depth.\n");
+                return FALSE;
+            }
 
             displayDepth = darwinDesiredDepth;
             kr = IOFBSetDisplayModeAndDepth( dfb->fbService, displayMode,
@@ -305,8 +308,12 @@ static Bool SetupFBandHID(
 
                 if (darwinDesiredDepth == -1)
                     darwinDesiredDepth = modeInfo.maxDepthIndex;
-                if (modeInfo.maxDepthIndex < darwinDesiredDepth)
-                    FatalError("Desired screen resolution does not support desired pixel depth!\n");
+                if (modeInfo.maxDepthIndex < darwinDesiredDepth) {
+                    ErrorF("Discarding screen %i:\n", index);
+                    ErrorF("Desired screen resolution does not support desired pixel depth.\n");
+                    return FALSE;
+                }
+
                 if ((darwinDesiredRefresh == -1 ||
                     (darwinDesiredRefresh << 16) == modeInfo.refreshRate)) {
                     displayMode = allModes[i];
@@ -322,8 +329,11 @@ static Bool SetupFBandHID(
         }
 
         xfree( allModes );
-        if (i >= numModes)
-            FatalError("Desired screen resolution or refresh rate is not supported!\n");
+        if (i >= numModes) {
+            ErrorF("Discarding screen %i:\n", index);
+            ErrorF("Desired screen resolution or refresh rate is not supported.\n");
+            return FALSE;
+        }
     }
 
     kr = IOFBGetPixelInformation( dfb->fbService, displayMode, displayDepth,
@@ -349,6 +359,16 @@ static Bool SetupFBandHID(
     if (kr != KERN_SUCCESS)
         return FALSE;
 
+    // FIXME: 1x1 IOFramebuffers are sometimes used to indicate video
+    // outputs without a monitor connected to them. Since IOKit Xinerama
+    // does not really work, this often causes problems on PowerBooks.
+    // For now we explicitly check and ignore these screens.
+    if (fbInfo.activeWidth <= 1 || fbInfo.activeHeight <= 1) {
+        ErrorF("Discarding screen %i:\n", index);
+        ErrorF("Invalid width or height.\n");
+        return FALSE;
+    }
+
     kr = IOConnectMapMemory( dfb->fbService, kIOFBCursorMemory,
                              mach_task_self(), (vm_address_t *) &cshmem,
                              &shmemSize, kIOMapAnywhere );
@@ -363,8 +383,8 @@ static Bool SetupFBandHID(
         return FALSE;
 
     dfb->framebuffer = (void*)vram;
-    dfb->x = 0;
-    dfb->y = 0;
+    dfb->x = cshmem->screenBounds.minx;
+    dfb->y = cshmem->screenBounds.miny;
     dfb->width = fbInfo.activeWidth;
     dfb->height = fbInfo.activeHeight;
     dfb->pitch = fbInfo.bytesPerRow;
@@ -438,7 +458,9 @@ Bool XFIOKitSetupScreen(
  * XFIOKitInitOutput
  *  One-time initialization of IOKit support.
  */
-void XFIOKitInitOutput(void)
+void XFIOKitInitOutput(
+    int argc,
+    char **argv)
 {
     kern_return_t           kr;
     io_service_t            service;

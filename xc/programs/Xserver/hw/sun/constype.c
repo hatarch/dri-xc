@@ -17,7 +17,7 @@
  *
  * Author:  Doug Moran, SRI
  */
-/* $XFree86: xc/programs/Xserver/hw/sun/constype.c,v 3.6 2001/08/17 22:08:11 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/sun/constype.c,v 3.7 2001/10/28 03:33:10 tsi Exp $ */
 
 /*
 SUN-SPOTS DIGEST         Thursday, 17 March 1988       Volume 6 : Issue 31
@@ -151,9 +151,8 @@ int wu_fbid(devname, fbname, fbtype)
 	    return 2;
 	}
 	/* FBIOGATTR fails for early frame buffer types */
-	if (ioctl_ret = ioctl(fd,FBIOGATTR,&fbattr)) {	/*success=>0(false)*/
+	if ((ioctl_ret = ioctl(fd,FBIOGATTR,&fbattr))) 	/*success=>0(false)*/
 	    ioctl_ret = ioctl(fd, FBIOGTYPE, &fbattr.fbtype);
-	}
 	close(fd);
 	if ( ioctl_ret == -1 ) {
 	    *fbname = "ioctl on fb failed";

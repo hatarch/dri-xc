@@ -1,9 +1,13 @@
-/* $XFree86: xc/programs/Xserver/mi/miwindow.c,v 1.5 2001/08/06 20:51:20 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/miwindow.c,v 1.7 2001/12/14 20:00:28 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
 
-All Rights Reserved.
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
 
 The above copyright notice and this permission notice shall be included in
 all copies or substantial portions of the Software.
@@ -41,7 +45,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $Xorg: miwindow.c,v 1.3 2000/08/17 19:53:39 cpqbld Exp $ */
+/* $Xorg: miwindow.c,v 1.4 2001/02/09 02:05:22 xorgcvs Exp $ */
 #include "X.h"
 #include "miscstruct.h"
 #include "region.h"
@@ -362,8 +366,7 @@ miMarkOverlappedWindows(pWin, pFirst, ppLayerWin)
     MarkWindowProcPtr MarkWindow = pWin->drawable.pScreen->MarkWindow;
     ScreenPtr pScreen;
 
-    /* To avoid "unused" warnings for pScreen. */
-    pWin->drawable.pScreen = pScreen = pWin->drawable.pScreen;
+    pScreen = pWin->drawable.pScreen;
 
     /* single layered systems are easy */
     if (ppLayerWin) *ppLayerWin = pWin;
@@ -449,8 +452,7 @@ miHandleValidateExposures(pWin)
     ScreenPtr pScreen;
     WindowExposuresProcPtr WindowExposures;
 
-    /* To avoid "unused" warnings for pScreen. */
-    pWin->drawable.pScreen = pScreen = pWin->drawable.pScreen;
+    pScreen = pWin->drawable.pScreen;
 
     pChild = pWin;
     WindowExposures = pChild->drawable.pScreen->WindowExposures;
@@ -1161,8 +1163,7 @@ miSegregateChildren(WindowPtr pWin, RegionPtr pReg, int depth)
     ScreenPtr pScreen;
     WindowPtr pChild;
 
-    /* To avoid "unused" warnings for pScreen. */
-    pWin->drawable.pScreen = pScreen = pWin->drawable.pScreen;
+    pScreen = pWin->drawable.pScreen;
 
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib)
     {

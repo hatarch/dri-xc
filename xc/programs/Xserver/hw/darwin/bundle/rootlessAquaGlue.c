@@ -7,16 +7,16 @@
  *
  * Greg Parker     gparker@cs.stanford.edu
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/rootlessAquaGlue.c,v 1.3 2001/08/01 05:34:06 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/rootlessAquaGlue.c,v 1.7 2001/12/22 05:28:35 torrey Exp $ */
 
-#include "regionstr.h"
-#include "scrnintstr.h"
-
+#include "quartzCommon.h"
 #include "darwin.h"
-#include "quartz.h"
 #include "rootlessAqua.h"
 #include "rootlessAquaImp.h"
 #include "rootless.h"
+
+#include "regionstr.h"
+#include "scrnintstr.h"
 #include "globals.h" // dixScreenOrigins[]
 
 
@@ -27,11 +27,11 @@ static void
 AquaGlueCreateFrame(ScreenPtr pScreen, RootlessFramePtr pFrame,
                     RootlessFramePtr pUpper)
 {
-    int sx = dixScreenOrigins[pScreen->myNum].x;
-    int sy = dixScreenOrigins[pScreen->myNum].y;
+    int sx = dixScreenOrigins[pScreen->myNum].x + darwinMainScreenX;
+    int sy = dixScreenOrigins[pScreen->myNum].y + darwinMainScreenY;
 
     pFrame->devPrivate = AquaNewWindow(pUpper ? pUpper->devPrivate : NULL,
-                                       pFrame->x+sx, pFrame->y+sy,
+                                       pFrame->x + sx, pFrame->y + sy,
                                        pFrame->w, pFrame->h,
                                        pFrame->isRoot);
     AquaGetPixmap(pFrame->devPrivate, &pFrame->pixelData,
@@ -50,10 +50,10 @@ static void
 AquaGlueMoveFrame(ScreenPtr pScreen, RootlessFramePtr pFrame,
                   int oldX, int oldY)
 {
-    int sx = dixScreenOrigins[pScreen->myNum].x;
-    int sy = dixScreenOrigins[pScreen->myNum].y;
+    int sx = dixScreenOrigins[pScreen->myNum].x + darwinMainScreenX;
+    int sy = dixScreenOrigins[pScreen->myNum].y + darwinMainScreenY;
 
-    AquaMoveWindow(pFrame->devPrivate, pFrame->x+sx, pFrame->y+sy);
+    AquaMoveWindow(pFrame->devPrivate, pFrame->x + sx, pFrame->y + sy);
 }
 
 
@@ -62,11 +62,11 @@ AquaGlueStartResizeFrame(ScreenPtr pScreen, RootlessFramePtr pFrame,
                          int oldX, int oldY,
                          unsigned int oldW, unsigned int oldH)
 {
-    int sx = dixScreenOrigins[pScreen->myNum].x;
-    int sy = dixScreenOrigins[pScreen->myNum].y;
+    int sx = dixScreenOrigins[pScreen->myNum].x + darwinMainScreenX;
+    int sy = dixScreenOrigins[pScreen->myNum].y + darwinMainScreenY;
 
     AquaStartResizeWindow(pFrame->devPrivate,
-                          pFrame->x+sx, pFrame->y+sy, pFrame->w, pFrame->h);
+                          pFrame->x + sx, pFrame->y + sy, pFrame->w, pFrame->h);
     AquaGetPixmap(pFrame->devPrivate, &pFrame->pixelData,
                   &pFrame->bytesPerRow, &pFrame->depth,
                   &pFrame->bitsPerPixel);
@@ -77,11 +77,12 @@ AquaGlueFinishResizeFrame(ScreenPtr pScreen, RootlessFramePtr pFrame,
                           int oldX, int oldY,
                           unsigned int oldW, unsigned int oldH)
 {
-    int sx = dixScreenOrigins[pScreen->myNum].x;
-    int sy = dixScreenOrigins[pScreen->myNum].y;
+    int sx = dixScreenOrigins[pScreen->myNum].x + darwinMainScreenX;
+    int sy = dixScreenOrigins[pScreen->myNum].y + darwinMainScreenY;
 
     AquaFinishResizeWindow(pFrame->devPrivate,
-                           pFrame->x+sx, pFrame->y+sy, pFrame->w, pFrame->h);
+                           pFrame->x + sx, pFrame->y + sy,
+                           pFrame->w, pFrame->h);
 }
 
 
@@ -98,11 +99,12 @@ static void
 AquaGlueReshapeFrame(ScreenPtr pScreen, RootlessFramePtr pFrame,
                      RegionPtr pNewShape)
 {
-    int sx = dixScreenOrigins[pScreen->myNum].x;
-    int sy = dixScreenOrigins[pScreen->myNum].y;
-
+    // Don't correct for dixScreenOrigins here.
+    // pNewShape is in window-local coordinates.
+    BoxRec shapeBox = {0, 0, pFrame->w, pFrame->h};
     if (pFrame->isRoot) return; // shouldn't happen; mi or dix covers this
-    REGION_TRANSLATE(pScreen, pNewShape, sx, sy);
+
+    REGION_INVERSE(pScreen, pNewShape, pNewShape, &shapeBox);
     AquaReshapeWindow(pFrame->devPrivate,
                       (fakeBoxRec *) REGION_RECTS(pNewShape),
                       REGION_NUM_RECTS(pNewShape));
@@ -168,6 +170,12 @@ Bool
 AquaAddScreen(int index, ScreenPtr pScreen)
 {
     DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
+    QuartzScreenPtr displayInfo = QUARTZ_PRIV(pScreen);
+    CGRect cgRect;
+    CGDisplayCount numDisplays;
+    CGDisplayCount allocatedDisplays = 0;
+    CGDirectDisplayID *displays = NULL;
+    CGDisplayErr cgErr;
 
     dfb->pixelInfo.pixelType = kIORGBDirectPixels;
     AquaScreenInit(index, &dfb->x, &dfb->y, &dfb->width, &dfb->height,
@@ -178,6 +186,31 @@ AquaAddScreen(int index, ScreenPtr pScreen)
 
     // No frame buffer - it's all in window pixmaps.
     dfb->framebuffer = NULL; // malloc(dfb.pitch * dfb.height);
+
+    // Get all CoreGraphics displays covered by this X11 display.
+    cgRect = CGRectMake(dfb->x, dfb->y, dfb->width, dfb->height);
+    do {
+        cgErr = CGGetDisplaysWithRect(cgRect, 0, NULL, &numDisplays);
+        if (cgErr) break;
+        allocatedDisplays = numDisplays;
+        displays = xrealloc(displays,
+                            numDisplays * sizeof(CGDirectDisplayID));
+        cgErr = CGGetDisplaysWithRect(cgRect, allocatedDisplays, displays,
+                                      &numDisplays);
+        if (cgErr != CGDisplayNoErr) break;
+    } while (numDisplays > allocatedDisplays);
+
+    if (cgErr != CGDisplayNoErr || numDisplays == 0) {
+        ErrorF("Could not find CGDirectDisplayID(s) for X11 screen %d: %dx%d @ %d,%d.\n",
+               index, dfb->width, dfb->height, dfb->x, dfb->y);
+        return FALSE;
+    }
+
+    // This X11 screen covers all CoreGraphics displays we just found.
+    // If there's more than one CG display, then video mirroring is on
+    // or PseudoramiX is on.
+    displayInfo->displayCount = allocatedDisplays;
+    displayInfo->displayIDs = displays;
 
     return TRUE;
 }

@@ -1,9 +1,13 @@
-/* $Xorg: utils.c,v 1.3 2000/08/17 19:53:41 cpqbld Exp $ */
+/* $Xorg: utils.c,v 1.5 2001/02/09 02:05:24 xorgcvs Exp $ */
 /*
 
 Copyright 1987, 1998  The Open Group
 
-All Rights Reserved.
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
 
 The above copyright notice and this permission notice shall be included
 in all copies or substantial portions of the Software.
@@ -45,7 +49,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
 OR PERFORMANCE OF THIS SOFTWARE.
 
 */
-/* $XFree86: xc/programs/Xserver/os/utils.c,v 3.73 2001/08/17 16:58:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/utils.c,v 3.81 2002/01/16 20:39:51 dawes Exp $ */
 
 #ifdef __CYGWIN__
 #include <stdlib.h>
@@ -111,8 +115,10 @@ OR PERFORMANCE OF THIS SOFTWARE.
 #include "security.h"
 #endif
 
+#define X_INCLUDE_NETDB_H
+#include <X11/Xos_r.h>
+
 #include <errno.h>
-extern int errno;
 
 Bool CoreDump;
 Bool noTestExtensions;
@@ -285,7 +291,7 @@ LockServer()
   }
   if (lfd < 0)
     FatalError("Could not create lock file in %s\n", tmp);
-  (void) sprintf(pid_str, "%10d\n", getpid());
+  (void) sprintf(pid_str, "%10ld\n", (long)getpid());
   (void) write(lfd, pid_str, 11);
 #ifndef __EMX__
 #ifndef USE_CHMOD
@@ -387,6 +393,8 @@ SIGVAL
 AutoResetServer (sig)
     int sig;
 {
+    int olderrno = errno;
+
     dispatchException |= DE_RESET;
     isItTimeToYield = TRUE;
 #ifdef GPROF
@@ -396,6 +404,7 @@ AutoResetServer (sig)
 #if defined(SYSV) && defined(X_NOT_POSIX)
     OsSignal (SIGHUP, AutoResetServer);
 #endif
+    errno = olderrno;
 }
 
 /* Force connections to close and then exit on SIGTERM, SIGINT */
@@ -405,12 +414,15 @@ SIGVAL
 GiveUp(sig)
     int sig;
 {
+    int olderrno = errno;
+
     dispatchException |= DE_TERMINATE;
     isItTimeToYield = TRUE;
 #if defined(SYSV) && defined(X_NOT_POSIX)
     if (sig)
 	OsSignal(sig, SIG_IGN);
 #endif
+    errno = olderrno;
 }
 
 #if __GNUC__
@@ -1093,9 +1105,12 @@ pointer client;
 	char hname[1024], *hnameptr;
 	struct hostent *host;
 	int len;
+#ifdef XTHREADS_NEEDS_BYNAMEPARAMS
+	_Xgethostbynameparams hparams;
+#endif
 
 	gethostname(hname, 1024);
-	host = gethostbyname(hname);
+	host = _XGethostbyname(hname, hparams);
 	if (host == NULL)
 	    hnameptr = hname;
 	else
@@ -1478,11 +1493,14 @@ SmartScheduleStartTimer (void)
 void
 SmartScheduleTimer (int sig)
 {
+    int olderrno = errno;
+
     SmartScheduleTime += SmartScheduleInterval;
     if (SmartScheduleIdle)
     {
 	SmartScheduleStopTimer ();
     }
+    errno = olderrno;
 }
 #endif
 
@@ -1491,7 +1509,6 @@ SmartScheduleInit (void)
 {
 #ifdef SMART_SCHEDULE_POSSIBLE
     struct sigaction	act;
-    struct itimerval	timer;
 
     if (SmartScheduleDisable)
 	return TRUE;
@@ -1763,6 +1780,17 @@ Pclose(iop)
 #define REMOVE_LONG_ENV 1
 #endif
 
+/*
+ * Disallow stdout or stderr as pipes?  It's possible to block the X server
+ * when piping stdout+stderr to a pipe.
+ *
+ * Don't enable this because it looks like it's going to cause problems.
+ */
+#ifndef NO_OUTPUT_PIPES
+#define NO_OUTPUT_PIPES 0
+#endif
+
+
 /* Check args and env only if running setuid (euid == 0 && euid != uid) ? */
 #ifndef CHECK_EUID
 #define CHECK_EUID 1
@@ -1793,6 +1821,7 @@ enum BadCode {
     ArgTooLong,
     UnprintableArg,
     EnvTooLong,
+    OutputIsPipe,
     InternalError
 };
 
@@ -1897,6 +1926,16 @@ CheckUserParameters(int argc, char **argv, char **envp)
 		}
 	    }
 	}
+#if NO_OUTPUT_PIPES
+	if (!bad) {
+	    struct stat buf;
+
+	    if (fstat(fileno(stdout), &buf) == 0 && S_ISFIFO(buf.st_mode))
+		bad = OutputIsPipe;
+	    if (fstat(fileno(stderr), &buf) == 0 && S_ISFIFO(buf.st_mode))
+		bad = OutputIsPipe;
+	}
+#endif
     }
     switch (bad) {
     case NotBad:
@@ -1917,6 +1956,9 @@ CheckUserParameters(int argc, char **argv, char **envp)
     case EnvTooLong:
 	ErrorF("Environment variable `%s' is too long\n", e);
 	ErrorF(ENVMSG);
+	break;
+    case OutputIsPipe:
+	ErrorF("Stdout and/or stderr is a pipe\n");
 	break;
     case InternalError:
 	ErrorF("Internal Error\n");

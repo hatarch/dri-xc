@@ -24,7 +24,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3.h,v 1.12 2001/08/15 11:54:27 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3.h,v 1.14 2001/09/28 07:45:21 alanh Exp $ */
 
 
 #ifndef _S3_H
@@ -104,6 +104,11 @@ typedef struct _S3Rec {
         OptionInfoPtr           Options;
         unsigned int            Flags;
         Bool                    NoAccel;
+	Bool			SWCursor;
+	Bool			SlowDRAMRefresh;
+	Bool			SlowDRAM;
+	Bool			SlowEDODRAM;
+	Bool			SlowVRAM;
 	Bool			S3NewMMIO;
 	Bool			PCIRetry;
 	Bool			ColorExpandBug;
@@ -166,10 +171,10 @@ typedef struct _S3Rec {
 
 
 #define DRIVER_NAME     "s3"
-#define DRIVER_VERSION  "0.3.4"
+#define DRIVER_VERSION  "0.3.5"
 #define VERSION_MAJOR   0
 #define VERSION_MINOR   3
-#define PATCHLEVEL      4
+#define PATCHLEVEL      5
 #define S3_VERSION     ((VERSION_MAJOR << 24) | \
                         (VERSION_MINOR << 16) | PATCHLEVEL)
 
@@ -227,5 +232,14 @@ Bool S3_CursorInit(ScreenPtr pScreen);
 
 #define BIOS_BSIZE	1024
 #define	BIOS_BASE	0xc0000
+
+/*
+ * Chip...Sets...
+ */
+
+#define S3_964_SERIES()		((pS3->Chipset == PCI_CHIP_964_0) ||	\
+			 	 (pS3->Chipset == PCI_CHIP_964_1))
+#define	S3_TRIO_SERIES()	((pS3->Chipset == PCI_CHIP_TRIO) ||	\
+			 	 (pS3->Chipset == PCI_CHIP_AURORA64VP))
 
 #endif /* _S3_H */

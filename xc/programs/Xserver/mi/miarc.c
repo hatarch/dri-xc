@@ -1,9 +1,13 @@
-/* $XFree86: xc/programs/Xserver/mi/miarc.c,v 3.10 2001/08/06 20:51:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/miarc.c,v 3.13 2002/01/12 22:20:33 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
 
-All Rights Reserved.
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
 
 The above copyright notice and this permission notice shall be included in
 all copies or substantial portions of the Software.
@@ -41,7 +45,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $Xorg: miarc.c,v 1.3 2000/08/17 19:53:36 cpqbld Exp $ */
+/* $Xorg: miarc.c,v 1.4 2001/02/09 02:05:20 xorgcvs Exp $ */
 /* Author: Keith Packard and Bob Scheifler */
 /* Warning: this code is toxic, do not dally very long here. */
 
@@ -243,7 +247,7 @@ static void newFinalSpan(int y, register int xmin, register int xmax);
 static void drawArc(xArc *tarc, int l, int a0, int a1, miArcFacePtr right,
 		    miArcFacePtr left);
 static void drawZeroArc(DrawablePtr pDraw, GCPtr pGC, xArc *tarc, int lw,
-			miArcFacePtr right, miArcFacePtr left);
+			miArcFacePtr left, miArcFacePtr right);
 static void miArcJoin(DrawablePtr pDraw, GCPtr pGC, miArcFacePtr pLeft,
 		      miArcFacePtr pRight, int xOrgLeft, int yOrgLeft,
 		      double xFtransLeft, double yFtransLeft,
@@ -1907,7 +1911,7 @@ miComputeArcs (
 	struct arcData	*data;
 	miArcDataPtr	arc;
 	xArc		xarc;
-	int		iphase, prevphase, joinphase;
+	int		iphase, prevphase = 0, joinphase;
 	int		arcsJoin;
 	int		selfJoin;
 
@@ -2458,8 +2462,8 @@ drawZeroArc (
     GCPtr         pGC,
     xArc          *tarc,
     int		  lw,
-    miArcFacePtr	right,
-    miArcFacePtr	left)
+    miArcFacePtr	left,
+    miArcFacePtr	right)
 {
 	double	x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0, w, h, x, y;
 	double	xmax, ymax, xmin, ymin;

@@ -30,18 +30,11 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/win.h,v 1.16 2001/08/16 08:23:36 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/win.h,v 1.27 2001/11/21 08:51:24 alanh Exp $ */
 
 #ifndef _WIN_H_
 #define _WIN_H_
 
-#if 0
-/* Standard build */
-gcc -o XWin.exe -O2 -fno-strength-reduce -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/xwin/stubs.o dix/libdix.a os/libos.a ../../lib/Xau/libXau.a ../../lib/Xdmcp/libXdmcp.a  hw/xwin/libXwin.a fb/libfb.a dix/libxpstubs.a mi/libmi.a Xext/libext.a xkb/libxkb.a Xi/libxinput.a lbx/liblbx.a ../../lib/lbxutil/liblbxutil.a dbe/libdbe.a record/librecord.a GL/glx/libglx.a GL/mesa/src/X/libGLcoreX.a GL/mesa/src/libGLcore.a render/librender.a randr/librandr.a miext/layer/liblayer.a miext/shadow/libshadow.a -L/usr/X11R6/lib ../../lib/font/libXfont.a dix/libxpstubs.a -L../../exports/lib -lXext -lX11 -lz.dll -lgdi32 -lddraw
-
-/* Debug build */
-gcc -o XWin.exe -g -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/xwin/stubs.o dix/libdix.a os/libos.a ../../lib/Xau/libXau.a ../../lib/Xdmcp/libXdmcp.a hw/xwin/libXwin.a fb/libfb.a dix/libxpstubs.a mi/libmi.a Xext/libext.a xkb/libxkb.a Xi/libxinput.a lbx/liblbx.a ../../lib/lbxutil/liblbxutil.a dbe/libdbe.a record/librecord.a GL/glx/libglx.a GL/mesa/src/X/libGLcoreX.a GL/mesa/src/libGLcore.a render/librender.a randr/librandr.a miext/layer/liblayer.a miext/shadow/libshadow.a -L/usr/X11R6/lib ../../lib/font/libXfont.a dix/libxpstubs.a -L../../exports/lib -lXext -lX11 -lz.dll -lgdi32 -lddraw
-#endif
 
 #ifndef NO
 #define NO			0
@@ -59,38 +52,12 @@ gcc -o XWin.exe -g -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/
 /* Turn debug messages on or off */
 #define CYGDEBUG		NO
 
-/* Debugging macros */
-#if CYGDEBUG || YES
-#define DEBUG_MSG(str) if (fDebugProcMsg == TRUE) MessageBox(NULL, str, szFunctionName, MB_OK )
-#else
-#define DEBUG_MSG(str)
-#endif
-
-#if CYGDEBUG || YES
-#define DEBUG_FN_NAME(str) PTSTR szFunctionName = str
-#else
-#define DEBUG_FN_NAME(str)
-#endif
-
-#if CYGDEBUG || YES
-#define DEBUGVARS BOOL fDebugProcCon = FALSE, fDebugProcMsg = FALSE
-#else
-#define DEBUGVARS
-#endif
-
-#if CYGDEBUG || YES
-#define DEBUGPROC_CON fDebugProcCon = TRUE
-#define DEBUGPROC_MSG fDebugProcMsg = TRUE
-#else
-#define DEBUGPROC_CON
-#define DEBUGPROC_MSG
-#endif
-
 /* Constant strings */
 #define WINDOW_CLASS		"cygwin/xfree86"
 #define WINDOW_TITLE		"Cygwin/XFree86"
 #define WIN_SCR_PROP		"cyg_screen_prop"
 #define WIN_MSG_QUEUE_FNAME	"/dev/windows"
+#define WIN_LOG_FNAME		"/tmp/XWin.log"
 
 #define NEED_EVENTS
 
@@ -103,14 +70,14 @@ gcc -o XWin.exe -g -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/
 #define WIN_DEFAULT_E3B_TIME	50 /* milliseconds */
 #define WIN_DEFAULT_DPI		75
 #define WIN_DEFAULT_REFRESH	0
-#define WIN_DEFAULT_WIN_KILL    1
-#define WIN_DEFAULT_UNIX_KILL   0
+#define WIN_DEFAULT_WIN_KILL    TRUE
+#define WIN_DEFAULT_UNIX_KILL   FALSE
 
 #define WIN_DIB_MAXIMUM_SIZE	0x08000000 /* 16 MB on Windows 95, 98, Me */
 #define WIN_DIB_MAXIMUM_SIZE_MB (WIN_DIB_MAXIMUM_SIZE / 8 / 1024 / 1024)
 
 /*
- * Windows only supports 256 color palettes, I think
+ * Windows only supports 256 color palettes
  */
 #define WIN_NUM_PALETTE_ENTRIES	256
 
@@ -203,13 +170,60 @@ gcc -o XWin.exe -g -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/
  */
 #include "winms.h"
 
+
 /* Cygwin's winuser.h does not define VK_KANA as of 28Mar2001 */
 /* NOTE: Cygwin's winuser.h was fixed shortly after 28Mar2001. */
 #ifndef VK_KANA
 #define VK_KANA 15
 #endif
 
-#include <stdio.h>
+
+/*
+ * Debugging macros
+ */
+
+#if CYGDEBUG
+#define DEBUG_MSG(str,...) \
+if (fDebugProcMsg) \
+{ \
+  char *pszTemp; \
+  int iLength; \
+  \
+  iLength = sprintf (NULL, str, ##__VA_ARGS__); \
+  \
+  pszTemp = xalloc (iLength + 1); \
+  \
+  sprintf (pszTemp, str, ##__VA_ARGS__); \
+  \
+  MessageBox (NULL, pszTemp, szFunctionName, MB_OK); \
+  \
+  xfree (pszTemp); \
+}
+#else
+#define DEBUG_MSG(str,...)
+#endif
+
+#if CYGDEBUG || YES
+#define DEBUG_FN_NAME(str) PTSTR szFunctionName = str
+#else
+#define DEBUG_FN_NAME(str)
+#endif
+
+#if CYGDEBUG || YES
+#define DEBUGVARS BOOL fDebugProcMsg = FALSE
+#else
+#define DEBUGVARS
+#endif
+
+#if CYGDEBUG || YES
+#define DEBUGPROC_MSG fDebugProcMsg = TRUE
+#else
+#define DEBUGPROC_MSG
+#endif
+
+/* We use xor this macro for detecting toggle key state changes */
+#define WIN_XOR(a,b) ((!(a) && (b)) || ((a) && !(b)))
+
 
 /*
  * Typedefs for engine dependent function pointers
@@ -246,6 +260,8 @@ typedef Bool (*winCreateColormapProcPtr)(ColormapPtr pColormap);
 
 typedef Bool (*winDestroyColormapProcPtr)(ColormapPtr pColormap);
 
+typedef Bool (*winHotKeyAltTabPtr)(ScreenPtr); 
+
 /*
  * Privates structures
  */
@@ -265,7 +281,7 @@ typedef struct
 {
   HDC			hdcSelected;
   HBITMAP		hBitmap;
-  void			*pvBits;
+  BYTE			*pbBits;
   DWORD			dwScanlineBytes;
   BITMAPINFOHEADER	*pbmih;
 } winPrivPixmapRec, *winPrivPixmapPtr;
@@ -303,6 +319,7 @@ typedef struct
   /* Windows (Alt+F4) and Unix (Ctrl+Alt+Backspace) Killkey */
   Bool                  fUseWinKillKey;
   Bool                  fUseUnixKillKey;
+  Bool			fIgnoreInput;
 } winScreenInfo, *winScreenInfoPtr;
 
 typedef struct
@@ -313,7 +330,7 @@ typedef struct
   Bool			fClosed;
   Bool			fActive;
   Bool			fCursor;
-  
+    
   int			iDeltaZ;
 
   CloseScreenProcPtr	CloseScreen;
@@ -324,6 +341,11 @@ typedef struct
   DWORD			dwBitsPerRGB;
 
   DWORD			dwModeKeyStates;
+
+  /* Clipboard support */
+  HWND			hwndNextViewer;
+  void			*display;
+  int			window;
 
   /* Layer support */
   DWORD			dwLayerKind;
@@ -384,6 +406,7 @@ typedef struct
   winStoreColorsProcPtr			pwinStoreColors;
   winCreateColormapProcPtr		pwinCreateColormap;
   winDestroyColormapProcPtr		pwinDestroyColormap;
+  winHotKeyAltTabPtr			pwinHotKeyAltTab;
 } winPrivScreenRec, *winPrivScreenPtr;
 
 extern winScreenInfo		g_ScreenInfo[];
@@ -396,11 +419,12 @@ extern int			g_iGCPrivateIndex;
 extern int			g_iPixmapPrivateIndex;
 extern unsigned long		g_ulServerGeneration;
 extern CARD32			g_c32LastInputEventTime;
-extern HBITMAP			g_hbmpGarbage;
+
 
 /*
  * Screen privates macros
  */
+
 #define winGetScreenPriv(pScreen) \
 	((winPrivScreenPtr) (pScreen)->devPrivates[g_iScreenPrivateIndex].ptr)
 
@@ -410,9 +434,11 @@ extern HBITMAP			g_hbmpGarbage;
 #define winScreenPriv(pScreen) \
 	winPrivScreenPtr pScreenPriv = winGetScreenPriv(pScreen)
 
+
 /*
  * Colormap privates macros
  */
+
 #define winGetCmapPriv(pCmap) \
 	((winPrivCmapPtr) (pCmap)->devPrivates[g_iCmapPrivateIndex].ptr)
 
@@ -422,9 +448,11 @@ extern HBITMAP			g_hbmpGarbage;
 #define winCmapPriv(pCmap) \
 	winPrivCmapPtr pCmapPriv = winGetCmapPriv(pCmap)
 
+
 /*
  * GC privates macros
  */
+
 #define winGetGCPriv(pGC) \
 	((winPrivGCPtr) (pGC)->devPrivates[g_iGCPrivateIndex].ptr)
 
@@ -434,9 +462,11 @@ extern HBITMAP			g_hbmpGarbage;
 #define winGCPriv(pGC) \
 	winPrivGCPtr pGCPriv = winGetGCPriv(pGC)
 
+
 /*
  * Pixmap privates macros
  */
+
 #define winGetPixmapPriv(pPixmap) \
 	((winPrivPixmapPtr) (pPixmap)->devPrivates[g_iPixmapPrivateIndex].ptr)
 
@@ -446,20 +476,37 @@ extern HBITMAP			g_hbmpGarbage;
 #define winPixmapPriv(pPixmap) \
 	winPrivPixmapPtr pPixmapPriv = winGetPixmapPriv(pPixmap)
 
+
 /*
  * Window privates macros
  */
+
 #define winGetWindowPrivate(_pWin) ((winPrivWin *)\
 	(_pWin)->devPrivates[winWindowPrivateIndex].ptr)
+
 
 /*
  * FIXME: Windows mouse wheel macro; should be in Cygwin w32api headers.
  * Has been fixed after May 05, 2001.  Remove this section after the
  * fixed headers are in distribution.
  */
+
 #ifndef GET_WHEEL_DELTA_WPARAM
 #define GET_WHEEL_DELTA_WPARAM(wparam)		((short)HIWORD (wparam))
 #endif /* GET_WHEEL_DELTA_WPARAM */
+
+
+/*
+ * FIXME: Windows shell API defines.  Should be in w32api shellapi.h
+ */
+
+#ifndef ABS_AUTOHIDE
+#define	ABS_AUTOHIDE		0x00000001
+#endif
+#ifndef ABS_ALWAYSONTOP
+#define	ABS_ALWAYSONTOP		0x00000002
+#endif
+
 
 /*
  * BEGIN DDX and DIX Function Prototypes
@@ -549,6 +596,17 @@ winClearVisualTypes (void);
 
 
 /*
+ * wincreatewnd.c
+ */
+
+Bool
+winCreateBoundingWindowFullScreen (ScreenPtr pScreen);
+
+Bool
+winCreateBoundingWindowWindowed (ScreenPtr pScreen);
+
+
+/*
  * wincursor.c
  */
 
@@ -557,6 +615,25 @@ winCursorOffScreen (ScreenPtr *ppScreen, int *x, int *y);
 
 void
 winCrossScreen (ScreenPtr pScreen, Bool fEntering);
+
+
+/*
+ * winengine.c
+ */
+
+Bool
+winDetectSupportedEngines (ScreenPtr pScreen);
+
+Bool
+winSetEngine (ScreenPtr pScreen);
+
+
+/*
+ * winerror.c
+ */
+
+void
+OSVenderVErrorF (const char *pszFormat, va_list va_args);
 
 
 /*
@@ -665,6 +742,9 @@ winIsFakeCtrl_L (UINT message, WPARAM wParam, LPARAM lParam);
 void
 winKeybdReleaseModifierKeys ();
 
+void
+winSendKeyEvent (DWORD dwKey, Bool fDown);
+
 
 /*
  * winlayer.c
@@ -706,6 +786,9 @@ winCountBits (DWORD dw);
 Bool
 winUpdateFBPointer (ScreenPtr pScreen, void *pbits);
 
+BOOL
+winPaintBackground (HWND hwnd, COLORREF colorref);
+
 
 /*
  * winmouse.c
@@ -733,6 +816,17 @@ winMouseButtonsHandle (ScreenPtr pScreen,
  * winnativegdi.c
  */
 
+HBITMAP
+winCreateDIBNativeGDI (int iWidth, int iHeight, int iDepth,
+		       BYTE **ppbBits, BITMAPINFO **ppbmi);
+
+Bool
+winAllocateFBNativeGDI (ScreenPtr pScreen);
+
+void
+winShadowUpdateNativeGDI (ScreenPtr pScreen, 
+			  shadowBufPtr pBuf);
+
 Bool
 winCloseScreenNativeGDI (int nIndex, ScreenPtr pScreen);
 
@@ -743,14 +837,34 @@ Bool
 winAdjustVideoModeNativeGDI (ScreenPtr pScreen);
 
 Bool
-winActivateAppNativeGDI (ScreenPtr pScreen);
+winBltExposedRegionsNativeGDI (ScreenPtr pScreen);
 
-HBITMAP
-winCreateDIBNativeGDI (int iWidth, int iHeight, int iDepth,
-		       void **ppvBits);
+Bool
+winActivateAppNativeGDI (ScreenPtr pScreen);
 
 Bool
 winSetEngineFunctionsNativeGDI (ScreenPtr pScreen);
+
+Bool
+winRedrawScreenNativeGDI (ScreenPtr pScreen);
+
+Bool
+winRealizeInstalledPaletteNativeGDI (ScreenPtr pScreen);
+
+Bool
+winInstallColormapNativeGDI (ColormapPtr pColormap);
+
+Bool
+winStoreColorsNativeGDI (ColormapPtr pmap, 
+			 int ndef,
+			 xColorItem *pdefs);
+
+Bool
+winCreateColormapNativeGDI (ColormapPtr pColormap);
+
+Bool
+winDestroyColormapNativeGDI (ColormapPtr pColormap);
+
 
 
 /*
@@ -774,6 +888,9 @@ winActivateAppPrimaryDD (ScreenPtr pScreen);
 
 Bool
 winSetEngineFunctionsPrimaryDD (ScreenPtr pScreen);
+
+Bool
+winHotKeyAltTabPrimaryDD (ScreenPtr pScreen);
 
 
 /*
@@ -853,18 +970,6 @@ winGetWindowPixmap (WindowPtr pWin);
 void
 winSetWindowPixmap (WindowPtr pWin, PixmapPtr pPix);
 
-Bool
-winDetectSupportedEngines (ScreenPtr pScreen);
-
-Bool
-winSetEngine (ScreenPtr pScreen);
-
-Bool
-winCreateBoundingWindowFullScreen (ScreenPtr pScreen);
-
-Bool
-winCreateBoundingWindowWindowed (ScreenPtr pScreen);
-
 
 /*
  * winsetsp.c
@@ -926,7 +1031,7 @@ Bool
 winCreateColormapShadowDD (ColormapPtr pColormap);
 
 Bool
-winDestoryColormapShadowDD (ColormapPtr pColormap);
+winDestroyColormapShadowDD (ColormapPtr pColormap);
 
 
 /*
@@ -1073,8 +1178,6 @@ LRESULT CALLBACK
 winWindowProc (HWND hWnd, UINT message, 
 	       WPARAM wParam, LPARAM lParam);
 
-void
-winRestoreModeKeyStates (ScreenPtr pScreen);
 
 /*
  * END DDX and DIX Function Prototypes

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.65 2001/06/15 21:23:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.66 2001/12/17 20:00:45 dawes Exp $ */
 
 /*
  *
@@ -29,9 +29,6 @@
 /* For stat() and related stuff */
 #define NO_OSLIB_PROTOTYPES
 #include "xf86_OSlib.h"
-#if defined(SVR4)
-#include <sys/stat.h>
-#endif
 #define LOADERDECLARATIONS
 #include "loaderProcs.h"
 #include "misc.h"

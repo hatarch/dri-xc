@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.40 2001/08/01 00:44:53 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.45 2002/01/16 16:22:26 tsi Exp $ */
 /*
- * Copyright 1997 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
+ * Copyright 1997 through 2002 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -47,9 +47,10 @@
 #include "ati.h"
 #include "atibus.h"
 #include "atichip.h"
-#include "aticrtc.h"
+#include "atidac.h"
 #include "atimach64.h"
 #include "atimach64io.h"
+#include "atirgb514.h"
 
 #include "miline.h"
 
@@ -152,6 +153,8 @@ ATIMach64PreInit
         pATIHW->dac_cntl |= DAC_8BIT_EN;
 
     pATIHW->gen_test_cntl = pATI->LockData.gen_test_cntl & ~GEN_CUR_EN;
+    if (pATI->DAC == ATI_DAC_IBMRGB514)
+        pATIHW->gen_test_cntl |= GEN_OVR_OUTPUT_EN;
 
     pATIHW->config_cntl = config_cntl = inr(CONFIG_CNTL);
 
@@ -247,7 +250,7 @@ ATIMach64PreInit
         {
             case 8:
                 pATIHW->dp_chain_mask = DP_CHAIN_8BPP;
-                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
+                pATIHW->dp_pix_width =
                     SetBits(PIX_WIDTH_8BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_8BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -255,7 +258,7 @@ ATIMach64PreInit
 
             case 15:
                 pATIHW->dp_chain_mask = DP_CHAIN_15BPP_1555;
-                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
+                pATIHW->dp_pix_width =
                     SetBits(PIX_WIDTH_15BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_15BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -263,7 +266,7 @@ ATIMach64PreInit
 
             case 16:
                 pATIHW->dp_chain_mask = DP_CHAIN_16BPP_565;
-                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
+                pATIHW->dp_pix_width =
                     SetBits(PIX_WIDTH_16BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_16BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -273,7 +276,7 @@ ATIMach64PreInit
                 if (pATI->bitsPerPixel == 24)
                 {
                     pATIHW->dp_chain_mask = DP_CHAIN_24BPP_888;
-                    pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
+                    pATIHW->dp_pix_width =
                         SetBits(PIX_WIDTH_8BPP, DP_DST_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_8BPP, DP_SRC_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -281,7 +284,7 @@ ATIMach64PreInit
                 else
                 {
                     pATIHW->dp_chain_mask = DP_CHAIN_32BPP_8888;
-                    pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
+                    pATIHW->dp_pix_width =
                         SetBits(PIX_WIDTH_32BPP, DP_DST_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_32BPP, DP_SRC_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -291,6 +294,12 @@ ATIMach64PreInit
             default:
                 break;
         }
+
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+
+        pATIHW->dp_pix_width |= DP_BYTE_PIX_ORDER;
+
+#endif /* X_BYTE_ORDER */
 
         pATIHW->dp_mix = SetBits(MIX_SRC, DP_FRGD_MIX) |
             SetBits(MIX_DST, DP_BKGD_MIX);
@@ -625,6 +634,9 @@ ATIMach64Set
     if ((pATIHW->FeedbackDivider > 0) &&
         (pATI->ProgrammableClock != ATI_CLOCK_NONE))
         ATIClockSet(pATI, pATIHW);              /* Programme clock */
+
+    if (pATI->DAC == ATI_DAC_IBMRGB514)
+        ATIRGB514Set(pATI, pATIHW);
 
     /* Load Mach64 CRTC registers */
     outr(CRTC_H_TOTAL_DISP, pATIHW->crtc_h_total_disp);
@@ -1158,7 +1170,16 @@ ATIMach64SetupForScreenToScreenCopy
         SetBits(SRC_BLIT, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
     outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
 
+#ifdef AVOID_DGA
+
+    if (TransparencyColour == -1)
+
+#else /* AVOID_DGA */
+
     if (!pATI->XAAForceTransBlit && (TransparencyColour == -1))
+
+#endif /* AVOID_DGA */
+
         outf(CLR_CMP_CNTL, CLR_CMP_FN_FALSE);
     else
     {
@@ -1632,7 +1653,7 @@ ATIMach64SubsequentColorExpandScanline
             }
         }
 
-#       endif 
+#       endif
 
         /* Step to next chunk */
         pBitmapData += nDWord;
@@ -1649,7 +1670,7 @@ ATIMach64SubsequentColorExpandScanline
  * This function fills in structure fields needed for acceleration on Mach64
  * variants.
  */
-unsigned int
+int
 ATIMach64AccelInit
 (
     ATIPtr        pATI,
@@ -1686,6 +1707,13 @@ ATIMach64AccelInit
 
     /* 8x8 mono pattern fills */
     pXAAInfo->Mono8x8PatternFillFlags =
+
+#if X_BYTE_ORDER != X_LITTLE_ENDIAN
+
+        BIT_ORDER_IN_BYTE_MSBFIRST |
+
+#endif /* X_BYTE_ORDER */
+
         HARDWARE_PATTERN_PROGRAMMED_BITS | HARDWARE_PATTERN_SCREEN_ORIGIN;
     pXAAInfo->SetupForMono8x8PatternFill = ATIMach64SetupForMono8x8PatternFill;
     pXAAInfo->SubsequentMono8x8PatternFillRect =
@@ -1697,13 +1725,6 @@ ATIMach64AccelInit
      */
     pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags =
         LEFT_EDGE_CLIPPING | LEFT_EDGE_CLIPPING_NEGATIVE_X |
-
-#if X_BYTE_ORDER != X_LITTLE_ENDIAN
-
-        BIT_ORDER_IN_BYTE_MSBFIRST |    /* Temporary */
-
-#endif /* X_BYTE_ORDER */
-
         CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD;
     if (pATI->XModifier != 1)
         pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags |= TRIPLE_BITS_24BPP;

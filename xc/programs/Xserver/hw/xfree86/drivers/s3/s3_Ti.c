@@ -24,7 +24,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_Ti.c,v 1.1 2001/07/02 10:46:04 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_Ti.c,v 1.4 2001/10/28 03:33:44 tsi Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -122,17 +122,18 @@ Bool S3TiDACProbe(ScrnInfoPtr pScrn)
 	unsigned char cr55, cr45, cr43, cr5c;
 	unsigned char TIndx, TIndx2, TIdata;
 
-	if ((pS3->Chipset != PCI_CHIP_964_0) &&
-	    (pS3->Chipset != PCI_CHIP_964_1))
+	if (!S3_964_SERIES())
 		return FALSE;
 
 	outb(vgaCRIndex, 0x43);
 	cr43 = inb(vgaCRReg);
 	outb(vgaCRReg, cr43 & ~0x02);
 
+	outb(vgaCRIndex, 0x45);
+	cr45 = inb(vgaCRReg);
+
 	outb(vgaCRIndex, 0x55);
 	cr55 = inb(vgaCRReg);
-
 	outb(vgaCRReg, (cr55 & 0xfc) | 0x01);
 
 	TIndx = inb(TI_INDEX_REG);
@@ -259,12 +260,11 @@ void S3TiDAC_Restore(ScrnInfoPtr pScrn)
 {
 	S3Ptr pS3 = S3PTR(pScrn);
 	S3RegPtr restore = &pS3->SavedRegs;
-	int vgaCRIndex = pS3->vgaCRIndex, vgaCRReg = pS3->vgaCRReg;
 
-	S3OutTiIndReg(pScrn, TIDAC_multiplex_ctrl, 0x00,
+	S3OutTiIndReg(pScrn, TIDAC_true_color_ctrl, 0x00,
 		      restore->dacregs[TIDAC_true_color_ctrl]);
-	S3OutTiIndReg(pScrn, TIDAC_clock_select, 0x00,
-		      restore->dacregs[TIDAC_multiplex_ctrl]);
+	S3OutTiIndReg(pScrn, TIDAC_multiplex_ctrl, 0x00,
+		      restore->dacregs[TIDAC_multiplex_ctrl]);	
 	S3OutTiIndReg(pScrn, TIDAC_clock_select, 0x00,
 		      restore->dacregs[TIDAC_clock_select]);
 	S3OutTiIndReg(pScrn, TIDAC_output_clock_select, 0x00,
@@ -432,7 +432,6 @@ void S3TiDACSetClock(ScrnInfoPtr pScrn, long freq, int clk)
 void S3TiDAC_Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
         S3Ptr pS3 = S3PTR(pScrn);
-        S3RegPtr new = &pS3->ModeRegs;
         vgaHWPtr hwp = VGAHWPTR(pScrn);
         vgaRegPtr pVga = &hwp->ModeReg;
         int vgaCRIndex = pS3->vgaCRIndex, vgaCRReg = pS3->vgaCRReg;
@@ -556,7 +555,6 @@ void S3TiDAC_Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 	S3OutTiIndReg(pScrn, TIDAC_sense_test, 0x00, 0x00);
 
-
 	if (pS3->s3Bpp > 1)
 	{
 		int j;
@@ -601,7 +599,6 @@ static void S3TiSetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
 {
         S3Ptr pS3 = S3PTR(pScrn);
         int vgaCRIndex = pS3->vgaCRIndex, vgaCRReg = pS3->vgaCRReg;
-        unsigned char tmp;
 
         /* unlock sys regs */
         outb(vgaCRIndex, 0x39);
@@ -683,7 +680,9 @@ static void S3TiLoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
         int vgaCRIndex = pS3->vgaCRIndex, vgaCRReg = pS3->vgaCRReg;
         unsigned char tmp, tmp1;
         register int i;
+#if 0
 	register unsigned char *mask = image + 1;
+#endif
 
         /* unlock sys regs */
         outb(vgaCRIndex, 0x39);  

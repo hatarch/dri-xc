@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.17 2001/08/01 00:44:53 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.19 2002/01/16 16:22:26 tsi Exp $ */
 /*
- * Copyright 1997 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
+ * Copyright 1997 through 2002 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -201,7 +201,17 @@ ATILeaveGraphics
     ATILock(pATI);
 
     /* Unmap apertures */
+
+#ifdef AVOID_DGA
+
+    if (!pATI->Closeable)
+
+#else /* AVOID_DGA */
+
     if (!pATI->Closeable || !pATI->nDGAMode)
+
+#endif /* AVOID_DGA */
+
         ATIUnmapApertures(pScreenInfo->scrnIndex, pATI);
 
     SetTimeSinceLastInputEvent();
@@ -339,7 +349,11 @@ ATIFreeScreen
 
     xfree(pATI->pShadow);
 
+#ifndef AVOID_DGA
+
     xfree(pATI->pDGAMode);
+
+#endif /* AVOID_DGA */
 
     xfree(pATI);
     pScreenInfo->driverPrivate = NULL;

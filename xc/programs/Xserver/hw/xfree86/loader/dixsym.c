@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.40 2001/08/16 15:00:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.45 2001/11/17 16:05:59 dawes Exp $ */
 
 
 /*
@@ -29,6 +29,7 @@
 #include "colormap.h"
 #include "cursor.h"
 #include "dix.h"
+#include "dixevents.h"
 #include "dixfont.h"
 #include "dixstruct.h"
 #include "misc.h"
@@ -55,13 +56,6 @@
 #ifdef RENDER
 #include "mipict.h"
 #endif
-
-/* XXX This should be in a header somewhere */
-extern void ClientSleepUntil(ClientPtr, TimeStamp, void(*)(ClientPtr, pointer),
-			     pointer);
-extern int ShmCompletionCode;
-extern int BadShmSegCode;
-extern RESTYPE ShmSegType;
 
 /* DIX things */
 
@@ -168,6 +162,7 @@ LOOKUP dixLookupTab[] = {
   SYMVAR(DPMSDisabledSwitch)
   SYMVAR(defaultDPMSEnabled)
 #ifdef XV
+  /* XXX These are exported from the DDX, not DIX. */
   SYMVAR(XvScreenInitProc)
   SYMVAR(XvGetScreenIndexProc)
   SYMVAR(XvGetRTPortProc)
@@ -288,14 +283,11 @@ LOOKUP dixLookupTab[] = {
   /* connection.c */
   SYMFUNC(IgnoreClient)
   SYMFUNC(AttendClient)
-  SYMFUNC(ListenToAllClients)
   SYMFUNC(AddEnabledDevice)
   SYMFUNC(RemoveEnabledDevice)
-  SYMVAR(AllClients)
-  SYMVAR(AllSockets)
-  SYMVAR(ClientsWithInput)
+  SYMFUNC(MakeClientGrabPervious)
+  SYMFUNC(MakeClientGrabImpervious)
   SYMVAR(GrabInProgress)
-  SYMVAR(LastSelectMask)
   /* utils.c */
   SYMFUNC(AdjustWaitForDelay)
   SYMVAR(noTestExtensions)
@@ -314,17 +306,8 @@ LOOKUP dixLookupTab[] = {
 #endif
 
   /* xf86DGA.c */
+  /* XXX This is exported from the DDX, not DIX. */
   SYMVAR(XDGAEventBase)
-
-  /* libfont.a */
-  SYMFUNC(GetGlyphs)
-  SYMFUNC(QueryGlyphExtents)
-
-  /* libXext.a */
-  SYMFUNC(ClientSleepUntil)
-  SYMVAR(ShmCompletionCode)
-  SYMVAR(BadShmSegCode)
-  SYMVAR(ShmSegType)
 
   /* librender.a */
 #ifdef RENDER
