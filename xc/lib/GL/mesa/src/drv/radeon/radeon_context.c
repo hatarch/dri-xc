@@ -35,7 +35,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include <stdlib.h>
 
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
@@ -54,7 +53,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 
-#include "attrib.h"
 #include "api_arrayelt.h"
 #include "context.h"
 #include "simple_list.h"

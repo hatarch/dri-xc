@@ -41,13 +41,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tex.h"
 #include "radeon_tcl.h"
 
-#include "colormac.h"
 #include "context.h"
 #include "enums.h"
-#include "macros.h"
 #include "mem.h"
-#include "mmath.h"
-#include "simple_list.h"
 #include "texformat.h"
 
 

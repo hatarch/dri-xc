@@ -39,19 +39,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
-#include "dri_util.h"
-#include "xf86drm.h"
-#include "radeon_common.h"
-
-#include "macros.h"
-#include "mtypes.h"
-#include "radeon_reg.h"
-
 struct radeon_context;
 typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
+#include "mtypes.h"
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"

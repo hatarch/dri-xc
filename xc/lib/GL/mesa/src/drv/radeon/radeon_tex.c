@@ -40,11 +40,9 @@
 #include "enums.h"
 #include "image.h"
 #include "mem.h"
-#include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
 #include "texstore.h"
-#include "texutil.h"
 
 
 /* =============================================================
