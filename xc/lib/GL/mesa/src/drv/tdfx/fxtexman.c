@@ -423,7 +423,7 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
     if (MESA_VERBOSE & (VERBOSE_DRIVER | VERBOSE_TEXTURE)) {
         fprintf(stderr,
                 "fxmesa: downloading %x (%d) in texture memory in %d\n",
-                (GLuint) tObj, tObj->Name, (int) targetTMU);
+                (GLuint)(AnyPtr) tObj, tObj->Name, (int) targetTMU);
     }
 
     ti->whichTMU = targetTMU;
@@ -729,8 +729,8 @@ fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxTMMoveOutTM(%x (%d))\n", (GLuint) tObj,
-                tObj->Name);
+        fprintf(stderr, "fxmesa: fxTMMoveOutTM(%x (%d))\n", 
+		(GLuint)(AnyPtr)tObj, tObj->Name);
     }
 
     if (!ti->isInTM)

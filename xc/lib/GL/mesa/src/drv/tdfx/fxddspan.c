@@ -1250,7 +1250,7 @@ GetFbParams(fxMesaContext fxMesa,
 {
     FxU32 physicalStrideInBytes, bufferOffset;
     FxU32 strideInBytes = info->strideInBytes;
-    FxU32 lfbPtr = (FxU32) (info->lfbPtr);
+    AnyPtr lfbPtr = (AnyPtr) (info->lfbPtr);
 
     /*
      * These two come directly from the info structure.
@@ -1277,7 +1277,7 @@ GetFbParams(fxMesaContext fxMesa,
      *             < bufferOffset&(info->strideInBytes-1)
      * the buffer begins in the forbidden zone.  We assert for this.
      */
-    bufferOffset = lfbPtr - (FxU32) backBufferInfo->lfbPtr;
+    bufferOffset = lfbPtr - (AnyPtr) backBufferInfo->lfbPtr;
     physicalStrideInBytes
         = (fxMesa->screen_width * elementSize + TILE_WIDTH_IN_BYTES - 1)
         & ~(TILE_WIDTH_IN_BYTES - 1);
@@ -1289,7 +1289,7 @@ GetFbParams(fxMesaContext fxMesa,
      * This is the address of the next physical line.
      */
     ReadParamsp->lfbWrapPtr
-        = (void *) ((FxU32) backBufferInfo->lfbPtr
+        = (void *) ((AnyPtr) backBufferInfo->lfbPtr
                     + (bufferOffset & ~(strideInBytes - 1))
                     + (TILE_HEIGHT_IN_LINES) * strideInBytes);
 }
@@ -1325,11 +1325,11 @@ GetFbParams(fxMesaContext fxMesa,
                  [((y)) * ((ReadParamsp)->LFBStrideInElts)          \
                    + ((x) - (ReadParamsp)->firstWrappedX)])
 #define PUT_FB_DATA(ReadParamsp, type, x, y, value)                        \
-    (GET_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
+    (GET_FB_DATA(ReadParamsp, type, x, y) = (type)(AnyPtr)(value))
 #define PUT_ORDINARY_FB_DATA(ReadParamsp, type, x, y, value)              \
-    (GET_ORDINARY_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
+    (GET_ORDINARY_FB_DATA(ReadParamsp, type, x, y) = (type)(AnyPtr)(value))
 #define PUT_WRAPPED_FB_DATA(ReadParamsp, type, x, y, value)                \
-    (GET_WRAPPED_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
+    (GET_WRAPPED_FB_DATA(ReadParamsp, type, x, y) = (type)(AnyPtr)(value))
 
 static void
 fxDDWriteDepthSpan(GLcontext * ctx,
