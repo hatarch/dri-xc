@@ -1447,8 +1447,10 @@ fxDDInitExtensions(GLcontext * ctx)
     if (!fxMesa->emulateTwoTMUs)
         gl_extensions_disable(ctx, "GL_ARB_multitexture");
 
-    if (fxMesa->isNapalm)
+    if (fxMesa->isNapalm) {
         gl_extensions_enable(ctx, "GL_ARB_texture_compression");
+        gl_extensions_enable(ctx, "GL_3DFX_texture_compression_FXT1");
+    }
 
     /* Example of hooking in an extension function.
      * For DRI-based drivers, also see __driRegisterExtensions in the
