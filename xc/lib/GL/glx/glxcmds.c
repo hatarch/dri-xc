@@ -1883,6 +1883,10 @@ GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
       return GLX_BAD_CONTEXT;
    }
    
+   if ( interval < 0 ) {
+      return GLX_BAD_VALUE;
+   }
+
 #ifdef GLX_DIRECT_RENDERING
    if ( gc->isDirect ) {
       if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
@@ -2109,6 +2113,8 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
 
+   if ( divisor <= 0 || remainder < 0 )
+     return GLX_BAD_VALUE;
 
    if ( (gc != NULL) && gc->isDirect
 	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
@@ -2492,7 +2498,7 @@ Bool GLX_PREFIX(glXGetSyncValuesOML)(Display *dpy, GLXDrawable drawable,
 				     int64_t *ust, int64_t *msc, int64_t *sbc)
 {
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
+   GLXContext gc = __glXGetCurrentContext();
    __DRIdrawable *pdraw;
    __GLXdisplayPrivate *priv;
    int   ret;
@@ -2619,6 +2625,16 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
 
+   /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
+    * error", but it also says "It [glXSwapBuffersMscOML] will return a value
+    * of -1 if the function failed because of errors detected in the input
+    * parameters"
+    */
+   if ( divisor < 0 || remainder < 0 || target_msc < 0 )
+      return -1;
+   if ( divisor > 0 && remainder >= divisor )
+      return -1;
+
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
 	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
@@ -2658,6 +2674,14 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
    int  ret;
+
+   /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
+    * error", but the return type in the spec is Bool.
+    */
+   if ( divisor < 0 || remainder < 0 || target_msc < 0 )
+      return False;
+   if ( divisor > 0 && remainder >= divisor )
+      return False;
 
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
@@ -2703,6 +2727,12 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
    int  ret;
+
+   /* The OML_sync_control spec says this should "generate a GLX_BAD_VALUE
+    * error", but the return type in the spec is Bool.
+    */
+   if ( target_sbc < 0 )
+      return False;
 
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
