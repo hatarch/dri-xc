@@ -146,10 +146,17 @@
       const GLfloat area = eMaj.dx * eBot.dy - eBot.dx * eMaj.dy;
 
       /* Do backface culling */
-      if (area * bf < 0 || area * area < .0025)
+      if (area * bf < 0.0)
 	 return;
 
-      oneOverArea = 1.0F / area;
+      if (area == 0.0F)
+         return;
+
+      /* check for very tiny triangle */
+      if (area * area < 0.0025F)  /* square it to ensure positive value */
+         oneOverArea = 1.0F / 0.0025F;  /* a close-enough value */
+      else
+         oneOverArea = 1.0F / area;
    }
 
 #ifndef DO_OCCLUSION_TEST
