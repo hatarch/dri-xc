@@ -281,14 +281,14 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
   if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr, 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
 	       pTDFXDRI->regs);
 
   if (!(TDFXInitVisualConfigs(pScreen))) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
@@ -363,9 +363,9 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFXDRI->textureSize=pTDFX->texSize;
   pTDFXDRI->fbOffset=pTDFX->fbOffset;
   pTDFXDRI->backOffset=pTDFX->backOffset=(pTDFX->lowMemLoc+4095)&~0xFFF;
-  size=2*pScrn->virtualX*pScrn->virtualY;
+  size=(pScrn->virtualX*pScrn->virtualY+4095)&~0xFFF;
+  size*=2;
   pTDFXDRI->depthOffset=pTDFX->depthOffset=(pTDFXDRI->backOffset+size+4095)&~0xFFF;
-
   return DRIFinishScreenInit(pScreen);
 }
 

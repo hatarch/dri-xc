@@ -1,5 +1,5 @@
 
-#define DefaultCCOptions -Wall
+#define DefaultCCOptions -Wall -g
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
@@ -9,6 +9,7 @@
 #define BuildXF86DRI YES
 #define GlxBuiltInTdfx YES
 /* #define DoLoadableServer NO */
-#define BuildXinerama NO
 #define SharedLibFont NO
+#define BuildXinerama NO
+
 
