@@ -29,12 +29,12 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    drmBufPtr buf = mmesa->iload_buffer;
    int ret;
 
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+   if (1 /* MGA_DEBUG&DEBUG_VERBOSE_IOCTL */)
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x length %d\n",
 	      buf->idx, dest, length);
 
    ret = drmMGATextureLoad( mmesa->driFd, buf->idx, dest, length );
-   if ( ret ) {
+   if ( ret < 0 ) {
       printf("send iload retcode = %d\n", ret);
       exit(1);
    }
@@ -325,26 +325,21 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       if (0)
 	 fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n");
 
-#if 1
       ret = drmMGASwapBuffers( mmesa->driFd );
       if ( ret ) {
 	 printf("send swap retcode = %d\n", ret);
 	 exit(1);
       }
-#else
-      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
-#endif
 
       if (0)
 	 fprintf(stderr, "finished swap %d\n", ++nrswaps);
    }
 
-   tmp = GET_ENQUEUE_AGE(mmesa);
+   fprintf( stderr, "%s: head=0x%06x wrap=%d\n",
+	    __FUNCTION__, mmesa->sarea->status[0], mmesa->sarea->last_wrap );
 
    UNLOCK_HARDWARE( mmesa );
 
-   if (GET_DISPATCH_AGE(mmesa) < mmesa->lastSwap)
-      mgaWaitAge(mmesa, mmesa->lastSwap);
 
    mmesa->lastSwap = tmp;
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
@@ -576,7 +571,7 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
       return;
    }
 
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+   if (1 /*MGA_DEBUG&DEBUG_VERBOSE_IOCTL*/)
       fprintf(stderr, "mgaFireILoad idx %d ofs 0x%x length %d\n",
 	      mmesa->iload_buffer->idx, (int)offset, (int)length );
 
