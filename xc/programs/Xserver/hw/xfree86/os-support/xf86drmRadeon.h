@@ -126,13 +126,33 @@ typedef struct drmRadeonClearT {
         drmRadeonClearRect *depth_boxes;
 } drmRadeonClearType;
 
+typedef struct drmRadeonFullscreenT {
+        enum {
+                RADEON_INIT_FULLSCREEN    = 0x01,
+                RADEON_CLEANUP_FULLSCREEN = 0x02
+        } func;
+} drmRadeonFullscreenType;
+
 typedef struct {
-   unsigned int x;
-   unsigned int y;
-   unsigned int width;
-   unsigned int height;
-   void *data;
+        unsigned int *mask;
+} drmRadeonStipple;
+
+typedef struct {
+        unsigned int x;
+        unsigned int y;
+        unsigned int width;
+        unsigned int height;
+        const void *data;
 } drmRadeonTexImage;
+
+typedef struct {
+        int offset;
+        int pitch;
+        int format;
+        int width;                      /* Texture image coordinates */
+        int height;
+        drmRadeonTexImage *image;
+} drmRadeonTexture;
 
 
 #define RADEON_MAX_TEXTURE_UNITS 3
@@ -206,7 +226,6 @@ typedef struct {
 	unsigned int dirty;
 } drmRadeonState;
 
-
 typedef struct {
 	unsigned int start;
 	unsigned int finish;
@@ -215,6 +234,15 @@ typedef struct {
 	unsigned int numverts:16; /* overloaded as offset/64 for elt prims */
         unsigned int vc_format;
 } drmRadeonPrim;
+
+typedef struct {
+        int idx;                        /* Index of vertex buffer */
+        int discard;                    /* Client finished with buffer? */
+        int nr_states;
+        drmRadeonState *state;
+        int nr_prims;
+        drmRadeonPrim *prim;
+} drmRadeonVertex2;
 
 #define RADEON_MAX_STATES 16
 #define RADEON_MAX_PRIMS  64

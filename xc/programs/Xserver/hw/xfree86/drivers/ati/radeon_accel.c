@@ -195,7 +195,7 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 	do {
             do {
                 ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_IDLE);
-            } while ( ret && errno == -EBUSY && i++ < RADEON_IDLE_RETRY );
+            } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 	    if (ret && ret != -EBUSY) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "%s: CP idle %d\n", __FUNCTION__, ret);

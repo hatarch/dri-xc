@@ -582,6 +582,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   drmRadeonFullScreenType fs;
    GLint ret;
 
    /* FIXME: Do we need to check this?
@@ -594,7 +595,9 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* Ignore errors.  If this fails, we simply don't do page flipping.
     */
-   ret = drmRadeonFullScreen( rmesa->driFd, GL_TRUE );
+   fs.func = RADEON_INIT_FULLSCREEN;
+   ret = drmCommandWrite( rmesa->driFd, DRM_RADEON_FULL_SCREEN,
+                          &fs, sizeof(drmRadeonFullScreenType) );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -610,13 +613,16 @@ radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   drmRadeonFullScreenType fs;
 
    LOCK_HARDWARE( rmesa );
    radeonWaitForIdleLocked( rmesa );
 
    /* Don't care if this fails, we're not page flipping anymore.
     */
-   drmRadeonFullScreen( rmesa->driFd, GL_FALSE );
+   fs.func = RADEON_CLEANUP_FULLSCREEN;
+   drmCommandWrite( rmesa->driFd, DRM_RADEON_FULL_SCREEN,
+                    &fs, sizeof(drmRadeonFullScreenType) );
 
    UNLOCK_HARDWARE( rmesa );
 
