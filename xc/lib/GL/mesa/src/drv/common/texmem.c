@@ -245,7 +245,6 @@ void driUpdateTextureLRU( driTextureObject * t )
 
 
       for (i = start ; i <= end ; i++) {
-	 list[i].in_use = 1;
 	 list[i].age = heap->local_age;
 
 	 /* remove_from_list(i)
@@ -496,6 +495,7 @@ driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
 {
    driTexHeap       * heap;
    driTextureObject * temp;
+   driTextureObject * cursor;
    unsigned           id;
 
 
@@ -527,25 +527,29 @@ driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
       for ( id = 0 ; (t->memBlock == NULL) && (id < nr_heaps) ; id++ ) {
 	 heap = heap_array[ id ];
 	 if ( t->totalSize <= heap->size ) { 
-	    while ( (t->memBlock == NULL)
-		    && ! is_empty_list( & heap->texture_objects ) ) {
+
+	    for ( cursor = heap->texture_objects.prev, temp = cursor->prev;
+		  cursor != &heap->texture_objects ; 
+		  cursor = temp, temp = cursor->prev ) {
+	       
 	       /* The the LRU element.  If the texture is bound to one of
 		* the texture units, then we cannot kick it out.
 		*/
-
-	       temp = last_elem( & heap->texture_objects );
-	       if ( temp->bound != 0 ) {
-		  break;
+	       if ( cursor->bound /* || cursor->reserved */ ) {
+		  continue;
 	       }
 
 	       /* If this is a placeholder, there's no need to keep it */
-	       if (temp->tObj)
-		   driSwapOutTextureObject( temp );
+	       if (cursor->tObj)
+		   driSwapOutTextureObject( cursor );
 	       else
-		   driDestroyTextureObject( temp );
+		   driDestroyTextureObject( cursor );
 
 	       t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
 					 heap->alignmentShift, 0 );
+
+	       if (t->memBlock)
+		  break;
 	    }
 	 }     /* if ( t->totalSize <= heap->size ) ... */
       }
