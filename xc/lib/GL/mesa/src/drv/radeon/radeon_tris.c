@@ -487,7 +487,7 @@ static void radeonResetLineStipple( GLcontext *ctx )
 static char *fallbackStrings[] = {
    "Texture mode",
    "glDrawBuffer(GL_FRONT_AND_BACK)",
-   "glEnable(GL_STENCIL)",
+   "glEnable(GL_STENCIL) without hw stencil buffer",
    "glRenderMode(selection or feedback)",
    "glBlendEquation",
    "glBlendFunc(mode != ADD)"

@@ -178,7 +178,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    GLuint i, length, flags = 0;
    render_func *tab;
 
-   if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs))
+   if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs)) 
       radeonReleaseRetainedBuffer( rmesa );
    				
    if (VB->ClipOrMask ||	     /* No clipping */

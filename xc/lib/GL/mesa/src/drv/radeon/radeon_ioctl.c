@@ -251,13 +251,10 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
    }
 
 
-/*     for (i = 0 ; i < rmesa->store.statenr ; i++) */
-/*        if (rmesa->store.state[i].dirty & RADEON_UPLOAD_LINE) */
-/*  	 fprintf(stderr, "UPLOAD LINE(%d) %x %x %x\n", */
-/*  		 i, */
-/*  		 rmesa->store.state[i].line.re_line_pattern, */
-/*  		 rmesa->store.state[i].line.re_line_state, */
-/*  		 rmesa->store.state[i].line.se_line_width); */
+/*     fprintf(stderr, "%s: boxes: %d prims: %d states: %d vertexstore: 0x%x\n", */
+/*  	   __FUNCTION__, */
+/*  	   sarea->nbox, rmesa->store.primnr, rmesa->store.statenr, */
+/*  	   rmesa->dma.low - rmesa->store.prim[0].start); */
 
    if ( !rmesa->upload_cliprects || !rmesa->store.primnr )
    {
@@ -704,14 +701,20 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       }
 #endif
 
-      if ( rmesa->state.hw.dirty ) {
-/*  	 fprintf(stderr, "emit clear state, rmesa->state.dirty %d\n", rmesa->state.dirty); */
-	 emit_state( rmesa, &rmesa->store.state[0], rmesa->state.hw.dirty );
+      /* Emit any new MASKS state.  This ioctl uses the old
+       * sarea-based state mechanism, which is why I'm not using
+       * emit_state() above.  Time for a new ioctl?  
+       */
+      if ( rmesa->state.hw.dirty & RADEON_UPLOAD_MASKS ) {
+	 sarea->ContextState.rb3d_stencilrefmask = 
+	    rmesa->state.hw.mask.rb3d_stencilrefmask;
+	 sarea->ContextState.rb3d_ropcntl = 
+	    rmesa->state.hw.mask.rb3d_ropcntl;
+	 sarea->ContextState.rb3d_planemask = 
+	    rmesa->state.hw.mask.rb3d_planemask;
+	 sarea->dirty = RADEON_UPLOAD_MASKS;
       }
 
-/*        rmesa->store.state[0].dirty = rmesa->state.hw.dirty; */
-/*        rmesa->store.state[0].dirty = 0; */
-      rmesa->state.hw.dirty = 0;
 
       for ( i = 0 ; i < dPriv->numClipRects ; ) {
 	 GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
@@ -818,20 +821,20 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
 void radeonReleaseRetainedBuffer( radeonContextPtr rmesa )
 {
    ASSERT(rmesa->dma.retained);
-   RADEON_STATECHANGE(rmesa, 0); /* emit outstanding prim? */
 
-   if (rmesa->dma.retained != rmesa->dma.buffer) {
-/*        fprintf(stderr, "radeonReleaseRetainedBuffer rbuf %x vbuf %x\n", */
+   if (rmesa->dma.retained &&
+       rmesa->dma.retained != rmesa->dma.buffer) {
+      RADEON_FIREVERTICES(rmesa); /* FIX ME: dependency tracking for retained */
+
+/*        fprintf(stderr, "releaseRetained: retained %p current %p\n", */
 /*  	      rmesa->dma.retained, rmesa->dma.buffer); */
-
+      
       LOCK_HARDWARE(rmesa);
-      rmesa->store.primnr = 0;
-      rmesa->store.statenr = 0;
       drmRadeonFlushPrims( rmesa->dri.fd,
-			    rmesa->dma.retained->idx, 
-			    1,
+			   rmesa->dma.retained->idx, 
+			   1,
 			   0, rmesa->store.state,
-			    0, rmesa->store.prim);
+			   0, rmesa->store.prim);
       UNLOCK_HARDWARE(rmesa);
    }
 
