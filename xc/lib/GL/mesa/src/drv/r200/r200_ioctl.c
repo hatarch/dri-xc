@@ -47,6 +47,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
 
+#undef usleep
+
+static void do_usleep( int nr, const char *caller )
+{
+   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   usleep( nr );
+}
+
 static void r200WaitForIdle( r200ContextPtr rmesa );
 
 /* =============================================================
@@ -404,26 +412,18 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
 
    LOCK_HARDWARE(rmesa);	/* no need to validate */
 
-   ret = drmDMA( fd, &dma );
-      
-   if (ret != 0) {
-      /* Free some up this way?
-       */
+   while (1) {
+      ret = drmDMA( fd, &dma );
+      if (ret == 0)
+	 break;
+   
       if (rmesa->dma.nr_released_bufs) {
 	 r200FlushCmdBufLocked( rmesa, __FUNCTION__ );
       }
       
-      if (R200_DEBUG & DEBUG_DMA)
-	 fprintf(stderr, "Waiting for buffers\n");
-
-      r200WaitForIdleLocked( rmesa );
-      ret = drmDMA( fd, &dma );
-
-      if ( ret != 0 ) {
-	 UNLOCK_HARDWARE( rmesa );
-	 fprintf( stderr, "Error: Could not get dma buffer... exiting\n" );
-	 exit( -1 );
-      }
+      UNLOCK_HARDWARE( rmesa );
+      do_usleep(1, __FUNCTION__);
+      LOCK_HARDWARE( rmesa );
    }
 
    UNLOCK_HARDWARE(rmesa);
@@ -523,9 +523,8 @@ void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
  * SwapBuffers with client-side throttling
  */
 
-#define R200_MAX_OUTSTANDING	2
+#define R200_MAX_OUTSTANDING	8
 
-#undef usleep
 
 static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 {
@@ -552,7 +551,7 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
       }
       wait++;
       UNLOCK_HARDWARE( rmesa );
-      usleep(1);
+      do_usleep(1, __FUNCTION__);
       LOCK_HARDWARE( rmesa );
    }
 
@@ -741,12 +740,12 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 exit(1);
       }
 
-      if ( rmesa->sarea->last_clear - clear <= R200_MAX_CLEARS ) {
+      if ( rmesa->sarea->last_clear - clear <= R200_MAX_OUTSTANDING ) {
 	 break;
       }
       
       UNLOCK_HARDWARE( rmesa );
-      usleep(1);
+      do_usleep(1, __FUNCTION__);
       LOCK_HARDWARE( rmesa );
    }
 
@@ -826,13 +825,14 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     int to = 0;
     int ret, i = 0;
 
+    fprintf(stderr, "%s\n", __FUNCTION__);
     do {
         do {
             ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
         } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
 	if (ret == -EBUSY) {
 	   UNLOCK_HARDWARE( rmesa );
-	   usleep(1);
+	   do_usleep(1, __FUNCTION__);
 	   LOCK_HARDWARE( rmesa );
 	}
     } while ( ( ret == -EBUSY ) && ( to++ < R200_TIMEOUT ) );
