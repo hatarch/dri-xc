@@ -108,6 +108,12 @@ extern int glXQueryContext (Display *dpy, GLXContext ctx, int attribute, int *va
 extern void glXSelectEvent (Display *dpy, GLXDrawable draw, unsigned long event_mask);
 extern void glXGetSelectedEvent (Display *dpy, GLXDrawable draw, unsigned long *event_mask);
 
+#ifndef GLX_GLXEXT_LEGACY
+
+#include <GL/glxext.h>
+
+#else
+
 /*** SGI GLX extensions */
 extern GLXContextID glXGetContextIDEXT (const GLXContext ctx);
 extern GLXDrawable glXGetCurrentDrawableEXT (void);
@@ -116,6 +122,8 @@ extern void glXFreeContextEXT (Display *dpy, GLXContext ctx);
 extern int glXQueryContextInfoEXT (Display *dpy, GLXContext ctx, int attribute, int *value);
 
 extern void (*glXGetProcAddressARB(const GLubyte *procName))( void );
+
+#endif
 
 /*** Should these go here, or in another header? */
 /*
