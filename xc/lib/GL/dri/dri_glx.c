@@ -24,7 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/lib/GL/dri/dri_glx.c,v 1.12 2003/02/06 12:42:10 alanh Exp $ */
+/* $XFree86: xc/lib/GL/dri/dri_glx.c,v 1.14 2003/07/16 00:54:00 dawes Exp $ */
 
 /*
  * Authors:
@@ -48,6 +48,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <sys/types.h>
 #include <stdarg.h>
 
+#ifndef RTLD_NOW
+#define RTLD_NOW 0
+#endif
+#ifndef RTLD_GLOBAL
+#define RTLD_GLOBAL 0
+#endif
 
 #ifdef BUILT_IN_DRI_DRIVER
 
@@ -260,11 +266,11 @@ static Bool GetDriverName(Display *dpy, int scrNum, char **driverName)
    *driverName = NULL;
 
    if (!XF86DRIQueryDirectRenderingCapable(dpy, scrNum, &directCapable)) {
-      ErrorMessageF("XF86DRIQueryDirectRenderingCapable failed");
+      ErrorMessageF("XF86DRIQueryDirectRenderingCapable failed\n");
       return False;
    }
    if (!directCapable) {
-      ErrorMessageF("XF86DRIQueryDirectRenderingCapable returned false");
+      ErrorMessageF("XF86DRIQueryDirectRenderingCapable returned false\n");
       return False;
    }
 
