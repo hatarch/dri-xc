@@ -899,7 +899,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if ( mask ) {
-      if (RADEON_DEBUG & DEBUG_FALLBACK)
+      if (RADEON_DEBUG & DEBUG_FALLBACKS)
 	 fprintf(stderr, "%s: swrast clear, mask: %x\n", __FUNCTION__, mask);
       _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
    }
