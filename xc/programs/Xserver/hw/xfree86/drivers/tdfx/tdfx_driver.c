@@ -137,11 +137,12 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					int PowerManagermentMode, int flags);
 #endif
 
+static int calcBufferStrideInTiles(int xres, int cpp);
+static int calcBufferStrideInBytes(int xres, Bool tiled, int cpp);
+
+
 #define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
 #define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
-
-#define TILE_WIDTH 128
-#define TILE_HEIGHT 32
 
 DriverRec TDFX = {
   TDFX_VERSION,
@@ -678,7 +679,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 {
   TDFXPtr pTDFX;
   ClockRangePtr clockRanges;
-  int i, pitchIncr;
+  int nfound, pitchIncr, foundTiledPitch, resultingPitch;
   MessageType from;
   int flags24;
   rgb defaultWeight = {0, 0, 0};
@@ -787,8 +788,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   /* We use a programamble clock */
   pScrn->progClock = TRUE;
-
-  pTDFX->cpp = pScrn->bitsPerPixel/8;
 
 #ifdef XF86DRI
  /*
@@ -1119,25 +1118,60 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   clockRanges->doubleScanAllowed = TRUE;
 
 #ifdef TDFX_DESKTOP_IS_TILED
-  pitchIncr = TILE_WIDTH * 8;            /* width of tile in bits */
+  pTDFX->desktopIsTiled = 1;
 #else
-  pitchIncr = 16 * pScrn->bitsPerPixel;  /* pitch is multiple of 16 pixels */
+  pTDFX->desktopIsTiled = 0;
 #endif
-  i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
+
+  /* Compute cpp */
+  pTDFX->cpp = pScrn->bitsPerPixel / 8;
+
+  /*
+   * Call xf86ValidateModes to cause pScrn->displayWidth to be computed.
+   * Pass a "pitch increment" arg to force stride to be aligned properly.
+   */
+  if (pTDFX->desktopIsTiled) {
+    pitchIncr = SST_MIN_SGRAM_TILE_STRIDE * 8;  /* #bits in min allowed stride */
+  } else {
+    pitchIncr = 16 * pScrn->bitsPerPixel;  /* pitch will be multiple of 16 pixels */
+  }
+
+  foundTiledPitch = 0;
+  do {
+    nfound = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			pScrn->display->modes, clockRanges,
 			0, 320, 2048, pitchIncr,   /* (*lnPitches), minPitch, maxPitch, incr */
 			200, 1536,       /* minHeight, maxHeight */
-			pScrn->virtualX, pScrn->virtualY,
+			0, 0,            /* requested virtX, virtY */
 			pTDFX->FbMapSize, LOOKUP_BEST_REFRESH);
+    if (nfound > 0 && pTDFX->desktopIsTiled) {
+      int validPitch;
 
-  if (i==-1) {
+      /*
+       * Check that pScrn->displayWidth is one of 1K, 2K,4K, 8K, 16K.
+       * If not, multiply pitchIncr by 2 and keep going.
+       */
+      pitchIncr <<= 1;
+      resultingPitch = pScrn->displayWidth * pTDFX->cpp;
+      for (validPitch = SST_MIN_SGRAM_TILE_STRIDE;
+	   validPitch <= SST_MAX_SGRAM_TILE_STRIDE; validPitch <<= 1) {
+	if (resultingPitch == validPitch) {
+	    foundTiledPitch = 1;
+	    break;
+        }
+      }
+    }
+  } while (pTDFX->desktopIsTiled && nfound > 0 && !foundTiledPitch
+	   && resultingPitch <= SST_MAX_SGRAM_TILE_STRIDE);
+
+  if (nfound == -1) {
     TDFXFreeRec(pScrn);
     return FALSE;
   }
 
   xf86PruneDriverModes(pScrn);
 
-  if (!i || !pScrn->modes) {
+  if (!nfound || !pScrn->modes) {
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "No valid modes found\n");
     TDFXFreeRec(pScrn);
     return FALSE;
@@ -1149,7 +1183,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   xf86PrintModes(pScrn);
 
-  xf86SetDpi(pScrn, 0, 0);
+ xf86SetDpi(pScrn, 0, 0);
 
   if (!xf86LoadSubModule(pScrn, "fb")) {
     TDFXFreeRec(pScrn);
@@ -1281,7 +1315,7 @@ PrintRegisters(ScrnInfoPtr pScrn, TDFXRegPtr regs)
     outb(VGA_REG(0x3C4), i);
     ErrorF("Sequencer[%d]=%d versus %d\n", i, inb(VGA_REG(0x3C5)), regs->std.Sequencer[i]);
   }
-#endif
+#endif /* 0 */
 #if 1
   ErrorF("Banshee Registers\n");
   ErrorF("VidCfg = %x versus %x\n",  pTDFX->readLong(pTDFX, VIDPROCCFG), regs->vidcfg);
@@ -1297,8 +1331,8 @@ PrintRegisters(ScrnInfoPtr pScrn, TDFXRegPtr regs)
   ErrorF("Input Status 1 = %x\n", pTDFX->readLong(pTDFX, 0xda));
   ErrorF("2D Status = %x\n", pTDFX->readLong(pTDFX, SST_2D_OFFSET));
   ErrorF("3D Status = %x\n", pTDFX->readLong(pTDFX, SST_3D_OFFSET));
-#endif
-#endif
+#endif /* 1 */
+#endif /* TRACE */
 }
 
 /*
@@ -1540,13 +1574,10 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
+  if (pTDFX->desktopIsTiled)
+    tdfxReg->vidcfg |= BIT(24);  /* desktop tile space enable */
 
-#ifdef TDFX_DESKTOP_IS_TILED
-  tdfxReg->vidcfg |= BIT(24);  /* desktop tile space enable */
-  tdfxReg->stride = pTDFX->strideInTiles;
-#else
   tdfxReg->stride = pTDFX->stride;
-#endif
 
   tdfxReg->clip0min = tdfxReg->clip1min = 0;
   tdfxReg->clip0max = tdfxReg->clip1max = pTDFX->maxClip;
@@ -1970,15 +2001,12 @@ static Bool allocateMemory(ScrnInfoPtr pScrn)
   hwcursMemSize = 4096;
 
   pTDFX->fbHeight = pScrn->virtualY + PIXMAP_CACHE_LINES;
-  pTDFX->strideInTiles = calcBufferStrideInTiles(pScrn->displayWidth, pTDFX->cpp);
-#ifdef TDFX_DESKTOP_IS_TILED
-  pTDFX->stride = pTDFX->strideInTiles * TILE_WIDTH;
-  height = calcBufferHeightInTiles(pTDFX->fbHeight) * TILE_HEIGHT;
-#else
-  pTDFX->stride = pScrn->displayWidth * pTDFX->cpp;
-  height = pTDFX->fbHeight;
-#endif /* TDFX_DESKTOP_IS_TILED */
-  pTDFX->fbSize = height * pTDFX->stride;
+  if (pTDFX->desktopIsTiled) {
+    height = calcBufferHeightInTiles(pTDFX->fbHeight) * TILE_HEIGHT;
+  } else {
+    height = pTDFX->fbHeight;
+  }
+  pTDFX->fbSize = height * pTDFX->strideInBytes;
 
  /*
   * Figure out how many buffers of each type we need,
@@ -2114,8 +2142,7 @@ static Bool allocateMemory(ScrnInfoPtr pScrn)
                  "Cannot allocate front buffer\n");
       return(FALSE);
   }
-  pTDFX->fbOffset
-      = (pTDFX->backOffset - (pTDFX->fbHeight)*pTDFX->stride) &~ 0xFFF;
+  pTDFX->fbOffset = (pTDFX->backOffset - pTDFX->fbSize) &~ 0xfff;
   /* We give 4096 bytes to the cursor, fifoSize to the */
   /* FIFO, and everything to textures.                 */
   texSize = pTDFX->fbOffset - fifoSize - hwcursMemSize;
@@ -2137,10 +2164,20 @@ static Bool allocateMemory(ScrnInfoPtr pScrn)
              "Texture Offset: [0x%08X, 0x%08X)\n",
              pTDFX->texOffset,
              pTDFX->texOffset + texSize);
+#if	defined(TDFX_DESKTOP_IS_TILED)
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "Tile Mark: 0x%08X\n",
+             pTDFX->fbOffset);
+#endif	/* defined(TDFX_DESKTOP_IS_TILED) */
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Front Buffer Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fbOffset,
              pTDFX->fbOffset + pTDFX->fbSize);
+#if	!defined(TDFX_DESKTOP_IS_TILED)
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "Tile Mark: 0x%08X\n",
+             pTDFX->backOffset);
+#endif	/* defined(TDFX_DESKTOP_IS_TILED) */
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "BackOffset: [0x%08X, 0x%08X)\n",
              pTDFX->backOffset,
@@ -2177,6 +2214,24 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   vgaHWGetIOBase(hwp);
   if (!vgaHWMapMem(pScrn)) return FALSE;
 
+  /* Find strideInBytes, dependant on whether desktop is tiled */
+  pTDFX->strideInBytes = calcBufferStrideInBytes(pScrn->virtualX,
+				     pTDFX->desktopIsTiled, pTDFX->cpp);
+  /* strideInTiles needed for back & depth buf, even if desktop isn't tiled */
+  pTDFX->strideInTiles = calcBufferStrideInTiles(pScrn->virtualX, pTDFX->cpp);
+  /*
+   * Compute mapped stride, for XAA. (1K, 2K, etc.)
+   * Also find pTDFX->stride for WAX, either in units of bytes or tiles.
+   */
+  if (pTDFX->desktopIsTiled) {
+    pTDFX->stride = pTDFX->strideInTiles;
+    pTDFX->mappedStride =
+      TDFXComputeTileAperturePitch(pTDFX, &pTDFX->lg2TileAperturePitch);
+  } else {
+    pTDFX->stride = pTDFX->strideInBytes;
+    pTDFX->mappedStride = pTDFX->strideInBytes;
+  }
+
   if (!allocateMemory(pScrn)) {
       xf86DrvMsg(pScrn->scrnIndex,
                  X_ERROR,
@@ -2193,7 +2248,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  maxy=pTDFX->fbHeight;
+  maxy = pTDFX->fbHeight;
   MemBox.y1 = pScrn->virtualY;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
@@ -2357,7 +2412,7 @@ TDFXAdjustFrame(int scrnIndex, int x, int y, int flags) {
   pScrn = xf86Screens[scrnIndex];
   pTDFX = TDFXPTR(pScrn);
   tdfxReg = &pTDFX->ModeReg;
-  tdfxReg->startaddr = pTDFX->fbOffset+y*pTDFX->stride+(x*pTDFX->cpp);
+  tdfxReg->startaddr = pTDFX->fbOffset + (y*pTDFX->strideInBytes) + (x*pTDFX->cpp);
   TDFXTRACE("TDFXAdjustFrame to x=%d y=%d offset=%d\n", x, y, tdfxReg->startaddr);
   pTDFX->writeLong(pTDFX, VIDDESKTOPSTARTADDR, tdfxReg->startaddr);
 }

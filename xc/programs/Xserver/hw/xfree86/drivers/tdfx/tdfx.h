@@ -47,6 +47,9 @@ typedef struct _TDFXRec *TDFXPtr;
 #define PIXMAP_CACHE_LINES 512
 #endif
 
+#define TILE_WIDTH 128
+#define TILE_HEIGHT 32
+
 #include "tdfx_priv.h"
 
 extern Bool TDFXInitFifo(ScreenPtr pScreen);
@@ -177,8 +180,12 @@ typedef struct _TDFXRec {
   unsigned int PIOBase[MAXCHIPS];
   long FbMapSize;
   int pixelFormat;
-  int stride;  /* desktop stride in bytes */
-  int strideInTiles;
+  int desktopIsTiled;
+  int strideInBytes;  /* stride in bytes of physical buffer */
+  int strideInTiles;  /* stride in tiles of physical */
+  int stride;  /* either strideInBytes or strideInTiles of desktop */
+  int mappedStride; /* Tiled Aperture Pitch */
+  int lg2TileAperturePitch;
   int cpp;
   int maxClip;
   int MaxClock;
@@ -329,6 +336,7 @@ extern Bool TDFXDRIFinishScreenInit(ScreenPtr pScreen);
 extern Bool TDFXDGAInit(ScreenPtr pScreen);
 extern void TDFXCursorGrabMemory(ScreenPtr pScreen);
 extern void TDFXSetLFBConfig(TDFXPtr pTDFX);
+extern int  TDFXComputeTileAperturePitch(TDFXPtr pTDFX, int *lgTilePitch);
 extern void TDFXSendNOPFifo(ScrnInfoPtr pScrn);
 
 extern Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
@@ -372,5 +380,3 @@ extern void TDFXVgaProtect(ScrnInfoPtr pScrn, Bool state);
 extern void TDFXVgaBlankScreen(ScrnInfoPtr pScrn, Bool state);
 extern void TDFXVgaRestoreFonts(ScrnInfoPtr pScrn, vgaRegPtr vgaReg);
 #endif
-
-

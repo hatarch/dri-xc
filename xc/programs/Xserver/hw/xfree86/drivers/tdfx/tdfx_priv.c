@@ -20,7 +20,7 @@
    C    - D-1  : Z buffer
 */
 
-void TDFXSendNOPFifo3D(ScrnInfoPtr pScrn)
+static void TDFXSendNOPFifo3D(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
 
@@ -30,7 +30,7 @@ void TDFXSendNOPFifo3D(ScrnInfoPtr pScrn)
   WRITE_FIFO(pTDFX, 0, 0);
 }
 
-void TDFXSendNOPFifo2D(ScrnInfoPtr pScrn)
+static void TDFXSendNOPFifo2D(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
 
@@ -50,7 +50,7 @@ void TDFXSendNOPFifo(ScrnInfoPtr pScrn)
   TDFXSendNOPFifo3D(pScrn);
 }
 
-void InstallFifo(ScrnInfoPtr pScrn)
+static void InstallFifo(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
 
@@ -115,7 +115,7 @@ void InstallFifo(ScrnInfoPtr pScrn)
   TDFXSendNOPFifo(pScrn);
 }
 
-void TDFXResetFifo(ScrnInfoPtr pScrn)
+static void TDFXResetFifo(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
   int oldValue;

@@ -41,8 +41,8 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
   * to wait until now to change this.
   */
   pTDFX->isFullScreen = FALSE;
-#if	0
-  DoRestore(pScrn, &hwp->SavedReg, &pTDFX->SavedReg, TRUE);
+
+  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->ModeReg, FALSE);
   for (i=0; i<pTDFX->numChips; i++) {
     pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL, 0);
 
@@ -76,10 +76,10 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
       pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2, 0);
     }
 
-    v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
-    v = (v &~ (SST_PCI_DISABLE_MEM
+    v = pTDFX->readChipLong(pTDFX, i, PCIINIT0);
+    v &= ~(SST_PCI_DISABLE_MEM
                | SST_PCI_RETRY_INTERVAL
-               | SST_PCI_DISABLE_IO));
+               | SST_PCI_DISABLE_IO);
    /*
     * Note: SST_PCI_DISABLE_IO should really be named
     *       SST_PCI_DISABLE_IO_RETRIES.
@@ -92,7 +92,6 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
     }
   }
   VidModeSwitchMode(pScrn->scrnIndex, pScrn->currentMode);
-#endif /* 0 */
   TDFXInitFifo(pScrn->pScreen);
   return TRUE;
 }

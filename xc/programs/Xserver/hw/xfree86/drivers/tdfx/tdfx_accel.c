@@ -122,13 +122,11 @@ TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
   DECLARE(SSTCP_SRCBASEADDR|SSTCP_DSTBASEADDR|SSTCP_SRCFORMAT|SSTCP_DSTFORMAT);
   switch (which) {
   case TDFX_FRONT:
-#ifdef TDFX_DESKTOP_IS_TILED
-    stride = pTDFX->strideInTiles;
-    tilebit = BIT(31);
-#else
     stride = pTDFX->stride;
-    tilebit = 0;
-#endif
+    if (pTDFX->desktopIsTiled)
+      tilebit = BIT(31);
+    else
+      tilebit = 0;
     if (pTDFX->cpp==1)
       fmt= stride | (1<<16);
     else
@@ -169,40 +167,52 @@ TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
   }
 }
 
-void
-TDFXSetLFBConfig(TDFXPtr pTDFX) {
-  unsigned long int tileMark;
-#ifdef TDFX_DESKTOP_IS_TILED
-  tileMark = pTDFX->fbOffset;
-#else
-  tileMark = pTDFX->backOffset;
-#endif
-  if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
-    
-    TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (tileMark>>12) |
-		      SST_RAW_LFB_ADDR_STRIDE_4K |
-		      pTDFX->strideInTiles<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
-  } else {
-    int chip;
-    int stride, bits;
-    int TileAperturePitch, lg2TileAperturePitch;
-    if (pTDFX->cpp==2) stride=pTDFX->stride;
-    else stride=4*pTDFX->stride/pTDFX->cpp;
-    bits = tileMark>>12;
-    for (lg2TileAperturePitch = 0, TileAperturePitch = 1024;
-         (lg2TileAperturePitch < 5) &&
+/* Needs pTDFX->strideInBytes */
+int TDFXComputeTileAperturePitch(TDFXPtr pTDFX, int *lgTilePitch)
+{
+  int TileAperturePitch, lg2TileAperturePitch, stride;
+
+  if (pTDFX->cpp == 3)
+    stride = 4 * pTDFX->strideInBytes / 3;
+  else
+    stride = pTDFX->strideInBytes;;
+
+  for (lg2TileAperturePitch = 0, TileAperturePitch = SST_MIN_SGRAM_TILE_STRIDE;
+       TileAperturePitch <= SST_MAX_SGRAM_TILE_STRIDE &&
              TileAperturePitch < stride;
-         lg2TileAperturePitch += 1, TileAperturePitch <<= 1);
-#if	0
+         lg2TileAperturePitch += 1, TileAperturePitch <<= 1) ;
+#if 0
     fprintf(stderr, "Using %d (== lg2(%d)-10) for tile aperture pitch\n",
             lg2TileAperturePitch, TileAperturePitch);
     fprintf(stderr, "stride == %d\n", stride);
 #endif
+    *lgTilePitch = lg2TileAperturePitch;
+    return TileAperturePitch;
+}
+
+void TDFXSetLFBConfig(TDFXPtr pTDFX)
+{
+  unsigned long int tileMark;
+
+  if (pTDFX->desktopIsTiled)
+    tileMark = pTDFX->fbOffset;
+  else
+    tileMark = pTDFX->backOffset;
+
+  if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
+    
+    TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (tileMark>>12) |
+		      SST_RAW_LFB_ADDR_STRIDE(pTDFX->lg2TileAperturePitch) |
+		      pTDFX->strideInTiles<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+  } else {
+    int chip;
+    unsigned long int bits = tileMark >> 12;
+
     for (chip=0; chip<pTDFX->numChips; chip++) {
       TDFXWriteChipLongMMIO(pTDFX, chip, LFBMEMORYCONFIG, (bits&0x1FFF) |
-			    SST_RAW_LFB_ADDR_STRIDE(lg2TileAperturePitch) |
+			    SST_RAW_LFB_ADDR_STRIDE(pTDFX->lg2TileAperturePitch) |
 			    ((bits&0x6000)<<10) |
-		            pTDFX->strideInTiles<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+			    pTDFX->strideInTiles<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
     }
   }
 }
@@ -214,6 +224,7 @@ TDFXAccelInit(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   CARD32 commonFlags;
+  unsigned int tilebit;
 
   pTDFX->AccelInfoRec = infoPtr = XAACreateInfoRec();
   if (!infoPtr) return FALSE;
@@ -293,9 +304,14 @@ TDFXAccelInit(ScreenPtr pScreen)
   pTDFX->PciCnt=TDFXReadLongMMIO(pTDFX, 0)&0x1F;
   pTDFX->PrevDrawState=pTDFX->DrawState=0;
 
-  pTDFX->ModeReg.srcbaseaddr=pTDFX->fbOffset;
+#ifdef TDFX_DESKTOP_IS_TILED
+    tilebit = BIT(31);
+#else
+    tilebit = 0;
+#endif
+  pTDFX->ModeReg.srcbaseaddr = pTDFX->fbOffset | tilebit;
   TDFXWriteLongMMIO(pTDFX, SST_2D_SRCBASEADDR, pTDFX->ModeReg.srcbaseaddr);
-  pTDFX->ModeReg.dstbaseaddr=pTDFX->fbOffset;
+  pTDFX->ModeReg.dstbaseaddr = pTDFX->fbOffset | tilebit;
   TDFXWriteLongMMIO(pTDFX, SST_2D_DSTBASEADDR, pTDFX->ModeReg.dstbaseaddr);
 
   /* Initialize the register shadow */
@@ -436,11 +452,7 @@ TDFXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
 		 "rop=%d planemask=%d trans_color=%d\n", 
 		 xdir, ydir, rop, planemask, trans_color);
   pTDFX=TDFXPTR(pScrn);
-#ifdef TDFX_DESKTOP_IS_TILED
-  stride = pTDFX->strideInTiles;
-#else
   stride = pTDFX->stride;
-#endif
   TDFXClearState(pScrn);
 
   if (trans_color!=-1) {
@@ -510,11 +522,7 @@ TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
   TDFXTRACEACCEL("TDFXSetupForSolidFill color=%d rop=%d planemask=%d\n",
                  color, rop, planemask);
   pTDFX=TDFXPTR(pScrn);
-#ifdef TDFX_DESKTOP_IS_TILED
-  stride = pTDFX->strideInTiles;
-#else
   stride = pTDFX->stride;
-#endif
   TDFXClearState(pScrn);
 
   pTDFX->Cmd=TDFXROPCvt[rop]<<24;
@@ -560,11 +568,7 @@ TDFXSetupForMono8x8PatternFill(ScrnInfoPtr pScrn, int patx, int paty,
                  " bg=%d rop=%d planemask=%d\n", patx, paty, fg, bg, rop,
 		 planemask);
   pTDFX=TDFXPTR(pScrn);
-#ifdef TDFX_DESKTOP_IS_TILED
-  stride = pTDFX->strideInTiles;
-#else
   stride = pTDFX->stride;
-#endif
   TDFXClearState(pScrn);
 
   pTDFX->Cmd = (TDFXROPCvt[rop+ROP_PATTERN_OFFSET]<<24) |
@@ -811,11 +815,8 @@ TDFXSubsequentScreenToScreenColorExpandFill(ScrnInfoPtr pScrn, int x, int y,
 		 "x=%d y=%d w=%d h=%d srcx=%d srcy=%d offset=%d\n", 
 		 x, y, w, h, srcx, srcy, offset);
   pTDFX=TDFXPTR(pScrn);
-#ifdef TDFX_DESKTOP_IS_TILED
-  stride = pTDFX->strideInTiles;
-#else
   stride = pTDFX->stride;
-#endif
+
   /* Don't bother resetting clip1 since we're changing it anyway */
   pTDFX->DrawState&=~DRAW_STATE_CLIP1CHANGED;
   TDFXMatchState(pTDFX);
@@ -876,16 +877,12 @@ TDFXSubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x, int y,
                                          int w, int h, int skipleft)
 {
   TDFXPtr pTDFX;
-  int fmt, stride;
+  int fmt, stride, src_stride, src_fmt;
   
   TDFXTRACEACCEL("SubsequentCPUToScreenColorExpandFill x=%d y=%d w=%d h=%d"
                  " skipleft=%d\n", x, y, w, h, skipleft);
   pTDFX = TDFXPTR(pScrn);
-#ifdef TDFX_DESKTOP_IS_TILED
-  stride = pTDFX->strideInTiles;
-#else
   stride = pTDFX->stride;
-#endif
 
   /* We're changing clip1 anyway, so don't bother to reset it */
   pTDFX->DrawState&=~DRAW_STATE_CLIP1CHANGED;
@@ -896,17 +893,20 @@ TDFXSubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x, int y,
   
   if (pTDFX->cpp==1) fmt=(1<<16)|stride; 
   else fmt=((pTDFX->cpp+1)<<16)|stride;
-  pTDFX->scanlineWidth=w;
+  pTDFX->scanlineWidth = w;
+  src_stride = (((w + 31) /32) * 4) & 0x3fff;  /* #src bytes */
+  src_fmt = SST_2D_PIXFMT_1BPP | SST_2D_SOURCE_PACKING_DWORD | src_stride;
 
   TDFXMakeRoom(pTDFX, 8);
   DECLARE(SSTCP_CLIP1MIN|SSTCP_CLIP1MAX|SSTCP_SRCFORMAT|
 	  SSTCP_DSTFORMAT|SSTCP_DSTSIZE|SSTCP_SRCXY|
 	  SSTCP_DSTXY|SSTCP_COMMAND);
   TDFXWriteLong(pTDFX, SST_2D_DSTFORMAT, fmt);
+  pTDFX->sst2DDstFmtShadow = fmt;
   TDFXWriteLong(pTDFX, SST_2D_CLIP1MIN, ((y&0x1FFF)<<16)|(x&0x1FFF));
   TDFXWriteLong(pTDFX, SST_2D_CLIP1MAX, (((y+h)&0x1FFF)<<16)|((x+w)&0x1FFF));
-  TDFXWriteLong(pTDFX, SST_2D_SRCFORMAT, (((w+31)/32)*4) & 0x3FFF);
-  pTDFX->sst2DSrcFmtShadow = (((w+31)/32)*4) & 0x3FFF;
+  TDFXWriteLong(pTDFX, SST_2D_SRCFORMAT, src_fmt);
+  pTDFX->sst2DSrcFmtShadow = src_fmt;
   TDFXWriteLong(pTDFX, SST_2D_SRCXY, skipleft&0x1F);
   TDFXWriteLong(pTDFX, SST_2D_DSTSIZE, ((w-skipleft)&0x1FFF)|((h&0x1FFF)<<16));
   TDFXWriteLong(pTDFX, SST_2D_DSTXY, ((x+skipleft)&0x1FFF) | ((y&0x1FFF)<<16));
@@ -922,16 +922,16 @@ static void TDFXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
   TDFXTRACEACCEL("SubsequentColorExpandScanline bufno=%d\n", bufno);
   pTDFX = TDFXPTR(pScrn);
 
-  cnt=(pTDFX->scanlineWidth+31)/32;
-  pos=(CARD32 *)pTDFX->scanlineColorExpandBuffers[bufno];
-  while (cnt>0) {
-    if (cnt>64) size=64;
-    else size=cnt;
+  cnt = (pTDFX->scanlineWidth+31)/32;  /* #src words */
+  pos = (CARD32 *) pTDFX->scanlineColorExpandBuffers[bufno];
+  while (cnt > 0) {
+    if (cnt > 64) size = 64;
+    else size = cnt;
     TDFXMakeRoom(pTDFX, size);
     DECLARE_LAUNCH(size, 0);
-    for (i=0; i<size; i++, pos++) {
+    for (i = 0; i < size; i++, pos++) {
       TDFXWriteLong(pTDFX, SST_2D_LAUNCH, *pos);
     }
-    cnt-=size;
+    cnt -= size;
   }
 }
