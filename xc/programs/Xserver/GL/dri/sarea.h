@@ -59,6 +59,7 @@ typedef struct _XF86DRISAREAFrame {
     unsigned int        y;
     unsigned int        width;
     unsigned int        height;
+    unsigned int        fullscreen;
 } XF86DRISAREAFrameRec, *XF86DRISAREAFramePtr;
 
 typedef struct _XF86DRISAREA {

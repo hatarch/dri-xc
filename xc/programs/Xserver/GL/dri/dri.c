@@ -1804,6 +1804,7 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     if (pDRIPriv->pDriverInfo->OpenFullScreen)
 	pDRIPriv->pDriverInfo->OpenFullScreen(pScreen);
 
+    pDRIPriv->pSAREA->frame.fullscreen = 1;
     return TRUE;
 }
 
@@ -1832,6 +1833,7 @@ _DRICloseFullScreen(pointer pResource, XID id)
     pWin->optional   = optional;
     
     xf86EnableVTSwitch(TRUE);
+    pDRIPriv->pSAREA->frame.fullscreen = 0;
     return TRUE;
 }
 
