@@ -805,16 +805,13 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
 
       ctx->OcclusionResult = GL_TRUE;
 
-      RENDER_START(ctx);
-
       /* see if device driver can do the drawpix */
       if (ctx->Driver.DrawPixels
-          && (*ctx->Driver.DrawPixels)(ctx, x, y, width, height, format, type,
-                                       &ctx->Unpack, pixels)) {
-         RENDER_FINISH(ctx);
+          && (*ctx->Driver.DrawPixels)(ctx, x, y, width, height,
+                                       format, type, &ctx->Unpack, pixels))
          return;
-      }
 
+      RENDER_START(ctx);
       switch (format) {
 	 case GL_STENCIL_INDEX:
 	    draw_stencil_pixels( ctx, x, y, width, height, type, pixels );
