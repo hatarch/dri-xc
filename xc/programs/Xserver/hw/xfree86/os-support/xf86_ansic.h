@@ -250,6 +250,7 @@ extern char* xf86strrchr(const char*,int);
 extern xf86size_t xf86strspn(const char*,const char*);
 extern char* xf86strstr(const char*,const char*);
 extern double xf86strtod(const char*,char**);
+extern float xf86strtof(const char*,char**);
 extern char* xf86strtok(char*,const char*);
 extern long xf86strtol(const char*,char**,int);
 extern unsigned long xf86strtoul(const char*,char**,int);
