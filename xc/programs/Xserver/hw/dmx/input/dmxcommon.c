@@ -396,10 +396,12 @@ void dmxCommonRestoreState(pointer private)
     priv->stateSaved = 0;
     
 #ifdef XKB
-    *priv->xkb->indicators = priv->savedIndicators;
-    XkbSetIndicatorMap(priv->display, 0x7, priv->xkb);
-    XkbFreeKeyboard(priv->xkb, 0, True);
-    priv->xkb = 0;
+    if (priv->xkb) {
+        *priv->xkb->indicators = priv->savedIndicators;
+        XkbSetIndicatorMap(priv->display, 0x7, priv->xkb);
+        XkbFreeKeyboard(priv->xkb, 0, True);
+        priv->xkb = 0;
+    }
 #endif
     
     dmxCommonKbdSetCtrl(priv->display, NULL, &priv->savedKctrl);

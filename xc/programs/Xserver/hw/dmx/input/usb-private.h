@@ -46,11 +46,39 @@
                                 /*  Support for force feedback was
                                  *  introduced in Linxu 2.4.10 */
 #ifndef EV_MSC
-#define EV_MSC 0x04
+#define EV_MSC      0x04
 #endif
 #ifndef EV_FF
-#define EV_FF  0x15
+#define EV_FF       0x15
 #endif
+#ifndef LED_SLEEP
+#define LED_SLEEP   0x05
+#endif
+#ifndef LED_SUSPEND
+#define LED_SUSPEND 0x06
+#endif
+#ifndef LED_MUTE
+#define LED_MUTE    0x07
+#endif
+#ifndef LED_MISC
+#define LED_MISC    0x08
+#endif
+#ifndef BTN_DEAD
+#define BTN_DEAD    0x12f
+#endif
+#ifndef BTN_THUMBL
+#define BTN_THUMBL  0x13d
+#endif
+#ifndef BTN_THUMBR
+#define BTN_THUMBR  0x13e
+#endif
+#ifndef MSC_SERIAL
+#define MSC_SERIAL  0x00
+#endif
+#ifndef MSC_MAX
+#define MSC_MAX     0x07
+#endif
+
 
 #define NUM_STATE_ENTRIES (256/32)
 
