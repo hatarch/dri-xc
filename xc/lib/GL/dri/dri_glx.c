@@ -339,7 +339,7 @@ get_extensions_on_display(Display *dpy, int scrNum)
    }
 }
 
-#endif /* BUILT_IN_DRI_DRIVER */
+#endif /* !BUILT_IN_DRI_DRIVER */
 
 
 
@@ -348,8 +348,11 @@ get_extensions_on_display(Display *dpy, int scrNum)
 ** Here we'll query the DRI driver for each screen and let each
 ** driver register its GL extension functions.
 */
-extern void _init(void);  /* silence compiler warning */
-void _init(void)
+static void
+#if defined(__GNUC__) && defined(__linux__)
+__attribute__ ((constructor))
+#endif
+register_extensions(void)
 {
 #ifdef BUILT_IN_DRI_DRIVER
    __driRegisterExtensions();
