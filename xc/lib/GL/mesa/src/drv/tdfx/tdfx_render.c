@@ -114,15 +114,6 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
       }
    }
 
-#ifdef SPAN_FIX
-   /* This code works around the grBufferClear problem when using 'readpix'
-    * To see the problem, start two copies and have one of them render to
-    * the back buffer. Drag in a circular motion over the top of the other
-    * ensuring the window goes offscreen */
-   softwareMask |= (mask & (DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT));
-   mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
-#endif
-
    if (fxMesa->haveHwStencil) {
       /*
        * If we want to clear stencil, it must be enabled

@@ -26,55 +26,6 @@
 #define PCI_CHIP_VOODOO5	0x0009
 #endif
 
-
-#if 0
-
-#if defined(TDFX_PXCONV_TABULAR)
-/* These lookup table are used to extract RGB values in [0,255] from
- * 16-bit pixel values.
- */
-GLubyte TDFX_PixelToRArray[0x10000];
-GLubyte TDFX_PixelToGArray[0x10000];
-GLubyte TDFX_PixelToBArray[0x10000];
-
-/*
- * Initialize the TDFX_PixelTo{RGB} arrays.
- * Input: bgrOrder - if TRUE, pixels are in BGR order, else RGB order.
- */
-static void tdfxInitPixelTables( tdfxContextPtr fxMesa, GLboolean bgrOrder )
-{
-   fxMesa->bgrOrder = bgrOrder;
-
-   /*
-    * We add a level of braces so that we can define the
-    * variable pixel here.
-    */
-   {
-      GLuint pixel = 0;
-      for (pixel = 0; pixel <= 0xffff; pixel++) {
-	 GLuint r, g, b;
-	 if (bgrOrder) {
-	    r = (pixel & 0x001F) << 3;
-	    g = (pixel & 0x07E0) >> 3;
-	    b = (pixel & 0xF800) >> 8;
-	 }
-	 else {
-	    r = (pixel & 0xF800) >> 8;
-	    g = (pixel & 0x07E0) >> 3;
-	    b = (pixel & 0x001F) << 3;
-	 }
-	 r = r * 255 / 0xF8;     /* fill in low-order bits */
-	 g = g * 255 / 0xFC;
-	 b = b * 255 / 0xF8;
-	 TDFX_PixelToRArray[pixel] = r;
-	 TDFX_PixelToGArray[pixel] = g;
-	 TDFX_PixelToBArray[pixel] = b;
-      }
-   }
-}
-#endif	/* TDFX_PXCONV_TABULAR */
-#endif
-
 GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 			     __DRIcontextPrivate *driContextPriv )
 {
@@ -193,12 +144,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 	 tdfxDDRegisterPipelineStages( ctx->PipelineStage,
 				       ctx->PipelineStage,
 				       ctx->NrPipelineStages );
-
-#if 0
-#if	defined(FX_PXCONV_TABULAR)
-   tdfxInitPixelTables( fxMesa, GL_FALSE ); /* Load tables of pixel colors */
-#endif	/* FX_PXCONV_TABULAR */
-#endif
 
    /* Run the config file */
    gl_context_initialize( ctx );

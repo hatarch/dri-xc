@@ -53,8 +53,8 @@ PERFORMANCE COMPARISON  (Brian)
   V3/16  is Voodoo3 in 16bpp on a P3/500
   V5/16  is Voodoo5 in 16bpp on a P3/600
   V5/32  is Voodoo5 in 32bpp on a P3/600
-  V5A/16 is Voodoo5 in 16bpp on an Alpha AXP/667
-  V5A/32 is Voodoo5 in 32bpp on an Alpha AXP/667
+  V5A/16 is Voodoo5 in 16bpp on an Alpha AXP/600
+  V5A/32 is Voodoo5 in 32bpp on an Alpha AXP/600
 
                   tdfx-2-1-branch               tdfx-3-0-0-branch
 demo             V3/16 V5/16 V5/32       V3/16 V5/16 V5/32 V5A/16 V5A/32

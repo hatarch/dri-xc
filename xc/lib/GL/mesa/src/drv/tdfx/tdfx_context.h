@@ -711,66 +711,6 @@ static __inline__ GrColor_t tdfxPackColor( GLuint cpp,
   }
 }
 
-
-#if !defined(TDFX_PXCONV_TABULAR) \
-    && !defined(TDFX_PXCONV_APPROXIMATION) \
-    && !defined(TDFX_PXCONV_EXACT)
-#define	TDFX_PXCONV_TABULAR
-#endif
-/* These lookup table are used to extract RGB values in [0,255] from
- * 16-bit pixel values.
- *
- * In general, we want to convert 5 or 6 bit numbers to 8
- * bit numbers.
- * o In the TDFX_PXCONV_TABULAR case, we do the numerically
- *   correct calculation at initialization time, and store
- *   the results in three large tables.
- * o In the TDFX_PXCONV_APPROXIMATION method we approximate
- *   the numerically correct value by using the upper bits
- *   of the 5 or 6 bit value.  That is,
- *      8bitvalue = 5bitvalue << 3 | (5bitvalue >> 2)
- * o In the TDFX_PXCONV_EXACT method, we calculate the
- *   exact value at runtime every time, using a floating
- *   point calculation.
- */
-#define TDFX_PXCONV_INT_FIELD(v, w, s) (((v) >> (s)) & ((1 << (w)) - 1))
-#if	defined(TDFX_PXCONV_TABULAR)
-/* These lookup table are used to extract RGB values in [0,255] from
- * 16-bit pixel values.
- */
-extern GLubyte TDFX_PixelToRArray[0x10000];
-extern GLubyte TDFX_PixelToGArray[0x10000];
-extern GLubyte TDFX_PixelToBArray[0x10000];
-#define TDFX_PixelToB(tdfxMesa, v) (TDFX_PixelToBArray[(v)])
-#define TDFX_PixelToR(tdfxMesa, v) (TDFX_PixelToRArray[(v)])
-#define TDFX_PixelToG(tdfxMesa, v) (TDFX_PixelToGArray[(v)])
-#elif	defined(TDFX_PXCONV_APPROXIMATION)
-#define TDFX_PixelToR(tdfxMesa, v) \
-    ((tdfxMesa)->bgrOrder \
-     ? (TDFX_PXCONV_INT_FIELD(v, 5,  0) << 3) | TDFX_PXCONV_INT_FIELD(v, 3,  2) \
-     : (TDFX_PXCONV_INT_FIELD(v, 5, 11) << 3) | TDFX_PXCONV_INT_FIELD(v, 3, 13))
-#define TDFX_PixelToG(tdfxMesa, v) \
-     ((TDFX_PXCONV_INT_FIELD(v, 6, 5) << 2) | TDFX_PXCONV_INT_FIELD(v, 2, 7))
-#define TDFX_PixelToB(tdfxMesa, v) \
-    ((tdfxMesa)->bgrOrder \
-     ? (TDFX_PXCONV_INT_FIELD(v, 5, 11) << 3) | TDFX_PXCONV_INT_FIELD(v, 3, 13)\
-     : (TDFX_PXCONV_INT_FIELD(v, 5,  0) << 3) | TDFX_PXCONV_INT_FIELD(v, 3,  2))
-#elif	defined(TDFX_PXCONV_EXACT)
-#define TDFX_PixelToR(tdfxMesa, v) \
-    ((((tdfxMesa)->bgrOrder \
-        ? TDFX_PXCONV_INT_FIELD(v, 5,  0) \
-        : TDFX_PXCONV_INT_FIELD(v, 5, 11)) * 8 * 255) / 0xF8)
-#define TDFX_PixelToG(tdfxMesa, v) \
-     ((TDFX_PXCONV_INT_FIELD(v, 6, 5) * 4 * 255) / 0xFC)
-#define TDFX_PixelToB(tdfxMesa, v) \
-    ((((tdfxMesa)->bgrOrder \
-        ? TDFX_PXCONV_INT_FIELD(v, 5, 11) \
-        : TDFX_PXCONV_INT_FIELD(v, 5,  0)) * 8 * 255) / 0xF8)
-#else
-#error	Need to define pixel a conversion method.
-#endif
-
-
 #define DO_DEBUG		0
 #if DO_DEBUG
 extern int TDFX_DEBUG;
