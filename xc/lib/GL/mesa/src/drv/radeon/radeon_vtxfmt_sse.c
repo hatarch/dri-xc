@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vtxfmt.h"
 
 #if defined(USE_SSE_ASM)
+#include "X86/common_x86_asm.h"
 
 /* Build specialized versions of the immediate calls on the fly for
  * the current state.  ???P4 SSE2 versions???
@@ -73,23 +74,15 @@ static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
 
 void radeonInitSSECodegen( struct dfn_generators *gen )
 {
-   /* Need to: 
-    *    - check kernel sse support
-    *    - check p4/sse2
-    */
-   (void) makeSSENormal3fv;
+   if ( cpu_has_xmm && cpu_has_xmm2 )
+      /*gen->Normal3fv = */ (void)makeSSENormal3fv;
 }
-
 
 #else 
 
-void radeonInitX86Codegen( struct dfn_generators *gen )
+void radeonInitSSECodegen( struct dfn_generators *gen )
 {
    (void) gen;
 }
 
 #endif
-
-
-
-
