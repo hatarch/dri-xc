@@ -249,7 +249,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 case GL_RGBA:
-	    /* Should fallback for complete compliance */
+	    /* Should fallback when blending enabled for complete compliance */
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 default:
@@ -306,16 +306,12 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
       /* Set the texture composite function for multitexturing*/
       switch ( ctx->Texture.Unit[source].EnvMode ) {
       case GL_BLEND:
-	 switch ( format ) {
-	 case GL_ALPHA:
-	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
-	    break;
-	 default:
-	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_BLEND;
-	    break;
-	 }
+	 /* GL_BLEND not supported by RagePRO, use software */
+	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	 break;
       case GL_MODULATE:
+	 /* Should fallback when blending enabled for complete compliance */
 	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	 break;
       case GL_REPLACE:
@@ -525,8 +521,22 @@ void mach64UpdateTextureState( GLcontext *ctx )
 
    mmesa->tmu_source[0] = 0;
    mmesa->tmu_source[1] = 1;
+   mmesa->multitex = 0;
 
-   if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
+       if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+	  mmesa->multitex = 1;
+	  mach64UpdateTextureUnit( ctx, 0 );
+	  mach64UpdateTextureEnv( ctx, 0 );
+	  mach64UpdateTextureUnit( ctx, 1 );
+	  mach64UpdateTextureEnv( ctx, 1 );
+       } else {
+	  mmesa->tmu_source[0] = 1;
+	  mmesa->tmu_source[1] = 0;
+	  mach64UpdateTextureUnit( ctx, 0 );
+	  mach64UpdateTextureEnv( ctx, 0 );
+       }
+   } else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
       mach64UpdateTextureUnit( ctx, 0 );
       mach64UpdateTextureEnv( ctx, 0 );
    }
