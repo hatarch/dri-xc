@@ -335,7 +335,6 @@ static const char *driSymbols[] = {
     "DRICreateInfoRec",
     "DRILock",
     "DRIUnlock",
-    "DRIUnlockLockQueiscent",
     "DRIGetSAREAPrivate",
     "DRIGetContext",
     "GlxSetVisualConfigs",
@@ -792,7 +791,7 @@ static void
 MGASoftReset(ScrnInfoPtr pScrn)
 {
 	MGAPtr pMga = MGAPTR(pScrn);
-	int i;
+/*  	int i; */
 
 	pMga->FbMapSize = 8192 * 1024;
 	MGAMapMem(pScrn);
@@ -2357,8 +2356,6 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
     else
      pMga->directRenderingEnabled = FALSE;
-   /* Force the initialization of the context */
-   MGALostContext(pScreen);
 #endif
      
    

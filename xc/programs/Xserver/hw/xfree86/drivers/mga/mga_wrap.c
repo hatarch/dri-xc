@@ -59,6 +59,31 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mga_wrap.h"
 
 
+
+static void MGAWakeupHandler(int screenNum,
+			     pointer wakeupData,
+			     unsigned long result,
+			     pointer pReadmask)
+{
+    ScreenPtr pScreen = screenInfo.screens[screenNum];
+    DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);
+
+    if (0) ErrorF("MGAWakeupHandler (in)\n");
+
+    /* Disabled: Check contention like the 3d clients do before trying
+     *   to restore state.  
+     */
+    if (DRILock(pScreen)) {
+       if (0) ErrorF("Contention\n");
+    }
+       MGASwapContext( pScreen );
+
+    pScreen->WakeupHandler = pDRIWrap->WakeupHandler;
+    (*pScreen->WakeupHandler)(screenNum, wakeupData, result, pReadmask);
+    pDRIWrap->WakeupHandler = pScreen->WakeupHandler;
+    pScreen->WakeupHandler = MGAWakeupHandler;
+}
+
 static void MGABlockHandler(int screenNum,
 			    pointer blockData,
 			    pointer pTimeout,
@@ -66,14 +91,11 @@ static void MGABlockHandler(int screenNum,
 
 {
    ScreenPtr pScreen = screenInfo.screens[screenNum];
-   DRIWrappedFuncsRec *pDRIWrap;
-   drm_mga_sarea_t *sa;
+   DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);
+   drm_mga_sarea_t *sa = (drm_mga_sarea_t *)DRIGetSAREAPrivate( pScreen );
 
-   if (0)
-   ErrorF("MGABlockHandler\n");
+   if (0) ErrorF("MGABlockHandler (out)\n");
 
-   pDRIWrap = DRIGetWrappedFuncs(pScreen);
-   sa = (drm_mga_sarea_t *)DRIGetSAREAPrivate( pScreen );
 
    /* Unhook, call lower layers, rehook.
     */
@@ -81,14 +103,6 @@ static void MGABlockHandler(int screenNum,
    (*pScreen->BlockHandler)(screenNum, blockData, pTimeout, pReadmask);
    pDRIWrap->BlockHandler = pScreen->BlockHandler;
    pScreen->BlockHandler = MGABlockHandler;
-
-
-   /* hide X context by swapping 2D component here */
-   MGALostContext(pScreen);
-
-   /* Rather than wrapping block handler, could just do this stuff in
-    * MGALostContext...  Still want wrapping for finegrained locking, however.
-    */
 
    /* Examine the cliprects for the most recently used 3d drawable.
     * If they've changed, attempt to push the updated values into the
@@ -112,15 +126,15 @@ static void MGABlockHandler(int screenNum,
       XF86DRIClipRectPtr boxes = (XF86DRIClipRectPtr)sa->exported_boxes;
       WindowPtr window = LookupIDByType( sa->req_drawable, RT_WINDOW );
 
-   if (0)
-      ErrorF("Trying to update req_drawable: %d (exp %d), stamp %d/%d\n", 
-	     sa->req_drawable, sa->exported_drawable);
+      if (0)
+	 ErrorF("Trying to update req_drawable: %d (exp %d), stamp %d/%d\n", 
+		sa->req_drawable, sa->exported_drawable);
 
       sa->exported_drawable = 0;
 
       if (!window) {
-   if (0)
-	 ErrorF("Couldn't retreive window\n");
+	 if (0)
+	    ErrorF("Couldn't retreive window\n");
 	 sa->req_drawable = 0;
 	 goto finished;
       }
@@ -139,8 +153,8 @@ static void MGABlockHandler(int screenNum,
 			       &sa->exported_nback, 
 			       &backboxes ))
       {
-   if (0)
-	 ErrorF("Couldn't get DRI info\n");
+	 if (0)
+	    ErrorF("Couldn't get DRI info\n");
 	 sa->req_drawable = 0;
 	 goto finished;
       }
@@ -180,6 +194,9 @@ static void MGABlockHandler(int screenNum,
    DRIUnlock(pScreen);
 }
 
+
+
+
 /* Just wrap validate tree for now to remove the quiescense hack.
  * This is more of a win for the i810 than the mga, but should be useful
  * here too.
@@ -187,6 +204,7 @@ static void MGABlockHandler(int screenNum,
 void MGADRIWrapFunctions(ScreenPtr pScreen, DRIInfoPtr pDRIInfo)
 {
    pDRIInfo->wrap.BlockHandler = MGABlockHandler;   
+   pDRIInfo->wrap.WakeupHandler = MGAWakeupHandler;    
    pDRIInfo->wrap.ValidateTree = NULL;
    pDRIInfo->wrap.PostValidateTree = NULL;
 }

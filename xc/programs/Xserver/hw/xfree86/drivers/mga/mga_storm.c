@@ -455,6 +455,8 @@ void
 MGAStormSync(ScrnInfoPtr pScrn) 
 {
     MGAPtr pMga = MGAPTR(pScrn);
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
     
     while(MGAISBUSY());
     /* flush cache before a read (mga-1064g 5.1.6) */
@@ -470,6 +472,8 @@ void MGAStormEngineInit(ScrnInfoPtr pScrn)
     long maccess = 0;
     MGAPtr pMga = MGAPTR(pScrn);
     MGAFBLayout *pLayout = &pMga->CurrentLayout;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     if (pMga->Chipset == PCI_CHIP_MGAG100)
     	maccess = 1 << 14;
@@ -539,6 +543,8 @@ void MGASetClippingRectangle(
 ){
     MGAPtr pMga = MGAPTR(pScrn);
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     WAITFIFO(3);
     OUTREG(MGAREG_CXBNDRY,(x2 << 16) | x1);      
     OUTREG(MGAREG_YTOP, (y1 * pScrn->displayWidth) + pMga->YDstOrg); 
@@ -549,6 +555,8 @@ void MGASetClippingRectangle(
 void MGADisableClipping(ScrnInfoPtr pScrn)
 {
     MGAPtr pMga = MGAPTR(pScrn);
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     WAITFIFO(3);
     OUTREG(MGAREG_CXBNDRY, 0xFFFF0000);     /* (maxX << 16) | minX */ 
@@ -579,6 +587,9 @@ MGANAME(SetupForScreenToScreenCopy)(
     MGAPtr pMga = MGAPTR(pScrn);
     CARD32 dwgctl = pMga->AtypeNoBLK[rop] | MGADWG_SHIFTZERO | 
 			MGADWG_BITBLT | MGADWG_BFCOL;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
 
     pMga->AccelInfoRec->SubsequentScreenToScreenCopy = 
 		MGANAME(SubsequentScreenToScreenCopy);
@@ -767,6 +778,8 @@ MGANAME(SetupForSolidFill)(
 {
     MGAPtr pMga = MGAPTR(pScrn);
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
 #if PSZ == 24
     if(!RGBEQUAL(color))
     pMga->FilledRectCMD = MGADWG_TRAP | MGADWG_SOLID | MGADWG_ARZERO | 
@@ -892,6 +905,8 @@ MGANAME(SetupForMono8x8PatternFill)(
     MGAPtr pMga = MGAPTR(pScrn);
     XAAInfoRecPtr infoRec = pMga->AccelInfoRec;
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     pMga->PatternRectCMD = MGADWG_TRAP | MGADWG_ARZERO | MGADWG_SGNZERO | 
 						MGADWG_BMONOLEF;
 
@@ -1006,6 +1021,8 @@ MGANAME(SetupForCPUToScreenColorExpandFill)(
     CARD32 mgaCMD = MGADWG_ILOAD | MGADWG_LINEAR | MGADWG_SGNZERO | 
 			MGADWG_SHIFTZERO | MGADWG_BMONOLEF;
         
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     if(bg == -1) {
 #if PSZ == 24
     	if(!RGBEQUAL(fg))
@@ -1066,6 +1083,8 @@ static void MGANAME(SetupForImageWrite)(
 ){
     MGAPtr pMga = MGAPTR(pScrn);
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     WAITFIFO(3);
     OUTREG(MGAREG_AR5, 0);
     SET_PLANEMASK(planemask);
@@ -1109,6 +1128,8 @@ MGANAME(SetupForDashedLine)(
     CARD32 *DashPattern = (CARD32*)pattern;
     CARD32 NiceDashPattern = DashPattern[0];
     int dwords = (length + 31) >> 5;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     pMga->DashCMD = MGADWG_BFCOL | pMga->AtypeNoBLK[rop];
     pMga->StyleLen = length - 1;
@@ -1217,6 +1238,8 @@ MGANAME(SetupForPlanarScreenToScreenColorExpandFill)(
     CARD32 mgaCMD = pMga->AtypeNoBLK[rop] | MGADWG_BITBLT | 
 				MGADWG_SGNZERO | MGADWG_BPLAN;
         
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     if(bg == -1) {
 	mgaCMD |= MGADWG_TRANSC;
 	WAITFIFO(4);
@@ -1267,6 +1290,8 @@ MGANAME(SetupForScreenToScreenColorExpandFill)(
 ){
     MGAPtr pMga = MGAPTR(pScrn);
     CARD32 mgaCMD = MGADWG_BITBLT | MGADWG_SGNZERO | MGADWG_SHIFTZERO;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
         
     if(bg == -1) {
 #if PSZ == 24
@@ -1427,6 +1452,8 @@ MGAWriteBitmapColorExpand(
     CARD32* maxptr;
     int dwords, maxlines, count;
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 				pScrn, fg, bg, rop, planemask);
 
@@ -1494,6 +1521,8 @@ MGAFillColorExpandRects(
 	    StippleFunc = XAAStippleScanlineFuncLSBFirst[0];
     } else
     	StippleFunc = XAAStippleScanlineFuncLSBFirst[2];
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 				pScrn, fg, bg, rop, planemask);
@@ -1570,6 +1599,8 @@ MGAFillSolidRectsDMA(
     XAAInfoRecPtr infoRec = pMga->AccelInfoRec;
     CARD32 *base = (CARD32*)pMga->ILOADBase;
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     SET_SYNC_FLAG(infoRec);
     (*infoRec->SetupForSolidFill)(pScrn, fg, rop, planemask);
 
@@ -1609,6 +1640,8 @@ MGAFillSolidSpansDMA(
     MGAPtr pMga = MGAPTR(pScrn);
     XAAInfoRecPtr infoRec = pMga->AccelInfoRec;
     CARD32 *base = (CARD32*)pMga->ILOADBase;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     SET_SYNC_FLAG(infoRec);
     
@@ -1670,6 +1703,8 @@ MGAFillMono8x8PatternRectsTwoPass(
     int	nBox, SecondPassColor;
     BoxPtr pBox;
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     if((rop == GXcopy) && (bg != -1)) {
 	SecondPassColor = bg;
 	bg = -1;
@@ -1717,6 +1752,8 @@ void MGANonTEGlyphRenderer(
     XAAInfoRecPtr infoRec = pMga->AccelInfoRec;
     int x1, x2, y1, y2, i, h, skiptop, dwords, maxlines;
     unsigned char *src;
+
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 					pScrn, fg, -1, rop, planemask);
@@ -1824,6 +1861,8 @@ MGAPolyPoint (
 
     pbox = REGION_RECTS(pGC->pCompositeClip);
 
+    CHECK_DMA_QUIESCENT(pMga, infoRec->pScrn);
+
     (*infoRec->SetClippingRectangle)(infoRec->pScrn,
                 pbox->x1, pbox->y1, pbox->x2 - 1, pbox->y2 - 1);
     (*infoRec->SetupForSolidFill)(infoRec->pScrn, pGC->fgPixel, pGC->alu,
@@ -1887,6 +1926,8 @@ MGAFillCacheBltRects(
 ){
     XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
     int x, y, phaseY, phaseX, skipleft, height, width, w, blit_w, blit_h, start;
+
+    CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
 
     (*infoRec->SetupForScreenToScreenCopy)(pScrn, 1, 1, rop, planemask,
 		pCache->trans_color);
@@ -1980,6 +2021,8 @@ MGATEGlyphRenderer(
     CARD32* base;
     int dwords;
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 				pScrn, fg, bg, rop, planemask);
 
@@ -2016,12 +2059,10 @@ MGANAME(DRIInitBuffers)(WindowPtr pWin, RegionPtr prgn, CARD32 index)
   ScreenPtr pScreen = pWin->drawable.pScreen;
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
-  BoxPtr pbox;
-  int nbox;
+  BoxPtr pbox = REGION_RECTS(prgn);
+  int nbox  = REGION_NUM_RECTS(prgn);
 
-  /* It looks nicer if these start out black */
-  pbox = REGION_RECTS(prgn);
-  nbox = REGION_NUM_RECTS(prgn);
+  CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
 
   MGANAME(SetupForSolidFill)(pScrn, 0, GXcopy, -1);
   while (nbox--) {
@@ -2061,6 +2102,8 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
 
   int screenwidth = pScrn->virtualX;
   int screenheight = pScrn->virtualY;
+
+  CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
 
   pbox = REGION_RECTS(prgnSrc);
   nbox = REGION_NUM_RECTS(prgnSrc);

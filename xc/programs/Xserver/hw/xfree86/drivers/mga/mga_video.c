@@ -185,6 +185,8 @@ void MGAResetVideo(ScrnInfoPtr pScrn)
     MGAPtr pMga = MGAPTR(pScrn);
     MGAPortPrivPtr pPriv = pMga->adaptor->pPortPrivates[0].ptr;
 
+    CHECK_DMA_QUIESCENT( pMga, pScrn );
+
     outMGAdac(0x51, 0x01); /* keying on */
     outMGAdac(0x52, 0xff); /* full mask */
     outMGAdac(0x53, 0xff);
@@ -381,6 +383,8 @@ MGAStopVideoG(ScrnInfoPtr pScrn, pointer data, Bool exit)
   MGAPortPrivPtr pPriv = (MGAPortPrivPtr)data;
   MGAPtr pMga = MGAPTR(pScrn);
 
+  CHECK_DMA_QUIESCENT( pMga, pScrn );
+    
   REGION_EMPTY(pScrn->pScreen, &pPriv->clip);   
 
   if(exit) {
@@ -403,6 +407,8 @@ MGASetPortAttributeG(
 ){
   MGAPortPrivPtr pPriv = (MGAPortPrivPtr)data;
   MGAPtr pMga = MGAPTR(pScrn);
+
+  CHECK_DMA_QUIESCENT( pMga, pScrn );
 
   if(attribute == xvBrightness) {
 	if((value < -128) || (value > 127))
@@ -545,6 +551,8 @@ MGAPutImageG(
    int top, left, npixels, nlines;
    BoxRec dstBox;
    CARD32 tmp;
+
+   CHECK_DMA_QUIESCENT( pMga, pScrn );
 
    if(drw_w > 16384) drw_w = 16384;
 
@@ -780,6 +788,8 @@ MGABlockHandler (
     if(pMga->timerIsOn) {
 	UpdateCurrentTime();
 	if(pMga->offTime < currentTime.milliseconds) {
+ 	    CHECK_DMA_QUIESCENT( pMga, pScrn );
+
 	    pMga->timerIsOn = FALSE;
 	    OUTREG(MGAREG_BESCTL, 0);
 	}

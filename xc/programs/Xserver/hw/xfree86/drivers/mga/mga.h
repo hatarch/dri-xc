@@ -66,6 +66,7 @@ typedef struct {
     CARD32		Option3;
 } MGARegRec, *MGARegPtr;
 
+
 typedef struct {
     Bool	isHwCursor;
     int		CursorMaxWidth;
@@ -212,6 +213,7 @@ typedef struct {
    MGAConfigPrivPtr pVisualConfigsPriv;
    MGARegRec DRContextRegs;
    MGADRIServerPrivatePtr  DRIServerInfo;
+   Bool have_quiescense;
 #endif
 
     Bool		timerIsOn;
@@ -269,7 +271,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen);
 void MGADRICloseScreen(ScreenPtr pScreen);
 Bool MGADRIFinishScreenInit(ScreenPtr pScreen);
 void MGASwapContext(ScreenPtr pScreen);
-void MGALostContext(ScreenPtr pScreen);
 void MGASelectBuffer(ScrnInfoPtr pScrn, int which);
 Bool mgaConfigureWarp(ScrnInfoPtr pScrn);
 unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);

@@ -69,6 +69,8 @@ MGAZeroArc(
     Bool do360;
     DDXPointRec org, orgo;
 
+    CHECK_DMA_QUIESCENT( pMga, infoRec->pScrn );
+
     (*infoRec->SetupForSolidFill)(infoRec->pScrn, pGC->fgPixel, 
 		pGC->alu, pGC->planemask);
 

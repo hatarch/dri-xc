@@ -439,6 +439,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
 
 
+  pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
   pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
 			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
 
@@ -447,16 +448,27 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 	  pMGADRI->backOffset);
 
 
+#if 0
   size = 2 * pScrn->virtualX * pScrn->virtualY;
   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
   pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-
-  /*
-   * The rest of the framebuffer is for textures except for the
-   * memory for the hardware cursor. 
-   */
   pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
-  pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
+#else
+  size = 2 * pScrn->virtualX * pScrn->virtualY;
+  size += 4095;
+  size &= ~4095;
+  pMGADRI->depthOffset = pMGA->FbUsableSize - size;
+  pMGADRI->depthOffset &= ~4095;  
+  pMGADRI->textureOffset = pMGADRI->backOffset + size;
+  pMGADRI->textureSize = pMGADRI->depthOffset - pMGADRI->textureOffset;
+
+  if (pMGADRI->depthOffset < pmga->textureOffset + 512*1024) {
+     ErrorF("Insufficient memory for direct rendering\n");
+     DRICloseScreen(pScreen);
+     return FALSE;
+  }     
+#endif
+
   pMGADRI->mAccess = pMGA->MAccess;
 
   i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
@@ -465,9 +477,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   
   pMGADRI->logTextureGranularity = i;
   pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
-
-  ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
-	  (1<<i), pMGADRI->textureSize );
 
 
   /* Calculate similar constants for AGP texture space
@@ -478,10 +487,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   
   pMGADRI->logAgpTextureGranularity = i;
   pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
-
-  ErrorF( "agp texture granularity: 0x%x size: 0x%x\n", 
-	  (1<<i), pMGADRI->agpTextureSize );
-
 
 
   /* Here is where we need to do initialization of the dma engine */
@@ -612,53 +617,81 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
   return DRIFinishScreenInit(pScreen);
 }
 
+
+void mgaGetQuiescence( ScrnInfoPtr pScrn )
+{
+   MGAPtr pMga = MGAPTR(pScrn);
+
+   pMga->have_quiescense = 1;					
+
+   if (pMga->directRenderingEnabled) {
+      MGAFBLayout *pLayout = &pMga->CurrentLayout;
+
+      mgadrmLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
+
+      WAITFIFO(12);
+      OUTREG(MGAREG_MACCESS, pMga->MAccess);
+      OUTREG(MGAREG_PITCH, pLayout->displayWidth);
+      OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+      OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+      OUTREG(MGAREG_BCOL, pMga->BgColor);
+      OUTREG(MGAREG_FCOL, pMga->FgColor);
+      OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+      OUTREG(MGAREG_DSTORG, pMga->DstOrg);
+      OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
+      OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
+      OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
+      OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
+      pMga->AccelFlags &= ~CLIPPER_ON;
+   }
+}
+
+
+
 void MGASwapContext(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
-   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
-   /* The reason this works is b/c the client handles
-    * context switching not the server.
+   /* Arrange for dma_quiescence and xaa sync to be called as
+    * appropriate.
     */
-   
-   mgadrmLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH)); 
+   pMga->have_quiescense = 0;
    pMga->AccelInfoRec->NeedToSync = TRUE;
-   WAITFIFO(12);
-   OUTREG(MGAREG_MACCESS, pMga->MAccess);
-   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-   OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
-   OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
-   OUTREG(MGAREG_BCOL, pMga->BgColor);
-   OUTREG(MGAREG_FCOL, pMga->FgColor);
-   OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
-   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
-   OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
-   OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
-   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
-   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
-   pMga->AccelFlags &= ~CLIPPER_ON;
 }
 
-void MGALostContext(ScreenPtr pScreen)
-{
-   /* Noop for now */
-}
 
+
+/* This is really only called from validate/postvalidate as we
+ * override the dri lock/unlock.  Want to remove validate/postvalidate
+ * processing, but need to remove all client-side use of drawable lock
+ * first (otherwise there is noone recover when a client dies holding
+ * the drawable lock).
+ *
+ * What does this mean? 
+ *
+ *   - The above code gets executed every time a
+ *     window changes shape or the focus changes, which isn't really
+ *     optimal.  
+ *   - The X server therefore believes it needs to do an XAA sync
+ *     *and* a dma quiescense ioctl each time that happens.
+ *
+ * We don't wrap wakeuphandler any longer, so at least we can say that
+ * this doesn't happen *every time the mouse moves*...
+ */
 static void
 MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-  if ((syncType == DRI_3D_SYNC) && (oldContextType == DRI_2D_CONTEXT) &&
-      (newContextType == DRI_2D_CONTEXT)) { /* Entering from Wakeup */
-    MGASwapContext(pScreen);
-  }
-  if ((syncType == DRI_2D_SYNC) && (oldContextType == DRI_NO_CONTEXT) &&
-      (newContextType == DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-    MGALostContext(pScreen);
-  }
+   if (syncType == DRI_3D_SYNC && 
+       oldContextType == DRI_2D_CONTEXT &&
+       newContextType == DRI_2D_CONTEXT)
+   {
+      MGASwapContext(pScreen);
+   }
 }
+
 
 void 
 MGASelectBuffer(ScrnInfoPtr pScrn, int which)
