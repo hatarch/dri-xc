@@ -24,17 +24,19 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 {
    int retcode;
    drm_mga_iload_t iload;
-   drmBufPtr buf = mmesa->dma_buffer;
+   drmBufPtr buf = mmesa->iload_buffer;
    
    iload.idx = buf->idx;
    iload.destOrg = dest;	
    iload.mAccess = maccess;
+   iload.pitch = x2 - x1;
    iload.texture.x1 = x1;
    iload.texture.y1 = y1;
    iload.texture.y2 = x2;
    iload.texture.x2 = y2;
 
-   fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x maccess %x %d,%d-%d,%d\n",
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x maccess %x %d,%d-%d,%d\n",
 	   iload.idx, iload.destOrg, iload.mAccess, 
 	   iload.texture.x1,
 	   iload.texture.y1,
@@ -46,20 +48,25 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
       printf("send iload retcode = %d\n", retcode);
       exit(1);
    }
-   fprintf(stderr, "finished iload dma put\n");
+
+   mmesa->iload_buffer = 0;
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished iload dma put\n");
 }
 
 
 
 
-static void mga_get_buffer_ioctl( mgaContextPtr mmesa )
+static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 {
    int idx = 0;
    int size = 0;
    drmDMAReq dma;
    int retcode;
+   drmBufPtr buf;
    
-   fprintf(stderr,  "Getting dma buffer\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr,  "Getting dma buffer\n");
    
    dma.context = mmesa->hHWContext;
    dma.send_count = 0;
@@ -72,7 +79,8 @@ static void mga_get_buffer_ioctl( mgaContextPtr mmesa )
    dma.request_sizes = &size;
 
 
-   fprintf(stderr, "drmDMA (get) ctx %d count %d size 0x%x\n",
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "drmDMA (get) ctx %d count %d size 0x%x\n",
 	   dma.context, dma.request_count, 
 	   dma.request_size);
 
@@ -82,17 +90,21 @@ static void mga_get_buffer_ioctl( mgaContextPtr mmesa )
       exit(1);
    }
 
-   mmesa->dma_buffer = &(mmesa->mgaScreen->bufs->list[idx]);
+   buf = &(mmesa->mgaScreen->bufs->list[idx]);
+   buf->used = 0;
 
-   fprintf(stderr, 
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, 
 	   "drmDMA (get) returns size[0] 0x%x idx[0] %d\n"
 	   "dma_buffer now: buf idx: %d size: %d used: %d\n",
 	   dma.request_sizes[0], dma.request_list[0],
-	   mmesa->dma_buffer->idx, mmesa->dma_buffer->total,
-	   mmesa->dma_buffer->used);
+	   buf->idx, buf->total,
+	   buf->used);
 
-   mmesa->dma_buffer->used = 0;
-   fprintf(stderr, "finished getbuffer\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished getbuffer\n");
+
+   return buf;
 }
 
 
@@ -147,14 +159,14 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
 		XF86DRIClipRectRec *box = mmesa->pClipRects;	 
 		xf86drmClipRectRec *b = mmesa->sarea->boxes;
+		drmBufPtr tmp;
 		mmesa->sarea->nbox = nr - i;
 
 
 		/* Bogus getbuffer - fix me.
 		 */
-		mga_get_buffer_ioctl( mmesa );
-		clear.idx = mmesa->dma_buffer->idx;
-		mmesa->dma_buffer = 0;
+		tmp = mga_get_buffer_ioctl( mmesa );
+		clear.idx = tmp->idx;
 
 		if (!all) {
 			for ( ; i < nr ; i++) {
@@ -183,7 +195,8 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 
 
-		fprintf(stderr, 
+		if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+		   fprintf(stderr, 
 			"DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x\n",
 			clear.flags, clear.clear_color, clear.clear_depth);
       
@@ -192,7 +205,8 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		   printf("send clear retcode = %d\n", retcode);
 		   exit(1);
 		}
-		fprintf(stderr, "finished clear %d\n", ++nrclears);
+		if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+		   fprintf(stderr, "finished clear %d\n", ++nrclears);
 	}
 
 	UNLOCK_HARDWARE( mmesa );
@@ -229,23 +243,26 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       {
 	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, dPriv->numClipRects);
 	 XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
-	 mmesa->sarea->nbox = nr - i;
+	 drmBufPtr tmp;
 
+	 mmesa->sarea->nbox = nr - i;
+	 
 	 for ( ; i < nr ; i++) 
 	    *b++ = pbox[i];
 	 
-	 mga_get_buffer_ioctl( mmesa );
-	 swap.idx = mmesa->dma_buffer->idx;
-	 mmesa->dma_buffer = 0;
+	 tmp = mga_get_buffer_ioctl( mmesa );
+	 swap.idx = tmp->idx;
       
-	 fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n");
+	 if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	    fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n");
 	 
 	 if((retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_SWAP, &swap))) {
 	    printf("send swap retcode = %d\n", retcode);
 	    exit(1);
 	 }
 
-	 fprintf(stderr, "finished swap %d\n", ++nrswaps);
+	 if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	    fprintf(stderr, "finished swap %d\n", ++nrswaps);
       }
    }
 
@@ -270,7 +287,8 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    }
 #endif
 
-   fprintf(stderr, "finished mgaSwapBuffers\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaSwapBuffers\n");
 }
 
 
@@ -281,7 +299,8 @@ void mgaDDFinish( GLcontext *ctx  )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    drmGetLock(mmesa->driFd, mmesa->hHWContext, DRM_LOCK_QUIESCENT);	
    DRM_UNLOCK(mmesa->driFd, mmesa->driHwLock, mmesa->hHWContext);	
-   fprintf(stderr, "finished mgaDDFinish\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaDDFinish\n");
 }
 
 
@@ -294,7 +313,8 @@ void mgaFlushVertices( mgaContextPtr mmesa )
       mgaFlushVerticesLocked( mmesa );
       UNLOCK_HARDWARE( mmesa );
    }
-   fprintf(stderr, "finished mgaFlushVertices\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaFlushVertices\n");
 }
 
 
@@ -315,68 +335,134 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       mgaEmitHwStateLocked( mmesa );
 
 
-   fprintf(stderr, "mgaFlushVerticesLocked, used %d\n",
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "mgaFlushVerticesLocked, used %d\n",
 	   mmesa->dma_buffer->used);
-
+   
    vertex.real_idx = real_buffer->idx;
    vertex.real_used = real_buffer->used;
    mmesa->dma_buffer = 0;
 
-   for (i = 0 ; i < nbox ; )
-   {
-      int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
-      XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
-      mmesa->sarea->nbox = nr - i;
+   if (!nbox) {
+      vertex.idx = vertex.real_idx;
+      mmesa->sarea->nbox = 0;
 
-      for ( ; i < nr ; i++) {
-	 fprintf(stderr, "box %d: %d,%d-%d,%d\n",
-		 i, pbox[i].x1, pbox[i].y1, pbox[i].x2, pbox[i].y2);
-	 *b++ = pbox[i];
-      }
+      if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	 fprintf(stderr, "Firing vertex with ZERO cliprects\n");
 
-      /* Do we need a bogus buffer?
-       */
-      if (nr < nbox) {
-	 mga_get_buffer_ioctl( mmesa );
-	 vertex.idx = mmesa->dma_buffer->idx;
-	 mmesa->dma_buffer->used = 1;
-	 mmesa->dma_buffer = 0;
-      }	else
-	 vertex.idx = vertex.real_idx;
-	 
-      fprintf(stderr, 
-	      "DRM_IOCTL_MGA_VERTEX idx %d real_idx %d nbox %d\n",
-	      vertex.idx, vertex.real_idx,
-	      mmesa->sarea->nbox);
-      
       retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
       if (retcode) {
 	 printf("send vertex retcode = %d\n", retcode);
 	 exit(1);
       }
+   } else {      
+      for (i = 0 ; i < nbox ; )
+      {
+	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
+	 XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
+	 mmesa->sarea->nbox = nr - i;
 
-      fprintf(stderr, "finished vertex %d\n", ++nrvertex);
+	 for ( ; i < nr ; i++) {
+	    if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	       fprintf(stderr, "box %d: %d,%d-%d,%d\n",
+		    i, pbox[i].x1, pbox[i].y1, pbox[i].x2, pbox[i].y2);
+	    *b++ = pbox[i];
+	 }
+
+	 /* Need a bogus buffer?
+	  */
+	 if (nr < nbox) {
+	    drmBufPtr tmp = mga_get_buffer_ioctl( mmesa );
+	    vertex.idx = tmp->idx;
+	 } else
+	    vertex.idx = vertex.real_idx;
+	 
+	 if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	    fprintf(stderr, 
+		 "DRM_IOCTL_MGA_VERTEX idx %d real_idx %d nbox %d\n",
+		 vertex.idx, vertex.real_idx,
+		 mmesa->sarea->nbox);
+      
+	 retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
+	 if (retcode) {
+	    printf("send vertex retcode = %d\n", retcode);
+	    exit(1);
+	 }
+
+	 if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+	    fprintf(stderr, "finished vertex %d\n", ++nrvertex);
+      }
    }
-
-   fprintf(stderr, "finished mgaFlushVerticesLocked\n");
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaFlushVerticesLocked\n");
 }
 
 
+
+mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
+{
+   int bytes = dwords * 4;
+   mgaUI32 *head;
+
+   if (!mmesa->dma_buffer)
+      mgaGetVertexDmaBuffer( mmesa );
+   else if (mmesa->dma_buffer->used + bytes > mmesa->dma_buffer->total) {
+      mgaFlushVertices( mmesa );
+      mgaGetVertexDmaBuffer( mmesa );
+   }
+
+   head = (mgaUI32 *)((char *)mmesa->dma_buffer->address + 
+		      mmesa->dma_buffer->used);
+
+   mmesa->dma_buffer->used += bytes;
+   return head;
+}
+
+
+void mgaFireILoadLocked( mgaContextPtr mmesa, 
+			 GLuint x, GLuint y, GLuint width, GLuint height, 
+			 GLuint offset, GLuint maccess )
+{
+   if (!mmesa->iload_buffer) {
+      fprintf(stderr, "mgaFireILoad: no buffer\n");
+      return;
+   }
+
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, 
+	      "mgaFireILoad idx %d: %d,%d %dx%d ofs 0x%x maccess 0x%x\n",
+	      mmesa->iload_buffer->idx, 
+	      (int)x, (int)y, (int)width, (int)height, 
+	      (int)offset, (int)maccess );
+
+   mga_iload_dma_ioctl( mmesa, x, y, x+width, y+height, offset, maccess );
+}
+
+void mgaGetILoadBuffer( mgaContextPtr mmesa )
+{
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "start mgaGetIloadBuffer (buffer now %p)\n",
+	   mmesa->iload_buffer);
+   mmesa->iload_buffer = mga_get_buffer_ioctl( mmesa );
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaGetIloadBuffer\n");
+}
+
 void mgaGetVertexDmaBuffer( mgaContextPtr mmesa )
 {
-   fprintf(stderr, "start mgaGetVertexDmaBuffer\n");
-   mga_get_buffer_ioctl( mmesa );
-   fprintf(stderr, "finished mgaGetVertexDmaBuffer\n");
-
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "start mgaGetVertexDmaBuffer (buffer now %p)\n",
+	   mmesa->dma_buffer);
+   mmesa->dma_buffer = mga_get_buffer_ioctl( mmesa );
+   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "finished mgaGetVertexDmaBuffer\n");
 }
 
 
 
 void mgaDDInitIoctlFuncs( GLcontext *ctx )
 {
-   fprintf(stderr, "start mgaDDInitIoctlFuncs\n");
    ctx->Driver.Clear = mgaClear;
    ctx->Driver.Flush = 0;
    ctx->Driver.Finish = mgaDDFinish;
-   fprintf(stderr, "finish mgaDDInitIoctlFuncs\n");
 }

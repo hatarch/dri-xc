@@ -55,7 +55,8 @@ static void mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t ) {
 	mmFreeMem( t->MemBlock );
  
  	/* free mesa's link */   
-	t->tObj->DriverData = NULL;
+	if (t->tObj) 
+		t->tObj->DriverData = NULL;
 
 	/* see if it was the driver's current object */
 	for ( i = 0 ; i < 2 ; i++ ) {
@@ -121,8 +122,6 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
    /* Update our local LRU
     */
    move_to_head( &(mmesa->TexObjList), t );
-
-   return;
 
    /* Update the global LRU
     */
@@ -283,17 +282,17 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4]) {
 
 
 /*
- * mgaUploadSubImage
+ * mgaUploadSubImageLocked
  *
  * Perform an iload based update of a resident buffer.  This is used for
  * both initial loading of the entire image, and texSubImage updates.
  *
  * Performed with the hardware lock held.
  */
-static void mgaUploadSubImage( mgaContextPtr mmesa,
-			       mgaTextureObjectPtr t,
-			       int level,	     
-			       int x, int y, int width, int height ) {
+static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
+				     mgaTextureObjectPtr t,
+				     int level,	     
+				     int x, int y, int width, int height ) {
 	int		x2;
 	int		dwords;
         int		dstorg;
@@ -312,8 +311,16 @@ static void mgaUploadSubImage( mgaContextPtr mmesa,
 	}
 	
 	/* find the proper destination offset for this level */
-   	dstorg = (mmesa->mgaScreen->textureOffset + t->MemBlock->ofs + 
+   	dstorg = (mmesa->mgaScreen->textureOffset + 
+		  t->MemBlock->ofs + 
 		  t->offsets[level]);
+
+
+
+	fprintf(stderr, "UPLOAD t %p level %d ofs %x + %x + %p\n",
+		t, level, t->MemBlock->ofs, t->offsets[level], 
+		mmesa->mgaScreen->textureOffset);
+		
 
     	/* turn on PCI/AGP if needed 
     	if ( textureHeapPhysical ) {
@@ -356,6 +363,7 @@ static void mgaUploadSubImage( mgaContextPtr mmesa,
 		if ( width < texelsPerDword ) {
 			width = texelsPerDword;
 		}
+		return;
 	} else {
 		/* pad the size out to dwords.  The image is a pointer
 		   to the entire image, so we can safely reference
@@ -376,7 +384,8 @@ static void mgaUploadSubImage( mgaContextPtr mmesa,
 		}
 		mgaMsg(10, "mgaUploadSubImage: recursively subdividing\n" );
 
-		mgaUploadSubImage( mmesa, t, level, x, y, width, height >> 1 );
+		mgaUploadSubImageLocked( mmesa, t, level, x, y, 
+					 width, height >> 1 );
 		y += ( height >> 1 );
 		height -= ( height >> 1 );
 	}
@@ -388,30 +397,32 @@ static void mgaUploadSubImage( mgaContextPtr mmesa,
 	mgaglx.c_textureSwaps += ( dwords << 2 );
 	
 	
-#if 0
-
 	/* fill in the secondary buffer with properly converted texels
 	from the mesa buffer */
-	mgaConvertTexture( dest, texelBytes, image, x, y, width, height );
-		
-	/* send the secondary data */	
-	mgaSecondaryDma( TT_BLIT, dest, dwords );
+#if 0
+	mgaGetILoadBuffer( mmesa );
+	mgaConvertTexture( (mgaUI32 *)mmesa->iload_buffer->address, 
+			   texelBytes, image, x, y, width, height ); 
+	mgaFireILoadLocked( mmesa, x, y, width, height, dstorg, texelMaccess );
+#else 	
+	mgaConvertTexture( (mgaUI32 *)(mmesa->mgaScreen->sPriv->pFB + 
+				       dstorg + y * width * 4/texelsPerDword), 
+			   texelBytes, image, x, y, width, height ); 
 #endif
-
 }
 
 
 
 static void mgaUploadTexLevel( mgaContextPtr mmesa, 
-			       mgaTextureObjectPtr t,
-			       int l )
+				     mgaTextureObjectPtr t,
+				     int l )
 {
-	mgaUploadSubImage( mmesa,
-			   t,
-			   l,
-			   0, 0,
-			   t->tObj->Image[l]->Width,
-			   t->tObj->Image[l]->Height);
+	mgaUploadSubImageLocked( mmesa,
+				 t,
+				 l,
+				 0, 0,
+				 t->tObj->Image[l]->Width,
+				 t->tObj->Image[l]->Height);
 }
 
 
@@ -531,7 +542,7 @@ static void mgaCreateTexObj(mgaContextPtr mmesa, struct gl_texture_object *tObj)
 	t->ctx = mmesa;
 
 	
-	insert_at_tail(&(mmesa->TexObjList), t);
+	insert_at_tail(&(mmesa->SwappedOut), t);
 	
 	t->MemBlock = 0;
 
@@ -625,7 +636,7 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 			mgaDestroyTexObj( mmesa, mmesa->TexObjList.prev );
 		}
  
-		ofs = t->MemBlock->ofs;
+		ofs = t->MemBlock->ofs + mmesa->mgaScreen->textureOffset;
 
 		t->Setup[MGA_TEXREG_ORG]  = ofs;
 		t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];
@@ -858,13 +869,15 @@ void mgaUpdateTextureState( GLcontext *ctx )
 			mgaUpdateTextureObject( ctx, 1 );	
 			mgaUpdateTextureStage( ctx, 1 );
 		}
+		
+		mmesa->dirty |= MGA_UPLOAD_TEX1;
 	} else {
 		mgaUpdateTextureObject( ctx, 0 );
-		mgaUpdateTextureEnvG200( ctx );
+		mgaUpdateTextureEnvG200( ctx );		
 	}
 
 	/* schedule the register writes */
-	mmesa->dirty |= MGA_UPLOAD_CTX;
+	mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0;
 }
 
 

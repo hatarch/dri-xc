@@ -96,7 +96,7 @@ void mgaUpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj );
 
 GLboolean mgaIsTextureResident( GLcontext *ctx, struct gl_texture_object *t );
 
-void mgaConvertTexture( mgaUI32 *destPtr, int texelBytes,
+void mgaConvertTexture( mgaUI32 *dest, int texelBytes,
 			struct gl_texture_image *image,
 			int x, int y, int width, int height );
 

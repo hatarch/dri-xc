@@ -65,6 +65,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 int MGA_DEBUG = (0
 /*  		  | MGA_DEBUG_ALWAYS_SYNC */
 /*  		  | MGA_DEBUG_VERBOSE_MSG */
+/*   		  | MGA_DEBUG_VERBOSE_LRU */
+/*  		  | MGA_DEBUG_VERBOSE_DRI */
+/*  		  | MGA_DEBUG_VERBOSE_IOCTL */
 		  );
 #endif
 
@@ -506,9 +509,10 @@ void mgaXMesaUpdateState( mgaContextPtr mmesa )
     */
    XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, sPriv, dPriv);		
 
-   if (sarea->ctxOwner != me) {
-      mmesa->dirty |= MGA_UPLOAD_CTX;
-   }
+/*     if (sarea->ctxOwner != me) { */
+      mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
+		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE);
+/*     } */
 
    if (sarea->texAge != mmesa->texAge) {
       int sz = 1 << (mmesa->mgaScreen->logTextureGranularity);

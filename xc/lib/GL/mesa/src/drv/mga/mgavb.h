@@ -126,7 +126,4 @@ extern void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size );
 extern void mgaDDSetupInit( void );
 
 
-extern mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
-
-
 #endif

@@ -151,6 +151,7 @@ struct mga_context_t {
    /* DRI stuff
     */
    drmBufPtr  dma_buffer;
+   drmBufPtr  iload_buffer;
 
    GLframebuffer *glBuffer;
    memHeap_t *texHeap;
@@ -241,6 +242,7 @@ extern int MGA_DEBUG;
 #define MGA_DEBUG_VERBOSE_MSG    0x2
 #define MGA_DEBUG_VERBOSE_LRU    0x4
 #define MGA_DEBUG_VERBOSE_DRI    0x8
+#define MGA_DEBUG_VERBOSE_IOCTL  0x10
 
 static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
 				       mgaUI8 r, mgaUI8 g, 

@@ -9,7 +9,19 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 void mgaSwapBuffers( mgaContextPtr mmesa ); 
 
+
+
+mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
+
+
 void mgaGetVertexDmaBuffer( mgaContextPtr mmesa ); 
+void mgaGetILoadBuffer( mgaContextPtr mmesa );
+
+void mgaFireILoadLocked( mgaContextPtr mmesa, 
+			 GLuint x, GLuint y, GLuint width, GLuint height, 
+			 GLuint offset, GLuint maccess );
+
+
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
 
