@@ -284,21 +284,14 @@ static void TAG(interp)( GLcontext *ctx,
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    const GLuint shift = fxMesa->vertex_stride_shift;
    const GLfloat *dstclip = VB->ClipPtr->data[edst];
-   const GLfloat oow = 1.0 / dstclip[3];
+   const GLfloat oow = (dstclip[3] == 0.0F) ? 1.0F : (1.0F / dstclip[3]);
    const GLfloat *s = fxMesa->hw_viewport;
    GLubyte *tdfxverts = (GLubyte *)fxMesa->verts;
    tdfxVertex *dst = (tdfxVertex *) (tdfxverts + (edst << shift));
    const tdfxVertex *out = (const tdfxVertex *) (tdfxverts + (eout << shift));
    const tdfxVertex *in = (const tdfxVertex *) (tdfxverts + (ein << shift));
-   const GLfloat wout = 1.0F / out->v.rhw;
+   const GLfloat wout = (out->v.rhw == 0.0F) ? 1.0F : (1.0F / out->v.rhw);
    const GLfloat win = 1.0F / in->v.rhw;
-
-/*     fprintf(stderr, "%s dst %f %f %f oow %f\n", */
-/*  	   __FUNCTION__, */
-/*  	   dstclip[0], */
-/*  	   dstclip[1], */
-/*  	   dstclip[2], */
-/*  	   oow);  */
 
    dst->v.x   = s[0]  * dstclip[0] * oow + s[12];	
    dst->v.y   = s[5]  * dstclip[1] * oow + s[13];	
