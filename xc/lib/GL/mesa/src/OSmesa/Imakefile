@@ -224,6 +224,8 @@ XCOMM Disabling 3Dnow code for the time being.
 	UOBJS = $(MESAOBJS) $(ASMOBJS)
         DONES = DONE
 
+ REQUIREDLIBS += -L../../.. -lGL
+
 
 #include <Library.tmpl>
 
