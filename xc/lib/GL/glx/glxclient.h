@@ -1,7 +1,6 @@
 #ifndef _GLX_client_h_
 #define _GLX_client_h_
 
-/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.2 1999/06/14 07:23:36 dawes Exp $ */
 /*
 ** The contents of this file are subject to the GLX Public License Version 1.0
 ** (the "License"). You may not use this file except in compliance with the
@@ -20,7 +19,6 @@
 ** Those portions of the Subject Software created by Silicon Graphics, Inc.
 ** are Copyright (c) 1991-9 Silicon Graphics, Inc. All Rights Reserved.
 **
-** $SGI$
 */
 
 /*
@@ -29,7 +27,6 @@
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/glx/glxclient.h,v 1.7 1999/04/05 05:24:32 martin Exp $
  */
 
 #define NEED_REPLIES
@@ -85,11 +82,15 @@ struct __DRIdisplayRec {
     void (*destroyDisplay)(Display *dpy, void *private);
 
     /*
-    ** Method to create the private DRI screen data and initialize the
+    ** Methods to create the private DRI screen data and initialize the
     ** screen dependent methods.
+    ** This is an array [indexed by screen number] of function pointers.
+    ** libraryHandles is an array [index by screen number] of handles
+    ** to the per-screen DRI drivers.
     */
-    void *(*createScreen)(Display *dpy, int scrn, __DRIscreen *psc,
+    void *(**createScreen)(Display *dpy, int scrn, __DRIscreen *psc,
 			  int numConfigs, __GLXvisualConfig *config);
+    void **libraryHandles;
 
     /*
     ** Opaque pointer to private per display direct rendering data.
@@ -198,6 +199,7 @@ struct __DRIdrawableRec {
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
 
+extern void driFreeDisplayData(Display *dpy, __DRIdisplay *pdisp);
 
 extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
