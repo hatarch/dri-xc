@@ -264,8 +264,8 @@ struct r200_state_atom {
 #define TEX_CMD_0                   0
 #define TEX_PP_TXFILTER             1
 #define TEX_PP_TXFORMAT             2
-#define TEX_PP_TXSIZE               3
-#define TEX_PP_TXFORMAT_X           4
+#define TEX_PP_TXFORMAT_X           3
+#define TEX_PP_TXSIZE               4
 #define TEX_PP_TXPITCH              5
 #define TEX_PP_BORDER_COLOR         6
 #define TEX_CMD_1                   7

@@ -269,12 +269,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_PATTERN_ENABLE                     0x4
 #define     R200_PERSPECTIVE_ENABLE                 0x8
 #define     R200_POINT_SMOOTH                       0x20
-#define     R200_VTX_STQ0_ROUTE__SHIFT                     0x00000010
-#define     R200_VTX_STQ1_ROUTE__SHIFT                     0x00000012
-#define     R200_VTX_STQ2_ROUTE__SHIFT                     0x00000014
-#define     R200_VTX_STQ3_ROUTE__SHIFT                     0x00000016
-#define     R200_VTX_STQ4_ROUTE__SHIFT                     0x00000018
-#define     R200_VTX_STQ5_ROUTE__SHIFT                     0x0000001a
+#define     R200_VTX_STQ0_D3D                       0x00010000
+#define     R200_VTX_STQ1_D3D                       0x00040000
+#define     R200_VTX_STQ2_D3D                       0x00100000
+#define     R200_VTX_STQ3_D3D                       0x00400000
+#define     R200_VTX_STQ4_D3D                       0x01000000
+#define     R200_VTX_STQ5_D3D                       0x04000000
 /* gap */
 #define R200_RE_STIPPLE_ADDR              0x1cc8
 #define R200_RE_STIPPLE_DATA              0x1cca
@@ -869,14 +869,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_CLAMP_Q_MASK                         (7  << 9)
 #define     R200_MIN_MIP_LEVEL_MASK                   (0xff << 12)
 #define     R200_MIN_MIP_LEVEL_SHIFT                  12
-#define     R200_TEXCOORD_NONPROJ                     (0  << 9)
-#define     R200_TEXCOORD_CUBIC_ENV                   (1  << 9)
-#define     R200_TEXCOORD_VOLUME                      (2  << 9)
-#define     R200_TEXCOORD_PROJ                        (3  << 9)
-#define     R200_TEXCOORD_DEPTH                       (4  << 9)
-#define     R200_TEXCOORD_1D_PROJ                     (5  << 9)
-#define     R200_TEXCOORD_1D                          (6  << 9)
-#define     R200_TEXCOORD_ZERO                        (7  << 9)
+#define     R200_TEXCOORD_NONPROJ                     (0  << 16)
+#define     R200_TEXCOORD_CUBIC_ENV                   (1  << 16)
+#define     R200_TEXCOORD_VOLUME                      (2  << 16)
+#define     R200_TEXCOORD_PROJ                        (3  << 16)
+#define     R200_TEXCOORD_DEPTH                       (4  << 16)
+#define     R200_TEXCOORD_1D_PROJ                     (5  << 16)
+#define     R200_TEXCOORD_1D                          (6  << 16)
+#define     R200_TEXCOORD_ZERO                        (7  << 16)
 #define     R200_LOD_BIAS_MASK                        (0xfffe0000)
 #define     R200_LOD_BIAS_SHIFT                       19
 #define R200_PP_TXSIZE_0                  0x2c0c /* NPOT only */

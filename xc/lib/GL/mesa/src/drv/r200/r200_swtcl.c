@@ -775,7 +775,7 @@ static void r200ResetLineStipple( GLcontext *ctx );
    const char *r200verts = (char *)rmesa->swtcl.verts;
 #define VERT(x) (r200Vertex *)(r200verts + (x << shift))
 #define VERTEX r200Vertex 
-#define DO_DEBUG_VERTS (0 && (R200_DEBUG & DEBUG_VERTS))
+#define DO_DEBUG_VERTS (1 && (R200_DEBUG & DEBUG_VERTS))
 #define PRINT_VERTEX(v) r200_print_vertex(rmesa->glCtx, v)
 #undef TAG
 #define TAG(x) r200_##x
