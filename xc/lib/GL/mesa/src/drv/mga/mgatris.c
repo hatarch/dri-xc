@@ -826,7 +826,7 @@ void mgaRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
 /*     fprintf(stderr, "%s %s\n", __FUNCTION__,  */
-/*  	   gl_lookup_enum_by_nr( prim )); */
+/*  	   _mesa_lookup_enum_by_nr( prim )); */
 
    FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;

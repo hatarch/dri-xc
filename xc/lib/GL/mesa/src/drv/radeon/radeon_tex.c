@@ -67,7 +67,7 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
    switch ( pname ) {

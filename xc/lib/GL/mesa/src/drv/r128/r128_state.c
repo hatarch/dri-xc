@@ -694,7 +694,7 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s = %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
    }
 

@@ -591,7 +591,7 @@ static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
 /*     fprintf(stderr, "%s opcode %s enabled %d\n", */
-/*  	   __FUNCTION__, gl_lookup_enum_by_nr( opcode ),  */
+/*  	   __FUNCTION__, _mesa_lookup_enum_by_nr( opcode ),  */
 /*  	   ctx->Color.ColorLogicOpEnabled ); */
 
    if ( ctx->Color.ColorLogicOpEnabled ) {

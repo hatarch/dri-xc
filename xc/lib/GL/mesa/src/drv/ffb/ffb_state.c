@@ -59,7 +59,7 @@ static unsigned int ffbComputeAlphaFunc(GLcontext *ctx)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDAlphaFunc: func(%s) ref(%02x)\n",
-		gl_lookup_enum_by_nr(ctx->Color.AlphaFunc),
+		_mesa_lookup_enum_by_nr(ctx->Color.AlphaFunc),
 		ctx->Color.AlphaRef & 0xff);
 #endif
 
@@ -101,7 +101,7 @@ static void ffbDDBlendEquation(GLcontext *ctx, GLenum mode)
 {
 
 #ifdef STATE_TRACE
-	fprintf(stderr, "ffbDDBlendEquation: mode(%s)\n", gl_lookup_enum_by_nr(mode));
+	fprintf(stderr, "ffbDDBlendEquation: mode(%s)\n", _mesa_lookup_enum_by_nr(mode));
 #endif
 	FALLBACK( ctx, (mode != GL_FUNC_ADD_EXT), FFB_BADATTR_BLENDEQN);
 }
@@ -113,7 +113,7 @@ static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDBlendFunc: sfactor(%s) dfactor(%s)\n",
-		gl_lookup_enum_by_nr(sfactor), gl_lookup_enum_by_nr(dfactor));
+		_mesa_lookup_enum_by_nr(sfactor), _mesa_lookup_enum_by_nr(dfactor));
 #endif
 	switch (ctx->Color.BlendSrcRGB) {
 	case GL_ZERO:
@@ -190,10 +190,10 @@ static void ffbDDBlendFuncSeparate(GLcontext *ctx, GLenum sfactorRGB,
 {
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDBlendFuncSeparate: sRGB(%s) dRGB(%s) sA(%s) dA(%s)\n",
-		gl_lookup_enum_by_nr(sfactorRGB),
-		gl_lookup_enum_by_nr(dfactorRGB),
-		gl_lookup_enum_by_nr(sfactorA),
-		gl_lookup_enum_by_nr(dfactorA));
+		_mesa_lookup_enum_by_nr(sfactorRGB),
+		_mesa_lookup_enum_by_nr(dfactorRGB),
+		_mesa_lookup_enum_by_nr(sfactorA),
+		_mesa_lookup_enum_by_nr(dfactorA));
 #endif
 
 	ffbDDBlendFunc(ctx, sfactorRGB, dfactorRGB);
@@ -206,7 +206,7 @@ static void ffbDDDepthFunc(GLcontext *ctx, GLenum func)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDDepthFunc: func(%s)\n",
-		gl_lookup_enum_by_nr(func));
+		_mesa_lookup_enum_by_nr(func));
 #endif
 
 	switch (func) {
@@ -426,7 +426,7 @@ static GLboolean ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDSetDrawBuffer: mode(%s)\n",
-		gl_lookup_enum_by_nr(buffer));
+		_mesa_lookup_enum_by_nr(buffer));
 #endif
 	fbc &= ~(FFB_FBC_WB_AB);
 	switch (buffer) {
@@ -469,7 +469,7 @@ static void ffbDDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDSetReadBuffer: mode(%s)\n",
-		gl_lookup_enum_by_nr(buffer));
+		_mesa_lookup_enum_by_nr(buffer));
 #endif
 	fbc &= ~(FFB_FBC_RB_MASK);
 	switch (buffer) {
@@ -555,7 +555,7 @@ static void ffbDDLogicOp(GLcontext *ctx, GLenum op)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDLogicOp: op(%s)\n",
-		gl_lookup_enum_by_nr(op));
+		_mesa_lookup_enum_by_nr(op));
 #endif
 	switch (op) {
 	case GL_CLEAR: rop = FFB_ROP_ZERO; break;
@@ -670,7 +670,7 @@ static void ffb_fog_linear(GLcontext *ctx, ffbContextPtr fmesa)
 static void ffbDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 {
 #ifdef STATE_TRACE
-	fprintf(stderr, "ffbDDFogfv: pname(%s)\n", gl_lookup_enum_by_nr(pname));
+	fprintf(stderr, "ffbDDFogfv: pname(%s)\n", _mesa_lookup_enum_by_nr(pname));
 #endif
 }
 
@@ -740,7 +740,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDEnable: %s state(%d)\n",
-		gl_lookup_enum_by_nr(cap), state);
+		_mesa_lookup_enum_by_nr(cap), state);
 #endif
 	switch (cap) {
 	case GL_ALPHA_TEST:

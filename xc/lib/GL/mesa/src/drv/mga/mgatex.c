@@ -213,7 +213,7 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
    default:
       fprintf(stderr, "mgaCreateTexObj: bad image->Format %x/%s\n",
 	      image->Format,
-	      gl_lookup_enum_by_nr(image->Format));
+	      _mesa_lookup_enum_by_nr(image->Format));
       FREE( t );
       tObj->DriverData = 0;
       return;	

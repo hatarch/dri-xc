@@ -1437,7 +1437,7 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
    switch ( pname ) {
@@ -1599,7 +1599,7 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
    /* If we don't have a hardware texture, it will be automatically
