@@ -47,6 +47,7 @@
 #define DMX_MAX_SIGIO_FDS 4
 
 typedef enum {
+    PosNone = -1,
     PosAbsolute = 0,
     PosRightOf,
     PosLeftOf,

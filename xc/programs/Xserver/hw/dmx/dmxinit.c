@@ -43,6 +43,8 @@
 #include "dmxinput.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
+#include "dmxconfigfile.h"
+#include "dmxcb.h"
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
@@ -56,14 +58,11 @@ DMXInputInfo   *dmxInputs;
 
 int             dmxShadowFB = TRUE;
 
-/* Access to the X server's connection block -- used to determine which
- * visuals Xinerama ultimately decided to export. */
-extern char    *ConnectionInfo;
-extern int      connBlockScreenStart;
-
 /* dmxAddInputName adds a display name to the dmxScreens
  * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
- * been called yet.  Use malloc/free instead. */
+ * been called yet.  Use malloc/free instead.  See also
+ * dmxConfigCopyFromDisplay and dmxConfigCopyFromWall which also add
+ * displays. */
 
 static void dmxAddDisplayName(const char *name)
 {
@@ -79,6 +78,7 @@ static void dmxAddDisplayName(const char *name)
     memset(dmxScreen, 0, sizeof(*dmxScreen));
     dmxScreen->name  = name;
     dmxScreen->index = dmxNumScreens;
+    dmxScreen->where = PosNone;
     ++dmxNumScreens;
 }
 
@@ -186,6 +186,15 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
 
     XGetWindowAttributes(dpy, DefaultRootWindow(dpy), &attribs);
 
+    if ((dmxScreen->width && dmxScreen->width != attribs.width)
+        || (dmxScreen->height && dmxScreen->height != attribs.height)) {
+        dmxLogOutputWarning(dmxScreen,
+                            "Mismatched dimensions:"
+                            " config file = %d %d; actual = %d %d\n",
+                            dmxScreen->width, dmxScreen->height,
+                            attribs.width, attribs.height);
+    }
+
     dmxScreen->width  = attribs.width;
     dmxScreen->height = attribs.height;
     dmxScreen->depth  = attribs.depth; /* FIXME: verify that this works
@@ -205,7 +214,8 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
                  dmxScreen->width, dmxScreen->height,
                  dmxScreen->depth, dmxScreen->bpp);
     if (dmxScreen->depth != 16)
-        dmxLog(dmxWarning, "Support for depth != 16 is not complete\n");
+        dmxLogOutputWarning(dmxScreen,
+                            "Support for depth != 16 is not complete\n");
 }
 
 static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
@@ -307,40 +317,6 @@ static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
     dmxGetPixmapFormats(dmxScreen);
 }
 
-static void dmxConnectionBlockCallback(void)
-{
-    xWindowRoot *root   = (xWindowRoot *)(ConnectionInfo+connBlockScreenStart);
-    int         offset  = connBlockScreenStart + sizeof(xWindowRoot);
-    int         i;
-    
-    for (i = 0; i < root->nDepths; i++) {
-        xDepth      *depth  = (xDepth *)(ConnectionInfo + offset);
-        int         voffset = offset + sizeof(xDepth);
-        xVisualType *visual = (xVisualType *)(ConnectionInfo + voffset);
-        int         j;
-        
-        dmxLog(dmxInfo, "%d visuals at depth %d\n",
-               depth->nVisuals, depth->depth);
-        for (j = 0; j < depth->nVisuals; j++, visual++) {
-            XVisualInfo vi;
-            
-            vi.visual        = NULL;
-            vi.visualid      = visual->visualID;
-            vi.screen        = 0;
-            vi.depth         = depth->depth;
-            vi.class         = visual->class;
-            vi.red_mask      = visual->redMask;
-            vi.green_mask    = visual->greenMask;
-            vi.blue_mask     = visual->blueMask;
-            vi.colormap_size = visual->colormapEntries;
-            vi.bits_per_rgb  = visual->bitsPerRGB;
-            dmxLogVisual(NULL, &vi, 0);
-        }
-        offset = voffset + depth->nVisuals * sizeof(xVisualType);
-    }
-}
-
-
 void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 {
     int                  i;
@@ -351,53 +327,39 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
         dmxLog(dmxInfo, "Generation %lu\n", dmxGeneration);
     }
 
-    /* ddxProcessArgument has been called at this point, so dmxScreens
-     * has been initialized with names and index data.  If there were no
-     * -display command lines, then use the default display. */
-
-    if (dmxNumScreens == 0) dmxAddDisplayName("default"); /* FIXME --
-                                                           * unimplemented */
-
+    /* ddxProcessArgument has been called at this point, but any data
+     * from the configuration file has not been applied.  Do so, and be
+     * sure we have at least one back-end display. */
+    dmxConfigConfigure();
+    if (!dmxNumScreens)
+        dmxLog(dmxFatal, "InitOutput: no back-end displays found\n");
+    
     /* Open each display and gather information about it. */
-
     for (i = 0; i < dmxNumScreens; i++)
 	dmxDisplayInit(pScreenInfo, &dmxScreens[i], argc, argv);
 
     /* Register a Xinerama callback which will run from within
-     * PanoramiXCreateConnection Block.  We can use the callback to
+     * PanoramiXCreateConnectionBlock.  We can use the callback to
      * determine if Xinerama is loaded and to check the visuals
      * determined by PanoramiXConsolidate. */
     XineramaRegisterConnectionBlockCallback(dmxConnectionBlockCallback);
 
     /* Since we only have a single screen thus far, we only need to set
        the pixmap formats to match that screen.  FIXME: this isn't true.*/
-    if (!dmxSetPixmapFormats(pScreenInfo, &dmxScreens[0]))
-	return;
+    if (!dmxSetPixmapFormats(pScreenInfo, &dmxScreens[0])) return;
 
     /* FIXME: Might want to install a signal handler to allow cleaning
      * up after unexpected signals.  The DIX/OS layer already handles
      * SIGINT and SIGTERM, so everything is OK for expected signals.
      */
 
+    /* Tell dix layer about the backend displays */
     for (i = 0; i < dmxNumScreens; i++) AddScreen(dmxScreenInit, argc, argv);
 
-                                /* FIXME: add a function to parse this
-                                 * information from a commandline/config
-                                 * file. */
-    /* Position the screen origins.  Assume for now that they are in a
-     * single row with the lowest number screen at the left.
-     */
-    dmxScreens[0].where = PosAbsolute;
-    dmxScreens[0].whereX = 0;
-    dmxScreens[0].whereY = 0;
-    for (i = 1; i < dmxNumScreens; i++) {
-	dmxScreens[i].where = PosRightOf;
-	dmxScreens[i].whereRefScreen = i - 1;
-    }
+    /* Compute origin and edge information. */
     dmxInitOrigins();
 
-                                /* If no input, use first backend
-                                 * display or dummy. */
+    /* If no input, use first backend display or dummy. */
     if (!dmxNumInputs) {
         if (dmxNumScreens) dmxAddInputName(dmxScreens[0].name);
         else               dmxAddInputName("dummy");
@@ -454,6 +416,12 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-noshadowfb")) {
 	dmxShadowFB = FALSE;
 	return 1;
+    } else if (!strcmp(argv[i], "-configfile")) {
+        if (++i < argc) dmxConfigReadFile(argv[i], 0);
+        return 2;
+    } else if (!strcmp(argv[i], "-config")) {
+        if (++i < argc) dmxConfigSelect(argv[i]);
+        return 2;
     }
     return 0;
 }
@@ -461,9 +429,11 @@ int ddxProcessArgument(int argc, char *argv[], int i)
 void ddxUseMsg(void)
 {
     ErrorF("\n\nDevice Dependent Usage:\n");
-    ErrorF("-display string      specify the back end display(s)\n");
-    ErrorF("-inputfrom string    specify input source\n");
+    ErrorF("-display string      Specify the back-end display(s)\n");
+    ErrorF("-inputfrom string    Specify input source\n");
     ErrorF("-noshadowfb          Disable shadow frame buffer\n");
+    ErrorF("-configfile file     Read from a configuration file\n");
+    ErrorF("-config config       Select a specific configuration\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");
@@ -477,6 +447,7 @@ void ddxUseMsg(void)
            "        -inputfrom local,kbd,ms  will use a serial mouse\n\n");
     ErrorF("    Special Keys:\n");
     ErrorF("        Ctrl-Alt-g    Server grab/ungrab (console only)\n");
+    ErrorF("        Ctrl-Alt-f    Fine (1-pixel) mouse mode (console only)\n");
     ErrorF("        Ctrl-Alt-q    Quit\n");
     ErrorF("        Ctrl-Alt-F*   Switch to VC (local only)\n");
 }
