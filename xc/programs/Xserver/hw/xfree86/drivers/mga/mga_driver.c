@@ -3256,6 +3256,8 @@ static int
 MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 {
     int lace;
+    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    MGAPtr pMga = MGAPTR(pScrn);
 
     lace = 1 + ((mode->Flags & V_INTERLACE) != 0);
 
@@ -3267,6 +3269,13 @@ MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 	(mode->CrtcVSyncStart <= 4096 * lace) &&
 	(mode->CrtcVSyncEnd <= 4096 * lace) &&
 	(mode->CrtcVTotal <= 4096 * lace)) {
+
+	/* Can't have horizontal panning for second head of G400 */
+	if (pMga->SecondCrtc)
+	    if (flags == MODECHECK_FINAL)
+		if (mode->CrtcHDisplay != pScrn->virtualX)
+		    return(MODE_ONE_WIDTH);
+
 	return(MODE_OK);
     } else {
 	return(MODE_BAD);
