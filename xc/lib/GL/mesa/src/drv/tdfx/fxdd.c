@@ -195,8 +195,6 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
         mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
     }
 
-    BEGIN_CLIP_LOOP(fxMesa)
-
     if (fxMesa->haveHwStencil) {
         /*
          * If we want to clear stencil, it must be enabled
@@ -215,6 +213,8 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
             FX_grDisable_NoLock(GR_STENCIL_MODE_EXT);
         }
     }
+
+    BEGIN_CLIP_LOOP(fxMesa)
 
     /*
      * This could probably be done fancier but doing each possible case
@@ -347,6 +347,8 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
         ;
     }
 
+    END_CLIP_LOOP(fxMesa);
+
     if (fxMesa->haveHwStencil) {
         if (ctx->Stencil.Enabled) {
             /* restore stencil state to as it was before the clear */
@@ -363,8 +365,6 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
             FX_grDisable_NoLock(GR_STENCIL_MODE_EXT);
         }
     }
-
-    END_CLIP_LOOP(fxMesa);
 
     return softwareMask;
 }
