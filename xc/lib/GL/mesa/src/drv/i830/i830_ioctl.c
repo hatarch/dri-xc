@@ -591,7 +591,10 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 {
    int i = 0;
 
-   drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
+   if (imesa->sarea->last_dispatch >= age) 
+      return;
+
+   drmCommandNone(imesa->driFd, DRM_I830_GETAGE); 
 
    while (imesa->sarea->last_dispatch < age) {
       if (imesa->do_irqs) {
@@ -600,7 +603,7 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 	 i830WaitIrq(imesa, imesa->lastIrqSeq );
 	 if (unlock) LOCK_HARDWARE( imesa );  
       }
-      else if (++i > 10000) {
+      else if (++i > 1000000) {
 	 if (unlock) UNLOCK_HARDWARE( imesa ); 
 	 DO_USLEEP(1);
 	 if (unlock) LOCK_HARDWARE( imesa ); 
@@ -611,7 +614,7 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 
 void i830WaitForIdleLocked( i830ContextPtr imesa )
 {   
-   if (imesa->sarea->last_enqueue > imesa->lastIdleAge) {
+   if (1 || imesa->sarea->last_enqueue > imesa->lastIdleAge) {
       imesa->lastIdleAge = imesa->sarea->last_enqueue;
 
       /* Use an irq to wait for dma idle (hopefully the bulk of the
@@ -619,9 +622,9 @@ void i830WaitForIdleLocked( i830ContextPtr imesa )
        */
       i830WaitAgeLocked( imesa, imesa->lastIdleAge, GL_FALSE );
       
-      /* Flush pixel caches, etc
+      /* Flush pixel caches 
        */
-      drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
+      drmCommandNone(imesa->driFd, DRM_I830_FLUSH);   
    }      
 }
 
@@ -1029,7 +1032,6 @@ GLuint i830GetAGPOffset(const GLvoid *pointer)
 {
    GET_CURRENT_CONTEXT(ctx);
    i830ContextPtr imesa;
-   GLuint card_offset;
 
    if (!ctx || !(imesa = I830_CONTEXT(ctx)) ) {
       fprintf(stderr, "%s: no context\n", __FUNCTION__);
