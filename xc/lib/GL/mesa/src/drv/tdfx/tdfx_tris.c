@@ -1176,8 +1176,8 @@ static void tdfxFallbackRenderStart( GLcontext *ctx )
 static void tdfxFallbackRenderFinish( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   UNLOCK_HARDWARE(fxMesa);
    _swsetup_RenderFinish(ctx);
+   UNLOCK_HARDWARE(fxMesa);
 }
 
 
