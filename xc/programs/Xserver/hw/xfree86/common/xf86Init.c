@@ -459,18 +459,16 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 	   layout++) {
 	  Bool found = FALSE;
 	  for (j = 0; j < xf86Screens[i]->numEntities; j++) {
-	      int numInstances = xf86GetNumEntityInstances(j);
-	      for (k = 0; k < numInstances; k++) {
-		  GDevPtr dev = xf86GetDevFromEntity(j, k);
+	
+	      GDevPtr dev =
+		xf86GetDevFromEntity(j, xf86Screens[i]->entityInstanceList[j]);
 
-	          if (dev == layout->screen->device) {
-		      /* A match has been found */
-		      xf86Screens[i]->confScreen = layout->screen;
-		      found = TRUE;
-		      break;
-		  }
+	      if (dev == layout->screen->device) {
+		  /* A match has been found */
+		  xf86Screens[i]->confScreen = layout->screen;
+		  found = TRUE;
+		  break;
 	      }
-	      if (found) break;
 	  }
 	  if (found) break;
       }

@@ -630,8 +630,30 @@ ErrorF("Handling #%d\n", i);
 	 * as sharable.
 	 */
 	pEnt = xf86GetEntityInfo(usedChips[i]);
-	if (pEnt->chipset == PCI_CHIP_MGAG400)
+	if (pEnt->chipset == PCI_CHIP_MGAG400) {
+	    MGAEntPtr pMgaEnt = NULL;
+	    DevUnion *pPriv;
+
 	    xf86SetEntitySharable(usedChips[i]);
+	    /* Allocate an entity private if necessary */
+	    if (MGAEntityIndex < 0)
+		MGAEntityIndex = xf86AllocateEntityPrivateIndex();
+	    pPriv = xf86GetEntityPrivate(pScrn->entityList[0], MGAEntityIndex);
+	    if (!pPriv->ptr) {
+		pPriv->ptr = xnfcalloc(sizeof(MGAEntRec), 1);
+		pMgaEnt = pPriv->ptr;
+		pMgaEnt->lastInstance = -1;
+	    } else
+		pMgaEnt = pPriv->ptr;
+	    /*
+	     * Set the entity instance for this instance of the driver.  For
+	     * dual head per card, instance 0 is the "master" instance, driving
+	     * the primary head, and instance 1 is the "slave".
+	     */
+	    pMgaEnt->lastInstance++;
+	    xf86SetEntityInstanceForScreen(pScrn, pScrn->entityList[0],
+					pMgaEnt->lastInstance);
+	}
     }
     xfree(usedChips);
     return foundScreen;
@@ -1137,25 +1159,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Allocate an entity private if necessary */
     if (xf86IsEntityShared(pScrn->entityList[0])) {
-	DevUnion *pPriv;
-
-	if (MGAEntityIndex < 0)
-	    MGAEntityIndex = xf86AllocateEntityPrivateIndex();
-	pPriv = xf86GetEntityPrivate(pScrn->entityList[0], MGAEntityIndex);
-	if (!pPriv->ptr) {
-	    pPriv->ptr = xnfcalloc(sizeof(MGAEntRec), 1);
-	    pMgaEnt = pPriv->ptr;
-	    pMgaEnt->lastInstance = -1;
-	} else
-	    pMgaEnt = pPriv->ptr;
-	/*
-	 * Set the entity instance for this instance of the driver.  For
-	 * dual head per card, instance 0 is the "master" instance, driving
-	 * the primary head, and instance 1 is the "slave".
-	 */
-	pMgaEnt->lastInstance++;
-	xf86SetEntityInstanceForScreen(pScrn, pScrn->entityList[0],
-					pMgaEnt->lastInstance);
+	pMgaEnt = xf86GetEntityPrivate(pScrn->entityList[0],
+					MGAEntityIndex)->ptr;
     }
 
     /* Set pMga->device to the relevant Device section */
@@ -1951,6 +1956,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     pScrn->displayWidth = mgaModeInfo.ulFBPitch;
+ErrorF("Pitch for screen %s is %d\n", pMga->SecondCrtc ? "1" : "0", pScrn->displayWidth);
+
 #endif /* USEMGAHAL */
 
     /*
@@ -2412,6 +2419,7 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     }
 
     pMga->pMgaModeInfo->ulFBPitch = pScrn->displayWidth;
+ErrorF("Pitch for screen %s is %d\n", pMga->SecondCrtc ? "1" : "0", pScrn->displayWidth);
     if(MGAValidateMode(pMga->pBoard,pMga->pMgaModeInfo) != 0) {
        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,"Invalid parameters\n");
        return FALSE;
@@ -2435,9 +2443,11 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
       return FALSE;
     }
 #endif /* USEMGAHAL */
-#if 0 
+
+#ifndef USEMGAHAL
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
 #endif
+    
     MGAStormSync(pScrn);
     MGAStormEngineInit(pScrn);
     vgaHWProtect(pScrn, FALSE);
@@ -2481,9 +2491,7 @@ MGARestore(ScrnInfoPtr pScrn)
            MGARestoreVgaState(pMga->pBoard);
         }    
 #endif
-#if 0
       (*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
-#endif
     } else {
        vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
     }
