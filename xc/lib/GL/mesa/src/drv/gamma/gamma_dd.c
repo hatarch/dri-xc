@@ -29,6 +29,8 @@
 #include "X86/common_x86_asm.h"
 #endif
 
+#include "swrast/swrast.h"
+
 #define GAMMA_DATE	"20010207"
 
 
@@ -120,46 +122,12 @@ static void gammaDDFinish( GLcontext *ctx )
    gammaDDFlush( ctx );
 }
 
-/* Return various parameters requested by Mesa (this is deprecated).
- */
-static GLint gammaDDGetParameteri( const GLcontext *ctx, GLint param )
-{
-   switch ( param ) {
-   case DD_HAVE_HARDWARE_FOG:
-      return 1;
-   default:
-      return 0;
-   }
-}
 
-/* Initialize the extensions supported by this driver.
+/* Enable the extensions supported by this driver.
  */
 void gammaDDInitExtensions( GLcontext *ctx )
 {
-   gl_extensions_disable( ctx, "GL_ARB_imaging" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
-   gl_extensions_disable( ctx, "GL_ARB_multitexture" );
-
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );
-   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_env_combine" );
-
-   gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
-
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
-
-   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );
-   gl_extensions_disable( ctx, "GL_SGI_color_table" );
-   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
-
-/* MORE TO DISABLE */
+   /* None... */
 }
 
 /* Initialize the driver's misc functions.
@@ -172,12 +140,13 @@ void gammaDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.Flush			= gammaDDFlush;
 
    ctx->Driver.Error			= NULL;
-   ctx->Driver.GetParameteri		= gammaDDGetParameteri;
 
-   ctx->Driver.DrawPixels		= NULL;
-   ctx->Driver.Bitmap			= NULL;
-
-   ctx->Driver.RegisterVB		= gammaDDRegisterVB;
-   ctx->Driver.UnregisterVB		= gammaDDUnregisterVB;
-   ctx->Driver.BuildPrecalcPipeline	= NULL;
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum = _swrast_Accum;
+   ctx->Driver.Bitmap = _swrast_Bitmap;
+   ctx->Driver.CopyPixels = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
 }

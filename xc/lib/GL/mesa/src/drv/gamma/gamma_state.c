@@ -28,7 +28,6 @@
 #include "gamma_context.h"
 #include "gamma_macros.h"
 #include "mmath.h"
-#include "pb.h"
 #define DONT
 #include "glint_dri.h"
 
@@ -681,14 +680,7 @@ static void gammaUpdateStipple( GLcontext *ctx )
 static void gammaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask)
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-   int i;
-   int active = (ctx->Polygon.StippleFlag & (ctx->PB->primitive == GL_POLYGON));
-
    FLUSH_BATCH( gmesa );
-
-   if (active)
-      ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
-
    gmesa->new_state |= GAMMA_NEW_STIPPLE;
 }
 

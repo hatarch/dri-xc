@@ -176,6 +176,29 @@ void gammaTexturesGone( gammaContextPtr gmesa,
 void gammaPrintLocalLRU( gammaContextPtr gmesa );
 void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 
+
+/* Use the templated vertex formats:
+ */
+#define TAG(x) gamma##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
+
+typedef void (*gamma_quad_func)( gammaContextPtr, 
+				 const gammaVertex *, 
+				 const gammaVertex *,
+				 const gammaVertex *,
+				 const gammaVertex * );
+typedef void (*gamma_tri_func)( gammaContextPtr, 
+				const gammaVertex *, 
+				const gammaVertex *,
+				const gammaVertex * );
+typedef void (*gamma_line_func)( gammaContextPtr, 
+				 const gammaVertex *, 
+				 const gammaVertex * );
+typedef void (*gamma_point_func)( gammaContextPtr, 
+				  const gammaVertex * );
+
+
 struct gamma_context {
 	GLcontext 		*glCtx;		/* Mesa context */
 
@@ -183,10 +206,11 @@ struct gamma_context {
 	__DRIscreenPrivate	*driScreen;
 	__DRIdrawablePrivate	*driDrawable;
 
+	GLuint 			new_gl_state;
 	GLuint 			new_state;
 	GLuint 			dirty;
 
-/*  	drm_gamma_sarea_t	*sarea; */
+  	drm_gamma_sarea_t	*sarea; 
 
    	/* Mirrors of some DRI state
     	 */
@@ -214,23 +238,17 @@ struct gamma_context {
 	int			drawOffset;
 	int			readOffset;
 
-   	/* Current rendering state, fallbacks
-    	 */
-   	points_func   PointsFunc;
-   	line_func     LineFunc;
-   	triangle_func TriangleFunc;
-   	quad_func     QuadFunc;
+   	gamma_point_func    draw_point;
+   	gamma_line_func     draw_line;
+   	gamma_triangle_func draw_tri;
+   	gamma_quad_func     draw_quad;
 
-   	GLuint IndirectTriangles;
    	GLuint Fallback;
-	
-	/* FastPath */
 	GLuint RenderIndex;
-	GLuint SetupDone;
+	GLuint SetupNewInputs;
 	GLuint SetupIndex;
 
 	GLfloat	depth_scale;
-	GLuint vertsize;
 
    	gammaTextureObjectPtr CurrentTexObj[2];
    	struct gamma_texture_object_t TexObjList;
@@ -239,11 +257,11 @@ struct gamma_context {
 	memHeap_t *texHeap;
 
    	int lastSwap;
-   	int secondLastSwap;
    	int texAge;
    	int ctxAge;
    	int dirtyAge;
-   	int any_contend;		/* throttle me harder */
+        int lastStamp;
+   
 
     	CARD32 			ClearColor;
 	CARD32			Color;

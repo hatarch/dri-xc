@@ -19,7 +19,8 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  *
- * Authors:  Keith Whitwell <keithw@valinux.com>
+ * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ *           Keith Whitwell, <keithw@valinux.com>
  *
  * 3DLabs Gamma driver.
  */
@@ -51,9 +52,9 @@ static struct {
    interp_func		interp;
    copy_pv_func	        copy_pv;
    GLboolean           (*check_tex_sizes)( GLcontext *ctx );
-   GLuint               vertex_size;
-   GLuint               vertex_stride_shift;
-   GLuint               vertex_format;
+   GLuint               vertex_size;         /* unused */
+   GLuint               vertex_stride_shift; /* unused */
+   GLuint               vertex_format;       /* unused */
 } setup_tab[GAMMA_MAX_SETUP];
 
 
@@ -208,7 +209,7 @@ void gammaBuildVertices( GLcontext *ctx,
       GLuint ind = 0;
 
       if (newinputs & VERT_RGBA)
-x	 ind |= GAMMA_RGBA_BIT;
+	 ind |= GAMMA_RGBA_BIT;
       
       if (newinputs & VERT_TEX0) 
 	 ind |= GAMMA_TEX0_BIT;

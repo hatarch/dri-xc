@@ -1,8 +1,7 @@
-static void TAG(gamma_line)(GLcontext *ctx, 
-			    const gamma_vertex *v0, 
-			    const gamma_vertex *v1 )
+static void TAG(gamma_line)( gammaContextPtr gmesa, 
+			     const gammaVertex *v0, 
+			     const gammaVertex *v1 )
 {
-    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
     CARD32 vBegin;
     CARD32 vColor;
 
@@ -28,8 +27,8 @@ static void TAG(gamma_line)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v0->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v0->v.u0);
+    WRITEF(gmesa->buf, Ts2, v0->v.v0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 3);
@@ -54,8 +53,8 @@ static void TAG(gamma_line)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v1->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v1->v.u0);
+    WRITEF(gmesa->buf, Ts2, v1->v.v0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 3);
@@ -67,12 +66,11 @@ static void TAG(gamma_line)(GLcontext *ctx,
     WRITE(gmesa->buf, End, 0);
 }
 
-static void TAG(gamma_triangle)(GLcontext *ctx,
-				const gamma_vertex *v0,
-				const gamma_vertex *v1, 
-				const gamma_vertex *v2 )
+static void TAG(gamma_triangle)( gammaContextPtr gmesa,
+				 const gammaVertex *v0,
+				 const gammaVertex *v1, 
+				 const gammaVertex *v2 )
 {
-    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
     CARD32 vBegin;
     CARD32 vColor;
 
@@ -98,8 +96,8 @@ static void TAG(gamma_triangle)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v0->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v0->v.u0);
+    WRITEF(gmesa->buf, Ts2, v0->v.v0);
 #endif
 
 #if 1
@@ -129,8 +127,8 @@ static void TAG(gamma_triangle)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v1->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v1->v.u0);
+    WRITEF(gmesa->buf, Ts2, v1->v.v0);
 #endif
 
 #if 1
@@ -160,8 +158,8 @@ static void TAG(gamma_triangle)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v2->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v2->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v2->v.u0);
+    WRITEF(gmesa->buf, Ts2, v2->v.v0);
 #endif
 
 #if 1
@@ -178,13 +176,12 @@ static void TAG(gamma_triangle)(GLcontext *ctx,
     WRITE(gmesa->buf, End, 0);
 }
 
-static void TAG(gamma_quad)(GLcontext *ctx, 
-			    const gamma_vertex *v0,
-			    const gamma_vertex *v1,
-			    const gamma_vertex *v2,
-			    const gamma_vertex *v3 )
+static void TAG(gamma_quad)( gammaContextPtr gmesa,
+			    const gammaVertex *v0,
+			    const gammaVertex *v1,
+			    const gammaVertex *v2,
+			    const gammaVertex *v3 )
 {
-    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
     CARD32 vBegin;
     CARD32 vColor;
 
@@ -210,8 +207,8 @@ static void TAG(gamma_quad)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v0->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v0->v.u0);
+    WRITEF(gmesa->buf, Ts2, v0->v.v0);
 #endif
 
 #if 1
@@ -241,8 +238,8 @@ static void TAG(gamma_quad)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v1->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v1->v.u0);
+    WRITEF(gmesa->buf, Ts2, v1->v.v0);
 #endif
 
 #if 1
@@ -272,8 +269,8 @@ static void TAG(gamma_quad)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v2->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v2->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v2->v.u0);
+    WRITEF(gmesa->buf, Ts2, v2->v.v0);
 #endif
 
 #if 1
@@ -303,8 +300,8 @@ static void TAG(gamma_quad)(GLcontext *ctx,
 
 #if (IND & GAMMA_TRI_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v3->v.tt0);
-    WRITEF(gmesa->buf, Ts2, v3->v.ts0);
+    WRITEF(gmesa->buf, Tt2, v3->v.u0);
+    WRITEF(gmesa->buf, Ts2, v3->v.v0);
 #endif
 
 #if 1

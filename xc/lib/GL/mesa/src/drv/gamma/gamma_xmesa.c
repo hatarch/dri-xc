@@ -71,9 +71,9 @@ gammaCreateWindowBuffer( Display *dpy,
 {
    return gl_create_framebuffer(mesaVis,
                                 GL_FALSE,  /* software depth buffer? */
-                                mesaVis->StencilBits > 0,
-                                mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
+                                mesaVis->stencilBits > 0,
+                                mesaVis->accumRedBits > 0,
+                                mesaVis->alphaBits > 0
                                 );
 }
 
@@ -90,9 +90,9 @@ gammaCreatePixmapBuffer( Display *dpy,
     */
    return gl_create_framebuffer(mesaVis,
                                 GL_FALSE,  /* software depth buffer? */
-                                mesaVis->StencilBits > 0,
-                                mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
+                                mesaVis->stencilBits > 0,
+                                mesaVis->accumRedBits > 0,
+                                mesaVis->alphaBits > 0
                                 );
 #else
    return NULL;  /* not implemented yet */

@@ -30,6 +30,12 @@
 #include "mem.h"
 #include "mm.h"
 
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
+#include "array_cache/acache.h"
+#include "tnl/t_pipeline.h"
+
 GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 			     __DRIcontextPrivate *driContextPriv )
 {
@@ -70,8 +76,6 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 
    gmesa->texHeap = mmInit( 0, gmesa->gammaScreen->textureSize );
 
-   gmesa->RenderIndex = -1;
-
    make_empty_list(&gmesa->TexObjList);
    make_empty_list(&gmesa->SwappedOut);
    
@@ -83,26 +87,21 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
    gammaDDInitStateFuncs( ctx );
    gammaDDInitSpanFuncs( ctx );
    gammaDDInitTextureFuncs( ctx );
-
-   ctx->Driver.TriangleCaps =  DD_TRI_CULL |
-			       DD_TRI_CULL_FRONT_BACK |
-			       DD_TRI_OFFSET;
-
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
-   if ( ctx->VB )
-      gammaDDRegisterVB( ctx->VB );
-
-#if 0
-   if ( ctx->NrPipelineStages ) {
-      ctx->NrPipelineStages =
-	 gammaDDRegisterPipelineStages( ctx->PipelineStage,
-				       ctx->PipelineStage,
-				       ctx->NrPipelineStages );
-   }
-#endif
-
    gammaDDInitState( gmesa );
+   gammaInitVB( ctx );
+
+
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
+
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_TRUE );
+   _swrast_allow_vertex_fog( ctx, GL_FALSE );
 
    driContextPriv->driverPrivate = (void *)gmesa;
 
@@ -116,7 +115,7 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 		  &gmesa->WCbuf, &gmesa->WCbufCount, gammascrn);
 #endif
 
-    switch (glVisual->DepthBits) {
+    switch (glVisual->depthBits) {
     case 16:
 	gmesa->DeltaMode = DM_Depth16;
 	gmesa->depth_scale = 1.0f / 0xffff;
@@ -133,13 +132,13 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 	break;
     }
 
-    gmesa->DepthSize = glVisual->DepthBits;
+    gmesa->DepthSize = glVisual->depthBits;
     gmesa->Flags  = GAMMA_FRONT_BUFFER;
-    gmesa->Flags |= (glVisual->DBflag ? GAMMA_BACK_BUFFER : 0);
+    gmesa->Flags |= (glVisual->doubleBufferMode ? GAMMA_BACK_BUFFER : 0);
     gmesa->Flags |= (gmesa->DepthSize > 0 ? GAMMA_DEPTH_BUFFER : 0);
 
     gmesa->EnabledFlags = GAMMA_FRONT_BUFFER;
-    gmesa->EnabledFlags |= (glVisual->DBflag ? GAMMA_BACK_BUFFER : 0);
+    gmesa->EnabledFlags |= (glVisual->doubleBufferMode ? GAMMA_BACK_BUFFER : 0);
 
 
     if (gmesa->Flags & GAMMA_BACK_BUFFER) {

@@ -19,7 +19,6 @@ void gammaGetLock( gammaContextPtr gmesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = gmesa->driDrawable;
    __DRIscreenPrivate *sPriv = gmesa->driScreen;
-   int stamp = dPriv->lastStamp;
 
    drmGetLock( gmesa->driFd, gmesa->hHWContext, flags );
 
@@ -33,7 +32,8 @@ void gammaGetLock( gammaContextPtr gmesa, GLuint flags )
     */
    XMESA_VALIDATE_DRAWABLE_INFO( gmesa->display, sPriv, dPriv );
 
-   if ( stamp != dPriv->lastStamp ) {
+   if ( gmesa->lastStamp != dPriv->lastStamp ) {
+      gmesa->lastStamp = dPriv->lastStamp;
       gmesa->new_state |= GAMMA_NEW_WINDOW | GAMMA_NEW_CLIP;
       gmesa->SetupDone = 0;
    }

@@ -20,6 +20,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ *           Keith Whitwell, <keithw@valinux.com>
  *
  * 3DLabs Gamma driver.
  */
@@ -48,9 +49,9 @@
 #define GAMMA_RAST_ALPHA_BIT	0x01
 #define GAMMA_RAST_TEX_BIT	0x02
 
-static line_func gamma_line_tab[0x4];
-static triangle_func gamma_tri_tab[0x4];
-static quad_func gamma_quad_tab[0x4];
+static gamma_line_func gamma_line_tab[0x4];
+static gamma_triangle_func gamma_tri_tab[0x4];
+static gamma_quad_func gamma_quad_tab[0x4];
 
 #define IND (0)
 #define TAG(x) x
@@ -87,9 +88,9 @@ static void init_rast_funcs( void )
  */
 static void 
 gamma_fallback_tri( gammaContextPtr gmesa, 
-		   gammaVertex *v0, 
-		   gammaVertex *v1, 
-		   gammaVertex *v2 )
+		    const gammaVertex *v0, 
+		    const gammaVertex *v1, 
+		    const gammaVertex *v2 )
 {
    GLcontext *ctx = gmesa->glCtx;
    SWvertex v[3];
@@ -102,8 +103,8 @@ gamma_fallback_tri( gammaContextPtr gmesa,
 
 static void 
 gamma_fallback_line( gammaContextPtr gmesa,
-		    gammaVertex *v0,
-		    gammaVertex *v1 )
+		     const gammaVertex *v0,
+		     const gammaVertex *v1 )
 {
    GLcontext *ctx = gmesa->glCtx;
    SWvertex v[2];
@@ -115,7 +116,7 @@ gamma_fallback_line( gammaContextPtr gmesa,
 
 static void 
 gamma_fallback_point( gammaContextPtr gmesa, 
-		     gammaVertex *v0 )
+		      const gammaVertex *v0 )
 {
    GLcontext *ctx = gmesa->glCtx;
    SWvertex v[1];
@@ -178,20 +179,6 @@ void gammaDDChooseRasterState(GLcontext *ctx)
 }
 
 
-void gammaPipelineStart( GLcontext *ctx )
-{
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-
-   if ( ctx->NewState & INTERESTED ) {
-      gammaDDChooseRenderState( ctx );
-      gammaDDChooseRasterSetupFunc( ctx );
-   }
-
-   if ( gmesa->new_state ) {
-      gammaDDUpdateHWState( ctx );
-   }
-
-}
 
 
 /***********************************************************************
@@ -452,17 +439,21 @@ static void gammaPipelineStart( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   if (gmesa->new_state) {
-      if (gmesa->new_state & _NEW_TEXTURE) 
-	 gammaUpdateTextureState( ctx );	/* may modify gmesa->new_state */
-    
-      if (gmesa->new_state & _GAMMA_NEW_VERTEX)
+   if ( gmesa->new_state ) {
+      gammaDDUpdateHWState( ctx );
+   }
+
+   if (gmesa->new_gl_state) {
+      if (gmesa->new_gl_state & _GAMMA_NEW_VERTEX)
 	 gammaChooseVertexState( ctx );
       
-      if (gmesa->new_state & _GAMMA_NEW_RENDERSTATE)
+      if (gmesa->new_gl_state & _GAMMA_NEW_RASTER_STATE)
+	 gammaDDChooseRasterState( ctx );
+      
+      if (gmesa->new_gl_state & _GAMMA_NEW_RENDERSTATE)
 	 gammaChooseRenderState( ctx );
       
-      gmesa->new_state = 0;
+      gmesa->new_gl_state = 0;
    }
 }
 
@@ -491,6 +482,8 @@ static void gammaRenderFinish( GLcontext *ctx )
 /**********************************************************************/
 
 
+/* Driver currently has no fallbacks???
+ */
 void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 {
    GLcontext *ctx = gmesa->glCtx;
@@ -528,7 +521,9 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
 	 ctx->Driver.RenderFinish = gammaRenderFinish;
 	 ctx->Driver.BuildProjectedVertices = gammaBuildVertices;
-	 gmesa->new_state |= (_GAMMA_NEW_RENDERSTATE|_GAMMA_NEW_VERTEX);
+	 gmesa->new_gl_state |= (_GAMMA_NEW_RENDERSTATE|
+				 _GAMMA_NEW_RASTER_STATE|
+				 _GAMMA_NEW_VERTEX);
       }
    }
 }

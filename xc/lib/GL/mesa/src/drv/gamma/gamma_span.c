@@ -1,5 +1,4 @@
 #include "gamma_context.h"
-#include "pb.h"
 
 #define DBG 0
 
@@ -288,7 +287,7 @@ void gammaDDInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( gmesa->glCtx->Visual->DepthBits ) {
+   switch ( gmesa->glCtx->Visual.depthBits ) {
    case 16:
       ctx->Driver.ReadDepthSpan		= gammaReadDepthSpan_16;
       ctx->Driver.WriteDepthSpan	= gammaWriteDepthSpan_16;
