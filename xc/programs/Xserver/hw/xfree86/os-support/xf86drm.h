@@ -93,8 +93,16 @@ typedef enum {			 /* These values *MUST* match drm.h         */
 				 /* Flags for DMA buffer request            */
     DRM_DMA_WAIT         = 0x10, /* Wait for free buffers                   */
     DRM_DMA_SMALLER_OK   = 0x20, /* Smaller-than-requested buffers ok       */
-    DRM_DMA_LARGER_OK    = 0x40  /* Larger-than-requested buffers ok        */
+    DRM_DMA_LARGER_OK    = 0x40, /* Larger-than-requested buffers ok        */
+    DRM_DMA_VERTEX	 = 0x01000000,
+    DRM_DMA_SETUP	 = 0x02000000,
+    DRM_DMA_BLIT	 = 0x04000000
 } drmDMAFlags;
+
+typedef enum {
+    DRM_PAGE_ALIGN       = 0x01,
+    DRM_AGP_BUFFER       = 0x02
+} drmBufDescFlags;
 
 typedef enum {
     DRM_LOCK_READY      = 0x01, /* Wait until hardware is ready for DMA */
