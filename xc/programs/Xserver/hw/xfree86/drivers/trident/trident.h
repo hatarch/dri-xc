@@ -63,6 +63,7 @@ typedef struct {
 	unsigned char DacRegs[0x300];
 } TRIDENTRegRec, *TRIDENTRegPtr;
 
+#define VGA_REGNUM_ABOUT_TV 19
 #define TRIDENTPTR(p)	((TRIDENTPtr)((p)->driverPrivate))
 
 typedef struct {
@@ -177,6 +178,11 @@ typedef struct {
     int			brightness;
     double		gamma;
     int			FPDelay;	/* just for debugging - will go away */
+    int                 TVChipset;    /* 0: None 1: VT1621 2: CH7005C*/
+    int                 TVSignalMode; /* 0: NTSC 1: PAL */
+    Bool                TVRegSet;     /* 0: User not customer TV Reg, 1: User customer TV Reg */
+    unsigned char       TVRegUserSet[2][128]; /*[0][128] for Reg Index, [1][128] for Reg Value */
+    unsigned char       DefaultTVDependVGASetting[VGA_REGNUM_ABOUT_TV+0x62]; /* VGA_REGNUM_ABOUT_TV: VGA Reg, 0x62: TV Reg */
 #ifdef XF86DRI
   Bool directRenderingEnabled;
   DRIInfoPtr pDRIInfo;
@@ -272,6 +278,11 @@ void TRIDENTRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void TRIDENTRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void TRIDENTRefreshArea24(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void TRIDENTRefreshArea32(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+
+void VIA_TVInit(ScrnInfoPtr pScrn);
+void VIA_SaveTVDepentVGAReg(ScrnInfoPtr pScrn);
+void VIA_RestoreTVDependVGAReg(ScrnInfoPtr pScrn);
+void VIA_DumpReg(ScrnInfoPtr pScrn);
 
 /*
  * Trident Chipset Definitions

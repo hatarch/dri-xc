@@ -358,7 +358,7 @@ Bool TRIDENTDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->ddxDriverMinorVersion = TRIDENT_MINOR_VERSION;
   pDRIInfo->ddxDriverPatchVersion = TRIDENT_PATCHLEVEL;
   pDRIInfo->frameBufferPhysicalAddress = pTrident->FbAddress;
-  pDRIInfo->frameBufferSize = pScrn->displayWidth * pScrn->bitsPerPixel / 8 * pScrn->virtualY;
+  pDRIInfo->frameBufferSize = pTrident->FbMapSize;
   pDRIInfo->frameBufferStride = pScrn->displayWidth;
   pDRIInfo->ddxDrawableTableEntry = TRIDENT_MAX_DRAWABLES;
 

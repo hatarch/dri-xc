@@ -18,11 +18,11 @@ DRIDEFINES = $(GLX_DEFINES)
 SRCS = trident_driver.c trident_dac.c tridenthelper.c \
        trident_accel.c trident_i2c.c trident_bank.c \
        image_accel.c blade_accel.c tvga_dac.c trident_dga.c \
-       trident_shadow.c trident_video.c xp_accel.c $(DRISRCS)
+       trident_shadow.c trident_video.c xp_accel.c trident_tv.c $(DRISRCS)
 OBJS = trident_driver.o trident_dac.o tridenthelper.o \
        trident_accel.o trident_i2c.o trident_bank.o \
        image_accel.o blade_accel.o tvga_dac.o trident_dga.o \
-       trident_shadow.o trident_video.o xp_accel.o $(DRIOBJS)
+       trident_shadow.o trident_video.o xp_accel.o trident_tv.o $(DRIOBJS)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include

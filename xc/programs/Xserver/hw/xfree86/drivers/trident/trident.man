@@ -74,6 +74,14 @@ Enable or disable use of the shadow framebuffer layer.  Default: off.
 This sets the default pixel value for the YUV video overlay key.
 Default: undefined.
 .TP
+.BI "Option \*qTVChipset\*q \*q" string \*q
+This sets the TV chipset. Options are CH7005 or VT1621.
+Default: off.
+.TP
+.BI "Option \*qTVSignalMode\*q \*q" integer \*q
+This sets the TV signalling. Options are 0 for NTSC or 1 for PAL.
+Default: undefined.
+.TP
 .BI "Option \*qNoPciBurst\*q \*q" boolean \*q
 Turn off PCI burst mode, PCI Bursting is on by default.
 Default: off.
