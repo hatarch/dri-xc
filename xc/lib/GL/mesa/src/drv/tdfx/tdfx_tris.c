@@ -135,6 +135,10 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       return;
    }
 
+   /* We CAN do MULTIDRAW if colormask = {false, false, false, false} */
+   if (*((GLuint *) ctx->Color.ColorMask) == 0)
+      flags &= ~DD_MULTIDRAW;
+
    if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
       if ( flags & DD_FLATSHADE )		index |= TDFX_FLAT_BIT;
       if ( flags & DD_TRI_LIGHT_TWOSIDE )	index |= TDFX_TWOSIDE_BIT;
