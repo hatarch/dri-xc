@@ -292,7 +292,7 @@ ATIScreenInit
 	FBAreaPtr fbarea;
 	int cpp = pATI->bitsPerPixel >> 3;
 	int widthBytes = pScreenInfo->displayWidth * cpp;
-	int fbSize = pATI->VideoRAM * 1024;
+	int fbSize = pScreenInfo->videoRam * 1024;
 	int bufferSize = pScreenInfo->virtualY * widthBytes;
 	int l, total;
 	int scanlines;
