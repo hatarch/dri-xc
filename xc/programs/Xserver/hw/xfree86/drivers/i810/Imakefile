@@ -6,10 +6,6 @@ XCOMM
 #define IHaveModules
 #include <Server.tmpl>
 
-#
-# Uncomment these to build with DRI support when available
-#
-#undef BuildXF86DRI
 #if BuildXF86DRI
 DRISRCS = i810_dri.c
 DRIOBJS = i810_dri.o

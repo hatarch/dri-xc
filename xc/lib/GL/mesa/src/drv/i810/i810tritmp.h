@@ -63,8 +63,6 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
    }
 #endif  
 
-   i810glx.c_triangles++;
-
    
    {
       i810_vertex *wv = i810AllocTriangles( imesa, 1 );
@@ -92,8 +90,6 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
 #if (IND & I810_OFFSET_BIT)
       wv[2].z = v2->z + offset;
 #endif
-
-      FINISH_PRIM();
    }
 }
 

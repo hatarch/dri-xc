@@ -4,7 +4,7 @@
 #include "i810context.h"
 
 
-GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords );
+GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords, GLuint prim );
 
 void i810GetGeneralDmaBufferLocked( i810ContextPtr mmesa ); 
 
@@ -21,6 +21,10 @@ void i810RegetLockQuiescent( i810ContextPtr imesa );
 
 void i810DDInitIoctlFuncs( GLcontext *ctx );
 
+void i810SwapBuffers( i810ContextPtr imesa );
+
+GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+		      GLint cx, GLint cy, GLint cw, GLint ch );
 
 #define FLUSH_BATCH(imesa) do {						\
         if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)  				\

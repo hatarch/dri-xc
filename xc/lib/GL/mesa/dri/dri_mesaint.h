@@ -29,6 +29,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Brian E. Paul <brian@precisioninsight.com>
  *
  */
 
@@ -40,9 +41,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <GL/glx.h>
 #include "xf86dri.h"
 #include "sarea.h"
-#include "GL/xmesa.h"
 #include "dri_mesa.h"
 #include "dri_xmesaapi.h"
+
 
 #define DRI_MESA_VALIDATE_DRAWABLE_INFO(dpy,scrn,pDrawPriv)  \
     do {                                                     \
@@ -59,9 +60,9 @@ struct __DRIdrawablePrivateRec {
     drmDrawable hHWDrawable;
 
     /*
-    ** Mesa's private context information.  This structure is opaque.
+    ** Mesa's private frame buffer information.  This structure is opaque.
     */
-    XMesaBuffer xm_buf;
+    GLframebuffer *mesaBuffer;
 
     /*
     ** X's drawable ID associated with this private drawable.
@@ -138,7 +139,17 @@ struct __DRIcontextPrivateRec {
     /*
     ** Mesa's private context information.  This structure is opaque.
     */
-    XMesaContext xm_ctx;
+    GLcontext *mesaContext;
+
+    /*
+    ** Device driver's private context data.  This structure is opaque.
+    */
+    void *driverPrivate;
+
+    /*
+    ** This context's display pointer.
+    */
+    Display *display;
 
     /*
     ** Pointer to drawable currently bound to this context.
@@ -155,7 +166,7 @@ struct __DRIvisualPrivateRec {
     /*
     ** Mesa's private visual information.  This structure is opaque.
     */
-    XMesaVisual xm_vis;
+    GLvisual *mesaVisual;
 
     /*
     ** X's visual ID associated with this private visual.
@@ -179,7 +190,7 @@ struct __DRIscreenPrivateRec {
     /*
     ** Function pointers associated with Mesa's GLX functions.
     */
-    __XMESAapi XMesaAPI;
+    __MesaAPI MesaAPI;
 
     /*
     ** Core rendering library's driver version information.

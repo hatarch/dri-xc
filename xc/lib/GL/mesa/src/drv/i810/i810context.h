@@ -28,22 +28,26 @@
 
 typedef struct i810_context_t i810Context;
 typedef struct i810_context_t *i810ContextPtr;
+typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include <X11/Xlibint.h>
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
-#include "xmesaP.h"
 
 #include "types.h"
 #include "i810_init.h"
 #include "drm.h"
+#include "mm.h"
+#include "i810log.h"
 
 #include "i810tex.h"
 #include "i810vb.h"
 
 
-
+/* Reasons to fallback on all primitives.  (see also
+ * imesa->IndirectTriangles).  
+ */
 #define I810_FALLBACK_TEXTURE        0x1
 #define I810_FALLBACK_DRAW_BUFFER    0x2
 #define I810_FALLBACK_READ_BUFFER    0x4
@@ -56,17 +60,6 @@ typedef struct i810_context_t *i810ContextPtr;
 /* for i810ctx.new_state - manage GL->driver state changes
  */
 #define I810_NEW_TEXTURE 0x1
-
-/* for i810ctx.dirty - manage driver->hw state changes, including
- * lost contexts.
- */
-#define I810_WAIT_AGE          0x1
-#define I810_UPLOAD_TEX0IMAGE  0x2
-#define I810_UPLOAD_TEX1IMAGE  0x4
-#define I810_UPLOAD_CTX        0x8
-#define I810_UPLOAD_BUFFERS    0x10
-#define I810_REFRESH_RING      0x20
-#define I810_EMIT_CLIPRECT     0x40
 
 
 typedef void (*i810_interp_func)( GLfloat t, 
@@ -92,7 +85,6 @@ struct i810_context_t {
     */
    GLuint Setup[I810_CTX_SETUP_SIZE];
    GLuint BufferSetup[I810_DEST_SETUP_SIZE];
-   GLuint ClipSetup[I810_CLIP_SETUP_SIZE];
    
 
    /* Support for CVA and the fast paths.
@@ -129,8 +121,8 @@ struct i810_context_t {
 
    /* DRI stuff
     */
-   drmBufPtr  dma_buffer;
    drmBufPtr  vertex_dma_buffer;
+   GLuint vertex_prim;
 
    GLframebuffer *glBuffer;
    
@@ -159,13 +151,6 @@ struct i810_context_t {
    int any_contend;		/* throttle me harder */
 
    int scissor;
-
-   int lines_are_tris;		/* not used */
-   int horiz_line_stipple;
-   int vert_line_stipple;
-
-   int poly_stipple;
-
    drm_clip_rect_t draw_rect;
    drm_clip_rect_t scissor_rect;
 

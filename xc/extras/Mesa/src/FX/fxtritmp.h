@@ -317,6 +317,7 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    } 
    else if (IND & FX_TWOSIDE) 
    {
+      /* XXX use signed area of the polygon to determine front/back color choice */
       GOURAUD2(v1,color[e1]); 
       GOURAUD2(v2,color[e2]); 
    }

@@ -454,10 +454,8 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       pMGADRI->chipset = MGA_CARD_TYPE_G400;
       break;
    case PCI_CHIP_MGAG200:
-#if 0
       pMGADRI->chipset = MGA_CARD_TYPE_G200;
       break;
-#endif
    case PCI_CHIP_MGAG200_PCI:
    default:
       ErrorF("Direct rendering not supported on this card/chipset\n");
@@ -512,16 +510,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
 
 
-  /* Calculate similar constants for AGP texture space
-   */
-  i = mylog2(pMGADRI->agpSize / MGA_NR_TEX_REGIONS);
-  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
-      i = MGA_LOG_MIN_TEX_REGION_SIZE;
-  
-  pMGADRI->logAgpTextureGranularity = i;
-  pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
-
-
   /* Here is where we need to do initialization of the dma engine */
   if((bufs = drmAddBufs(pMGA->drmSubFD,
 			MGA_DMA_BUF_NR,
@@ -535,6 +523,24 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     DRICloseScreen(pScreen);
     return FALSE;
   }
+
+  pMGADRI->agpBufferOffset = init_offset + pMGADRIServer->agp_private;
+
+  /* Calculate texture constants for AGP texture space
+   */
+  {
+     CARD32 agpTextureOffset = MGA_DMA_BUF_SZ * MGA_DMA_BUF_NR;
+     CARD32 agpTextureSize = pMGADRI->agpSize - agpTextureOffset;
+     
+     i = mylog2(agpTextureSize / MGA_NR_TEX_REGIONS);
+     if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+	i = MGA_LOG_MIN_TEX_REGION_SIZE;
+  
+     pMGADRI->logAgpTextureGranularity = i;
+     pMGADRI->agpTextureSize = (agpTextureSize >> i) << i; 
+     pMGADRI->agpTextureOffset = agpTextureOffset;
+  }
+
    
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	     "[drm] added %d %d byte DMA buffers\n",

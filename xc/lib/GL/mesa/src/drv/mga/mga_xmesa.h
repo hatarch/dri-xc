@@ -41,7 +41,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
 #include "types.h"
-#include "xmesaP.h"
 #include "mgaregs.h"
 
 typedef struct {
@@ -60,19 +59,21 @@ typedef struct {
    int cpp;			/* for front and back buffers */
 
    int Attrib;
-   int mAccess;
+   unsigned int mAccess;
 
-   int frontOffset;
-   int frontPitch;
-   int backOffset;
-   int backPitch;
+   unsigned int frontOffset;
+   unsigned int frontPitch;
+   unsigned int backOffset;
+   unsigned int backPitch;
 
-   int depthOffset;
-   int depthPitch;
+   unsigned int depthOffset;
+   unsigned int depthPitch;
    int depthCpp;
 
-   int textureOffset[MGA_NR_TEX_HEAPS];
-   int textureSize[MGA_NR_TEX_HEAPS];
+   unsigned int dmaOffset;		
+
+   unsigned int textureOffset[MGA_NR_TEX_HEAPS];
+   unsigned int textureSize[MGA_NR_TEX_HEAPS];
    int logTextureGranularity[MGA_NR_TEX_HEAPS];
    char *texVirtual[MGA_NR_TEX_HEAPS];
 
@@ -80,7 +81,9 @@ typedef struct {
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
 
-   mgaRegion agp_tex;
+   /* Maps the dma buffers as well as textures ? 
+    */
+   mgaRegion agp;
 
 } mgaScreenPrivate;
 

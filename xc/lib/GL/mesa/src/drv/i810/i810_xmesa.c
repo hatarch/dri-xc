@@ -47,7 +47,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810tex.h"
 #include "i810span.h"
 #include "i810tris.h"
-#include "i810swap.h"
 #include "i810pipeline.h"
 #include "i810ioctl.h"
 
@@ -74,20 +73,8 @@ int I810_DEBUG = (0
 
 static i810ContextPtr      i810Ctx = 0;
 
-i810Glx_t	i810glx;
 
-static int count_bits(unsigned int n)
-{
-   int bits = 0;
-
-   while (n > 0) {
-      if (n & 1) bits++;
-      n >>= 1;
-   }
-   return bits;
-}
-
-/* These functions are accessed by dlsym from dri_mesa_init.c:
+/* These functions are accessed externally to the driver:
  *
  * XMesaInitDriver
  * XMesaResetDriver
@@ -101,13 +88,25 @@ static int count_bits(unsigned int n)
  * XMesaSwapBuffers
  * XMesaMakeCurrent
  *
- * So this is kind of the public interface to the driver.  The driver
- * uses the X11 mesa driver context as a kind of wrapper around its
- * own driver context - but there isn't much justificiation for doing
- * it that way - the DRI might as well use a (void *) to refer to the
- * driver contexts.  Nothing in the X context really gets used.
  */
 
+
+static drmBufMapPtr i810_create_empty_buffers(void)
+{
+   drmBufMapPtr retval;
+   
+   retval = (drmBufMapPtr)Xmalloc(sizeof(drmBufMap));
+   if(retval == NULL) return NULL;
+   memset(retval, 0, sizeof(drmBufMap));
+   retval->list = (drmBufPtr)Xmalloc(sizeof(drmBuf) * I810_DMA_BUF_NR);
+   if(retval->list == NULL) {
+      Xfree(retval);
+      return NULL;
+   }
+   memset(retval->list, 0, sizeof(drmBuf) * I810_DMA_BUF_NR);
+   fprintf(stderr, "retval : %p, retval->list : %p\n", retval, retval->list);
+   return retval;
+}
 
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -146,9 +145,13 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
 	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
 
-   i810Screen->bufs = drmMapBufs(sPriv->fd);
+   i810Screen->bufs = i810_create_empty_buffers();
+   if(i810Screen->bufs == NULL)
+   {
+      Xfree(i810Screen);
+      return GL_FALSE;
+   }
     
-
    i810Screen->back.handle = gDRIPriv->backbuffer;
    i810Screen->back.size = gDRIPriv->backbufferSize;
 
@@ -186,11 +189,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    }
 
 
-   /* Ditch i810glx in favor of i810Screen?
-    */
-   memset(&i810glx, 0, sizeof(i810glx));
-   i810glx.texVirtual = i810Screen->tex.map;
-   
    i810DDFastPathInit();
    i810DDTrifuncInit();
    i810DDSetupInit();
@@ -211,110 +209,47 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
    Xfree(i810Screen);
 }
 
-/* Accessed by dlsym from dri_mesa_init.c
- */
-XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
-			      XMesaVisualInfo visinfo,
-			      GLboolean rgb_flag,
-			      GLboolean alpha_flag,
-			      GLboolean db_flag,
-			      GLboolean stereo_flag,
-			      GLboolean ximage_flag,
-			      GLint depth_size,
-			      GLint stencil_size,
-                              GLint accum_red_size,
-                              GLint accum_green_size,
-                              GLint accum_blue_size,
-                              GLint accum_alpha_size,
-                              GLint num_samples,
-                              GLint level,
-                              GLint visualCaveat )
+
+GLvisual *XMesaCreateVisual(Display *dpy,
+                            __DRIscreenPrivate *driScrnPriv,
+                            const XVisualInfo *visinfo,
+                            const __GLXvisualConfig *config)
 {
-   XMesaVisual v;
-
-   /* Only RGB visuals are supported on the I810 boards */
-   if (!rgb_flag) return 0;
-
-   v = (XMesaVisual)Xmalloc(sizeof(struct xmesa_visual));
-   if (!v) return 0;
-
-   v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
-   if(!v->visinfo) {
-      Xfree(v);
-      return 0;
-   }
-   memcpy(v->visinfo, visinfo, sizeof(*visinfo));
-
-   v->display = display;
-   v->level = level;
-   v->VisualCaveat = visualCaveat;
-   v->gl_visual = _mesa_create_visual(rgb_flag,
-                                      GL_FALSE,  /* alpha flag */
-                                      db_flag,
-                                      stereo_flag,
-                                      count_bits(visinfo->red_mask),
-                                      count_bits(visinfo->green_mask),
-                                      count_bits(visinfo->blue_mask),
-                                      0, /* alpha bits */
-                                      0, /* index bits */
-                                      depth_size,
-                                      stencil_size,
-                                      accum_red_size,
-                                      accum_green_size,
-                                      accum_blue_size,
-                                      accum_alpha_size,
-                                      0 /* num samples */ );
-   if (!v->gl_visual) {
-      Xfree(v->visinfo);
-      Xfree(v);
-      return NULL;
-   }
-   else
-      return v;
+   /* Drivers may change the args to _mesa_create_visual() in order to
+    * setup special visuals.
+    */
+   return _mesa_create_visual( config->rgba,
+                               config->doubleBuffer,
+                               config->stereo,
+                               _mesa_bitcount(visinfo->red_mask),
+                               _mesa_bitcount(visinfo->green_mask),
+                               _mesa_bitcount(visinfo->blue_mask),
+                               config->alphaSize,
+                               0, /* index bits */
+                               config->depthSize,
+                               config->stencilSize,
+                               config->accumRedSize,
+                               config->accumGreenSize,
+                               config->accumBlueSize,
+                               config->accumAlphaSize,
+                               0 /* num samples */ );
 }
 
-void XMesaDestroyVisual(XMesaVisual v)
-{
-   _mesa_destroy_visual(v->gl_visual);
-   Xfree(v->visinfo);
-   Xfree(v);
-}
 
-XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
-				__DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
+                              __DRIcontextPrivate *driContextPriv )
 {
-   GLcontext *ctx;
-   XMesaContext c;
+   GLcontext *ctx = driContextPriv->mesaContext;
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    drm_i810_sarea_t *saPriv=(drm_i810_sarea_t *)(((char*)sPriv->pSAREA)+
 						 sizeof(XF86DRISAREARec));
 
-   GLcontext *shareCtx = 0;
-
-   c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-   if (!c) {
-      return 0;
-   }
-
    imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {
-      Xfree(c);
-      return 0;
+      return GL_FALSE;
    }
-
-   c->driContextPriv = driContextPriv;
-   c->xm_visual = v;
-   c->xm_buffer = 0; /* Set by MakeCurrent */
-   c->display = v->display;
-   c->private = (void *)imesa;
-
-   if (share_list)
-      shareCtx=((i810ContextPtr)(share_list->private))->glCtx;
-
-   ctx = imesa->glCtx = gl_create_context(v->gl_visual, shareCtx, 
-					  (void*)imesa, GL_TRUE);
 
 
    /* Set the maximum texture size small enough that we can guarentee
@@ -322,20 +257,20 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     * in memory at once.
     */
    if (i810Screen->textureSize < 2*1024*1024) {
-      ctx->Const.MaxTextureLevels = 8;
+      ctx->Const.MaxTextureLevels = 9;
       ctx->Const.MaxTextureSize = 1<<8;
    } else if (i810Screen->textureSize < 8*1024*1024) {
-      ctx->Const.MaxTextureLevels = 9;
+      ctx->Const.MaxTextureLevels = 10;
       ctx->Const.MaxTextureSize = 1<<9;     
    } else {
-      ctx->Const.MaxTextureLevels = 10;
+      ctx->Const.MaxTextureLevels = 11;
       ctx->Const.MaxTextureSize = 1<<10;
    }      
 
 
    /* Dri stuff
     */
-   imesa->display = v->display;
+   imesa->display = dpy;
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->driFd = sPriv->fd;
    imesa->driHwLock = &sPriv->pSAREA->lock;
@@ -343,13 +278,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->i810Screen = i810Screen;
    imesa->driScreen = sPriv;
    imesa->sarea = saPriv;
-
-   imesa->glBuffer = gl_create_framebuffer(v->gl_visual,
-					   GL_FALSE,
-					   v->gl_visual->StencilBits > 0,
-					   v->gl_visual->AccumRedBits > 0,
-					   v->gl_visual->AlphaBits > 0);
-
+   imesa->glBuffer = NULL;
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
 
@@ -366,6 +295,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;
+
+   ctx->DriverCtx = (void *) imesa;
+   imesa->glCtx = ctx;
    
    i810DDExtensionsInit( ctx );
 
@@ -398,18 +330,19 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    i810DDInitState( imesa );
 
-   return c;
+   driContextPriv->driverPrivate = (void *) imesa;
+
+   return GL_TRUE;
 }
 
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-   i810ContextPtr imesa = (i810ContextPtr) c->private;
+   i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
    if (imesa) {
       i810TextureObjectPtr next_t, t;
 
       gl_destroy_context(imesa->glCtx);
-      gl_destroy_framebuffer(imesa->glBuffer);
 
       foreach_s (t, next_t, &(imesa->TexObjList))
 	 i810DestroyTexObj(imesa, t);
@@ -418,51 +351,51 @@ void XMesaDestroyContext(XMesaContext c)
 	 i810DestroyTexObj(imesa, t);
 
       Xfree(imesa);
-
-      c->private = 0;
    }
 }
 
-XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, XMesaWindow w,
-				    __DRIdrawablePrivate *driDrawPriv)
+GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
+                                        __DRIscreenPrivate *driScrnPriv,
+                                        __DRIdrawablePrivate *driDrawPriv,
+                                        GLvisual *mesaVis)
 {
-  return (XMesaBuffer)1;
+   return gl_create_framebuffer(mesaVis,
+                                GL_FALSE,  /* software depth buffer? */
+                                mesaVis->StencilBits > 0,
+                                mesaVis->AccumRedBits > 0,
+                                mesaVis->AlphaBits > 0
+                                );
 }
 
-XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, XMesaPixmap p,
-				    XMesaColormap c, 
-				    __DRIdrawablePrivate *driDrawPriv)
+
+GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
+                                        __DRIscreenPrivate *driScrnPriv,
+                                        __DRIdrawablePrivate *driDrawPriv,
+                                        GLvisual *mesaVis)
 {
-  return (XMesaBuffer)1;
+#if 0
+   /* Different drivers may have different combinations of hardware and
+    * software ancillary buffers.
+    */
+   return gl_create_framebuffer(mesaVis,
+                                GL_FALSE,  /* software depth buffer? */
+                                mesaVis->StencilBits > 0,
+                                mesaVis->AccumRedBits > 0,
+                                mesaVis->AlphaBits > 0
+                                );
+#else
+   return NULL;  /* not implemented yet */
+#endif
 }
 
-void XMesaDestroyBuffer(XMesaBuffer b)
-{
-}
 
-void XMesaSwapBuffers(XMesaBuffer bogus)
+void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 {
+   /* XXX should do swap according to the buffer, not the context! */
    i810ContextPtr imesa = i810Ctx; 
 
    FLUSH_VB( imesa->glCtx, "swap buffers" );
    i810SwapBuffers(imesa);
-}
-
-static void i810InitClipRects( i810ContextPtr imesa )
-{
-   switch (imesa->numClipRects) {
-   case 0:
-      imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
-					    SC_UPDATE_SCISSOR );
-      imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
-      imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
-      break;
-   case 1:
-      break;
-   default:
-      break;
-   }
-   imesa->dirty |= I810_EMIT_CLIPRECT;
 }
 
 
@@ -473,12 +406,12 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
 
    imesa->numClipRects = dPriv->numClipRects;
    imesa->pClipRects = dPriv->pClipRects;
+   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
    imesa->drawX = dPriv->x;
    imesa->drawY = dPriv->y;
 
    imesa->drawMap = imesa->driScreen->pFB;
    i810EmitDrawingRectangle( imesa );
-   i810InitClipRects( imesa );
 }
 
 
@@ -510,7 +443,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
    imesa->drawMap = imesa->i810Screen->back.map;
    i810EmitDrawingRectangle( imesa );
-   i810InitClipRects( imesa );
+   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
 
    if (I810_DEBUG & DEBUG_VERBOSE_DRI)
       for (i = 0 ; i < imesa->numClipRects ; i++) 
@@ -542,40 +475,37 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
 }
 
 
-GLboolean XMesaUnbindContext(XMesaContext c)
+GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
-   if (c->private)
-      ((i810ContextPtr)c->private)->dirty = ~0;
+   i810ContextPtr i810 = (i810ContextPtr) driContextPriv->driverPrivate;
+   if (i810)
+      i810->dirty = ~0;
 
    return GL_TRUE;
 }
 
 
-/* This looks buggy to me - the 'b' variable isn't used anywhere...
- * Hmm - It seems that the drawable is already hooked in to
- * driDrawablePriv.  
- */
-GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
+			   __DRIdrawablePrivate *driDrawPriv,
+			   __DRIdrawablePrivate *driReadPriv)
 {
-
-   if (c->private==(void *)i810Ctx) return GL_TRUE;
-
-   if (c) {
-      __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
-
-      i810Ctx = (i810ContextPtr)c->private;
-
-      gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
-
-      i810Ctx->driDrawable = dPriv;
+   if (driContextPriv) {
+      i810Ctx = (i810ContextPtr) driContextPriv->driverPrivate;
+      
+      gl_make_current2(i810Ctx->glCtx, driDrawPriv->mesaBuffer, 
+		       driReadPriv->mesaBuffer);
+      
+      
+      i810Ctx->driDrawable = driDrawPriv;
       i810Ctx->dirty = ~0;
-   
+      
       i810XMesaWindowMoved( i810Ctx );
-
+      
       if (!i810Ctx->glCtx->Viewport.Width)
-	 gl_Viewport(i810Ctx->glCtx, 0, 0, dPriv->w, dPriv->h);
-
-   } else {
+	 gl_Viewport(i810Ctx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+   }
+   else 
+   {
       gl_make_current(0,0);
       i810Ctx = NULL;
    }
@@ -622,10 +552,11 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * more broken than usual.
     */
    if (sarea->ctxOwner != me) {
-      i810glx.c_ctxlost++;
-      imesa->dirty |= I810_UPLOAD_CTX;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
-      imesa->dirty |= I810_UPLOAD_BUFFERS;
+      imesa->dirty |= (I810_UPLOAD_CTX |
+		       I810_UPLOAD_CLIPRECTS |
+		       I810_UPLOAD_BUFFERS |
+		       I810_UPLOAD_TEX0 |
+		       I810_UPLOAD_TEX1);
       sarea->ctxOwner = me;
    }
 
