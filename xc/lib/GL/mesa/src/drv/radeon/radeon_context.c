@@ -500,12 +500,17 @@ radeonCreateBuffer( Display *dpy,
       return GL_FALSE; /* not implemented */
    }
    else {
+      const GLboolean swDepth = GL_FALSE;
+      const GLboolean swAlpha = GL_FALSE;
+      const GLboolean swAccum = mesaVis->accumRedBits > 0;
+      const GLboolean swStencil = mesaVis->stencilBits > 0 &&
+         mesaVis->depthBits != 24;
       driDrawPriv->driverPrivate = (void *)
          _mesa_create_framebuffer( mesaVis,
-                                   GL_FALSE, /* software depth buffer? */
-                                   mesaVis->stencilBits > 0,
-                                   mesaVis->accumRedBits > 0,
-                                   GL_FALSE  /* software alpha buffer? */ );
+                                   swDepth,
+                                   swStencil,
+                                   swAccum,
+                                   swAlpha );
       return (driDrawPriv->driverPrivate != NULL);
    }
 }

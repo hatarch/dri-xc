@@ -599,7 +599,8 @@ static void radeonStencilMask( GLcontext *ctx, GLuint mask )
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
    rmesa->state.mask.rb3d_stencilrefmask &= ~RADEON_STENCIL_WRITE_MASK;
 
-   rmesa->state.mask.rb3d_stencilrefmask |= (ctx->Stencil.WriteMask << 24);
+   rmesa->state.mask.rb3d_stencilrefmask |=
+      (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT);
 }
 
 static void radeonStencilOp( GLcontext *ctx, GLenum fail,
@@ -680,9 +681,9 @@ static void radeonClearStencil( GLcontext *ctx, GLint s )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   rmesa->state.stencil.clear = ((GLuint)ctx->Stencil.Clear |
+   rmesa->state.stencil.clear = ((GLuint) ctx->Stencil.Clear |
 				 (0xff << RADEON_STENCIL_MASK_SHIFT) |
-				 (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
+				 (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT));
 }
 
 
@@ -1158,12 +1159,10 @@ void radeonInitState( radeonContextPtr rmesa )
 	       ctx->Visual.depthBits );
       exit( -1 );
    }
-#if 0
-   rmesa->state.stencil.hwBuffer = ( ctx->Visual.stencilBits &&
+
+   /* Only have hw stencil when depth buffer is 24 bits deep */
+   rmesa->state.stencil.hwBuffer = ( ctx->Visual.stencilBits > 0 &&
 				     ctx->Visual.depthBits == 24 );
-#else
-   rmesa->state.stencil.hwBuffer = GL_FALSE;
-#endif
 
    rmesa->RenderIndex = ~0;
    rmesa->Fallback = 0;

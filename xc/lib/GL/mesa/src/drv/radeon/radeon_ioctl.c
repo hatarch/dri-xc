@@ -657,12 +657,10 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_DEPTH_BIT;
    }
 
-#if 0
    if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
       flags |= DRM_RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
-#endif
 
    if ( flags ) {
       /* Flip top to bottom */
