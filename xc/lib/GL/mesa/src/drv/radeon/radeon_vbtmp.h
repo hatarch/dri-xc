@@ -17,7 +17,7 @@ static void TAG(emit)( GLcontext *ctx,
    radeonVertex *v = (radeonVertex *)dest;
    int i;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (IND & RADEON_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
@@ -237,7 +237,7 @@ static void TAG(interp)( GLcontext *ctx,
    radeonVertex *in  = (radeonVertex *)(radeonverts + (eout << shift));
    radeonVertex *out = (radeonVertex *)(radeonverts + (ein << shift));
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    
    dst->v.x   = dstclip[0] * oow;	
    dst->v.y   = dstclip[1] * oow;	

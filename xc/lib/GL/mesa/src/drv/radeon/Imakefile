@@ -52,6 +52,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
    RADEONSRCS = radeon_context.c \
 		radeon_ioctl.c \
 		radeon_lock.c \
+		radeon_render.c \
                 radeon_screen.c \
 		radeon_span.c \
 		radeon_state.c \
@@ -65,6 +66,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
    RADEONOBJS = radeon_context.o \
 		radeon_ioctl.o \
 		radeon_lock.o \
+		radeon_render.o \
                 radeon_screen.o \
 		radeon_span.o \
 		radeon_state.o \

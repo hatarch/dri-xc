@@ -208,6 +208,26 @@ static void radeonInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
 }
 
+extern const struct gl_pipeline_stage _radeon_render_stage;
+
+static const struct gl_pipeline_stage *radeon_pipeline[] = {
+   &_tnl_update_material_stage, 
+   &_tnl_vertex_transform_stage, 
+   &_tnl_normal_transform_stage, 
+   &_tnl_lighting_stage,	
+   &_tnl_fog_coordinate_stage,
+   &_tnl_texgen_stage, 
+   &_tnl_texture_transform_stage, 
+				/* REMOVE: point attenuation stage */
+#if 0
+   &_radeon_render_stage,	/* ADD: unclipped rastersetup-to-dma */
+#endif
+   &_tnl_render_stage,		
+   0,
+};
+
+
+
 /* Initialize the driver's misc functions.
  */
 static void radeonInitDriverFuncs( GLcontext *ctx )
@@ -312,6 +332,13 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    _ac_CreateContext( ctx );
    _tnl_CreateContext( ctx );
    _swsetup_CreateContext( ctx );
+
+
+   /* Install the customized pipeline:
+    */
+   _tnl_destroy_pipeline( ctx );
+   _tnl_install_pipeline( ctx, radeon_pipeline );
+
 
    radeonInitVB( ctx );
    radeonInitExtensions( ctx );

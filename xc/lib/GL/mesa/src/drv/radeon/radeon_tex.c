@@ -313,6 +313,7 @@ static void radeonBindTexture( GLcontext *ctx, GLenum target,
 	  */
 	 t->tObj = tObj;
 	 t->dirty_images = ~0;
+	 t->pp_txfilter = RADEON_BORDER_MODE_OGL;
 	 tObj->DriverData = t;
 	 make_empty_list( t );
 	 radeonSetTexWrap( t, tObj->WrapS, tObj->WrapT );

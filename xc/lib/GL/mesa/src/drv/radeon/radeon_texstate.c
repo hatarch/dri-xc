@@ -226,14 +226,14 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
    /* Hardware state:
     */
-   t->pp_txfilter = ((log2Size << RADEON_MAX_MIP_LEVEL_SHIFT) |
-			   RADEON_BORDER_MODE_OGL);
+   t->pp_txfilter &= ~RADEON_MAX_MIP_LEVEL_MASK;
+   t->pp_txfilter |= log2Size << RADEON_MAX_MIP_LEVEL_SHIFT;
 
    t->pp_txformat = (txformat | txalpha |
-			   (log2Width << RADEON_TXF_WIDTH_SHIFT) |
-			   (log2Height << RADEON_TXF_HEIGHT_SHIFT) |
-			   RADEON_TXF_ENDIAN_NO_SWAP |
-			   RADEON_TXF_PERSPECTIVE_ENABLE);
+		     (log2Width << RADEON_TXF_WIDTH_SHIFT) |
+		     (log2Height << RADEON_TXF_HEIGHT_SHIFT) |
+		     RADEON_TXF_ENDIAN_NO_SWAP |
+		     RADEON_TXF_PERSPECTIVE_ENABLE);
 
    radeonUploadTexImages( rmesa, t );
 }

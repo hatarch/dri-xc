@@ -116,4 +116,8 @@ extern void radeon_emit_contiguous_verts( GLcontext *ctx,
 					  GLuint start,
 					  GLuint count );
 
+extern void radeon_emit_indexed_verts( GLcontext *ctx,
+				       GLuint start,
+				       GLuint count );
+
 #endif

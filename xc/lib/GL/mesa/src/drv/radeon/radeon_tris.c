@@ -190,7 +190,8 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
  *                    Emit primitives with indexed vertices            *
  ***********************************************************************/
 
-
+/* Todo bench shorts vs. ints & shifts -- alignment issues?
+ */
 static __inline void radeon_elt_quad( radeonContextPtr rmesa,
 				      GLuint v0,
 				      GLuint v1,
@@ -230,7 +231,7 @@ static __inline void radeon_elt_point( radeonContextPtr rmesa,
 					GLuint v0 )
 {
    GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 1 * 2 );
-   elts[0] = v0;
+   elts[0] = (GLushort)v0;
 }
 
 /***********************************************************************
@@ -581,11 +582,11 @@ radeon_fallback_point( radeonContextPtr rmesa,
 
 
 /**********************************************************************/
-/*      Render whole begin/end objects with indexed vertices          */
+/*      Render unclipped begin/end objects with indexed vertices      */
 /**********************************************************************/
 
 #if defined(RADEON_USE_INDEXED_VERTS)
-#define VERT(x) (firstvert - x)
+#define VERT(x) (x)
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
       radeon_elt_point( rmesa, VERT(ELT(start)) );
@@ -615,7 +616,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
 #endif
 
 /**********************************************************************/
-/*                 Render whole begin/end objects                     */
+/*               Render unclipped begin/end objects                   */
 /**********************************************************************/
 
 #if !defined(RADEON_USE_INDEXED_VERTS)
@@ -629,7 +630,10 @@ radeon_fallback_point( radeonContextPtr rmesa,
    radeon_draw_triangle( rmesa, VERT(v0), VERT(v1), VERT(v2) )
 #define RENDER_QUAD( v0, v1, v2, v3 ) \
    radeon_draw_quad( rmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
-#define INIT(x) radeonRenderPrimitive( ctx, x )
+#define INIT(x) do {					\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   radeonRenderPrimitive( ctx, x );			\
+} while (0)
 #define LOCAL_VARS						\
     radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
     const GLuint shift = rmesa->vertex_stride_shift;		\

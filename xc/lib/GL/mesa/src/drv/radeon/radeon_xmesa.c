@@ -199,6 +199,7 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 radeonCtx->driDrawable = driDrawPriv;
 	 radeonCtx->upload_cliprects = 1;
 	 radeonUpdateWindow( radeonCtx->glCtx );
+	 radeonUpdateViewportOffset( radeonCtx->glCtx );
       }
 
       _mesa_make_current2( radeonCtx->glCtx,

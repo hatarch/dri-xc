@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_context.h"
 #include "radeon_vb.h"
 #include "radeon_ioctl.h"
+#include "radeon_state.h"
 
 /* Can do better with integer math:
  */
@@ -246,8 +247,6 @@ static void transition_to_proj_tex( GLcontext *ctx )
 
    /* Radeon handles projective textures nicely; just have to change
     * up to the new vertex format.
-    *
-    * FIXME: vc_format pingpongs each call to ValidateBuildProjVerts.  
     */
    if (setup_tab[ind].vc_format != rmesa->vc_format) {
       RADEON_STATECHANGE(rmesa, 0);
@@ -326,15 +325,41 @@ void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 
 
 
-void radeon_emit_contiguous_verts( GLcontext *ctx,
-				 GLuint start,
-				 GLuint count )
+void radeon_emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint vertsize = rmesa->vertsize * 4;
    CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertsize );
    rmesa->num_verts += count - start;
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize );
+}
+
+
+void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint vertsize = rmesa->vertsize * 4;
+   GLuint bufsz = (count-start) * vertsize;
+   CARD32 *dest;
+
+   rmesa->vertex_low = (rmesa->vertex_low + 63) & ~63; /* alignment */
+   rmesa->vertex_last_prim = rmesa->vertex_low;
+
+   dest = radeonAllocDmaLow( rmesa, bufsz );
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize );
+   
+   rmesa->retained_buffer = rmesa->vertex_buffer;
+   rmesa->vb_offset = (rmesa->vertex_buffer->idx * RADEON_BUFFER_SIZE + 
+		       rmesa->vertex_low - bufsz);
+
+   rmesa->vertex_low = (rmesa->vertex_low + 0x7) & ~0x7;  /* alignment */
+   rmesa->vertex_last_prim = rmesa->vertex_low;
+
+
+/*     fprintf(stderr, "radeon_emit_indexed_verts rbuf %d offset %x vbuf %d\n", */
+/*  	   rmesa->retained_buffer->idx,  */
+/*  	   rmesa->vb_offset, */
+/*  	   rmesa->vertex_buffer->idx); */
 }
 				   
 

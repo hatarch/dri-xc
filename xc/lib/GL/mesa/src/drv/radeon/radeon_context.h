@@ -200,10 +200,12 @@ struct radeon_context {
    /* Vertex buffers
     */
    drmBufPtr  vertex_buffer;
+   drmBufPtr  retained_buffer;
    char *vertex_addr;
    GLuint vertex_low;
    GLuint vertex_high;
    GLuint vertex_last_prim;
+   GLuint vb_offset;
    
 
    /* This will become a per-client shared mapping.  For now it just
