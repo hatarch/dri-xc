@@ -5580,12 +5580,6 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
-	if (info->irq) {
-	    /* Need to make sure interrupts are enabled */
-	    unsigned char *RADEONMMIO = info->MMIO;
-	    OUTREG(RADEON_GEN_INT_CNTL, info->gen_int_cntl);
-	}
-
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
