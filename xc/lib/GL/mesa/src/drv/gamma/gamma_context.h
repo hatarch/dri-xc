@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_context.h,v 1.3 2002/09/18 17:11:40 tsi Exp $ */
 /*
  * Copyright 2001 by Alan Hourihane.
  *
@@ -20,7 +19,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  *
- * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ * Authors:  Alan Hourihane, <alanh@tungstengraphics.com>
  *
  */
 
@@ -34,7 +33,7 @@
 #include "gamma_screen.h"
 #include "macros.h"
 #include "mtypes.h"
-#include "drm.h"
+#include "glint_dri.h"
 #include "mm.h"
 
 typedef union {
@@ -59,8 +58,7 @@ typedef union {
 extern void	  gammaDDUpdateHWState(GLcontext *ctx);
 extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
 extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
-extern GLboolean gammaCreateContext( Display *dpy,
-                                     const __GLcontextModes *glVisual,
+extern GLboolean gammaCreateContext( const __GLcontextModes *glVisual,
                                      __DRIcontextPrivate *driContextPriv,
                                      void *sharedContextPrivate);
 
@@ -144,7 +142,7 @@ struct gamma_texture_object_t {
    int bound;
 
    PMemBlock MemBlock;   
-   char *BufAddr;
+   char * BufAddr;
    
    GLuint min_level;
    GLuint max_level;
@@ -205,6 +203,9 @@ void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 extern void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode );
 #define FALLBACK( imesa, bit, mode ) gammaFallback( imesa, bit, mode )
 
+void gammaSwapOutTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+
 /* Use the templated vertex formats.  Only one of these is used in gamma.
  */
 #define TAG(x) gamma##x
@@ -238,7 +239,7 @@ struct gamma_context {
 	GLuint 			new_state;
 	GLuint 			dirty;
 
-  	drm_gamma_sarea_t	*sarea; 
+  	GLINTSAREADRIPtr        sarea; 
 
         /* Temporaries for translating away float colors:
 	 */
@@ -247,8 +248,6 @@ struct gamma_context {
 
    	/* Mirrors of some DRI state
     	 */
-   	Display *display;			/* X server display */
-
    	drmContext hHWContext;
    	drmLock *driHwLock;
    	int driFd;
@@ -299,7 +298,7 @@ struct gamma_context {
 
 	memHeap_t *texHeap;
 
-   	int lastSwap;
+   	unsigned int lastSwap;
    	int texAge;
    	int ctxAge;
    	int dirtyAge;

@@ -23,18 +23,16 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  * Authors:
- *    Keith Whitwell <keithw@valinux.com>
+ *    Keith Whitwell <keith@tungstengraphics.com>
  */
 
 #ifndef MGALIB_INC
 #define MGALIB_INC
 
-#include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "mtypes.h"
-#include "drm.h"
+#include "xf86drm.h"
 #include "mm.h"
-#include "mem.h"
 #include "mga_sarea.h"
 
 
@@ -120,7 +118,7 @@ typedef struct mga_texture_object_s
 struct mga_context_t {
 
    GLcontext *glCtx;
-   GLuint lastStamp;		/* fullscreen breaks dpriv->laststamp,
+   unsigned int lastStamp;		/* fullscreen breaks dpriv->laststamp,
 				 * need to shadow it here. */
 
    /* Bookkeeping for texturing
@@ -202,6 +200,9 @@ struct mga_context_t {
    drmBufPtr  vertex_dma_buffer;
    drmBufPtr  iload_buffer;
 
+   /* VBI
+    */
+   GLuint vbl_seq;
 
    /* Drawable, cliprect and scissor information
     */
@@ -234,7 +235,6 @@ struct mga_context_t {
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
-   Display *display;
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    struct mga_screen_private_s *mgaScreen;

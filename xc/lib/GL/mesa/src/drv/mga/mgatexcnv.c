@@ -23,11 +23,8 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  * Authors:
- *    Keith Whitwell <keithw@valinux.com>
+ *    Keith Whitwell <keith@tungstengraphics.com>
  */
-
-#include <stdlib.h>
-#include <stdio.h>
 
 #include <GL/gl.h>
 

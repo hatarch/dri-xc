@@ -87,6 +87,7 @@ typedef struct __DRIdisplayRec  __DRIdisplay;
 typedef struct __DRIscreenRec   __DRIscreen;
 typedef struct __DRIcontextRec  __DRIcontext;
 typedef struct __DRIdrawableRec __DRIdrawable;
+typedef struct __DRIdriverRec   __DRIdriver;
 
 extern __DRIscreen *__glXFindDRIScreen(Display *dpy, int scrn);
 
@@ -216,11 +217,30 @@ struct __DRIdrawableRec {
     void *private;
 };
 
+
+typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
+                                  int numConfigs, __GLXvisualConfig *config);
+
+typedef void *(*RegisterExtensionsFunc)(void);
+
+/*
+** We keep a linked list of these structures, one per DRI device driver.
+*/
+struct __DRIdriverRec {
+   const char *name;
+   void *handle;
+   CreateScreenFunc createScreenFunc;
+   RegisterExtensionsFunc registerExtensionsFunc;
+   struct __DRIdriverRec *next;
+};
+
 /*
 ** Function to create and DRI display data and initialize the display
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
+
+extern  __DRIdriver *driGetDriver(Display *dpy, int scrNum);
 
 extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
@@ -404,7 +424,6 @@ struct __GLXcontextRec {
     ** context is not current to any drawable.
     */
     GLXDrawable currentDrawable;
-    GLXDrawable currentReadable;
 
     /*
     ** Constant strings that describe the server implementation
@@ -548,6 +567,10 @@ extern __GLXdisplayPrivate *__glXInitialize(Display*);
 /* Query drivers for dynamically registered extensions */
 extern void __glXRegisterExtensions(void);
 
+/* Functions for extending the GLX API: */
+extern void *__glXRegisterGLXFunction(const char *funcName, void *funcAddr);
+extern void __glXRegisterGLXExtensionString(const char *extName);
+
 
 /************************************************************************/
 
@@ -631,48 +654,6 @@ extern void __glXInitVertexArrayState(__GLXcontext*);
 */
 extern void __glXClientInfo (  Display *dpy, int opcode );
 
-/*
-** Size routines.  These determine how much data needs to be transfered
-** based on the clients arguments.  If an enumerant or other value
-** is illegal these procedures return 0.
-*/
-extern GLint __glCallLists_size(GLint, GLenum);
-extern GLint __glColorTableParameterfv_size(GLenum);
-extern GLint __glColorTableParameteriv_size(GLenum);
-extern GLint __glConvolutionParameterfv_size(GLenum);
-extern GLint __glConvolutionParameteriv_size(GLenum);
-extern GLint __glDrawPixels_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glReadPixels_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glLightModelfv_size(GLenum);
-extern GLint __glLightModeliv_size(GLenum);
-extern GLint __glLightfv_size(GLenum);
-extern GLint __glLightiv_size(GLenum);
-extern GLint __glMaterialfv_size(GLenum);
-extern GLint __glMaterialiv_size(GLenum);
-extern GLint __glFogfv_size(GLenum);
-extern GLint __glFogiv_size(GLenum);
-extern GLint __glTexImage1D_size(GLenum, GLenum, GLint);
-extern GLint __glTexImage2D_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glTexImage3D_size(GLenum, GLenum, GLint, GLint, GLint);
-extern GLint __glTexEnvfv_size(GLenum);
-extern GLint __glTexEnviv_size(GLenum);
-extern GLint __glTexGenfv_size(GLenum);
-extern GLint __glTexGendv_size(GLenum);
-extern GLint __glTexGeniv_size(GLenum);
-extern GLint __glTexParameterfv_size(GLenum);
-extern GLint __glTexParameteriv_size(GLenum);
-extern GLint __glGetMaterialfv_size(GLenum);
-extern GLint __glGetMaterialiv_size(GLenum);
-extern GLint __glGetLightfv_size(GLenum);
-extern GLint __glGetLightiv_size(GLenum);
-extern GLint __glGetTexParameterfv_size(GLenum);
-extern GLint __glGetTexParameteriv_size(GLenum);
-extern GLint __glGetTexEnvfv_size(GLenum);
-extern GLint __glGetTexEnviv_size(GLenum);
-extern GLint __glGetTexGenfv_size(GLenum);
-extern GLint __glGetTexGendv_size(GLenum);
-extern GLint __glGetTexGeniv_size(GLenum);
-
 /************************************************************************/
 
 /*
@@ -696,5 +677,11 @@ extern void _XSend(Display*, const void*, long);
 #define GLX_PREFIX(function)  function
 #endif
 
+
+extern char *__glXstrdup(const char *str);
+
+extern int __glXGetInternalVersion(void);
+
+extern Bool __glXWindowExists(Display *dpy, GLXDrawable draw);
 
 #endif /* !__GLX_client_h__ */

@@ -1,7 +1,7 @@
 #ifndef _GLX_glxproto_h_
 #define _GLX_glxproto_h_
 
-/* $XFree86: xc/include/GL/glxproto.h,v 1.5 2001/08/01 00:44:34 tsi Exp $ */
+/* $XFree86: xc/include/GL/glxproto.h,v 1.4 2001/04/10 16:07:49 dawes Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -1829,6 +1829,15 @@ typedef struct {
 /* Opcodes for GLX vendor private commands */
 
 #define X_GLXvop_QueryContextInfoEXT        1024
+
+
+/* New extension opcodes */
+
+#define X_GLrop_WindowPos3fARB               230
+#define X_GLrop_PointParameterfARB          2065
+#define X_GLrop_PointParameterfvARB         2066
+#define X_GLrop_ActiveStencilFaceEXT        4220
+
 
 
 #endif /* _GLX_glxproto_h_ */

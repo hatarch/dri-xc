@@ -3,7 +3,6 @@
 #ifndef _FFB_CONTEXT_H
 #define _FFB_CONTEXT_H
 
-#include <X11/Xlibint.h>
 #include "dri_util.h"
 
 #include "mtypes.h"
@@ -269,7 +268,6 @@ do {	if ((STATE_MASK) & ~((FMESA)->state_dirty)) {	\
 	drmContext		hHWContext;
 	drmLock			*driHwLock;
 	int			driFd;
-	Display			*display;
 
 	unsigned int		clear_pixel;
 	unsigned int		clear_depth;

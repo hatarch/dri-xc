@@ -21,6 +21,8 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(SERVERSRC)/mi \
 	   -I$(XF86SRC)/int10 -I$(XF86SRC)/ddc \
 	   -I$(XF86SRC)/i2c
 
+DEFINES = 
+
 ModuleObjectRule()
 
 #if DoLoadableServer
