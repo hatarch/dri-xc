@@ -41,10 +41,15 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
 				      tdfxVertex *tmp, float sz )
 {
    if ( sz <= 1.0 ) {
-      tdfxVertex vert = *tmp;
-      vert.v.x += PNT_X_OFFSET - TRI_X_OFFSET;
-      vert.v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
-      grDrawPoint( &vert );
+      /* Save and restore original x,y rather than copying whole
+       * vertex.
+       */
+      GLfloat x = tmp->v.x, y = tmp->v.y;
+      tmp->v.x += PNT_X_OFFSET - TRI_X_OFFSET;
+      tmp->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
+      grDrawPoint( tmp );
+      tmp->v.x = x;
+      tmp->v.y = y;
    }
    else {
       const GLfloat xLeft  = tmp->v.x - 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
@@ -77,19 +82,25 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
 
 
 static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
-				     const tdfxVertex *tmp0,
-				     const tdfxVertex *tmp1,
+				     tdfxVertex *tmp0,
+				     tdfxVertex *tmp1,
 				     float width )
 {
    if ( width <= 1.0 )
    {
-      tdfxVertex vert0 = *tmp0;
-      tdfxVertex vert1 = *tmp1;
-      vert0.v.x += LINE_X_OFFSET - TRI_X_OFFSET;
-      vert0.v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
-      vert1.v.x += LINE_X_OFFSET - TRI_X_OFFSET;
-      vert1.v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
-      grDrawLine(&vert0, &vert1);
+      /* Faster to save and restore 4 dwords than to copy 32 dwords.
+       */
+      GLfloat x0 = tmp0->v.x, y0 = tmp0->v.y;
+      GLfloat x1 = tmp1->v.x, y1 = tmp1->v.y;
+      tmp0->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      tmp0->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+      tmp1->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      tmp1->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+      grDrawLine(tmp0, tmp1);
+      tmp0->v.x = x0;
+      tmp0->v.y = y0;
+      tmp1->v.x = x1;
+      tmp1->v.y = y1;
    }
    else
    {
