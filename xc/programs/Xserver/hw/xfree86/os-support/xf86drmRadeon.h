@@ -152,14 +152,69 @@ typedef struct {
 typedef struct {
 	unsigned int start;
 	unsigned int finish;
-	unsigned int prim:8;
-	unsigned int stateidx:8;
+	unsigned int prim;
+	unsigned int stateidx:16;
 	unsigned int numverts:16; /* overloaded as offset/64 for elt prims */
         unsigned int vc_format;
 } drmRadeonPrim;
 
-#define RADEON_MAX_STATES 16
-#define RADEON_MAX_PRIMS  64
+
+/* New style per-packet identifiers for use in cmd_buffer ioctl with
+ * the RADEON_EMIT_PACKET command.  Comments relate new packets to old
+ * state bits and the packet size:
+ */
+#define RADEON_EMIT_PP_MISC                         0 /* context/7 */
+#define RADEON_EMIT_PP_CNTL                         1 /* context/3 */
+#define RADEON_EMIT_RB3D_COLORPITCH                 2 /* context/1 */
+#define RADEON_EMIT_RE_LINE_PATTERN                 3 /* line/2 */
+#define RADEON_EMIT_SE_LINE_WIDTH                   4 /* line/1 */
+#define RADEON_EMIT_PP_LUM_MATRIX                   5 /* bumpmap/1 */
+#define RADEON_EMIT_PP_ROT_MATRIX_0                 6 /* bumpmap/2 */
+#define RADEON_EMIT_RB3D_STENCILREFMASK             7 /* masks/3 */
+#define RADEON_EMIT_SE_VPORT_XSCALE                 8 /* viewport/6 */
+#define RADEON_EMIT_SE_CNTL                         9 /* setup/2 */
+#define RADEON_EMIT_SE_CNTL_STATUS                  10 /* setup/1 */
+#define RADEON_EMIT_RE_MISC                         11 /* misc/1 */
+#define RADEON_EMIT_PP_TXFILTER_0                   12 /* tex0/6 */
+#define RADEON_EMIT_PP_BORDER_COLOR_0               13 /* tex0/1 */
+#define RADEON_EMIT_PP_TXFILTER_1                   14 /* tex1/6 */
+#define RADEON_EMIT_PP_BORDER_COLOR_1               15 /* tex1/1 */
+#define RADEON_EMIT_PP_TXFILTER_2                   16 /* tex2/6 */
+#define RADEON_EMIT_PP_BORDER_COLOR_2               17 /* tex2/1 */
+#define RADEON_EMIT_SE_ZBIAS_FACTOR                 18 /* zbias/2 */
+#define RADEON_EMIT_SE_TCL_OUTPUT_VTX_FMT           19 /* tcl/11 */
+#define RADEON_EMIT_SE_TCL_MATERIAL_EMMISSIVE_RED   20 /* material/17 */
+#define RADEON_MAX_STATE_PACKETS                    21
+
+
+#define RADEON_CMD_PACKET    1
+#define RADEON_CMD_SCALARS   2
+#define RADEON_CMD_VECTORS   3
+#define RADEON_CMD_PRIMITIVE 4
+#define RADEON_CMD_DMA_DISCARD 5 /* discard current dma buf */
+
+typedef union {
+        int i;
+	struct { 
+		char cmd_type, pad0, pad1, pad2;
+	} header;
+	struct { 
+		char cmd_type, packet_id, pad0, pad1;
+	} packet;
+	struct { 
+		char cmd_type, offset, stride, count; 
+	} scalars;
+	struct { 
+		char cmd_type, offset, stride, count; 
+	} vectors;
+	struct { 
+		char cmd_type, buf_idx, pad0, pad1; 
+	} primitive;
+	struct { 
+		char cmd_type, buf_idx, pad0, pad1; 
+	} dma;
+} drmRadeonCmdHeader;
+
 
 extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
 extern int drmRadeonCleanupCP( int fd );
@@ -189,6 +244,7 @@ extern int drmRadeonFlushIndices( int fd, int prim, int indx,
 				  int start, int end, int discard );
 
 /* Replaces FlushVertexBuffer, FlushIndices
+ * Obsolete
  */
 extern int drmRadeonFlushPrims( int fd, int indx,
 				int discard, 
@@ -196,6 +252,14 @@ extern int drmRadeonFlushPrims( int fd, int indx,
 				drmRadeonState *state, 
 				int nr_prims,
 				drmRadeonPrim *prim );
+
+/* Replaces FlushPrims
+ */
+extern int drmRadeonCmdBuffer( int fd,
+			       int bufsz, char *buf,
+			       int nrboxes, 
+			       drmClipRectPtr boxes );
+
 
 extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
 				 int width, int height,
