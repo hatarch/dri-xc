@@ -1528,55 +1528,92 @@ _mesa_alloc_depth_buffer( GLcontext *ctx )
 void
 _mesa_clear_depth_buffer( GLcontext *ctx )
 {
+   SWcontext *swrast = SWRAST_CONTEXT(ctx);
+
+   fprintf(stderr, "%s\n", __FUNCTION__);
    if (ctx->Visual.depthBits == 0
-       || !ctx->DrawBuffer->DepthBuffer
        || !ctx->Depth.Mask) {
       /* no depth buffer, or writing to it is disabled */
+      fprintf(stderr, "%s: disabled\n", __FUNCTION__);
       return;
    }
 
    /* The loops in this function have been written so the IRIX 5.3
     * C compiler can unroll them.  Hopefully other compilers can too!
     */
-
    if (ctx->Scissor.Enabled) {
       /* only clear scissor region */
       if (ctx->Visual.depthBits <= 16) {
          const GLushort clearValue = (GLushort) (ctx->Depth.Clear * ctx->DepthMax);
          const GLint rows = ctx->DrawBuffer->_Ymax - ctx->DrawBuffer->_Ymin;
          const GLint cols = ctx->DrawBuffer->_Xmax - ctx->DrawBuffer->_Xmin;
-         const GLint rowStride = ctx->DrawBuffer->Width;
-         GLushort *dRow = (GLushort *) ctx->DrawBuffer->DepthBuffer
-            + ctx->DrawBuffer->_Ymin * rowStride + ctx->DrawBuffer->_Xmin;
-         GLint i, j;
-         for (i = 0; i < rows; i++) {
-            for (j = 0; j < cols; j++) {
-               dRow[j] = clearValue;
-            }
-            dRow += rowStride;
-         }
+	 if (ctx->DrawBuffer->DepthBuffer) {
+	    const GLint rowStride = ctx->DrawBuffer->Width;
+	    GLushort *dRow = (GLushort *) ctx->DrawBuffer->DepthBuffer
+	       + ctx->DrawBuffer->_Ymin * rowStride + ctx->DrawBuffer->_Xmin;
+	    GLint i, j;
+	    for (i = 0; i < rows; i++) {
+	       for (j = 0; j < cols; j++) {
+		  dRow[j] = clearValue;
+	       }
+	       dRow += rowStride;
+	    }
+	 } 
+	 else {
+	    GLushort span[MAX_WIDTH];
+	    GLint j;
+	    for (j = 0; j < cols; j++) 
+	       span[j] = clearValue;
+	    for (j = 0; j < rows; j++)
+	       swrast->Driver.WriteDepthSpan( ctx, 
+					      cols, ctx->DrawBuffer->_Xmin, j,
+					      (const GLdepth *)span, 0 );
+	 }
       }
       else {
          const GLuint clearValue = (GLuint) (ctx->Depth.Clear * ctx->DepthMax);
          const GLint rows = ctx->DrawBuffer->_Ymax - ctx->DrawBuffer->_Ymin;
          const GLint cols = ctx->DrawBuffer->_Xmax - ctx->DrawBuffer->_Xmin;
-         const GLint rowStride = ctx->DrawBuffer->Width;
-         GLuint *dRow = (GLuint *) ctx->DrawBuffer->DepthBuffer
-            + ctx->DrawBuffer->_Ymin * rowStride + ctx->DrawBuffer->_Xmin;
-         GLint i, j;
-         for (i = 0; i < rows; i++) {
-            for (j = 0; j < cols; j++) {
-               dRow[j] = clearValue;
-            }
-            dRow += rowStride;
-         }
+	 if (ctx->DrawBuffer->DepthBuffer) {
+	    const GLint rowStride = ctx->DrawBuffer->Width;
+	    GLuint *dRow = (GLuint *) ctx->DrawBuffer->DepthBuffer
+	       + ctx->DrawBuffer->_Ymin * rowStride + ctx->DrawBuffer->_Xmin;
+	    GLint i, j;
+	    for (i = 0; i < rows; i++) {
+	       for (j = 0; j < cols; j++) {
+		  dRow[j] = clearValue;
+	       }
+	       dRow += rowStride;
+	    }
+	 } 
+	 else {
+	    GLuint span[MAX_WIDTH];
+	    GLint j;
+	    for (j = 0; j < cols; j++) 
+	       span[j] = clearValue;
+	    for (j = 0; j < rows; j++)
+	       swrast->Driver.WriteDepthSpan( ctx, 
+					      cols, ctx->DrawBuffer->_Xmin, j,
+					      (const GLdepth *)span, 0 );
+	 }
       }
    }
    else {
       /* clear whole buffer */
       if (ctx->Visual.depthBits <= 16) {
          const GLushort clearValue = (GLushort) (ctx->Depth.Clear * ctx->DepthMax);
-         if ((clearValue & 0xff) == (clearValue >> 8)) {
+
+	 if (!ctx->DrawBuffer->DepthBuffer) {
+	    GLushort span[MAX_WIDTH];
+	    GLint j;
+	    for (j = 0; j < ctx->DrawBuffer->Width; j++) 
+	       span[j] = clearValue;
+	    for (j = 0; j < ctx->DrawBuffer->Height; j++)
+	       swrast->Driver.WriteDepthSpan( ctx, 
+					      ctx->DrawBuffer->Width, 0, j,
+					      (const GLdepth *)span, 0 );
+	 }
+         else if ((clearValue & 0xff) == (clearValue >> 8)) {
             if (clearValue == 0) {
                BZERO(ctx->DrawBuffer->DepthBuffer,
                      2*ctx->DrawBuffer->Width*ctx->DrawBuffer->Height);
@@ -1611,7 +1648,18 @@ _mesa_clear_depth_buffer( GLcontext *ctx )
       else {
          /* >16 bit depth buffer */
          const GLuint clearValue = (GLuint) (ctx->Depth.Clear * ctx->DepthMax);
-         if (clearValue == 0) {
+
+	 if (!ctx->DrawBuffer->DepthBuffer) {
+	    GLuint span[MAX_WIDTH];
+	    GLint j;
+	    for (j = 0; j < ctx->DrawBuffer->Width; j++) 
+	       span[j] = clearValue;
+	    for (j = 0; j < ctx->DrawBuffer->Height; j++)
+	       swrast->Driver.WriteDepthSpan( ctx, 
+					      ctx->DrawBuffer->Width, 0, j,
+					      (const GLdepth *)span, 0 );
+	 }
+         else if (clearValue == 0) {
             BZERO(ctx->DrawBuffer->DepthBuffer,
                 ctx->DrawBuffer->Width*ctx->DrawBuffer->Height*sizeof(GLuint));
          }

@@ -207,6 +207,7 @@ _swrast_Clear( GLcontext *ctx, GLbitfield mask,
 	       GLint x, GLint y, GLint width, GLint height )
 {
    SWcontext *swrast = SWRAST_CONTEXT(ctx);
+   
 #ifdef DEBUG
    {
       GLbitfield legalBits = DD_FRONT_LEFT_BIT |
