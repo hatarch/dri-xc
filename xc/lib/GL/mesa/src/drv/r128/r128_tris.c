@@ -53,16 +53,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_ioctl.h"
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
-   R128_CCE_VC_CNTL_PRIM_TYPE_POINT,       
-   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,        
-   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,        
-   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,        
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
-   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,    
+   R128_CCE_VC_CNTL_PRIM_TYPE_POINT,
+   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,
+   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,
+   R128_CCE_VC_CNTL_PRIM_TYPE_LINE,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST,
 };
 
 static void r128RasterPrimitive( GLcontext *ctx, GLuint hwprim );
@@ -74,20 +74,19 @@ static void r128RenderPrimitive( GLcontext *ctx, GLenum prim );
  ***********************************************************************/
 
 
-#if (defined (USE_X86_ASM))
-#define COPY_DWORDS( j, vb, vertsize, v )	\
-   __asm__ __volatile__( "rep ; movsl"		\
-			 : "=%c" (j), "=D" (vb)	\
-			 : "0" (vertsize),	\
-			   "D" ((long)vb),	\
-			   "S" ((long)v)	\
-			 : "esi" )
+#if defined(USE_X86_ASM)
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+   __asm__ __volatile__( "rep ; movsl"					\
+			 : "=%c" (j), "=D" (vb)				\
+			 : "0" (vertsize),				\
+			   "D" ((long)vb),				\
+			   "S" ((long)v) )
 #else
-#define COPY_DWORDS( j, vb, vertsize, v )	\
-do {						\
-   for ( j = 0 ; j < vertsize ; j++ )		\
-      vb[j] = v->ui[j];				\
-   vb += vertsize;				\
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+do {									\
+   for ( j = 0 ; j < vertsize ; j++ )					\
+      vb[j] = v->ui[j];							\
+   vb += vertsize;							\
 } while (0)
 #endif
 
@@ -247,10 +246,10 @@ static struct {
    to[2] = from[0];				\
 }
 
-#define VERT_SET_RGBA( v, c )    R128_COLOR( v->ub4[coloroffset], c ) 
+#define VERT_SET_RGBA( v, c )    R128_COLOR( v->ub4[coloroffset], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
-#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
 #define VERT_SET_SPEC( v, c )    if (havespec) R128_SPEC( v->ub4[5], c )
 #define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V(v0->ub4[5], v1->ub4[5])
@@ -377,12 +376,12 @@ static void init_rast_tab( void )
 
 /* This code is hit only when a mix of accelerated and unaccelerated
  * primitives are being drawn, and only for the unaccelerated
- * primitives.  
+ * primitives.
  */
-static void 
-r128_fallback_tri( r128ContextPtr rmesa, 
-		     r128Vertex *v0, 
-		     r128Vertex *v1, 
+static void
+r128_fallback_tri( r128ContextPtr rmesa,
+		     r128Vertex *v0,
+		     r128Vertex *v1,
 		     r128Vertex *v2 )
 {
    GLcontext *ctx = rmesa->glCtx;
@@ -394,7 +393,7 @@ r128_fallback_tri( r128ContextPtr rmesa,
 }
 
 
-static void 
+static void
 r128_fallback_line( r128ContextPtr rmesa,
 		    r128Vertex *v0,
 		    r128Vertex *v1 )
@@ -407,8 +406,8 @@ r128_fallback_line( r128ContextPtr rmesa,
 }
 
 
-static void 
-r128_fallback_point( r128ContextPtr rmesa, 
+static void
+r128_fallback_point( r128ContextPtr rmesa,
 		     r128Vertex *v0 )
 {
    GLcontext *ctx = rmesa->glCtx;
@@ -444,8 +443,8 @@ r128_fallback_point( r128ContextPtr rmesa,
     const char *r128verts = (char *)rmesa->verts;		\
     const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
     (void) elt;
-#define RESET_STIPPLE 
-#define RESET_OCCLUSION 
+#define RESET_STIPPLE
+#define RESET_OCCLUSION
 #define PRESERVE_VB_DEFS
 #define ELT(x) (x)
 #define TAG(x) r128_##x##_verts
@@ -461,7 +460,7 @@ r128_fallback_point( r128ContextPtr rmesa,
 /*                    Render clipped primitives                       */
 /**********************************************************************/
 
-static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				     GLuint n )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
@@ -470,7 +469,7 @@ static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
-   /* Render the new vertices as an unclipped polygon. 
+   /* Render the new vertices as an unclipped polygon.
     */
    {
       GLuint *tmp = VB->Elts;
@@ -488,14 +487,14 @@ static void r128RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
-static void r128FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void r128FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 					 GLuint n )
 {
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
    GLuint vertsize = rmesa->vertex_size;
    GLuint *vb = r128AllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize );
-   GLubyte *r128verts = (GLubyte *)rmesa->verts;			
-   const GLuint shift = rmesa->vertex_stride_shift;       	
+   GLubyte *r128verts = (GLubyte *)rmesa->verts;
+   const GLuint shift = rmesa->vertex_stride_shift;
    const GLuint *start = (const GLuint *)VERT(elts[0]);
    int i,j;
 
@@ -536,7 +535,7 @@ static void r128ChooseRenderState(GLcontext *ctx)
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-    
+
    if (flags & (ANY_RASTER_FLAGS|ANY_FALLBACK_FLAGS)) {
       rmesa->draw_point = r128_draw_point;
       rmesa->draw_line = r128_draw_line;
@@ -588,8 +587,8 @@ static void r128ChooseRenderState(GLcontext *ctx)
 static void r128PipelineStart( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   
-   if (rmesa->new_state) 
+
+   if (rmesa->new_state)
       r128DDUpdateHWState( ctx );
 
    if (!rmesa->Fallback && rmesa->NewGLState) {
@@ -644,7 +643,7 @@ static void r128RenderPrimitive( GLcontext *ctx, GLenum prim )
    GLuint hw = hw_prim[prim];
    rmesa->render_primitive = prim;
    if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
-      return;   
+      return;
    r128RasterPrimitive( ctx, hw );
 }
 
@@ -654,7 +653,7 @@ static void r128RenderStart( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
    /* Check for projective texturing.  Make sure all texcoord
-    * pointers point to something.  (fix in mesa?)  
+    * pointers point to something.  (fix in mesa?)
     */
    r128CheckTexSizes( ctx );
 
@@ -708,7 +707,7 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderStart = r128RenderStart;
 	 tnl->Driver.RenderPrimitive = r128RenderPrimitive;
 	 tnl->Driver.RenderFinish = r128RenderFinish;
-	 tnl->Driver.BuildProjectedVertices = r128BuildVertices; 
+	 tnl->Driver.BuildProjectedVertices = r128BuildVertices;
 	 rmesa->NewGLState |= (_R128_NEW_RENDER_STATE|
 			       _R128_NEW_VERTEX_STATE);
       }
@@ -732,7 +731,7 @@ void r128InitTriFuncs( GLcontext *ctx )
 
    tnl->Driver.PipelineStart = r128PipelineStart;
    tnl->Driver.RenderStart = r128RenderStart;
-   tnl->Driver.RenderFinish = r128RenderFinish; 
+   tnl->Driver.RenderFinish = r128RenderFinish;
    tnl->Driver.RenderPrimitive = r128RenderPrimitive;
    tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
    tnl->Driver.RenderInterp = _swsetup_RenderInterp;

@@ -75,20 +75,19 @@ static void radeonResetLineStipple( GLcontext *ctx );
  ***********************************************************************/
 
 
-#if (defined (USE_X86_ASM))
-#define COPY_DWORDS( j, vb, vertsize, v )	\
-   __asm__ __volatile__( "rep ; movsl"		\
-			 : "=%c" (j), "=D" (vb)	\
-			 : "0" (vertsize),	\
-			   "D" ((long)vb),	\
-			   "S" ((long)v)	\
-			 : "esi" )
+#if defined(USE_X86_ASM)
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+   __asm__ __volatile__( "rep ; movsl"					\
+			 : "=%c" (j), "=D" (vb)				\
+			 : "0" (vertsize),				\
+			   "D" ((long)vb),				\
+			   "S" ((long)v) )
 #else
-#define COPY_DWORDS( j, vb, vertsize, v )	\
-do {						\
-   for ( j = 0 ; j < vertsize ; j++ )		\
-      vb[j] = v->ui[j];				\
-   vb += vertsize;				\
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+do {									\
+   for ( j = 0 ; j < vertsize ; j++ )					\
+      vb[j] = ((GLuint *)v)[j];						\
+   vb += vertsize;							\
 } while (0)
 #endif
 
@@ -389,7 +388,7 @@ static void radeonChooseRenderState(GLcontext *ctx)
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-   
+
    if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
    if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
 
