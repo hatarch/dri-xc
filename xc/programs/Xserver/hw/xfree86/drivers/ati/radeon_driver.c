@@ -5321,65 +5321,73 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
     }
 #endif
 
-    info->IsSwitching = TRUE;
-    if (info->Clone && info->CloneModes) {
-	DisplayModePtr  clone_mode = info->CloneModes;
+    if (info->accelOn) info->accel->Sync(pScrn);
 
-	/* Try to match a mode on primary head 
-	 * FIXME: This may not be good if both heads don't have
-	 *        exactly the same list of mode.
-	 */
-	while (1) {
-	    if ((clone_mode->HDisplay == mode->HDisplay) &&
-		(clone_mode->VDisplay == mode->VDisplay) &&
-		(!info->PanelOff)) {
-		info->CloneFrameX0 = (info->CurCloneMode->HDisplay +
-				      info->CloneFrameX0 -
-				      clone_mode->HDisplay - 1) / 2;
-		info->CloneFrameY0 =
-		    (info->CurCloneMode->VDisplay + info->CloneFrameY0 -
-		     clone_mode->VDisplay - 1) / 2;
-		info->CurCloneMode = clone_mode;
-		break;
+    if (info->FBDev) {
+	ret = fbdevHWSwitchMode(scrnIndex, mode, flags);
+    } else {
+	info->IsSwitching = TRUE;
+	if (info->Clone && info->CloneModes) {
+	    DisplayModePtr  clone_mode = info->CloneModes;
+
+	    /* Try to match a mode on primary head 
+	     * FIXME: This may not be good if both heads don't have
+	     *        exactly the same list of mode.
+	     */
+	    while (1) {
+		if ((clone_mode->HDisplay == mode->HDisplay) &&
+		    (clone_mode->VDisplay == mode->VDisplay) &&
+		    (!info->PanelOff)) {
+		    info->CloneFrameX0 = (info->CurCloneMode->HDisplay +
+					  info->CloneFrameX0 -
+					  clone_mode->HDisplay - 1) / 2;
+		    info->CloneFrameY0 =
+			(info->CurCloneMode->VDisplay + info->CloneFrameY0 -
+			 clone_mode->VDisplay - 1) / 2;
+		    info->CurCloneMode = clone_mode;
+		    break;
+		}
+
+		if (!clone_mode->next) {
+		    if (info->CurCloneMode->next)
+			info->CurCloneMode = info->CurCloneMode->next;
+		    else
+			info->CurCloneMode = info->CloneModes;
+
+		    info->CloneFrameX0 = (info->CurCloneMode->HDisplay +
+					  info->CloneFrameX0 -
+					  clone_mode->HDisplay - 1) / 2;
+		    info->CloneFrameY0 =
+			(info->CurCloneMode->VDisplay + info->CloneFrameY0 -
+			 clone_mode->VDisplay - 1) / 2;
+		    break;
+		}
+
+		clone_mode = clone_mode->next;
 	    }
-
-	    if (!clone_mode->next) {
-		if (info->CurCloneMode->next)
-		    info->CurCloneMode = info->CurCloneMode->next;
-		else
-		    info->CurCloneMode = info->CloneModes;
-
-		info->CloneFrameX0 = (info->CurCloneMode->HDisplay +
-				      info->CloneFrameX0 -
-				      clone_mode->HDisplay - 1) / 2;
-		info->CloneFrameY0 =
-		    (info->CurCloneMode->VDisplay + info->CloneFrameY0 -
-		     clone_mode->VDisplay - 1) / 2;
-		break;
-	    }
-
-	    clone_mode = clone_mode->next;
 	}
-    }
-    ret = RADEONModeInit(xf86Screens[scrnIndex], mode);
+	ret = RADEONModeInit(xf86Screens[scrnIndex], mode);
 
-    if (info->CurCloneMode) {
-	if (info->CloneFrameX0 + info->CurCloneMode->HDisplay >=
-	    pScrn->virtualX)
-	    info->CloneFrameX0 =
-		pScrn->virtualX - info->CurCloneMode->HDisplay;
-	else if (info->CloneFrameX0 < 0)
-	    info->CloneFrameX0 = 0;
+	if (info->CurCloneMode) {
+	    if (info->CloneFrameX0 + info->CurCloneMode->HDisplay >=
+		pScrn->virtualX)
+		info->CloneFrameX0 =
+		    pScrn->virtualX - info->CurCloneMode->HDisplay;
+	    else if (info->CloneFrameX0 < 0)
+		info->CloneFrameX0 = 0;
 
-	if (info->CloneFrameY0 + info->CurCloneMode->VDisplay >=
-	    pScrn->virtualY)
-	    info->CloneFrameY0 =
-		pScrn->virtualY - info->CurCloneMode->VDisplay;
-	else if (info->CloneFrameY0 < 0)
-	    info->CloneFrameY0 = 0;
+	    if (info->CloneFrameY0 + info->CurCloneMode->VDisplay >=
+		pScrn->virtualY)
+		info->CloneFrameY0 =
+		    pScrn->virtualY - info->CurCloneMode->VDisplay;
+	    else if (info->CloneFrameY0 < 0)
+		info->CloneFrameY0 = 0;
 
-	pScrn->AdjustFrame(scrnIndex,
-			   info->CloneFrameX0, info->CloneFrameY0, 1);
+	    RADEONAdjustFrame(scrnIndex,
+			      info->CloneFrameX0, info->CloneFrameY0, 1);
+	}
+
+	info->IsSwitching = FALSE;
     }
 
     if (info->accelOn) {
@@ -5394,7 +5402,6 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
     }
 #endif
 
-    info->IsSwitching = FALSE;
     return ret;
 }
 
@@ -5416,8 +5423,6 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr    pScrn      = xf86Screens[scrnIndex];
     RADEONInfoPtr  info       = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-    int            Base;
 
 #ifdef XF86DRI
     if (info->CPStarted) DRILock(pScrn->pScreen, 0);
@@ -5425,26 +5430,31 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 
     if (info->accelOn) info->accel->Sync(pScrn);
 
-    Base = y * info->CurrentLayout.displayWidth + x;
-
-    switch (info->CurrentLayout.pixel_code) {
-    case 15:
-    case 16: Base *= 2; break;
-    case 24: Base *= 3; break;
-    case 32: Base *= 4; break;
-    }
-
-    Base &= ~7;                 /* 3 lower bits are always 0 */
-
-    if (info->Clone && (flags == 1)) {
-	Base += pScrn->fbOffset;
-	OUTREG(RADEON_CRTC2_OFFSET, Base);
+    if (info->FBDev) {
+	fbdevHWAdjustFrame(scrnIndex, x, y, flags);
     } else {
-	if (info->IsSecondary) {
+	unsigned char *RADEONMMIO = info->MMIO;
+	int            Base = y * info->CurrentLayout.displayWidth + x;
+
+	switch (info->CurrentLayout.pixel_code) {
+	case 15:
+	case 16: Base *= 2; break;
+	case 24: Base *= 3; break;
+	case 32: Base *= 4; break;
+	}
+
+	Base &= ~7;                 /* 3 lower bits are always 0 */
+
+	if (info->Clone && (flags == 1)) {
 	    Base += pScrn->fbOffset;
 	    OUTREG(RADEON_CRTC2_OFFSET, Base);
 	} else {
-	    OUTREG(RADEON_CRTC_OFFSET, Base);
+	    if (info->IsSecondary) {
+		Base += pScrn->fbOffset;
+		OUTREG(RADEON_CRTC2_OFFSET, Base);
+	    } else {
+		OUTREG(RADEON_CRTC_OFFSET, Base);
+	    }
 	}
     }
 
@@ -5476,6 +5486,12 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
+	if (info->irq) {
+	    /* Need to make sure interrupts are enabled */
+	    unsigned char *RADEONMMIO = info->MMIO;
+	    OUTREG(RADEON_GEN_INT_CNTL, info->gen_int_cntl);
+	}
+
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
