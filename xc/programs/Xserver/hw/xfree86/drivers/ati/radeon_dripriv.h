@@ -50,8 +50,8 @@ typedef struct {
 } RADEONConfigPrivRec, *RADEONConfigPrivPtr;
 
 typedef struct {
-    /* Nothing here yet */
-    int dummy;
+    drmContext ctx_id;
+    drmHandle sarea_handle;
 } RADEONDRIContextRec, *RADEONDRIContextPtr;
 
 #endif

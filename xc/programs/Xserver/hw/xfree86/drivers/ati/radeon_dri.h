@@ -96,6 +96,7 @@ typedef struct {
     drmSize       agpTexMapSize;
     int           log2AGPTexGran;
     int           agpTexOffset;
+    drmSize	  private_sarea_size;
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

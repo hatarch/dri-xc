@@ -61,6 +61,23 @@ int RADEON_DEBUG = (0
    );
 #endif
 
+char *radeonGetPerContextSAREA(int fd,
+			       drmContext hHWContext,
+			       drmSize size)
+{
+   drmHandle handle;
+   drmAddress address;
+   
+   if(drmGetContextPrivateMapping(fd, hHWContext, &handle) < 0) {
+      return NULL;
+   }
+   if(drmMap(fd, handle, size, &address) < 0) {
+      return NULL;
+   }
+
+   return address;
+}
+
 /* Create the device specific context.
  */
 GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
@@ -90,6 +107,15 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
+
+   rmesa->private_sarea = radeonGetPerContextSAREA(rmesa->driFd,
+					   rmesa->hHWContext,
+					   radeonScreen->private_sarea_size);
+   if(!rmesa->private_sarea) {
+      fprintf(stderr, "Can't map private SAREA\n");
+      FREE( rmesa );
+      return GL_FALSE;
+   }
 
    rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
    if ( !rmesa->tmp_matrix ) {

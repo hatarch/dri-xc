@@ -366,6 +366,7 @@ typedef struct {
     CARD32            re_width_height;
 
     CARD32            aux_sc_cntl;
+    int 	      private_sarea_size;
 #endif
 
     XF86VideoAdaptorPtr adaptor;
