@@ -115,7 +115,10 @@ extern void  XTestStealMotionData();
 #ifdef USE_VT_SYSREQ
 static Bool VTSysreqToggle = FALSE;
 #endif /* !USE_VT_SYSREQ */
-static Bool VTSwitchEnabled = TRUE;   /* Allows run-time disabling for *BSD */
+static Bool VTSwitchEnabled = TRUE;   /* Allows run-time disabling for
+                                         *BSD and for avoiding VT
+                                         switches when using the DRI
+                                         automatic full screen mode.*/
 
 extern fd_set EnabledDevices;
 
@@ -1301,6 +1304,14 @@ xf86EnableInputHandler(pointer handler)
     ih->enabled = TRUE;
     if (ih->fd >= 0)
 	AddEnabledDevice(ih->fd);
+}
+
+Bool
+xf86EnableVTSwitch(Bool new)
+{
+    Bool old        = VTSwitchEnabled;
+    VTSwitchEnabled = new;
+    return old;
 }
 
 #ifdef XTESTEXT1
