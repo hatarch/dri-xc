@@ -377,6 +377,8 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
+   rmesa->dma.flush = 0;
+
    if (rmesa->dma.current.buf) {
       struct radeon_dma_region *current = &rmesa->dma.current;
       GLuint current_offset = (rmesa->radeonScreen->agp_buffer_offset +
@@ -403,8 +405,6 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
       rmesa->swtcl.numverts = 0;
       current->start = current->ptr;
    }
-
-   rmesa->dma.flush = 0;
 }
 
 
@@ -425,6 +425,8 @@ static void flush_last_swtcl_prim_compat( radeonContextPtr rmesa )
 	   current->ptr);
    assert (current->start == 0);
 
+   rmesa->dma.flush = 0;
+
    if (current->ptr && current->buf) {
       assert (current->buf->refcount == 1);
 
@@ -443,7 +445,6 @@ static void flush_last_swtcl_prim_compat( radeonContextPtr rmesa )
    }
 
    rmesa->swtcl.numverts = 0;
-   rmesa->dma.flush = 0;
 }
 
 
