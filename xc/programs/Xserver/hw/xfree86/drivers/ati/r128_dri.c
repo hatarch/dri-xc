@@ -618,7 +618,7 @@ static Bool R128DRIMapInit(R128InfoPtr info, ScreenPtr pScreen)
 static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
-    int         pitch   = pScrn->virtualX;
+    int         pitch   = pScrn->displayWidth;
     int         cpp     = info->CurrentLayout.pixel_bytes;
     drmR128Init drmInfo;
 
@@ -634,7 +634,7 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
 
     drmInfo.front_offset        = (info->fbY * pitch * cpp +
 				   info->fbX * cpp);
-    drmInfo.front_pitch                = pitch;
+    drmInfo.front_pitch         = pitch;
     drmInfo.front_x             = info->fbX;
     drmInfo.front_y             = info->fbY;
 

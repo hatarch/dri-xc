@@ -63,6 +63,7 @@ struct r128_tex_obj {
 					   images need to be uploaded to
 					   local or AGP texture space */
 
+   GLuint		age;
    GLint		bound;		/* Texture unit currently bound to */
    GLint		heap;		/* Texture heap currently stored in */
    r128TexImage		image[R128_TEX_MAXLEVELS]; /* Image data for all

@@ -83,6 +83,11 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_MULTIDRAW		0x0020
 #define R128_FALLBACK_LOGICOP		0x0040
 
+/* Reasons why the GL_BLEND fallback mightn't work:
+ */
+#define R128_BLEND_ENV_COLOR	0x1
+#define R128_BLEND_MULTITEX	0x2
+
 /* Subpixel offsets for window coordinates:
  */
 #define SUBPIXEL_X (-0.5F)
@@ -133,7 +138,7 @@ struct r128_context {
    GLint		tmu_source[2];
    GLint		tex_dest[2];
    GLuint		blend_flags;
-   GLuint		envcolor;
+   CARD32		env_color;
    GLint		lod_bias;
 
    /* Texture object bookkeeping

@@ -299,8 +299,18 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    r128ctx->tmu_source[1] = 1;
    r128ctx->tex_dest[0] = R128_TEX0_BIT;
    r128ctx->tex_dest[1] = R128_TEX1_BIT;
+   r128ctx->blend_flags &= ~R128_BLEND_MULTITEX;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
+      if ( ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
+	   (r128ctx->env_color & 0x00ffffff) ) {
+	 r128ctx->multitex = 1;
+	 r128ctx->vertsize = 10;
+	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	 r128ctx->tmu_source[1] = 0;
+	 index |= R128_TEX1_BIT;
+      }
+
       index |= R128_TEX0_BIT;
    }
 
@@ -309,12 +319,23 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
 	 r128ctx->multitex = 1;
 	 r128ctx->vertsize = 10;
 	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	 r128ctx->blend_flags |= R128_BLEND_MULTITEX;
 	 index |= R128_TEX1_BIT;
       } else {
 	 /* Just a funny way of doing single texturing.
 	  */
 	 r128ctx->tmu_source[0] = 1;
 	 r128ctx->tex_dest[1] = R128_TEX0_BIT;
+
+	 if ( ctx->Texture.Unit[1].EnvMode == GL_BLEND &&
+	      (r128ctx->env_color & 0x00ffffff) ) {
+	    r128ctx->multitex = 1;
+	    r128ctx->vertsize = 10;
+	    r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	    r128ctx->tmu_source[1] = 1;
+	    index |= R128_TEX1_BIT;
+	 }
+
 	 index |= R128_TEX0_BIT;
       }
    }

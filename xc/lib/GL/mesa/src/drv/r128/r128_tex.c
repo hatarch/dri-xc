@@ -44,8 +44,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "enums.h"
 #include "mem.h"
 
-#define R128_BLIT_BUFFER_SHIFT		11
-
 
 static void r128SetTexWrap(r128TexObjPtr t, GLenum srwap, GLenum twrap);
 static void r128SetTexFilter(r128TexObjPtr t, GLenum minf, GLenum magf);
@@ -147,7 +145,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr r128ctx,
 		    tObj->Image[i]->Width *
 		    t->texelBytes);
 
-      /* Offsets must be 32-byte aligned for host data blits */
+      /* Offsets must be 32-byte aligned for host data blits and tiling */
       totalSize = (totalSize + 31) & ~31;
    }
    log2MinSize = log2Size - i + 1;
@@ -155,6 +153,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr r128ctx,
    t->totalSize = totalSize;
    t->internFormat = image->IntFormat;
 
+   t->age = 0;
    t->bound = 0;
    t->heap = 0;
    t->tObj = tObj;
@@ -240,61 +239,69 @@ static void r128SwapOutTexObj( r128ContextPtr r128ctx, r128TexObjPtr t )
 void r128PrintLocalLRU( r128ContextPtr r128ctx, int heap )
 {
    r128TexObjPtr t;
-   int           sz = 1 << (r128ctx->r128Screen->log2TexGran[heap]);
+   int sz = 1 << (r128ctx->r128Screen->log2TexGran[heap]);
 
-   foreach(t, &r128ctx->TexObjList[heap]) {
-      if (!t->tObj) {
-	 fprintf(stderr, "Placeholder %d at 0x%x sz 0x%x\n",
-		 t->memBlock->ofs / sz,
-		 t->memBlock->ofs,
-		 t->memBlock->size);
+   fprintf( stderr, "\nLocal LRU, heap %d:\n", heap );
+
+   foreach( t, &r128ctx->TexObjList[heap] ) {
+      if ( !t->tObj ) {
+	 fprintf( stderr, "Placeholder %d at 0x%x sz 0x%x\n",
+		  t->memBlock->ofs / sz,
+		  t->memBlock->ofs,
+		  t->memBlock->size );
       } else {
-	 fprintf(stderr, "Texture (bound %d) at 0x%x sz 0x%x\n",
-		 t->bound,
-		 t->memBlock->ofs,
-		 t->memBlock->size);
+	 fprintf( stderr, "Texture (bound %d) at 0x%x sz 0x%x\n",
+		  t->bound,
+		  t->memBlock->ofs,
+		  t->memBlock->size );
       }
    }
+
+   fprintf( stderr, "\n" );
 }
 
 void r128PrintGlobalLRU( r128ContextPtr r128ctx, int heap )
 {
    r128_tex_region_t *list = r128ctx->sarea->texList[heap];
-   int            i, j;
+   int i, j;
 
-   for (i = 0, j = R128_NR_TEX_REGIONS ; i < R128_NR_TEX_REGIONS ; i++) {
-      fprintf(stderr, "list[%d] age %d next %d prev %d\n",
-	      j, list[j].age, list[j].next, list[j].prev);
+   fprintf( stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list );
+
+   for ( i = 0, j = R128_NR_TEX_REGIONS ; i < R128_NR_TEX_REGIONS ; i++ ) {
+      fprintf( stderr, "list[%d] age %d next %d prev %d\n",
+	       j, list[j].age, list[j].next, list[j].prev );
       j = list[j].next;
-      if (j == R128_NR_TEX_REGIONS) break;
+      if ( j == R128_NR_TEX_REGIONS ) break;
    }
 
-   if (j != R128_NR_TEX_REGIONS) {
-      fprintf(stderr, "Loop detected in global LRU\n");
+   if ( j != R128_NR_TEX_REGIONS ) {
+      fprintf( stderr, "Loop detected in global LRU\n" );
+      for ( i = 0 ; i < R128_NR_TEX_REGIONS ; i++ ) {
+	 fprintf( stderr, "list[%d] age %d next %d prev %d\n",
+		  i, list[i].age, list[i].next, list[i].prev );
+      }
    }
+
+   fprintf( stderr, "\n" );
 }
 
 /* Reset the global texture LRU */
 /* NOTE: This function is only called while holding the hardware lock */
-static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
+static void r128ResetGlobalLRU( r128ContextPtr r128ctx, int heap )
 {
-   r128_tex_region_t *list   = r128ctx->sarea->texList[heap];
-   int            log2sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
-   int            i;
+   r128_tex_region_t *list = r128ctx->sarea->texList[heap];
+   int sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
+   int i;
 
-   r128ctx->lastTexAge[heap] = ++r128ctx->sarea->texAge[heap];
-
-   /*
-    * (Re)initialize the global circular LRU list.  The last element in
+   /* (Re)initialize the global circular LRU list.  The last element in
     * the array (R128_NR_TEX_REGIONS) is the sentinal.  Keeping it at
     * the end of the array allows it to be addressed rationally when
     * looking up objects at a particular location in texture memory.
     */
-
-   for (i = 0; (i+1) * log2sz <= r128ctx->r128Screen->texSize[heap]; i++) {
+   for ( i = 0 ; (i+1) * sz <= r128ctx->r128Screen->texSize[heap] ; i++ ) {
       list[i].prev = i-1;
       list[i].next = i+1;
-      list[i].age = r128ctx->sarea->texAge[heap];
+      list[i].age = 0;
    }
 
    i--;
@@ -303,19 +310,19 @@ static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
    list[i].next = R128_NR_TEX_REGIONS;
    list[R128_NR_TEX_REGIONS].prev = i;
    list[R128_NR_TEX_REGIONS].next = 0;
+   r128ctx->sarea->texAge[heap] = 0;
 }
 
 /* Update the local and glock texture LRUs */
 /* NOTE: This function is only called while holding the hardware lock */
-static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
+static void r128UpdateTexLRU( r128ContextPtr r128ctx, r128TexObjPtr t )
 {
-   int            heap   = t->heap;
+   int heap = t->heap;
    r128_tex_region_t *list = r128ctx->sarea->texList[heap];
-   int            log2sz = r128ctx->r128Screen->log2TexGran[heap];
-
-   int            start  = t->memBlock->ofs >> log2sz;
-   int            end    = (t->memBlock->ofs + t->memBlock->size-1) >> log2sz;
-   int            i;
+   int log2sz = r128ctx->r128Screen->log2TexGran[heap];
+   int start = t->memBlock->ofs >> log2sz;
+   int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
+   int i;
 
    r128ctx->lastTexAge[heap] = ++r128ctx->sarea->texAge[heap];
 
@@ -325,10 +332,10 @@ static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
    }
 
    /* Update our local LRU */
-   move_to_head(&r128ctx->TexObjList[heap], t);
+   move_to_head( &r128ctx->TexObjList[heap], t );
 
    /* Update the global LRU */
-   for (i = start ; i <= end ; i++) {
+   for ( i = start ; i <= end ; i++ ) {
       list[i].in_use = 1;
       list[i].age = r128ctx->lastTexAge[heap];
 
@@ -355,14 +362,14 @@ static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
    textures by pushing a placeholder texture onto the LRU list -- these
    are denoted by (tObj == NULL). */
 /* NOTE: This function is only called while holding the hardware lock */
-static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
-			     int offset, int size, int in_use)
+static void r128TexturesGone( r128ContextPtr r128ctx, int heap,
+			      int offset, int size, int in_use )
 {
    r128TexObjPtr t, tmp;
 
-   foreach_s (t, tmp, &r128ctx->TexObjList[heap]) {
-      if (t->memBlock->ofs >= offset + size ||
-	  t->memBlock->ofs + t->memBlock->size <= offset)
+   foreach_s ( t, tmp, &r128ctx->TexObjList[heap] ) {
+      if ( t->memBlock->ofs >= offset + size ||
+	   t->memBlock->ofs + t->memBlock->size <= offset )
 	 continue;
 
       /* It overlaps - kick it out.  Need to hold onto the currently
@@ -379,8 +386,14 @@ static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
       t = (r128TexObjPtr) CALLOC( sizeof(*t) );
       if (!t) return;
 
-      t->memBlock = mmAllocMem(r128ctx->texHeap[heap], size, 0, offset);
-      insert_at_head(&r128ctx->TexObjList[heap], t);
+      t->memBlock = mmAllocMem( r128ctx->texHeap[heap], size, 0, offset );
+      if ( !t->memBlock ) {
+	 fprintf( stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
+		  (int)size, (int)offset );
+	 mmDumpMemInfo( r128ctx->texHeap[heap] );
+	 return;
+      }
+      insert_at_head( &r128ctx->TexObjList[heap], t );
    }
 }
 
@@ -388,36 +401,49 @@ static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
    modified a region in which we have textures, then we need to figure
    out which of our textures has been removed, and update our global
    LRU. */
-void r128AgeTextures(r128ContextPtr r128ctx, int heap)
+void r128AgeTextures( r128ContextPtr r128ctx, int heap )
 {
    R128SAREAPriv *sarea = r128ctx->sarea;
 
-   if (sarea->texAge[heap] != r128ctx->lastTexAge[heap]) {
-      int log2sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
-      int nr     = 0;
+   if ( sarea->texAge[heap] != r128ctx->lastTexAge[heap] ) {
+      int sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
+      int nr = 0;
       int idx;
 
-      for (idx = sarea->texList[heap][R128_NR_TEX_REGIONS].prev;
-	   idx != R128_NR_TEX_REGIONS && nr < R128_NR_TEX_REGIONS;
-	   idx = sarea->texList[heap][idx].prev, nr++) {
-
+      /* Have to go right round from the back to ensure stuff ends up
+       * LRU in our local list...  Fix with a cursor pointer.
+       */
+      for ( idx = sarea->texList[heap][R128_NR_TEX_REGIONS].prev ;
+	    idx != R128_NR_TEX_REGIONS && nr < R128_NR_TEX_REGIONS ;
+	    idx = sarea->texList[heap][idx].prev, nr++ )
+      {
 	 /* If switching texturing schemes, then the SAREA might not
 	    have been properly cleared, so we need to reset the
 	    global texture LRU. */
-	 if (idx * log2sz > r128ctx->r128Screen->texSize[heap]) {
+	 if ( idx * sz > r128ctx->r128Screen->texSize[heap] ) {
 	    nr = R128_NR_TEX_REGIONS;
 	    break;
 	 }
 
-	 if (sarea->texList[heap][idx].age > r128ctx->lastTexAge[heap])
-	    r128TexturesGone(r128ctx, heap, idx * log2sz, log2sz,
-			     sarea->texList[heap][idx].in_use);
+	 if ( sarea->texList[heap][idx].age > r128ctx->lastTexAge[heap] ) {
+	    r128TexturesGone( r128ctx, heap, idx * sz, sz,
+			      sarea->texList[heap][idx].in_use );
+	 }
       }
 
-      if (nr == R128_NR_TEX_REGIONS) {
-	 r128TexturesGone(r128ctx, heap,
-			  0, r128ctx->r128Screen->texSize[heap], 0);
-	 r128ResetGlobalLRU(r128ctx, heap);
+      /* If switching texturing schemes, then the SAREA might not
+       * have been properly cleared, so we need to reset the
+       * global texture LRU.
+       */
+      if ( nr == R128_NR_TEX_REGIONS ) {
+	 r128TexturesGone( r128ctx, heap, 0,
+			   r128ctx->r128Screen->texSize[heap], 0 );
+	 r128ResetGlobalLRU( r128ctx, heap );
+      }
+
+      if ( 0 ) {
+	 r128PrintGlobalLRU( r128ctx, heap );
+	 r128PrintLocalLRU( r128ctx, heap );
       }
 
       r128ctx->dirty |= (R128_UPLOAD_CONTEXT |
@@ -897,7 +923,7 @@ int r128UploadTexImages( r128ContextPtr r128ctx, r128TexObjPtr t )
       } else {
 	 for ( i = maxLevel ; i >= minLevel ; i-- ) {
 	    t->setup.tex_offset[i] =
-	       t->image[maxLevel-i].offset + t->bufAddr;
+	       (t->image[maxLevel-i].offset + t->bufAddr);
 	 }
       }
       /* Fix AGP texture offsets */
@@ -975,6 +1001,8 @@ int r128UploadTexImages( r128ContextPtr r128ctx, r128TexObjPtr t )
 				 R128_ALPHA_FACTOR_TEX_ALPHA)
 #define ALPHA_COMB_MODULATE_NTEX (R128_COMB_ALPHA_MODULATE |		\
 				  R128_ALPHA_FACTOR_NTEX_ALPHA)
+#define ALPHA_COMB_ADD		(R128_COMB_ADD |			\
+				 R128_ALPHA_FACTOR_TEX_ALPHA)
 
 #define INPUT_INTERP		(R128_INPUT_FACTOR_INT_COLOR |		\
 				 R128_INP_FACTOR_A_INT_ALPHA)
@@ -1026,17 +1054,17 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 combine |= (COLOR_COMB_DISABLE |
-		     ALPHA_COMB_DISABLE);
+	 combine |= (COLOR_COMB_DISABLE |		/* C = Ct            */
+		     ALPHA_COMB_DISABLE);		/* A = At            */
 	 break;
       case GL_RGB:
       case GL_LUMINANCE:
-	 combine |= (COLOR_COMB_DISABLE |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_DISABLE |		/* C = Ct            */
+		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	 break;
       case GL_ALPHA:
-	 combine |= (COLOR_COMB_COPY_INPUT |
-		     ALPHA_COMB_DISABLE);
+	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+		     ALPHA_COMB_DISABLE);		/* A = At            */
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1049,17 +1077,17 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 combine |= (COLOR_COMB_MODULATE |
-		     ALPHA_COMB_MODULATE);
+	 combine |= (COLOR_COMB_MODULATE |		/* C = CfCt          */
+		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
       case GL_RGB:
       case GL_LUMINANCE:
-	 combine |= (COLOR_COMB_MODULATE |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_MODULATE |		/* C = CfCt          */
+		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	 break;
       case GL_ALPHA:
-	 combine |= (COLOR_COMB_COPY_INPUT |
-		     ALPHA_COMB_MODULATE);
+	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1070,20 +1098,20 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
    case GL_DECAL:
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
-	 combine |= (COLOR_COMB_BLEND_TEX |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_BLEND_TEX |		/* C = Cf(1-At)+CtAt */
+		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	 break;
       case GL_RGB:
-	 combine |= (COLOR_COMB_DISABLE |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_DISABLE |		/* C = Ct            */
+		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	 break;
       case GL_ALPHA:
       case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
 	 /* Undefined behaviour - just copy the incoming fragment */
-	 combine |= (COLOR_COMB_COPY_INPUT |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = undefined     */
+		     ALPHA_COMB_COPY_INPUT);		/* A = undefined     */
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1092,51 +1120,89 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       break;
 
    case GL_BLEND:
+      /* Catch the cases of GL_BLEND we can't handle (yet, in some cases).
+       */
+      if ( r128ctx->blend_flags ) {
+	 r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+      }
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
-	 switch ( r128ctx->envcolor ) {
+	 switch ( r128ctx->env_color ) {
 	 case 0x00000000:
+	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			ALPHA_COMB_MODULATE);		/* A = AfAt          */
+	    break;
 	 case 0xffffffff:
-	    combine |= (COLOR_COMB_MODULATE_NTEX |
-			ALPHA_COMB_MODULATE);
+	    if ( unit == 0 ) {
+	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			   ALPHA_COMB_MODULATE);	/* A = AfAt          */
+	    } else {
+	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
+			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
+	    }
 	    break;
 	 default:
-	    combine |= (COLOR_COMB_MODULATE |
-			ALPHA_COMB_MODULATE);
+	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
+			ALPHA_COMB_MODULATE);		/* A = fallback      */
 	    r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
 	    break;
 	 }
 	 break;
       case GL_RGB:
       case GL_LUMINANCE:
-	 switch ( r128ctx->envcolor ) {
+	 switch ( r128ctx->env_color ) {
 	 case 0x00000000:
+	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			ALPHA_COMB_COPY_INPUT);		/* A = Af            */
+	    break;
 	 case 0xffffffff:
-	    combine |= (COLOR_COMB_MODULATE_NTEX |
-			ALPHA_COMB_COPY_INPUT);
+	    if ( unit == 0 ) {
+	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
+	    } else {
+	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
+			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
+	    }
 	    break;
 	 default:
-	    combine |= (COLOR_COMB_MODULATE |
-			ALPHA_COMB_COPY_INPUT);
+	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
+			ALPHA_COMB_COPY_INPUT);		/* A = fallback      */
 	    r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
 	    break;
 	 }
 	 break;
       case GL_ALPHA:
-	 combine |= (COLOR_COMB_COPY_INPUT |
-		     ALPHA_COMB_MODULATE);
+	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
       case GL_INTENSITY:
-	 switch ( r128ctx->envcolor ) {
+	 switch ( r128ctx->env_color ) {
 	 case 0x00000000:
+	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	    break;
+	 case 0x00ffffff:
+	    if ( unit == 0 ) {
+	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			   ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	    } else {
+	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
+			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
+	    }
+	    break;
 	 case 0xffffffff:
-	    combine |= (COLOR_COMB_MODULATE_NTEX |
-			ALPHA_COMB_MODULATE_NTEX);
+	    if ( unit == 0 ) {
+	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
+			   ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	    } else {
+	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
+			   ALPHA_COMB_ADD);		/* A = Af+At         */
+	    }
 	    break;
 	 default:
-	    combine |= (COLOR_COMB_MODULATE |
-			ALPHA_COMB_MODULATE);
+	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
+			ALPHA_COMB_MODULATE);		/* A = fallback      */
 	    r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
 	    break;
 	 }
@@ -1152,17 +1218,17 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 combine |= (COLOR_COMB_ADD |
-		     ALPHA_COMB_MODULATE);
+	 combine |= (COLOR_COMB_ADD |			/* C = Cf+Ct         */
+		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
       case GL_RGB:
       case GL_LUMINANCE:
-	 combine |= (COLOR_COMB_ADD |
-		     ALPHA_COMB_COPY_INPUT);
+	 combine |= (COLOR_COMB_ADD |			/* C = Cf+Ct         */
+		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	 break;
       case GL_ALPHA:
-	 combine |= (COLOR_COMB_COPY_INPUT |
-		     ALPHA_COMB_MODULATE);
+	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1238,7 +1304,7 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | (R128_UPLOAD_TEX0 << unit);
 
    /* Force any texture images to be loaded into the hardware */
-   if ( t->dirty_images || 1 )
+   if ( t->dirty_images )
       r128ctx->dirty |= (R128_UPLOAD_TEX0IMAGES << unit);
 
    /* Bind to the given texture unit */
@@ -1380,7 +1446,6 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
    struct gl_texture_unit *texUnit;
    GLubyte c[4];
-   CARD32 col;
    int bias;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
@@ -1397,13 +1462,25 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_ENV_COLOR:
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      FLOAT_RGBA_TO_UBYTE_RGBA( texUnit->EnvColor, c );
-      col = r128PackColor( 32, c[0], c[1], c[2], c[3] );
-      if ( r128ctx->setup.constant_color_c != col ) {
+      FLOAT_RGBA_TO_UBYTE_RGBA( c, texUnit->EnvColor );
+      r128ctx->env_color = r128PackColor( 32, c[0], c[1], c[2], c[3] );
+      if ( r128ctx->setup.constant_color_c != r128ctx->env_color ) {
 	 FLUSH_BATCH( r128ctx );
-	 r128ctx->setup.constant_color_c = col;
+	 r128ctx->setup.constant_color_c = r128ctx->env_color;
 
 	 r128ctx->new_state |= R128_NEW_TEXTURE;
+
+	 /* More complex multitexture/multipass fallbacks for GL_BLEND
+	  * can be done later, but this allows a single pass GL_BLEND
+	  * in some cases (ie. Performer town demo).
+	  */
+	 r128ctx->blend_flags &= ~R128_BLEND_ENV_COLOR;
+	 if ( r128ctx->env_color != 0x00000000 &&
+	      r128ctx->env_color != 0xff000000 /*&&
+	      r128ctx->env_color != 0x00ffffff &&
+	      r128ctx->env_color != 0xffffffff */ ) {
+	    r128ctx->blend_flags |= R128_BLEND_ENV_COLOR;
+	 }
       }
       break;
 

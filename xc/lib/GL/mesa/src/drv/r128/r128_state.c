@@ -347,20 +347,55 @@ static void r128UpdateClipping( GLcontext *ctx )
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
    if ( r128ctx->driDrawable ) {
-      int x1 = ctx->DrawBuffer->Xmin;
-      int y1 = r128ctx->driDrawable->h - ctx->DrawBuffer->Ymax - 2;
-      int x2 = ctx->DrawBuffer->Xmax;
-      int y2 = r128ctx->driDrawable->h - ctx->DrawBuffer->Ymin - 1;
+      __DRIdrawablePrivate *drawable = r128ctx->driDrawable;
+      int x1 = 0;
+      int y1 = 0;
+      int x2 = r128ctx->driDrawable->w - 1;
+      int y2 = r128ctx->driDrawable->h - 1;
 
-      if ( x1 < 0 ) x1 = 0;
-      if ( y1 < 0 ) y1 = 0;
-      if ( x2 < 0 ) x2 = 0;
-      if ( y2 < 0 ) y2 = 0;
+      if ( ctx->Scissor.Enabled ) {
+	 if ( ctx->Scissor.X > x1 ) {
+	    x1 = ctx->Scissor.X;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - ctx->Scissor.Height > y1 ) {
+	    y1 = drawable->h - ctx->Scissor.Y - ctx->Scissor.Height;
+	 }
+	 if ( ctx->Scissor.X + ctx->Scissor.Width - 1 < x2 ) {
+	    x2 = ctx->Scissor.X + ctx->Scissor.Width - 1;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - 1 < y2 ) {
+	    y2 = drawable->h - ctx->Scissor.Y - 1;
+	 }
+      }
 
       x1 += r128ctx->driDrawable->x;
       y1 += r128ctx->driDrawable->y;
       x2 += r128ctx->driDrawable->x;
       y2 += r128ctx->driDrawable->y;
+
+      if ( 0 ) {
+	 fprintf( stderr, "%s: drawable %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  r128ctx->driDrawable->x,
+		  r128ctx->driDrawable->y,
+		  r128ctx->driDrawable->w,
+		  r128ctx->driDrawable->h );
+	 fprintf( stderr, "%s: draw buf %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  ctx->DrawBuffer->Xmin,
+		  ctx->DrawBuffer->Ymin,
+		  ctx->DrawBuffer->Xmax,
+		  ctx->DrawBuffer->Ymax );
+	 fprintf( stderr, "%s:  scissor %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  ctx->Scissor.X,
+		  ctx->Scissor.Y,
+		  ctx->Scissor.Width,
+		  ctx->Scissor.Height );
+	 fprintf( stderr, "%s:    final %3d %3d %3d %3d\n",
+		  __FUNCTION__, x1, y1, x2, y2 );
+	 fprintf( stderr, "\n" );
+      }
 
       r128ctx->setup.sc_top_left_c = ((x1 << 0) |
 				      (y1 << 16));
@@ -560,8 +595,6 @@ void r128UpdateWindow( GLcontext *ctx )
 
    r128ctx->setup.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
-
-   r128ctx->setup.z_offset_c = r128ctx->r128Screen->depthOffset;
 
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_WINDOW;
 }
@@ -1106,7 +1139,8 @@ void r128DDInitState( r128ContextPtr r128ctx )
    r128ctx->setup.sc_bottom_right_c = 0x1fff1fff;
 
    r128ctx->setup.z_offset_c = r128ctx->r128Screen->depthOffset;
-   r128ctx->setup.z_pitch_c = r128ctx->r128Screen->depthPitch >> 3;
+   r128ctx->setup.z_pitch_c = ((r128ctx->r128Screen->depthPitch >> 3) |
+			       R128_Z_TILE);
 
    r128ctx->setup.z_sten_cntl_c = (depth_bpp |
 				   R128_Z_TEST_LESS |
