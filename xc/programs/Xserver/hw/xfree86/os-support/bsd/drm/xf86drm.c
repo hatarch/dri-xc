@@ -80,6 +80,8 @@ int sysctlbyname(const char *, void *, size_t *, void *, size_t);
 #define makedev(x,y)    ((dev_t)(((x) << 8) | (y)))     /* create dev_t */
 
 static int drmOpenByBusid(const char *busid);
+static int drmOpenDevice(const char *path, long dev,
+			 mode_t mode, uid_t user, gid_t group);
 
 static void *drmHashTable = NULL; /* Context switch callbacks */
 
@@ -150,13 +152,41 @@ static int drm_open(const char *file)
     return -errno;
 }
 
-/* drmAvailable looks for hw.dri, and returns 1 if it is present. */
+/* drmAvailable looks for a usable device node in /dev/dri. */
 
 int drmAvailable(void)
 {
-    if (sysctlbyname("hw.dri.0.name", 0, 0, 0, 0))
-	return 0;
-    return 1;
+    int i, fd;
+    char   dev_name[64];
+    mode_t mode   = DRM_DEV_MODE;
+    mode_t dirmode;
+    gid_t  group  = DRM_DEV_GID;
+    uid_t  user   = DRM_DEV_UID;
+    long   dev     = 0;
+
+    if (!geteuid()) {
+	dirmode = mode;
+	if (dirmode & S_IRUSR) dirmode |= S_IXUSR;
+	if (dirmode & S_IRGRP) dirmode |= S_IXGRP;
+	if (dirmode & S_IROTH) dirmode |= S_IXOTH;
+	dirmode &= ~(S_IWGRP | S_IWOTH);
+	mkdir("/dev/dri", 0);
+	chown("/dev/dri", user, group);
+	chmod("/dev/dri", dirmode);
+    }
+
+    for (i = 0; i < 8; i++) {
+	sprintf(dev_name, "/dev/dri/card%d", i);
+	dev = makedev(145, i);
+	fd = drmOpenDevice(dev_name, dev, mode, user, group);
+	if (fd < 0) {
+	    remove(dev_name);
+	    continue;
+	}
+	close(fd);
+	return 1;
+    }
+    return 0;
 }
 
 static int drmOpenDevice(const char *path, long dev,
@@ -196,6 +226,20 @@ static int drmOpenByName(const char *name)
 #if defined(XFree86Server)
     mode  = xf86ConfigDRI.mode ? xf86ConfigDRI.mode : DRM_DEV_MODE;
     group = xf86ConfigDRI.group ? xf86ConfigDRI.group : DRM_DEV_GID;
+#endif
+
+#if defined(XFree86Server)
+    if (!drmAvailable()) {
+        /* try to load the kernel module now */
+        if (!xf86LoadKernelModule(name)) {
+            ErrorF("[drm] failed to load kernel module \"%s\"\n",
+		   name);
+            return -1;
+        }
+    }
+#else
+    if (!drmAvailable())
+       return -1;
 #endif
 
     if (!geteuid()) {
