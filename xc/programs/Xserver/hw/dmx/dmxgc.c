@@ -262,7 +262,8 @@ void dmxChangeClip(GCPtr pGC, int type, pointer pvalue, int nrects)
 	}
 
 	XSetClipRectangles(dmxScreen->display, pGCPriv->gc,
-			   0, 0, pRects, nRects, Unsorted);
+			   pGC->clipOrg.x, pGC->clipOrg.y,
+			   pRects, nRects, Unsorted);
 
 	xfree(pRects);
 	break;
