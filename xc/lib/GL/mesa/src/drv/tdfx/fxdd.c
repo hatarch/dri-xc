@@ -1057,7 +1057,8 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     GLvoid * dstImage)
 {
     if (!(format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8)
-     && !(format == GL_BGRA && type == GL_UNSIGNED_BYTE)) {
+     && !(format == GL_BGRA && type == GL_UNSIGNED_BYTE)
+     && !(format == GL_RGBA && type == GL_UNSIGNED_BYTE)) {
         return GL_FALSE;        /* format/type not optimised */
     }
 
@@ -1102,6 +1103,26 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     MEMCPY(dst, src, widthInBytes);
                     dst += dstStride;
                     src -= srcStride;
+                }
+                result = GL_TRUE;
+            } else
+            if (format == GL_RGBA && type == GL_UNSIGNED_BYTE) {
+                const GLint widthInBytes = width * 4;
+                GLuint *dstp = (GLuint *)dst;
+                GLint row;
+                GLint i;
+                for (row = 0; row < height; row++) {
+                    MEMCPY(dst, src, widthInBytes);
+                    dst += dstStride;
+                    src -= srcStride;
+                    /* Data is in memory in BGRA format - we need to convert now */
+                    for (i = 0; i < width; i++) {
+                        const GLuint data = *dstp;
+                        /* Swap R & B values */
+                        *dstp++ = ((data & 0xff) << 16) |
+                                  ((data & 0xff0000) >> 16) |
+                                   (data & 0xff00ff00);
+                    }
                 }
                 result = GL_TRUE;
             }
