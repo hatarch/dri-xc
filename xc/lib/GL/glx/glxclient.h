@@ -51,8 +51,8 @@
 #include <GL/glx.h>
 #include <string.h>
 #include <stdlib.h>
-#include "glxint.h"
-#include "glxproto.h"
+#include "GL/glxint.h"
+#include "GL/glxproto.h"
 #include "glapitable.h"
 #ifdef NEED_GL_FUNCS_WRAPPED
 #include "indirect.h"
