@@ -50,7 +50,7 @@
 #define GLXBadContextTag	4
 #define GLXBadCurrentWindow	5
 #define GLXBadRenderRequest	6
-#define GLXBadLargeRequest 	7
+#define GLXBadLargeRequest	7
 #define GLXUnsupportedPrivateRequest	8
 #define GLXBadFBConfig		9
 #define GLXBadPbuffer		10
@@ -65,7 +65,7 @@
 **  event - this helps initialization if the server supports the pbuffer
 **  extension and the client doesn't.
 */
-#define GLX_PbufferClobber     0
+#define GLX_PbufferClobber	0
 
 #define __GLX_NUMBER_EVENTS 17
 

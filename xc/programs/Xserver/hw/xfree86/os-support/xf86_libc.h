@@ -64,7 +64,7 @@ typedef unsigned int xf86uid_t;
 typedef unsigned int xf86gid_t;
 
 struct xf86stat {
-    xf86dev_t st_rdev;	/* This is incomplete */
+    xf86dev_t st_rdev;	/* This is incomplete, and makes assumptions */
 };
 
 /* sysv IPC */
@@ -499,6 +499,7 @@ typedef int xf86jmp_buf[20];
 #define gid_t                   xf86gid_t
 #undef jmp_buf
 #define jmp_buf                 xf86jmp_buf
+#define stat_t			struct xf86stat
 
 /*
  * There should be no need to #undef any of these.  If they are already
