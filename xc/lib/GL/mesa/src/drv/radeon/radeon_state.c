@@ -35,6 +35,7 @@
 #include "radeon_tex.h"
 #include "radeon_tris.h"
 #include "radeon_vb.h"
+#include "radeon_vtxfmt.h"
 
 #include "mem.h"
 #include "mmath.h"
@@ -878,24 +879,42 @@ void radeonUpdateMaterial( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( mtl );
    GLuint p;
+   GLuint mask = ~0;
+   
+   if (ctx->Light.ColorMaterialEnabled)
+      mask &= ~ctx->Light.ColorMaterialBitmask;
 
-   fcmd[MTL_EMMISSIVE_RED]   = ctx->Light.Material[0].Emission[0];
-   fcmd[MTL_EMMISSIVE_GREEN] = ctx->Light.Material[0].Emission[1];
-   fcmd[MTL_EMMISSIVE_BLUE]  = ctx->Light.Material[0].Emission[2];
-   fcmd[MTL_EMMISSIVE_ALPHA] = ctx->Light.Material[0].Emission[3];
-   fcmd[MTL_AMBIENT_RED]     = ctx->Light.Material[0].Ambient[0];
-   fcmd[MTL_AMBIENT_GREEN]   = ctx->Light.Material[0].Ambient[1];
-   fcmd[MTL_AMBIENT_BLUE]    = ctx->Light.Material[0].Ambient[2];
-   fcmd[MTL_AMBIENT_ALPHA]   = ctx->Light.Material[0].Ambient[3];
-   fcmd[MTL_DIFFUSE_RED]     = ctx->Light.Material[0].Diffuse[0];
-   fcmd[MTL_DIFFUSE_GREEN]   = ctx->Light.Material[0].Diffuse[1];
-   fcmd[MTL_DIFFUSE_BLUE]    = ctx->Light.Material[0].Diffuse[2];
-   fcmd[MTL_DIFFUSE_ALPHA]   = ctx->Light.Material[0].Diffuse[3];
-   fcmd[MTL_SPECULAR_RED]    = ctx->Light.Material[0].Specular[0];
-   fcmd[MTL_SPECULAR_GREEN]  = ctx->Light.Material[0].Specular[1];
-   fcmd[MTL_SPECULAR_BLUE]   = ctx->Light.Material[0].Specular[2];
-   fcmd[MTL_SPECULAR_ALPHA]  = ctx->Light.Material[0].Specular[3];
-   fcmd[MTL_SHININESS]       = ctx->Light.Material[0].Shininess;
+   if (RADEON_DEBUG & DEBUG_STATE)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
+      
+   if (mask & FRONT_EMISSION_BIT) {
+      fcmd[MTL_EMMISSIVE_RED]   = ctx->Light.Material[0].Emission[0];
+      fcmd[MTL_EMMISSIVE_GREEN] = ctx->Light.Material[0].Emission[1];
+      fcmd[MTL_EMMISSIVE_BLUE]  = ctx->Light.Material[0].Emission[2];
+      fcmd[MTL_EMMISSIVE_ALPHA] = ctx->Light.Material[0].Emission[3];
+   }
+   if (mask & FRONT_AMBIENT_BIT) {
+      fcmd[MTL_AMBIENT_RED]     = ctx->Light.Material[0].Ambient[0];
+      fcmd[MTL_AMBIENT_GREEN]   = ctx->Light.Material[0].Ambient[1];
+      fcmd[MTL_AMBIENT_BLUE]    = ctx->Light.Material[0].Ambient[2];
+      fcmd[MTL_AMBIENT_ALPHA]   = ctx->Light.Material[0].Ambient[3];
+   }
+   if (mask & FRONT_DIFFUSE_BIT) {
+      fcmd[MTL_DIFFUSE_RED]     = ctx->Light.Material[0].Diffuse[0];
+      fcmd[MTL_DIFFUSE_GREEN]   = ctx->Light.Material[0].Diffuse[1];
+      fcmd[MTL_DIFFUSE_BLUE]    = ctx->Light.Material[0].Diffuse[2];
+      fcmd[MTL_DIFFUSE_ALPHA]   = ctx->Light.Material[0].Diffuse[3];
+   }
+   if (mask & FRONT_SPECULAR_BIT) {
+      fcmd[MTL_SPECULAR_RED]    = ctx->Light.Material[0].Specular[0];
+      fcmd[MTL_SPECULAR_GREEN]  = ctx->Light.Material[0].Specular[1];
+      fcmd[MTL_SPECULAR_BLUE]   = ctx->Light.Material[0].Specular[2];
+      fcmd[MTL_SPECULAR_ALPHA]  = ctx->Light.Material[0].Specular[3];
+   }
+   if (mask & FRONT_SHININESS_BIT) {
+      fcmd[MTL_SHININESS]       = ctx->Light.Material[0].Shininess;
+   }
 
    if (RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mtl )) {
       for (p = 0 ; p < MAX_LIGHTS; p++) 
@@ -904,6 +923,8 @@ void radeonUpdateMaterial( GLcontext *ctx )
       check_twoside_fallback( ctx );
       update_global_ambient( ctx );
    }
+   else if (RADEON_DEBUG & (DEBUG_PRIMS|DEBUG_STATE))
+      fprintf(stderr, "%s: Elided noop material call\n", __FUNCTION__);
 }
 
 /* _NEW_LIGHT
@@ -1602,6 +1623,8 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_COLOR_MATERIAL:
       radeonColorMaterial( ctx, 0, 0 );
+      if (!state) 
+	 radeonUpdateMaterial( ctx );
       break;
 
    case GL_CULL_FACE:
@@ -1975,6 +1998,7 @@ void radeonValidateState( GLcontext *ctx )
 	 radeonUpdateClipPlanes( ctx );
    }
 
+
    rmesa->NewGLState = 0;
 }
 
@@ -1986,6 +2010,7 @@ static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
    RADEON_CONTEXT(ctx)->NewGLState |= new_state;
+   radeonInvalidateVtxfmt( ctx );
 }
 
 

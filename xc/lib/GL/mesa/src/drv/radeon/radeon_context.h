@@ -636,6 +636,8 @@ extern int RADEON_DEBUG;
 #define DEBUG_PRIMS	0x08
 #define DEBUG_VERTS	0x10
 #define DEBUG_FALLBACKS	0x20
+#define DEBUG_VFMT	0x40
+#define DEBUG_CODEGEN	0x80
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */

@@ -53,6 +53,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_tcl.h"
 #include "radeon_ioctl.h"
+/*  #include "radeon_vtxfmt.h" */
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
    RADEON_CP_VC_CNTL_PRIM_TYPE_POINT,
@@ -449,7 +450,6 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
 static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint se_cntl;
 
    if (rmesa->hw_primitive != hwprim) {
       RADEON_NEWPRIM( rmesa );

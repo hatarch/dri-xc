@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tris.h"
 #include "radeon_vb.h"
 #include "radeon_tcl.h"
+#include "radeon_vtxfmt.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -54,6 +55,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/t_pipeline.h"
 
 #include "attrib.h"
+#include "api_arrayelt.h"
 #include "context.h"
 #include "simple_list.h"
 #include "mem.h"
@@ -339,7 +341,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _ac_CreateContext( ctx );
    _tnl_CreateContext( ctx );
    _swsetup_CreateContext( ctx );
-
+   _ae_create_context( ctx );
 
    /* Install the customized pipeline:
     */
@@ -374,8 +376,10 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitSpanFuncs( ctx );
    radeonInitTextureFuncs( ctx );
    radeonInitTriFuncs( ctx );
-
+   radeonInitVtxfmt( ctx );
    radeonInitState( rmesa );
+
+   
 
 #if DO_DEBUG
    if (getenv("RADEON_DEBUG_FALLBACKS"))
@@ -396,9 +400,12 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_STATE"))
       RADEON_DEBUG |= DEBUG_STATE;
 
-   if (getenv("LIBGL_DEBUG"))
+   if (getenv("RADEON_DEBUG_CODEGEN"))
+      RADEON_DEBUG |= DEBUG_CODEGEN;
+
+   if (getenv("RADEON_DEBUG"))
    {
-      const char *debug = getenv("LIBGL_DEBUG");
+      const char *debug = getenv("RADEON_DEBUG");
       if (strstr(debug, "fall")) 
          RADEON_DEBUG |= DEBUG_FALLBACKS;
 
@@ -416,6 +423,12 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       if (strstr(debug, "state")) 
          RADEON_DEBUG |= DEBUG_STATE;
+
+      if (strstr(debug, "code")) 
+         RADEON_DEBUG |= DEBUG_CODEGEN;
+
+      if (strstr(debug, "vfmt")) 
+         RADEON_DEBUG |= DEBUG_VFMT;
    }
 
 
@@ -477,6 +490,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       radeonFreeVB( rmesa->glCtx );
+      radeonDestroyVtxfmt( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;

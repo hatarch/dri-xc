@@ -207,16 +207,6 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 			 (count-start) * rmesa->vertex_size * 4, 
 			 64);
 
-
-/*     fprintf(stderr, "%s vert_size %d verts %d..%d prim.nrverts will be %d\n",  */
-/*  	   __FUNCTION__, rmesa->vertex_size, */
-/*  	   start, count, */
-/*  	   (rmesa->dma.indexed_verts.start -  */
-/*  			rmesa->dma.area_start) / 64); */
-
-/*     fprintf(stderr, "rmesa->dma.indexed_verts.start %x\n", */
-/*  	   rmesa->dma.indexed_verts.start); */
-
    rmesa->tcl_vertex_emit( ctx, start, count, 
 			   rmesa->dma.indexed_verts.start );
 }
@@ -275,9 +265,9 @@ static GLboolean discreet_prim[0x10] = {
 };
    
 
-static void radeonTclPrimitive( GLcontext *ctx, 
-				GLenum prim,
-				int hw_prim )
+void radeonTclPrimitive( GLcontext *ctx, 
+			 GLenum prim,
+			 int hw_prim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint se_cntl;
@@ -354,28 +344,23 @@ static void radeonTclPrimitive( GLcontext *ctx,
 #define EMIT_PRIM(ctx, prim, hwprim, start, count)			\
 do {									\
    int bufstart = rmesa->dma.indexed_verts.start_offset;		\
-   if (0) fprintf(stderr, "EMIT_PRIM offset %x start %x count %d\n", bufstart, start, count);		\
    radeonTclPrimitive( ctx, prim, hwprim );				\
-   radeonEmitArrayPrim( rmesa, 						\
+   radeonEmitArrayPrim( rmesa,						\
 			rmesa->dma.indexed_verts.buf->buf->idx,		\
 			rmesa->hw_primitive,				\
 			bufstart + (start) * rmesa->vertex_size * 4,	\
-			bufstart + (count) * rmesa->vertex_size * 4, \
-			(count)-(start) );					\
+			bufstart + (count) * rmesa->vertex_size * 4,	\
+			(count)-(start) );				\
 } while (0)
 
 /* Try & join small primitives
  */
-#if 0
-#define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
-#else
 #define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
-  ((NR) < 20 || 							\
+  ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->hw_primitive == (PRIM|				\
 			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
 			    RADEON_CP_VC_CNTL_TCL_ENABLE)))
-#endif
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
 #if defined(__i386__)
@@ -438,10 +423,8 @@ static void check_vector_sizes( GLcontext *ctx )
       rmesa->vertex_size = setup_tab[i].vertex_size;
       rmesa->tcl_vertex_emit = setup_tab[i].emit;
 
-      if (rmesa->dma.indexed_verts.buf) {
-/*  	 fprintf(stderr, "RELEASE_ELT_VERTS 2\n"); */
+      if (rmesa->dma.indexed_verts.buf)
 	 RELEASE_ELT_VERTS();
-      }
    }
 }
 
@@ -463,10 +446,8 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
       return GL_TRUE;	/* fallback to software t&l */
 
 
-   if (rmesa->dma.indexed_verts.buf && stage->changed_inputs) {
-/*        fprintf(stderr, "RELEASE_ELT_VERTS\n"); */
+   if (rmesa->dma.indexed_verts.buf && stage->changed_inputs) 
       RELEASE_ELT_VERTS();
-   }
 
    if (VB->Count == 0)
       return GL_FALSE;
@@ -484,7 +465,8 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
       length = VB->PrimitiveLength[i];
 
       if (RADEON_DEBUG & DEBUG_PRIMS)
-	 fprintf(stderr, "prim %s %d..%d\n", 
+	 fprintf(stderr, "%s: prim %s %d..%d\n", 
+		 __FUNCTION__,
 		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
 		 i, i+length);
 

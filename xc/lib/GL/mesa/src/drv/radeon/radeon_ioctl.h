@@ -154,11 +154,8 @@ static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa,
 {
 
    if ( rmesa->dma.low + bytes > rmesa->dma.high ) {
-/*        fprintf(stderr, "%s: alloc %d bytes from NEW BUFFER\n", where, bytes); */
       radeonRefillCurrentDmaRegion( rmesa );
    }
-/*     else */
-/*        fprintf(stderr, "%s: alloc %d bytes from CURRENT BUFFER\n", where, bytes); */
 
    {
       GLubyte *head = rmesa->dma.address + rmesa->dma.low;

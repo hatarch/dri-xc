@@ -1,30 +1,36 @@
 /* $XFree86$ */
+/**************************************************************************
+
+Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+                     Tungsten Graphics Inc., Cedar Park, Texas.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 /*
- * Copyright 2000, 2001 VA Linux Systems Inc., Fremont, California.
- *
- * All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * on the rights to use, copy, modify, merge, publish, distribute, sub
- * license, and/or sell copies of the Software, and to permit persons to whom
- * the Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
+ *
  */
 
 #ifndef __RADEON_VTXFMT_H__
@@ -34,8 +40,186 @@
 
 #include "radeon_context.h"
 
-extern void radeonUpdateVtxFmt( GLcontext *ctx );
-extern void radeonInitTnlModule( GLcontext *ctx );
+extern void radeonUpdateVtxfmt( GLcontext *ctx );
+extern void radeonInitVtxfmt( GLcontext *ctx );
+extern void radeonInvalidateVtxfmt( GLcontext *ctx );
+extern void radeonDestroyVtxfmt( GLcontext *ctx );
+
+typedef void (*p4f)( GLfloat, GLfloat, GLfloat, GLfloat );
+typedef void (*p3f)( GLfloat, GLfloat, GLfloat );
+typedef void (*p2f)( GLfloat, GLfloat );
+typedef void (*p1f)( GLfloat );
+typedef void (*pe2f)( GLenum, GLfloat, GLfloat );
+typedef void (*pe1f)( GLenum, GLfloat );
+typedef void (*p4ub)( GLubyte, GLubyte, GLubyte, GLubyte );
+typedef void (*p3ub)( GLubyte, GLubyte, GLubyte );
+typedef void (*pfv)( const GLfloat * );
+typedef void (*pefv)( GLenum, const GLfloat * );
+typedef void (*pubv)( const GLubyte * );
+
+/* Want to keep a cache of these around.  Each is parameterized by
+ * only a single value which has only a small range.  Only expect a
+ * few, so just rescan the list each time?
+ */
+struct dynfn {
+   struct dynfn *next, *prev;
+   int key;
+   char *code;
+};
+
+struct dfn_lists {
+   struct dynfn Vertex2f;
+   struct dynfn Vertex2fv;
+   struct dynfn Vertex3f;
+   struct dynfn Vertex3fv;
+   struct dynfn Color4ub;
+   struct dynfn Color4ubv;
+   struct dynfn Color3ub;
+   struct dynfn Color3ubv;
+   struct dynfn Color4f;
+   struct dynfn Color4fv;
+   struct dynfn Color3f;
+   struct dynfn Color3fv;
+   struct dynfn Normal3f;
+   struct dynfn Normal3fv;
+   struct dynfn TexCoord2f;
+   struct dynfn TexCoord2fv;
+   struct dynfn TexCoord1f;
+   struct dynfn TexCoord1fv;
+   struct dynfn MultiTexCoord2fARB;
+   struct dynfn MultiTexCoord2fvARB;
+   struct dynfn MultiTexCoord1fARB;
+   struct dynfn MultiTexCoord1fvARB;
+};
+
+struct _vb;
+
+struct dfn_generators {
+   struct dynfn *(*Vertex2f)( struct _vb *, int );
+   struct dynfn *(*Vertex2fv)( struct _vb *, int );
+   struct dynfn *(*Vertex3f)( struct _vb *, int );
+   struct dynfn *(*Vertex3fv)( struct _vb *, int );
+   struct dynfn *(*Color4ub)( struct _vb *, int );
+   struct dynfn *(*Color4ubv)( struct _vb *, int );
+   struct dynfn *(*Color3ub)( struct _vb *, int );
+   struct dynfn *(*Color3ubv)( struct _vb *, int );
+   struct dynfn *(*Color4f)( struct _vb *, int );
+   struct dynfn *(*Color4fv)( struct _vb *, int );
+   struct dynfn *(*Color3f)( struct _vb *, int );
+   struct dynfn *(*Color3fv)( struct _vb *, int );
+   struct dynfn *(*Normal3f)( struct _vb *, int );
+   struct dynfn *(*Normal3fv)( struct _vb *, int );
+   struct dynfn *(*TexCoord2f)( struct _vb *, int );
+   struct dynfn *(*TexCoord2fv)( struct _vb *, int );
+   struct dynfn *(*TexCoord1f)( struct _vb *, int );
+   struct dynfn *(*TexCoord1fv)( struct _vb *, int );
+   struct dynfn *(*MultiTexCoord2fARB)( struct _vb *, int );
+   struct dynfn *(*MultiTexCoord2fvARB)( struct _vb *, int );
+   struct dynfn *(*MultiTexCoord1fARB)( struct _vb *, int );
+   struct dynfn *(*MultiTexCoord1fvARB)( struct _vb *, int );
+};
+
+struct _vb {
+   /* Keep these first: referenced from codegen templates:
+    */
+   GLint counter;
+   GLint *dmaptr;
+   void (*notify)( void );
+   union { float f; int i; GLubyte ub4[4]; } vertex[15];
+
+   GLcontext *context;		/* current context : Single thread only! */
+   radeonContextPtr rmesa;	/* current context : Single thread only! */
+   GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
+   GLuint primflags;
+   GLboolean installed;
+   GLboolean fell_back;
+   GLboolean recheck;
+   GLint vertex_size;
+   GLint initial_counter;
+   GLint nrverts;
+
+   GLuint installed_vertex_format;
+   GLuint installed_color_3f_sz;
+
+   struct dfn_lists dfn_cache;
+   struct dfn_generators codegen;
+
+   GLubyte tmpcolor[4];
+
+   GLfloat *normalptr;
+   GLfloat *floatcolorptr;
+   GLubyte *ubytecolorptr;
+   GLfloat *texcoordptr[2];
+   
+   GLvertexformat vtxfmt;
+};
+
+extern struct _vb vb;
+
+
+/* Only works if you hack up gdb or gnu lightning & patch things 
+ * by hand:
+ */
+extern void disassem( const char *fn, const char *buf, int sz );
+
+extern void radeonInitVtxfmtChoosers( GLvertexformat *vfmt );
+
+
+#define FIXUP( CODE, OFFSET, CHECKVAL, NEWVAL )	\
+do {						\
+   int *icode = (int *)(CODE+OFFSET);		\
+   assert (*icode == CHECKVAL);			\
+   *icode = (int)NEWVAL;			\
+} while (0)
+
+
+/* Useful for figuring out the offsets:
+ */
+#define FIXUP2( CODE, OFFSET, CHECKVAL, NEWVAL )		\
+do {								\
+   while (*(int *)(CODE+OFFSET) != CHECKVAL) OFFSET++;		\
+   fprintf(stderr, "%s/%d CVAL %x OFFSET %d\n", __FUNCTION__,	\
+	   __LINE__, CHECKVAL, OFFSET);				\
+   *(int *)(CODE+OFFSET) = (int)NEWVAL;				\
+   OFFSET += 4;							\
+} while (0)
+
+/* 
+ */
+void radeonInitCodegen( struct dfn_generators *gen );
+void radeonInitX86Codegen( struct dfn_generators *gen );
+void radeonInitSSECodegen( struct dfn_generators *gen );
+
+void radeon_copy_to_current( GLcontext *ctx );
+
+
+/* Defined in radeon_vtxfmt_x86.c, potentially referenced from
+ * radeon_vtxfmt_sse.c (and radeon_vtxfmt_3dnow.c, eventually) as
+ * fallbacks?  Seems unlikely?
+ */
+struct dynfn *radeon_makeX86Vertex2f( struct _vb *, int );
+struct dynfn *radeon_makeX86Vertex2fv( struct _vb *, int );
+struct dynfn *radeon_makeX86Vertex3f( struct _vb *, int );
+struct dynfn *radeon_makeX86Vertex3fv( struct _vb *, int );
+struct dynfn *radeon_makeX86Color4ub( struct _vb *, int );
+struct dynfn *radeon_makeX86Color4ubv( struct _vb *, int );
+struct dynfn *radeon_makeX86Color3ub( struct _vb *, int );
+struct dynfn *radeon_makeX86Color3ubv( struct _vb *, int );
+struct dynfn *radeon_makeX86Color4f( struct _vb *, int );
+struct dynfn *radeon_makeX86Color4fv( struct _vb *, int );
+struct dynfn *radeon_makeX86Color3f( struct _vb *, int );
+struct dynfn *radeon_makeX86Color3fv( struct _vb *, int );
+struct dynfn *radeon_makeX86Normal3f( struct _vb *, int );
+struct dynfn *radeon_makeX86Normal3fv( struct _vb *, int );
+struct dynfn *radeon_makeX86TexCoord2f( struct _vb *, int );
+struct dynfn *radeon_makeX86TexCoord2fv( struct _vb *, int );
+struct dynfn *radeon_makeX86TexCoord1f( struct _vb *, int );
+struct dynfn *radeon_makeX86TexCoord1fv( struct _vb *, int );
+struct dynfn *radeon_makeX86MultiTexCoord2fARB( struct _vb *, int );
+struct dynfn *radeon_makeX86MultiTexCoord2fvARB( struct _vb *, int );
+struct dynfn *radeon_makeX86MultiTexCoord1fARB( struct _vb *, int );
+struct dynfn *radeon_makeX86MultiTexCoord1fvARB( struct _vb *, int );
+
 
 #endif
 #endif

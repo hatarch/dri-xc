@@ -117,10 +117,8 @@ static void emit_state( radeonContextPtr rmesa )
     */
    if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) {
       foreach_s( state, tmp, &(rmesa->hw.dirty) ) 
-	 if (state->is_tcl) {
-/*  	    fprintf(stderr, "skip tcl state: %s\n", state->name); */
+	 if (state->is_tcl) 
 	    move_to_head( &(rmesa->hw.clean), state );
-	 }
    }
 
 
@@ -131,23 +129,16 @@ static void emit_state( radeonContextPtr rmesa )
       foreach( state, &(rmesa->hw.dirty) ) 
 	 sz += state->cmd_size;
 
-      assert (sz*4 < RADEON_CMD_BUF_SZ);
-	 
       dest = radeonAllocCmdBuf( rmesa, sz * 4, __FUNCTION__);
 
       foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
-
 	 memcpy( dest, state->cmd, state->cmd_size * 4);
 	 dest += state->cmd_size * 4;
 	 move_to_head( &(rmesa->hw.clean), state );
-
-
 	 if (RADEON_DEBUG & DEBUG_STATE)
 	    fprintf(stderr, "emit %s/%d\n", state->name, state->cmd_size); 
       }      
    }
-
-   assert(is_empty_list(&rmesa->hw.dirty));
 }
 
 
@@ -205,6 +196,14 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
 	      (prim->prim & RADEON_CP_VC_CNTL_PRIM_WALK_IND) 
 	      ? ((prim->finish-prim->start-20)/2)
 	      : prim->numverts);
+
+   if (0)
+      if (RADEON_DEBUG & DEBUG_VERTS) {
+	 GLubyte *head = rmesa->dma.address + prim->start;
+	 GLuint i;
+	 for (i = prim->start ; i < rmesa->vertex_size*4*3 ; i += 4, head += 4)
+	    fprintf(stderr, "\t%d: %x\n", i, *(int *)head);
+      }
 
 /*     radeonFlushCmdBuf( rmesa, __FUNCTION__ ); */
 }

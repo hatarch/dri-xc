@@ -40,6 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_context.h"
 
+extern void radeonTclPrimitive( GLcontext *ctx, GLenum prim, int hw_prim );
+
 extern void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 					      
 #define RADEON_TCL_FALLBACK_RASTER            0x1 /* rasterization */
@@ -54,6 +56,7 @@ extern void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 #define RADEON_MAX_TCL_VERTSIZE (15*4) /* xyzw/rgba/spec/stq0/stq1/n0 */
 
 #define TCL_FALLBACK( ctx, bit, mode )	radeonTclFallback( ctx, bit, mode )
+
 
 #endif
 #endif
