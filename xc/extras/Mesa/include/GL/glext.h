@@ -764,7 +764,9 @@ GLAPI void APIENTRY glFlushRasterSGIX(void);
 #ifndef GL_EXT_color_subtable
 #define GL_EXT_color_subtable 1
 
+#ifndef GL_EXT_paletted_texture
 GLAPI void APIENTRY glColorSubTableEXT(GLenum target, GLsizei start, GLsizei count, GLenum format, GLenum type, const void *data);
+#endif
 
 GLAPI void APIENTRY glCopyColorSubTableEXT(GLenum target, GLsizei start, GLint x, GLint y, GLsizei width);
 
@@ -830,7 +832,9 @@ GLAPI void APIENTRY glHintPGI(GLenum target, GLint mode);
 
 GLAPI void APIENTRY glColorTableEXT(GLenum target, GLenum internalformat, GLsizei width, GLenum format, GLenum type, const GLvoid *table);
 
+/* Already prototyped by extension 74:
 GLAPI void APIENTRY glColorSubTableEXT(GLenum target, GLsizei start, GLsizei count, GLenum format, GLenum type, const GLvoid *data);
+*/
 
 GLAPI void APIENTRY glGetColorTableEXT(GLenum target, GLenum format, GLenum type, GLvoid *table);
 
