@@ -68,9 +68,7 @@ static int DRIScreenPrivIndex = -1;
 static int DRIWindowPrivIndex = -1;
 static unsigned long DRIGeneration = 0;
 static unsigned int DRIDrawableValidationStamp = 0;
-/* We know there will be one extra unlock during startup. Setting this to
-   -1, flags that we are in this initialization case */
-static int lockRefCount=-1;
+static int lockRefCount=0;
 
 static RESTYPE DRIDrawablePrivResType;
 static RESTYPE DRIContextPrivResType;
@@ -237,6 +235,9 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 	pDRIPriv->pSAREA->drawableTable[i].flags = 0;
     }
 
+    /* Grab the hardware lock */
+    DRILock(pScreen, 0);
+
     return TRUE;
 }
 
@@ -400,7 +401,7 @@ DRICloseScreen(ScreenPtr pScreen)
 	}
 
 	DRIUnlock(pScreen);
-	lockRefCount=-1;
+	lockRefCount=0;
 	DRIDrvMsg(pScreen->myNum, X_INFO,
 		  "[drm] unmapping %d bytes of SAREA 0x%08lx at %p\n",
 		  pDRIPriv->pDriverInfo->SAREASize,
@@ -1619,10 +1620,6 @@ DRIUnlock(ScreenPtr pScreen) {
 
     if (lockRefCount>0) lockRefCount--;
     else {
-      if (lockRefCount==-1) {
-	lockRefCount=0;
-	return;
-      }
       ErrorF("DRIUnlock called when not locked\n");
       return;
     }
