@@ -665,7 +665,7 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
    } else {
       if (RADEON_DEBUG & DEBUG_DRI)
-	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, 0);
+	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, NULL);
       _mesa_make_current( 0, 0 );
    }
 

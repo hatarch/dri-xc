@@ -685,7 +685,7 @@ static void i830DDLogicOp( GLcontext *ctx, GLenum opcode )
    i830EvalLogicOpBlendState(ctx);
 }
 
-static GLboolean i830DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
+static void i830DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
 
@@ -703,7 +703,6 @@ static GLboolean i830DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 		imesa->i830Screen->fbOffset;
       imesa->dirty |= I830_UPLOAD_BUFFERS;
       i830XMesaSetFrontClipRects( imesa );
-      return GL_TRUE;
    } else if(mode == GL_BACK_LEFT) {
       imesa->readMap = imesa->i830Screen->back.map;
       imesa->drawMap = (char *)imesa->i830Screen->back.map;
@@ -711,11 +710,10 @@ static GLboolean i830DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 		imesa->i830Screen->backOffset;
       imesa->dirty |= I830_UPLOAD_BUFFERS;
       i830XMesaSetBackClipRects( imesa );
-      return GL_TRUE;
    }
-
-   imesa->Fallback |= I830_FALLBACK_DRAW_BUFFER;
-   return GL_FALSE;
+   else {
+      imesa->Fallback |= I830_FALLBACK_DRAW_BUFFER;
+   }
 }
 
 static void i830DDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,

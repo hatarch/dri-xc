@@ -845,9 +845,10 @@ static void radeon_End( void )
 
 /* Fallback on difficult entrypoints:
  */
-#define PRE_LOOPBACK( FUNC ) 			\
+#define PRE_LOOPBACK( FUNC )			\
 do {						\
-   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   if (RADEON_DEBUG & DEBUG_VFMT) 		\
+      fprintf(stderr, "%s\n", __FUNCTION__);	\
    VFMT_FALLBACK( __FUNCTION__ );		\
 } while (0)
 #define TAG(x) radeon_fallback_##x

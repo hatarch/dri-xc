@@ -1527,9 +1527,13 @@ void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
 }
 
 
-static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   if (RADEON_DEBUG & DEBUG_DRI)
+      fprintf(stderr, "%s %s\n", __FUNCTION__,
+	      _mesa_lookup_enum_by_nr( mode ));
 
    RADEON_FIREVERTICES(rmesa);	/* don't pipeline cliprect changes */
 
@@ -1548,15 +1552,13 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
       break;
    default:
       FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_TRUE );
-      return GL_FALSE;
+      return;
    }
 
    RADEON_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					    RADEON_COLOROFFSET_MASK);
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH] = rmesa->state.color.drawPitch;
-
-   return GL_TRUE;
 }
 
 
