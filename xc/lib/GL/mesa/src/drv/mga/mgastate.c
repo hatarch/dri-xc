@@ -536,7 +536,7 @@ void mgaUpdateClipping(const GLcontext *ctx)
       mmesa->scissor_rect.x2 = x2;
       mmesa->scissor_rect.y2 = y2;
 
-      if (MGA_DEBUG&DEBUG_VERBOSE_2D)
+/*        if (MGA_DEBUG&DEBUG_VERBOSE_2D) */
 	 fprintf(stderr, "SET SCISSOR %d,%d-%d,%d\n",
 		 mmesa->scissor_rect.x1,
 		 mmesa->scissor_rect.y1,
@@ -800,7 +800,7 @@ static void mgaRenderMode( GLcontext *ctx, GLenum mode )
 /* =============================================================
  */
 
-static void mgaCalcViewport( GLcontext *ctx )
+void mgaCalcViewport( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    const GLfloat *v = ctx->Viewport._WindowMap.m;
@@ -814,6 +814,8 @@ static void mgaCalcViewport( GLcontext *ctx )
    m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
    m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;
    m[MAT_TZ] =   v[MAT_TZ] * mmesa->depth_scale;
+
+   mmesa->SetupNewInputs = ~0;
 }
 
 static void mgaViewport( GLcontext *ctx, 

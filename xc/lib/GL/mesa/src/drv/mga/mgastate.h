@@ -35,6 +35,7 @@ extern void mgaDDInitStateFuncs(GLcontext *ctx);
 extern void mgaDDUpdateHwState( GLcontext *ctx );
 extern void mgaUpdateClipping(const GLcontext *ctx);
 extern void mgaUpdateCull( GLcontext *ctx );
+extern void mgaCalcViewport( GLcontext *ctx );
 
 
 
