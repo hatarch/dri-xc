@@ -346,10 +346,21 @@ WaitForSomething(pClientsReady)
 	else if (AnyClientsWriteBlocked)
 	{
 	    XFD_COPYSET(&ClientsWriteBlocked, &clientsWritable);
-	    i = Select (MaxClients, &LastSelectMask, &clientsWritable, NULL, wt);
+#ifdef XF86SMT
+	    i = _XSERVTransSmtSelect (MaxClients, &LastSelectMask,
+				      &clientsWritable, NULL, wt);
+#else
+	    i = Select (MaxClients, &LastSelectMask, &clientsWritable,
+			NULL, wt);
+#endif
 	}
 	else
+#ifdef XF86SMT
+	    i = _XSERVTransSmtSelect (MaxClients, &LastSelectMask,
+				      NULL, NULL, wt);
+#else
 	    i = Select (MaxClients, &LastSelectMask, NULL, NULL, wt);
+#endif
 	selecterr = errno;
 	WakeupHandler(i, (pointer)&LastSelectMask);
 #ifdef XTESTEXT1
