@@ -139,6 +139,8 @@ static int parseRanges (driOptionInfo *info, const char *string) {
     range = strtok (cp, delim);
     for (nRanges = 0; range; nRanges++)
 	range = strtok (NULL, delim);
+    if (nRanges == 0)
+	return 0;
 
   /* pass 2: parse all ranges into preallocated array */
     if ((ranges = MALLOC (nRanges*sizeof(driOptionRange))) == NULL) {
@@ -663,6 +665,26 @@ void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
 
     if (filenames[1])
 	FREE (filenames[1]);
+}
+
+void driDestroyOptionInfo (driOptionCache *info) {
+    driDestroyOptionCache (info);
+    if (info->info) {
+	int i, size = 1 << info->tableSize;
+	for (i = 0; i < size; ++i) {
+	    if (info->info[i].name) {
+		FREE (info->info[i].name);
+		if (info->info[i].ranges)
+		    FREE (info->info[i].ranges);
+	    }
+	}
+	FREE (info->info);
+    }
+}
+
+void driDestroyOptionCache (driOptionCache *cache) {
+    if (cache->values)
+	FREE (cache->values);
 }
 
 GLboolean driQueryOptionb (const driOptionCache *cache, const char *name) {
