@@ -92,8 +92,8 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    tdfxVertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   const GLfloat xoffset = fxMesa->x_offset + SUBPIXEL_X;		\
-   const GLfloat yoffset = fxMesa->y_delta + SUBPIXEL_Y;		\
+   const GLfloat xoffset = fxMesa->x_offset + TRI_X_OFFSET;		\
+   const GLfloat yoffset = fxMesa->y_delta + TRI_Y_OFFSET;		\
    const GLfloat sScale0 = fxMesa->sScale0;				\
    const GLfloat tScale0 = fxMesa->tScale0;				\
    const GLfloat sScale1 = fxMesa->sScale1;				\

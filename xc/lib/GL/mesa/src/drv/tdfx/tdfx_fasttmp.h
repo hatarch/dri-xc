@@ -171,9 +171,9 @@ static void TAG(tdfx_project_vertices)( struct vertex_buffer *VB )
    GLfloat *f;
 
    m[MAT_SX] = mat->m[MAT_SX];
-   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
+   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + TRI_X_OFFSET;
    m[MAT_SY] = mat->m[MAT_SY];
-   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
+   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + TRI_Y_OFFSET;
    m[MAT_SZ] = mat->m[MAT_SZ];
    m[MAT_TZ] = mat->m[MAT_TZ];
 
@@ -219,9 +219,9 @@ static void TAG(tdfx_project_clipped_vertices)( struct vertex_buffer *VB )
    GLfloat m[16];
 
    m[MAT_SX] = mat->m[MAT_SX];
-   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
+   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + TRI_X_OFFSET;
    m[MAT_SY] = mat->m[MAT_SY];
-   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
+   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + TRI_Y_OFFSET;
    m[MAT_SZ] = mat->m[MAT_SZ];
    m[MAT_TZ] = mat->m[MAT_TZ];
 

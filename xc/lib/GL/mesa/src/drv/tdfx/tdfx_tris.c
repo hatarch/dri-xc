@@ -111,9 +111,17 @@ static void tdfx_render_vb_points( struct vertex_buffer *VB,
 				      GLuint count,
 				      GLuint parity )
 {
+   GLcontext *ctx = VB->ctx;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   GLint i;
+   for (i = start; i < count ; i++) {
+      tdfx_draw_point(fxMesa, fxVB + i, ctx->Point.Size);
+   }
+   /* need to add point x/y offsets
    grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB+start,
 				sizeof(*fxVB));
+   */
    (void) parity;
 }
 

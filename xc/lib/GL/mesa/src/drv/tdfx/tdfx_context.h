@@ -162,10 +162,17 @@
 #define TDFX_STENCIL		0x8
 
 /*
- * Subpixel offsets for window coordinates:
+ * Subpixel offsets to adjust Mesa's (true) window coordinates to
+ * Glide coordinates.  We need these to ensure precise rasterization.
+ * Otherwise, we'll fail a bunch of conformance tests.
  */
-#define SUBPIXEL_X	(-0.5F)
-#define SUBPIXEL_Y	(-0.5F + 0.125)
+#define TRI_X_OFFSET    (-0.5F)
+#define TRI_Y_OFFSET    (-0.375F)
+#define LINE_X_OFFSET   ( 0.0F)
+#define LINE_Y_OFFSET   ( 0.125F)
+#define PNT_X_OFFSET    (-0.125F)
+#define PNT_Y_OFFSET    (-0.125F)
+
 
 #define TDFX_DEPTH_BIAS_SCALE	128
 

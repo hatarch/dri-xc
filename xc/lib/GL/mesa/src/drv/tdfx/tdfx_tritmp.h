@@ -305,7 +305,7 @@ static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    struct vertex_buffer *VB = ctx->VB;
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
-   GLfloat sz = ctx->Point.Size * .5;
+   GLfloat sz = ctx->Point.Size;
    int i;
 
    for ( i = first ; i <= last ; i++ ) {

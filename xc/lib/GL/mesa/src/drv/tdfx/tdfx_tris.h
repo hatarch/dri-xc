@@ -40,10 +40,17 @@ static __inline void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
 				      tdfxVertex *tmp, float sz )
 {
-   if ( sz <= 1.0 )
-      grDrawPoint( tmp );
-   else
-   {
+   if ( sz <= 1.0 ) {
+      tdfxVertex vert = *tmp;
+      vert.v.x += PNT_X_OFFSET - TRI_X_OFFSET;
+      vert.v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
+      grDrawPoint( &vert );
+   }
+   else {
+      const GLfloat xLeft  = tmp->v.x - 0.5 * sz - TRI_X_OFFSET - PNT_X_OFFSET;
+      const GLfloat xRight = tmp->v.x + 0.5 * sz - TRI_X_OFFSET - PNT_X_OFFSET;
+      const GLfloat yBot   = tmp->v.y - 0.5 * sz - TRI_Y_OFFSET - PNT_Y_OFFSET;
+      const GLfloat yTop   = tmp->v.y + 0.5 * sz - TRI_Y_OFFSET - PNT_Y_OFFSET;
       tdfxVertex verts[4];
 
       verts[0] = *tmp;
@@ -51,17 +58,17 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
       verts[2] = *tmp;
       verts[3] = *tmp;
 
-      verts[0].v.x = tmp->v.x - sz;
-      verts[0].v.y = tmp->v.y - sz;
+      verts[0].v.x = xLeft;
+      verts[0].v.y = yBot;
 
-      verts[1].v.x = tmp->v.x + sz;
-      verts[1].v.y = tmp->v.y - sz;
+      verts[1].v.x = xRight;
+      verts[1].v.y = yBot;
 
-      verts[2].v.x = tmp->v.x + sz;
-      verts[2].v.y = tmp->v.y + sz;
+      verts[2].v.x = xRight;
+      verts[2].v.y = yTop;
 
-      verts[3].v.x = tmp->v.x - sz;
-      verts[3].v.y = tmp->v.y + sz;
+      verts[3].v.x = xLeft;
+      verts[3].v.y = yTop;
 
       grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts,
 				   sizeof(tdfxVertex) );
@@ -76,7 +83,13 @@ static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
 {
    if ( width <= 1.0 )
    {
-      grDrawLine( tmp0, tmp1 );
+      tdfxVertex vert0 = *tmp0;
+      tdfxVertex vert1 = *tmp1;
+      vert0.v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      vert0.v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+      vert1.v.x += LINE_X_OFFSET - TRI_X_OFFSET;
+      vert1.v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
+      grDrawLine(&vert0, &vert1);
    }
    else
    {
