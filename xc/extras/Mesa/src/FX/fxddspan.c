@@ -434,36 +434,6 @@ static void fxDDWriteMonoRGBASpan(const GLcontext *ctx,
 }
 
 
-#if 0
-static void fxDDReadRGBASpan(const GLcontext *ctx, 
-                             GLuint n, GLint x, GLint y, GLubyte rgba[][4])
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  GLushort data[MAX_WIDTH];
-  GLuint i;
-  GLint bottom=fxMesa->height+fxMesa->y_offset-1;
-
-  printf("read span %d, %d, %d\n", x,y,n);
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
-    fprintf(stderr,"fxmesa: fxDDReadRGBASpan(...)\n");
-  }
-
-  assert(n < MAX_WIDTH);
-
-  x+=fxMesa->x_offset;
-  FX_grLfbReadRegion( fxMesa->currentFB, x, bottom-y, n, 1, 0, data);
-
-  for (i=0;i<n;i++) {
-    GLushort pixel = data[i];
-    rgba[i][RCOMP] = FX_PixelToR[pixel];
-    rgba[i][GCOMP] = FX_PixelToG[pixel];
-    rgba[i][BCOMP] = FX_PixelToB[pixel];
-    rgba[i][ACOMP] = 255;
-  }
-}
-#endif
-
-
 /*
  * Read a span of 16-bit RGB pixels.  Note, we don't worry about cliprects
  * since OpenGL says obscured pixels have undefined values.
@@ -523,10 +493,247 @@ static void read_R5G6B5_span(const GLcontext *ctx,
 }
 
 
+/*
+ * 32bpp pixel read/write
+ */
+
+static void
+write_R8G8B8A8_rgb_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                        const GLubyte rgb[][3], const GLubyte mask[])
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+    mode = GR_LFBWRITEMODE_8888;
+  else
+    mode = GR_LFBWRITEMODE_888 /*565*/;
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_WRITE_ONLY,
+                fxMesa->currentFB,
+                mode,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      /* XXX have to do cliprect clipping! */
+      GLint dstStride = fxMesa->screen_width * 4;
+      GLubyte * dst = (GLubyte *) info.lfbPtr
+                    + (winY - y) * dstStride + (winX + x) * 4;
+      if (mask) {
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+          }
+        }
+      }
+      else {
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          dst32[i] = PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+        }
+      }
+    }
+    else {
+      /* back buffer */
+      GLint dstStride = info.strideInBytes;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      if (mask) {
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = PACK_RGBA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+          }
+        }
+      }
+      else {
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          dst32[i] = PACK_RGBA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+        }
+      }
+    }
+    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+
+
+/*
+ *XXX test of grLfbWriteRegion in 32bpp mode.  Doesn't seem to work!
+ */
+static void
+write_R8G8B8A8_rgb_span2(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                        const GLubyte rgb[][3], const GLubyte mask[])
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  GLint bottom = fxMesa->height + fxMesa->y_offset - 1; 
+  GLint x2 = fxMesa->x_offset +x;
+  GLint y2 = bottom - y;
+
+  FX_grLfbWriteRegion(fxMesa->currentFB, x2, y2, GR_LFB_SRC_FMT_888,
+                      n, 1, 0, rgb);
+}
+
+
+
+static void
+write_R8G8B8A8_rgba_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                         const GLubyte rgba[][4], const GLubyte mask[])
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+    mode = GR_LFBWRITEMODE_8888;
+  else
+    mode = GR_LFBWRITEMODE_888 /*565*/;
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_WRITE_ONLY,
+                fxMesa->currentFB,
+                mode,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      /* XXX have to do cliprect clipping! */
+      GLint dstStride = fxMesa->screen_width * 4;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      if (mask) {
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2], rgba[i][3]);
+          }
+        }
+      }
+      else {
+        /* no mask, write all pixels */
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2], rgba[i][3]);
+          }
+        }
+      }
+    }
+    else {
+      /* back buffer */
+      GLint dstStride = info.strideInBytes;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      if (mask) {
+        const GLuint *src32 = (const GLuint *) rgba;
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = src32[i];
+          }
+        }
+      }
+      else {
+        /* no mask, write all pixels */
+        MEMCPY(dst, rgba, 4 * n);
+      }
+    }
+    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+
+
+static void
+write_R8G8B8A8_mono_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                         const GLubyte mask[])
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  GLubyte rgba[MAX_WIDTH][4];
+  GLuint *data = (GLuint *) rgba;
+  GLuint i;
+
+  /* XXX this is a simple-minded implementation but good enough for now */
+  for (i = 0; i < n; i++) {
+    data[i] = (GLuint) fxMesa->color;
+  }
+  write_R8G8B8A8_rgba_span(ctx, n, x, y, rgba, mask);
+}
+
+
 static void read_R8G8B8A8_span(const GLcontext *ctx, 
                                GLuint n, GLint x, GLint y, GLubyte rgba[][4])
 {
-  printf("read_R8G8B8A8_span\n");
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+    mode = GR_LFBWRITEMODE_8888;
+  }
+  else {
+    mode = GR_LFBWRITEMODE_565; /*888*/ /*565*/;
+  }
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_READ_ONLY,
+                fxMesa->currentFB,
+                mode, /*GR_LFBWRITEMODE_ANY,*/
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      GLint srcStride = fxMesa->screen_width * 4;
+      const GLubyte *src = (const GLubyte *) info.lfbPtr
+                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        rgba[i][0] = src[i * 4 + 2];
+        rgba[i][1] = src[i * 4 + 1];
+        rgba[i][2] = src[i * 4 + 0];
+        rgba[i][3] = src[i * 4 + 3];
+      }
+    }
+    else {
+      /* back buffer */
+      GLint srcStride = /*info.strideInBytes;*/ 8192 / 2;  /* XXX a hack! */
+      const GLubyte *src = (const GLubyte *) info.lfbPtr
+                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        rgba[i][0] = src[i * 4 + 2];
+        rgba[i][1] = src[i * 4 + 1];
+        rgba[i][2] = src[i * 4 + 0];
+        rgba[i][3] = src[i * 4 + 3];
+      }
+    }
+    grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
 }
 
 
@@ -843,27 +1050,33 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
 
 void fxSetupDDSpanPointers(GLcontext *ctx)
 {
-  if (ctx->Visual->RedBits == 5 &&
+  if (ctx->Visual->RedBits   == 5 &&
       ctx->Visual->GreenBits == 6 &&
-      ctx->Visual->BlueBits == 5) {
+      ctx->Visual->BlueBits  == 5 &&
+      ctx->Visual->AlphaBits == 0) {
     ctx->Driver.WriteRGBASpan       =fxDDWriteRGBASpan;
     ctx->Driver.WriteRGBSpan        =fxDDWriteRGBSpan;
     ctx->Driver.WriteMonoRGBASpan   =fxDDWriteMonoRGBASpan;
     ctx->Driver.WriteRGBAPixels     =fxDDWriteRGBAPixels;
     ctx->Driver.WriteMonoRGBAPixels =fxDDWriteMonoRGBAPixels;
-
-    ctx->Driver.ReadRGBASpan = read_R5G6B5_span;
+    ctx->Driver.ReadRGBASpan        = read_R5G6B5_span;
     ctx->Driver.ReadRGBAPixels      =fxDDReadRGBAPixels;
   }
-  else {
-    ctx->Driver.WriteRGBASpan       = NULL; /*fxDDWriteRGBASpan;*/
-    ctx->Driver.WriteRGBSpan        = NULL; /*fxDDWriteRGBSpan;*/
-    ctx->Driver.WriteMonoRGBASpan   = NULL; /*fxDDWriteMonoRGBASpan;*/
-    ctx->Driver.WriteRGBAPixels     = NULL; /*fxDDWriteRGBAPixels;*/
-    ctx->Driver.WriteMonoRGBAPixels = NULL; /*fxDDWriteMonoRGBAPixels;*/
-
+  else if (ctx->Visual->RedBits   == 8 &&
+           ctx->Visual->GreenBits == 8 &&
+           ctx->Visual->BlueBits  == 8 &&
+           ctx->Visual->AlphaBits == 8) {
+    ctx->Driver.WriteRGBASpan       = write_R8G8B8A8_rgba_span;
+    ctx->Driver.WriteRGBSpan        = write_R8G8B8A8_rgb_span;
+    ctx->Driver.WriteMonoRGBASpan   = write_R8G8B8A8_mono_span;
+    ctx->Driver.WriteRGBAPixels     = NULL; /* XXX TODO */
+    ctx->Driver.WriteMonoRGBAPixels = NULL; /* XXX TODO */
     ctx->Driver.ReadRGBASpan        = read_R8G8B8A8_span;
-    ctx->Driver.ReadRGBAPixels      = NULL; /*fxDDReadRGBAPixels;*/
+    ctx->Driver.ReadRGBAPixels      = NULL; /* XXX TODO */
+  }
+  else {
+    /* XXX do 24bpp mode! */
+    abort();
   }
 
   ctx->Driver.WriteCI8Span        = NULL;
