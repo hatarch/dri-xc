@@ -30,8 +30,51 @@
 #ifndef I810DEPTH_INC
 #define I810DEPTH_INC
 
-#include "types.h"
 
-extern void i810DDInitDepthFuncs( GLcontext *ctx );
+#include "mesaglx/types.h"
+
+
+
+
+
+extern GLuint
+i810_depth_test_span_generic( GLcontext* ctx, GLuint n, GLint x, GLint y,
+                            const GLdepth z[], GLubyte mask[] );
+
+extern GLuint
+i810_depth_test_span_less( GLcontext* ctx, GLuint n, GLint x, GLint y,
+                         const GLdepth z[], GLubyte mask[] );
+
+extern GLuint
+i810_depth_test_span_greater( GLcontext* ctx, GLuint n, GLint x, GLint y,
+                            const GLdepth z[], GLubyte mask[] );
+
+
+
+extern void
+i810_depth_test_pixels_generic( GLcontext* ctx,
+                              GLuint n, const GLint x[], const GLint y[],
+                              const GLdepth z[], GLubyte mask[] );
+
+extern void
+i810_depth_test_pixels_less( GLcontext* ctx,
+                           GLuint n, const GLint x[], const GLint y[],
+                           const GLdepth z[], GLubyte mask[] );
+
+extern void
+i810_depth_test_pixels_greater( GLcontext* ctx,
+                              GLuint n, const GLint x[], const GLint y[],
+                              const GLdepth z[], GLubyte mask[] );
+
+
+extern void i810_read_depth_span_float( GLcontext* ctx,
+                                      GLuint n, GLint x, GLint y,
+                                      GLfloat depth[] );
+
+
+extern void i810_read_depth_span_int( GLcontext* ctx, GLuint n, GLint x, GLint y,
+                                    GLdepth depth[] );
+
+
 
 #endif

@@ -23,17 +23,17 @@
  *
  */
 
-#ifndef I810TRIS_INC
-#define I810TRIS_INC
+#ifndef I810TIS_INC
+#define I810TIS_INC
 
-#include "types.h"
-#include "i810dma.h"
+#include "mesaglx/types.h"
 
-extern void i810PrintRenderState( const char *msg, GLuint state );
 extern void i810DDChooseRenderState(GLcontext *ctx);
-extern void i810DDTrifuncInit( void );
+extern void i810DDTrifuncInit();
 
-extern GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords );
+/*  extern void i810FinishPrimitive( void ); */
+extern void i810NaughtyFinishPrimitive( void );
+extern GLuint *i810AllocPrimitiveVerts( int dwords );
 
 
 
@@ -47,11 +47,11 @@ extern GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords );
  *    - 
  */
 #define I810_ANTIALIAS_BIT   0       /* ignored for now, no fallback */
-#define I810_FLAT_BIT 	     0x1
-#define I810_OFFSET_BIT	     0x2	
-#define I810_TWOSIDE_BIT     0x4
-#define I810_NODRAW_BIT	     0x8
-#define I810_FALLBACK_BIT    0x10
+#define I810_FLAT_BIT	0x1
+#define I810_OFFSET_BIT	0x2	/* 3.1 only */
+#define I810_TWOSIDE_BIT	0x4	/* 3.1 only */
+#define I810_NODRAW_BIT	0x8
+#define I810_FALLBACK_BIT	0x10
 
 /* Not in use:
  */
@@ -61,16 +61,58 @@ extern GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords );
 
 
 
-static void __inline__ i810_draw_triangle( i810ContextPtr imesa,
-					   i810_vertex *v0, 
-					   i810_vertex *v1, 
-					   i810_vertex *v2 )
+
+
+static inline void i810_draw_triangle( i810_vertex *v0, 
+				       i810_vertex *v1, 
+				       i810_vertex *v2 )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 30 );
-   wv[0] = *v0;
-   wv[1] = *v1;
-   wv[2] = *v2;
-   FINISH_PRIM();
+
+#if 0
+   fprintf(stderr, "i810_draw_triangle( %p, %p, %p )\n", v0, v1, v2);
+#endif
+
+#if 0
+#define WID 640
+#define HI 480
+   {
+      GLuint print = 1, draw = 1;
+      GLfloat area = ((v0->x - v2->x) * (v1->y - v2->y) -
+		      (v0->y - v2->y) * (v1->x - v2->x));
+
+      if (v0->x < -.501 || v0->x > WID || v0->y < -.501 || v0->y > HI ||
+	  v1->x < -.501 || v1->x > WID || v1->y < -.501 || v1->y > HI ||
+	  v2->x < -.501 || v2->x > WID || v2->y < -.501 || v2->y > HI) {
+	 fprintf(stderr, "not clipped\n");
+	 print = 1;
+      } 
+
+      if (area == 0 && ((v0 == v1) || (v1 == v2))) {
+	 fprintf(stderr, "zero area %p %p %p\n", v0, v1, v2);
+	 draw = 0;
+      }
+
+      if (print) {
+	 fprintf(stderr," v0: %f %f %f %f tex: %f %f\n",
+		 v0->x, v0->y, v0->z, v0->oow, v0->tu0, v0->tv0);
+	 fprintf(stderr," v1: %f %f %f %f tex: %f %f\n",
+		 v1->x, v1->y, v1->z, v1->oow, v1->tu0, v1->tv0);
+	 fprintf(stderr," v2: %f %f %f %f tex: %f %f\n",
+		 v2->x, v2->y, v2->z, v2->oow, v2->tu0, v2->tv0);
+	 return;
+      }
+      
+      if (!draw) return;
+   }
+#endif
+
+   {
+      i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
+      wv[0] = *v0;
+      wv[1] = *v1;
+      wv[2] = *v2;
+      FINISH_PRIM();
+   }
 }
 
 
@@ -79,10 +121,9 @@ static void __inline__ i810_draw_triangle( i810ContextPtr imesa,
 /* These can go soon, but for the meantime we're using triangles for 
  * everything.
  */
-static __inline__ void i810_draw_point( i810ContextPtr imesa,
-					i810_vertex *tmp, float sz )
+static inline void i810_draw_point( i810_vertex *tmp, float sz )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 6*10 );
+   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts(6*10);
 
    wv[0] = *tmp;
    wv[0].x = tmp->x - sz;
@@ -112,12 +153,11 @@ static __inline__ void i810_draw_point( i810ContextPtr imesa,
 }
 
 
-static __inline__ void i810_draw_line( i810ContextPtr imesa, 
-				       i810_vertex *tmp0, 
-				       i810_vertex *tmp1,
-				       float width )
+static inline void i810_draw_line( i810_vertex *tmp0, 
+				   i810_vertex *tmp1,
+				   float width )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 6 * 10 );
+   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 6 * 10 );
    float dx, dy, ix, iy;
 
    dx = tmp0->x - tmp1->x;
@@ -127,6 +167,15 @@ static __inline__ void i810_draw_line( i810ContextPtr imesa,
    if (dx * dx > dy * dy) {
       iy = ix; ix = 0;
    }
+
+#if 0
+   fprintf(stderr,"tmp0: %f %f %f %f col: %x tex: %f %f\n",
+	   tmp0->x, tmp0->y, tmp0->z, tmp0->oow, *(GLuint*)&tmp0->color, tmp0->tu0, tmp0->tv0);
+   fprintf(stderr,"tmp1: %f %f %f %f col: %x tex: %f %f\n",
+	   tmp1->x, tmp1->y, tmp1->z, tmp1->oow, *(GLuint*)&tmp1->color, tmp1->tu0, tmp1->tv0);
+   fprintf(stderr, "ix: %f, iy: %f\n", ix, iy);
+#endif
+
 
    wv[0] = *tmp0;
    wv[0].x = tmp0->x - ix;
