@@ -457,12 +457,18 @@ static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
 	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
-   if ( !t || !t->bound ) {
-      return;
-   }
    if ( ( target != GL_TEXTURE_2D ) &&
 	( target != GL_TEXTURE_1D ) ) {
       return;
+   }
+
+   if (!t) {
+      t = mach64AllocTexObj(tObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexParameter");
+         return;
+      }
+      tObj->DriverData = t;
    }
 
    switch ( pname ) {
@@ -481,6 +487,20 @@ static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_BORDER_COLOR:
       if ( t->bound ) FLUSH_BATCH( mmesa );
       mach64SetTexBorderColor( t, tObj->BorderColor );
+      break;
+
+   case GL_TEXTURE_BASE_LEVEL:
+      /* From Radeon/Rage128:
+       * This isn't the most efficient solution but there doesn't appear to
+       * be a nice alternative.  Since there's no LOD clamping,
+       * we just have to rely on loading the right subset of mipmap levels
+       * to simulate a clamped LOD.  
+       *
+       * For mach64 we're only concerned with the base level
+       * since that's the only texture we upload.
+       */
+      if ( t->bound ) FLUSH_BATCH( mmesa );
+      mach64SwapOutTexObj( mmesa, t );
       break;
 
    default:
