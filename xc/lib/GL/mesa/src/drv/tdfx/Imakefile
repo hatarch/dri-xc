@@ -279,7 +279,7 @@ LinkSourceFile(fxvs_tmp.h, $(MESASRCDIR)/src/FX)
          SRCS = $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS)
          OBJS = $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS)
 
-REQUIREDLIBS = -lglide3x -lm
+REQUIREDLIBS = -lglide3 -lm
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
