@@ -1,3 +1,5 @@
+/* $XFree86$ */
+
 #ifndef _FFB_CONTEXT_H
 #define _FFB_CONTEXT_H
 
@@ -18,32 +20,95 @@ typedef struct {
 } ffb_color;
 
 typedef struct {
-	/* As for colors, this is in 2:30 signed fixed point. */
-	GLint		z;
-	/* These are in 16:16 fixed point. */
-	GLuint		y, x;
+	GLfloat x, y, z;
 	ffb_color	color[2];
 } ffb_vertex;
 
+#define FFB_DELAYED_VIEWPORT_VARS				\
+	GLfloat		VP_SX = fmesa->hw_viewport[MAT_SX];	\
+	GLfloat		VP_TX = fmesa->hw_viewport[MAT_TX];	\
+	GLfloat		VP_SY = fmesa->hw_viewport[MAT_SY];	\
+	GLfloat		VP_TY = fmesa->hw_viewport[MAT_TY];	\
+	GLfloat		VP_SZ = fmesa->hw_viewport[MAT_SZ];	\
+	GLfloat		VP_TZ = fmesa->hw_viewport[MAT_TZ];	\
+	(void) VP_SX; (void) VP_SY; (void) VP_SZ; 		\
+	(void) VP_TX; (void) VP_TY; (void) VP_TZ
+#define FFB_GET_Z(VTX)			\
+	FFB_Z_FROM_FLOAT(VP_SZ * (VTX)->z + VP_TZ)
+#define FFB_GET_Z_ADD_OFFSET(VTX, OFF)		\
+	FFB_Z_FROM_FLOAT((VP_SZ * (VTX)->z + VP_TZ) + (OFF))
+#define FFB_GET_Y(VTX)			\
+	FFB_XY_FROM_FLOAT(VP_SY * (VTX)->y + VP_TY)
+#define FFB_GET_X(VTX)			\
+	FFB_XY_FROM_FLOAT(VP_SX * (VTX)->x + VP_TX)
 
-typedef void (*ffb_point_func)( GLcontext *, ffb_vertex * );
-typedef void (*ffb_line_func)( GLcontext *, ffb_vertex *, ffb_vertex * );
-typedef void (*ffb_tri_func)( GLcontext *, ffb_vertex *, ffb_vertex *,
-			      ffb_vertex * );
+typedef void (*ffb_point_func)(GLcontext *, ffb_vertex *);
+typedef void (*ffb_line_func)(GLcontext *, ffb_vertex *, ffb_vertex *);
+typedef void (*ffb_tri_func)(GLcontext *, ffb_vertex *, ffb_vertex *,
+			     ffb_vertex *);
+typedef void (*ffb_quad_func)(GLcontext *, ffb_vertex *, ffb_vertex *,
+			      ffb_vertex *, ffb_vertex *);
 
 typedef void (*ffb_quad_func)( GLcontext *, ffb_vertex *, ffb_vertex *,
 			       ffb_vertex *, ffb_vertex * );
 
 
+/* Immediate mode fast-path support. */
+typedef struct {
+	GLfloat		obj[4];
+	GLfloat 	normal[4];
+	GLfloat 	clip[4];
+	GLuint 		mask;
+	GLfloat		color[4];
+	GLfloat		win[4];
+	GLfloat		eye[4];
+} ffbTnlVertex, *ffbTnlVertexPtr;
+
+typedef void (*ffb_interp_func)(GLfloat t,
+				ffbTnlVertex *O,
+				const ffbTnlVertex *I,
+				const ffbTnlVertex *J);
+
+struct ffb_current_state {
+	GLfloat color[4];
+	GLfloat normal[4];
+	GLfloat specular[4];
+};
+
+struct ffb_light_state {
+	GLfloat base_color[3];
+	GLfloat base_alpha;
+};
+
+struct ffb_vertex_state {
+	struct ffb_current_state	current;
+	struct ffb_light_state		light;
+};
+
+struct ffb_imm_vertex {
+	ffbTnlVertex	vertices[8];
+	ffbTnlVertex	*v0;
+	ffbTnlVertex	*v1;
+	ffbTnlVertex	*v2;
+	ffbTnlVertex	*v3;
+
+	void (*save_vertex)(GLcontext *ctx, ffbTnlVertex *v);
+	void (*flush_vertex)(GLcontext *ctx, ffbTnlVertex *v);
+ 
+	ffb_interp_func interp;
+ 
+	GLuint prim, format;
+ 
+	GLvertexformat vtxfmt;
+};
 
 typedef struct ffb_context_t {
 	GLcontext		*glCtx;
 	GLframebuffer		*glBuffer;
 
-        /* Temporaries for translating away float colors:
-         */
-        struct gl_client_array UbyteColor;
-        struct gl_client_array UbyteSecondaryColor;
+        /* Temporaries for translating to float colors. */
+        struct gl_client_array FloatColor;
+        struct gl_client_array FloatSecondaryColor;
 
 	ffb_fbcPtr		regs;
 	volatile char		*sfb32;
@@ -52,33 +117,15 @@ typedef struct ffb_context_t {
 
 	int			back_buffer;	/* 0 = bufferA, 1 = bufferB */
 
-	/* Because MESA does not send us the raw primitives,
-	 * we send everything to the chip as independant lines,
-	 * points, tris, and quads.  If we could get the real
-	 * primitive being used by the user, we can optimize
-	 * things a lot.  This is particularly useful for
-	 * tri strips/fans, and quad strips/fans as FFB
-	 * specifically can optimize these cases.
-	 *
-	 * I suspect MESA does not preserve things to make it's
-	 * transformation/clip/cull optimizations simpler.
-	 *
-	 * Anyways, to try and get around this, we record the
-	 * vertices used in the most recent primitive and we
-	 * detect tri strips/fans and quad strips/fans this
-	 * way.  Actually, we only need to record the ffb_vertex
-	 * pointers, and this makes the tests cheaper and the
-	 * flushing faster (at VB updates and reduced primitive
-	 * changes).
-	 */
-	void			*vtx_cache[4];
+	/* Viewport matrix. */
+	GLfloat			hw_viewport[16];
+#define SUBPIXEL_X (-0.5F)
+#define SUBPIXEL_Y (-0.5F + 0.125)
 
-	/* Vertices in driver format
-	 */
+	/* Vertices in driver format. */
 	ffb_vertex              *verts;
 
-	/* Rasterization functions 
-	 */
+	/* Rasterization functions. */
 	ffb_point_func draw_point;
 	ffb_line_func draw_line;
 	ffb_tri_func draw_tri;
@@ -86,7 +133,13 @@ typedef struct ffb_context_t {
 
 	GLenum raster_primitive;
 	GLenum render_primitive;
+
 	GLfloat backface_sign;
+	GLfloat depth_scale;
+
+	/* Immediate mode state. */
+	struct ffb_vertex_state	vtx_state;
+	struct ffb_imm_vertex	imm;
 
 	/* This records state bits when a per-fragment attribute has
 	 * been set which prevents us from rendering in hardware.
@@ -205,6 +258,7 @@ typedef struct ffb_context_t {
 
 	unsigned int		setupindex;
 	unsigned int		setupnewinputs;
+	unsigned int		new_gl_state;
 
 	__DRIdrawablePrivate	*driDrawable;
 	__DRIscreenPrivate	*driScreen;

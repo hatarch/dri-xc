@@ -38,6 +38,8 @@
 #include "ffb_clear.h"
 #include "ffb_lock.h"
 
+undef CLEAR_TRACE
+
 #define BOX_AREA(__w, __h)	((int)(__w) * (int)(__h))
 
 /* Compute the page aligned box for a page mode fast fill.
@@ -267,6 +269,11 @@ void ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
 	unsigned int stcmask = DD_STENCIL_BIT;
 
+#ifdef CLEAR_TRACE
+	fprintf(stderr, "ffbDDClear: mask(%08x) all(%d) "
+		"[x(%x)y(%x)w(%x)h(%x)]\n",
+		mask, (int) all, cx, cy, cwidth, cheight);
+#endif
 	if (!(fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS))
 		stcmask = 0;
 
@@ -342,6 +349,6 @@ void ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 	}
 
 	if (mask) 
-	   _swrast_Clear( ctx, mask, all, cx, cy, cwidth, cheight );
+		_swrast_Clear(ctx, mask, all, cx, cy, cwidth, cheight);
 }
 
