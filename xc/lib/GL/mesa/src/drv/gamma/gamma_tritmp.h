@@ -318,7 +318,7 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, End, 0);
 }
 
-static void TAG(init)(void)
+static void TAG(gamma_init)(void)
 {
 	gamma_line_tab[IND]	= TAG(gamma_line);
 	gamma_tri_tab[IND]	= TAG(gamma_triangle);

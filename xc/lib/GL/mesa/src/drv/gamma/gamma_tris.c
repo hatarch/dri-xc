@@ -71,10 +71,10 @@ static gamma_quad_func gamma_quad_tab[0x4];
 
 static void init_rast_funcs( void )
 {
-   init();
-   init_alpha();
-   init_tex();
-   init_alpha_tex();
+   gamma_init();
+   gamma_init_alpha();
+   gamma_init_tex();
+   gamma_init_alpha_tex();
 }
 
 /***********************************************************************
@@ -87,7 +87,7 @@ static void init_rast_funcs( void )
  * primitives.  
  */
 static void 
-gamma_fallback_tri( gammaContextPtr gmesa, 
+gamma_fallback_quad( gammaContextPtr gmesa, 
 		    const gammaVertex *v0, 
 		    const gammaVertex *v1, 
 		    const gammaVertex *v2, 
@@ -99,7 +99,7 @@ gamma_fallback_tri( gammaContextPtr gmesa,
    gamma_translate_vertex( ctx, v1, &v[1] );
    gamma_translate_vertex( ctx, v2, &v[2] );
    gamma_translate_vertex( ctx, v3, &v[3] );
-   _swrast_Triangle( ctx, &v[0], &v[1], &v[2], &v[3] );
+   _swrast_Quad( ctx, &v[0], &v[1], &v[2], &v[3] );
 }
 
 static void 
@@ -144,12 +144,10 @@ gamma_fallback_point( gammaContextPtr gmesa,
  *                    Choose rasterization functions                   *
  ***********************************************************************/
 
-#if 0
-#define _GAMMA_NEW_RASTER_STATE (_NEW_TEXTURE | 
-				 _DD_NEW_TRI_STIPPLE |
-				 _NEW_FOG |
+#define _GAMMA_NEW_RASTER_STATE (_NEW_TEXTURE | \
+				 _DD_NEW_TRI_STIPPLE | \
+				 _NEW_FOG | \
 				 _NEW_COLOR )
-#endif
 
 #define LINE_FALLBACK (0)
 #define TRI_FALLBACK (0)
@@ -235,6 +233,8 @@ do {						\
 
 
 static struct {
+   points_func		points;
+   line_func		line;
    triangle_func	triangle;
    quad_func		quad;
 } rast_tab[GAMMA_MAX_TRIFUNC];
@@ -363,9 +363,10 @@ static void gammaRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint prim = gmesa->render_primitive;
 
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
    /* Render the new vertices as an unclipped polygon. 
@@ -373,21 +374,22 @@ static void gammaRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    {
       GLuint *tmp = VB->Elts;
       VB->Elts = (GLuint *)elts;
-      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
 
    /* Restore the render primitive
     */
    if (prim != GL_POLYGON)
-      ctx->Driver.RenderPrimitive( ctx, prim );
+      tnl->Driver.RenderPrimitive( ctx, prim );
 }
 
 static void gammaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
-   ctx->Driver.LineFunc( ctx, ii, jj );
+   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 
@@ -406,6 +408,7 @@ static void gammaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 static void gammaChooseRenderState(GLcontext *ctx)
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
@@ -416,18 +419,18 @@ static void gammaChooseRenderState(GLcontext *ctx)
    }
 
 
-   if (gmesa->renderindex != index) {
-      gmesa->renderindex = index;
+   if (gmesa->RenderIndex != index) {
+      gmesa->RenderIndex = index;
 
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      tnl->Driver.PointsFunc = rast_tab[index].points;
+      tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+      tnl->Driver.QuadFunc = rast_tab[index].quad;
          
-      ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-      ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-      ctx->Driver.RenderClippedLine = gammaRenderClippedLine;
-      ctx->Driver.RenderClippedPolygon = gammaRenderClippedPoly;
+      tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+      tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+      tnl->Driver.RenderClippedLine = gammaRenderClippedLine;
+      tnl->Driver.RenderClippedPolygon = gammaRenderClippedPoly;
    }
 }
 
@@ -476,6 +479,8 @@ static void gammaPipelineStart( GLcontext *ctx )
 
 static void gammaRenderStart( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
    /* Check for projective textureing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)  
     */
@@ -483,7 +488,7 @@ static void gammaRenderStart( GLcontext *ctx )
 
    /* If using old interp, may need to import data, etc.
     */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
 }
 
@@ -504,6 +509,7 @@ static void gammaRenderFinish( GLcontext *ctx )
 void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 {
    GLcontext *ctx = gmesa->glCtx;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint oldfallback = gmesa->Fallback;
 
 
@@ -511,31 +517,31 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
       gmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 GAMMA_FIREVERTICES(gmesa);
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 gmesa->renderindex = ~0;
+	 tnl->Driver.PointsFunc = _swsetup_Points;
+	 tnl->Driver.LineFunc = _swsetup_Line;
+	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
+	 tnl->Driver.QuadFunc = _swsetup_Quad;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 tnl->Driver.RenderStart = _swsetup_RenderStart;
+	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 gmesa->RenderIndex = ~0;
       }
    }
    else {
       gmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 ctx->Driver.RenderStart = gammaRenderStart;
-	 ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
-	 ctx->Driver.RenderFinish = gammaRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = gammaBuildVertices;
+	 tnl->Driver.RenderStart = gammaRenderStart;
+	 tnl->Driver.RenderPrimitive = gammaRenderPrimitive;
+	 tnl->Driver.RenderFinish = gammaRenderFinish;
+	 tnl->Driver.BuildProjectedVertices = gammaBuildVertices;
 	 gmesa->new_gl_state |= (_GAMMA_NEW_RENDERSTATE|
 				 _GAMMA_NEW_RASTER_STATE|
 				 _GAMMA_NEW_VERTEX);
@@ -551,6 +557,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 
 void gammaInitTriFuncs( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    static int firsttime = 1;
 
    if (firsttime) {
@@ -558,12 +565,12 @@ void gammaInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   ctx->Driver.PipelineStart = gammaPipelineStart;
-   ctx->Driver.RenderStart = gammaRenderStart;
-   ctx->Driver.RenderFinish = gammaRenderFinish; 
-   ctx->Driver.RenderPrimitive = gammaRenderPrimitive;
-   ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
-   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices = gammaBuildVertices;
+   tnl->Driver.PipelineStart = gammaPipelineStart;
+   tnl->Driver.RenderStart = gammaRenderStart;
+   tnl->Driver.RenderFinish = gammaRenderFinish; 
+   tnl->Driver.RenderPrimitive = gammaRenderPrimitive;
+   tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+   tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+   tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   tnl->Driver.BuildProjectedVertices = gammaBuildVertices;
 }
