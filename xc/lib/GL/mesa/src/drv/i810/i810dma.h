@@ -114,15 +114,7 @@ typedef struct i810_batch_buffer {
  * again, the client could blit over such things if it wanted to hang
  * the system.
  *
- * What is the answer?  MGA style security where you only accept batch
- * buffers containing a single run of primitives, the size (dwords
- * field) of which tallies with the size of the buffer being
- * despatched.
- *
- * Plus a routine to verify that the contents of the state registers
- * are everything they say they should be.  This routine should be 
- * interwoven with the actual output to dma so that the stuff
- * is only handled once.  
+ * Malicious clients aren't really delt with by the DRI.
  */
 
 
@@ -182,15 +174,10 @@ extern int _I810Sync( i810ContextPtr imesa );
 } while (0)
 
 
-extern void i810FinishPrim( void );
-
-/* Need some work to be able to do primitives this way.
- */
 #define BEGIN_BATCH(imesa, n) BEGIN_LP_RING(imesa, n)
 #define ADVANCE_BATCH() ADVANCE_LP_RING()
 #define OUT_BATCH(val) OUT_RING(val)
 #define FINISH_PRIM() OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail)
-/*  #define FINISH_PRIM() i810FinishPrim */
 
 #endif
 

@@ -37,288 +37,70 @@
 #include "mm.h"
 #include "i810dd.h"
 #include "i810lib.h"
-#include "i810log.h"
-#include "i810tris.h"
 #include "i810state.h"
-
-#include "pb.h"
-
-
-
-/* This will be overwritten from the default values when glx.so is
- * loaded on the client.
- */
-void i810ServerDmaFlush( int wait );
-GLuint i810ActiveDmaBuffer = 0;	
+#include "i810dma.h"
 
 
 
-#ifndef I810_DEBUG
-int I810_DEBUG = (0
-   		  | DEBUG_ALWAYS_SYNC 
-		  | DEBUG_VERBOSE_RING   
-		  | DEBUG_VERBOSE_OUTREG 
-/*  		  | DEBUG_VERBOSE_MSG */
-/*  		  | DEBUG_NO_OUTRING */
-/*  		  | DEBUG_NO_OUTREG */
-/*  		  | DEBUG_VERBOSE_API */
-/*  		  | DEBUG_VERBOSE_2D */
-/*  		  | DEBUG_VERBOSE_DRI */
-		  | DEBUG_VALIDATE_RING
-		  );
-#endif
 
-/*
- * i810DmaResetBuffer
- */
+
 #if 0
-void i810DmaResetBuffer( void ) {
+static void mga_vertex_dma_ioctl(mgaContextPtr mmesa)
+{
+   int retcode;
+   int size = MGA_DMA_BUF_SZ;
+   drmDMAReq dma;
+   drmBufPtr buf = mmesa->dma_buffer;
 
-	i810glx.dma_buffer = dmaBuffers[ i810ActiveDmaBuffer ];
-	i810glx.dma_buffer->head = 0;
-	i810glx.dma_buffer->space = 0;
-	i810glx.dma_buffer->additional_space = 
-		i810glx.dma_buffer->mem.Size - 256;
+   dma.context = mmesa->hHWContext;
+   dma.send_count = 1;
+   dma.send_list = &buf->idx;
+   dma.send_sizes = &size;
+   dma.flags = DRM_DMA_WAIT;
+   dma.request_count = 0;
+   dma.request_size = 0;
+   dma.request_list = 0;
+   dma.request_sizes = 0;
+
+   if ((retcode = drmDMA(mmesa->driFd, &dma))) {
+      printf("send iload retcode = %d\n", retcode);
+      exit(1);
+   }
+}
+
+
+
+void i810FlushVerticesLocked( i810ContextPtr imesa )
+{
 	
-	i810DmaOverflow( 0 );
-
-	if (i810glx.dma_buffer_age < i810glx.dma_buffer->texture_age) 
-		i810glx.dma_buffer_age = i810glx.dma_buffer->texture_age; 
-}
-#endif
-
-
-
-
-
-/*
- * i810DmaFlush
- */
-void i810DmaFlush( i810ContextPtr imesa ) {
-#if 0
-	i810glx.dma_buffer->texture_age = ++i810glx.current_texture_age;
-
-	if ( imesa && imesa->CurrentTexObj[0] ) 
-		imesa->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
-
-	if ( imesa && imesa->CurrentTexObj[1] ) 
-		imesa->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
-		
-	i810ServerDmaFlush( 0 );
-#endif
 }
 
 
+void i810FlushVertices( i810ContextPtr imesa ) {
+	LOCK_HARDWARE( imesa );
+	i810FlushVerticesLocked( imesa );
+	UNLOCK_HARDWARE( imesa );
+}
+
+#endif
 
 
 /*
  * i810DmaFinish
  */
 void i810DmaFinish( i810ContextPtr imesa ) {
-#if 0
-	i810ServerDmaFlush( 1 );
-
-	i810glx.dma_buffer_age = ++i810glx.current_texture_age;
-  
-	if ( imesa && imesa->CurrentTexObj[0] ) 
-		imesa->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
-
-	if ( imesa && imesa->CurrentTexObj[1] ) 
-		imesa->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
+#if I810_USE_BATCH
 #else
 	_I810Sync( imesa );
 #endif
 }
 
 
-/*
- * i810DmaOverflow
- * This is called when I810DMAGETPTR is at the end of the buffer
- */
-void i810DmaOverflow( int newDwords ) {
 
-#if 0
-	if (i810glx.dma_buffer->additional_space) {
-		GLuint incr = MAX_BATCH;
-
-		if (i810glx.dma_buffer->additional_space < incr) 
-			incr = i810glx.dma_buffer->additional_space;
-
-		while (i810glx.dma_buffer->head & (MAX_BATCH - 1)) {
-			GLuint outbatch = i810glx.dma_buffer->head; 
-			GLubyte *virt = i810glx.dma_buffer->virtual_start; 
-
-			*(volatile unsigned int *)(virt + outbatch) = 0; 
-			i810glx.dma_buffer->head += 4;
-		}
-
-		i810glx.dma_buffer->space += incr;
-		i810glx.dma_buffer->additional_space -= incr;
-
-		if (0)
-		fprintf(stderr, "overflow, head %x space %x\n",
-			i810glx.dma_buffer->head,
-			i810glx.dma_buffer->space);
-		return;
-	}
-	
-	i810Msg( 9, "i810DmaOverflow(%i)\n", newDwords );
-
-	/* flush all the current commands so we will have another
-           empty buffer */
-	i810DmaFlush();
-
-	i810glx.c_overflows++;
-
-	if ( newDwords > i810glx.dma_buffer->space ) {
- 		i810Error("i810DmaOverflow > maxPrimaryDwords");
-		exit(1);
-	}
+void i810DmaFlush( i810ContextPtr imesa ) {
+#if I810_USE_BATCH
+#else
+	_I810Sync( imesa );
 #endif
 }
-
-
-
-static void 
-I810PrintErrorState( void )
-{
-   fprintf(stderr,  "pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n", 
-	   INREG(PGETBL_CTL),
-	   INREG(PGE_ERR));
-
-   fprintf(stderr,  "ipeir: %lx iphdr: %lx\n", 
-	   INREG(IPEIR),
-	   INREG(IPEHR));
-
-   fprintf(stderr,  "LP ring tail: %lx head: %lx len: %lx start %lx\n",
-	   INREG(LP_RING + RING_TAIL),
-	   INREG(LP_RING + RING_HEAD) & HEAD_ADDR,
-	   INREG(LP_RING + RING_LEN),
-	   INREG(LP_RING + RING_START));
-
-   fprintf(stderr,  "eir: %x esr: %x emr: %x\n",
-	   INREG16(EIR),
-	   INREG16(ESR),
-	   INREG16(EMR));
-
-   fprintf(stderr,  "instdone: %x instpm: %x\n",
-	   INREG16(INST_DONE),
-	   INREG8(INST_PM));
-
-   fprintf(stderr,  "memmode: %lx instps: %lx\n",
-	   INREG(MEMMODE),
-	   INREG(INST_PS));
-
-   fprintf(stderr,  "hwstam: %x ier: %x imr: %x iir: %x\n",
-	   INREG16(HWSTAM),
-	   INREG16(IER),
-	   INREG16(IMR),
-	   INREG16(IIR));
-}
-
-
-
-
-static int
-I810USec( void ) 
-{
-   struct timeval tv;
-   struct timezone tz;	
-   gettimeofday( &tv, &tz );
-   return (tv.tv_sec & 2047) * 1000000 + tv.tv_usec;
-}
-
-
-
-void
-_I810RefreshLpRing( i810ContextPtr imesa, int update )
-{
-	struct i810_ring_buffer *ring = &(i810glx.LpRing);
-	
-	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
-	ring->tail = INREG(LP_RING + RING_TAIL);
-	ring->space = ring->head - (ring->tail+8);
-
-	if (ring->space < 0) {
-		ring->space += ring->mem.Size;
-		if (update)
-			imesa->sarea->lastWrap = ++imesa->sarea->ringAge;
-	}
-}	
-
-int
-_I810WaitLpRing( i810ContextPtr imesa, int n, int timeout_usec )
-{
-	struct i810_ring_buffer *ring = &(i810glx.LpRing);
-	int iters = 0;
-	int startTime = 0;
-	int curTime = 0;
-   
-	if (timeout_usec == 0)
-		timeout_usec = 15000000;
-
-	if (I810_DEBUG & DEBUG_VERBOSE_API)
-		fprintf(stderr, "I810WaitLpRing %d\n", n);
-
-	while (ring->space < n) 
-	{
-		int i;
-
-		ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
-		ring->space = ring->head - (ring->tail+8);
-
-		if (ring->space < 0) {
-			imesa->sarea->lastWrap = ++imesa->sarea->ringAge;
-			ring->space += ring->mem.Size;
-		}
-      
-		iters++;
-		curTime = I810USec();
-		if ( startTime == 0 || curTime < startTime /*wrap case*/) {
-			startTime = curTime;
-		} else if ( curTime - startTime > timeout_usec ) { 
-			I810PrintErrorState();
-			fprintf(stderr, "space: %d wanted %d\n", 
-				ring->space, n );
-			UNLOCK_HARDWARE(imesa);
-			exit(1);
-		}
-
-		for (i = 0 ; i < 2000 ; i++)
-			;
-	}
-
-	return iters;
-}
-
-int
-_I810Sync( i810ContextPtr imesa ) 
-{
-	int rv;
-
-	if (I810_DEBUG & DEBUG_VERBOSE_API)
-		fprintf(stderr, "I810Sync\n");
-   
-	/* Send a flush instruction and then wait till the ring is empty.
-	 * This is stronger than waiting for the blitter to finish as it also
-	 * flushes the internal graphics caches.
-	 */
-	{
-		BEGIN_LP_RING( imesa, 2 );   
-		OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
-		OUT_RING( 0 );		/* pad to quadword */
-		ADVANCE_LP_RING();
-	}
-
-
-	i810glx.LpRing.synced = 1;	/* ?? */
-
-	rv =  _I810WaitLpRing( imesa, i810glx.LpRing.mem.Size - 8, 0 );	
-	imesa->sarea->lastSync = ++imesa->sarea->ringAge;
-
-	return rv;
-}
-
-
-
 

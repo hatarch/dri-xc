@@ -842,8 +842,7 @@ void i810DDInitState( i810ContextPtr imesa )
 					 0 );
 
    /* This stuff is all invarient as long as we are using
-    * shared back and depth buffers.  Hopefully I'll be able to
-    * at least manage the 'one-context' as a private buffer.
+    * shared back and depth buffers.  
     */
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
    imesa->drawOffset = i810Screen->backOffset;

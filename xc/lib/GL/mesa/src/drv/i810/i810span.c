@@ -6,6 +6,9 @@
 #include "i810span.h"
 
 
+#define DBG 0
+
+
 #define LOCAL_VARS					\
    i810ContextPtr imesa = I810_CONTEXT(ctx);		\
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;	\
@@ -25,12 +28,12 @@
 			  _y >= miny && _y <= maxy)
 
 
-#define CLIPSPAN(_x,_y,_n,_x1,_n1)				\
+#define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
 	 if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;		\
          else {							\
             _n1 = _n;						\
 	    _x1 = _x;						\
-	    if (_x1 < minx) _n1 -= (minx - _x1), _x1 = minx;	\
+	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
 	    if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);	\
          }
 
@@ -54,20 +57,21 @@
 
 
 
+
 #define Y_FLIP(_y) (height - _y)
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( ((r & 0x1f) << 11) |	\
-		                             ((g & 0x3f) << 5) |	\
-		                             ((b & 0x1f)))
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( (((int)r & 0xf8) << 8) |	\
+		                             (((int)g & 0xfc) << 3) |	\
+		                             (((int)b & 0xf8) >> 3))
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch) = p
 
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
    GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 11) & 0x1f;				\
-   rgba[1] = (p >> 5) & 0x3f;				\
-   rgba[2] = (p >> 0) & 0x1f;				\
+   rgba[0] = (p >> 8) & 0xf8;				\
+   rgba[1] = (p >> 3) & 0xfc;				\
+   rgba[2] = (p << 3) & 0xf8;				\
    rgba[3] = 0;			/* or 255? */		\
 } while(0)
 
@@ -79,9 +83,9 @@ do {							\
 
 
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( ((r & 0x1f) << 10) |	\
-		                            ((g & 0x1f) << 5) |		\
-                         		    ((b & 0x1f)))
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = (((r & 0xf8) << 7) |	\
+		                            ((g & 0xf8) << 3) |		\
+                         		    ((b & 0xf8) >> 3))
 
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch)  = p
@@ -89,9 +93,9 @@ do {							\
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
    GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 10) & 0x1f;				\
-   rgba[1] = (p >> 5) & 0x1f;				\
-   rgba[2] = (p >> 0) & 0x1f;				\
+   rgba[0] = (p >> 7) & 0xf8;				\
+   rgba[1] = (p >> 3) & 0xf8;				\
+   rgba[2] = (p << 3) & 0xf8;				\
    rgba[3] = 0;			/* or 255? */		\
 } while(0)
 

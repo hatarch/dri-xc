@@ -278,6 +278,7 @@ static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
 
 void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
+   int i;
    if (!t) return;
 
    /* This is sad - need to sync *in case* we upload a texture
@@ -291,6 +292,10 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 
    if (t->globj)
       t->globj->DriverData = 0;
+
+   for ( i = 0 ; i < 2 ; i++ ) 
+      if ( imesa->CurrentTexObj[i] == t ) 
+	 imesa->CurrentTexObj[i] = 0;
 
    remove_from_list(t);
    free(t);
@@ -313,7 +318,7 @@ static void i810SwapOutTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 
 /* Upload an image from mesa's internal copy.
  */
-static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
+static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
 {
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
@@ -428,10 +433,7 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
    default:
       i810Error("Not supported texture format %d\n",(int)image->Format);
       exit(1);
-      return -1;
    }
-
-   return 0;
 }
 
 
@@ -616,10 +618,8 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 	 fprintf(stderr, "*");
 
       for (i = t->min_level ; i <= t->max_level ; i++)
-	 if (t->dirty_images & (1<<i)) {
-	    if (i810UploadTexLevel( t, i ) != 0)
-	       return -1;
-	 }
+	 if (t->dirty_images & (1<<i)) 
+	    i810UploadTexLevel( t, i );
    }
 
 
@@ -1206,6 +1206,7 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
+   imesa->CurrentTexObj[ctx->Texture.CurrentUnit] = 0;  
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 
@@ -1214,15 +1215,22 @@ static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
    i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
-   i810DestroyTexObj(imesa,t);
-   tObj->DriverData=0;
+   if (t) {
+      i810DestroyTexObj(imesa,t);
+      tObj->DriverData=0;
+   }
 }
 
 
 static GLboolean i810IsTextureResident( GLcontext *ctx, 
 					struct gl_texture_object *t )
 {
-   i810TextureObjectPtr mt = (i810TextureObjectPtr)t->DriverData;
+   i810TextureObjectPtr mt;
+
+/*     LOCK_HARDWARE; */
+   mt = (i810TextureObjectPtr)t->DriverData;
+/*     UNLOCK_HARDWARE; */
+
    return mt && mt->MemBlock;
 }
 

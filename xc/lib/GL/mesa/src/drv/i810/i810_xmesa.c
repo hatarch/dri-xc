@@ -54,6 +54,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "i810_dri.h"
 
+
+
+#ifndef I810_DEBUG
+int I810_DEBUG = (0
+   		  | DEBUG_ALWAYS_SYNC 
+		  | DEBUG_VERBOSE_RING   
+		  | DEBUG_VERBOSE_OUTREG 
+/*  		  | DEBUG_VERBOSE_MSG */
+/*  		  | DEBUG_NO_OUTRING */
+/*  		  | DEBUG_NO_OUTREG */
+/*  		  | DEBUG_VERBOSE_API */
+/*  		  | DEBUG_VERBOSE_2D */
+/*  		  | DEBUG_VERBOSE_DRI */
+		  | DEBUG_VALIDATE_RING
+		  );
+#endif
+
+
 static i810ContextPtr      i810Ctx = 0;
 
 i810Glx_t	i810glx;
@@ -513,9 +531,8 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    __DRIscreenPrivate *sPriv = imesa->driScreen;
    I810SAREAPriv *sarea = imesa->sarea;
-
-   int me = dPriv->driContextPriv->hHWContext;
-   int stamp=dPriv->lastStamp; 
+   int me = imesa->hHWContext;
+   int stamp = dPriv->lastStamp; 
 
 
    /* If the window moved, may need to set a new cliprect now.
