@@ -887,6 +887,11 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     OUTREG(RADEON_SCALE_3D_CNTL, 0);
     RADEONEngineReset(pScrn);
+  
+    RADEONWaitForFifo(pScrn, 1);
+
+    /* turn off all caching - we'll do it all */
+    OUTREG(RADEON_RB2D_DSTCACHE_MODE, 0);
 
     switch (info->CurrentLayout.pixel_code) {
     case 8:  info->datatype = 2; break;
@@ -907,7 +912,7 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     pitch64 = ((pScrn->displayWidth * (pScrn->bitsPerPixel / 8) + 0x3f)) >> 6;
 
-    RADEONWaitForFifo(pScrn, 2);
+    RADEONWaitForFifo(pScrn, 1);
     OUTREG(RADEON_DEFAULT_OFFSET, (INREG(RADEON_DEFAULT_OFFSET) & 0xC0000000) |
                                   (pitch64 << 22));
 

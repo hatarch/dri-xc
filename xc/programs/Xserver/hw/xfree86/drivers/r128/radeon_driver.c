@@ -1404,8 +1404,8 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    r   = colors[idx].red;
 	    g   = colors[idx].green;
 	    b   = colors[idx].blue;
+	    RADEONWaitForFifo(pScrn, 32); /* delay */
 	    OUTPAL(idx * 8, r, g, b);
-	    RADEONWaitForFifo(pScrn, 2); /* delay */
 	}
     }
     else if (info->CurrentLayout.depth == 16) {
@@ -1420,8 +1420,8 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    r   = colors[idx / 2].red;
 	    g   = colors[idx].green;
 	    b   = colors[idx / 2].blue;
+	    RADEONWaitForFifo(pScrn, 32); /* delay */
 	    OUTPAL(idx * 4, r, g, b);
-	    RADEONWaitForFifo(pScrn, 2); /* delay */
 
 	    /* AH - Added to write extra green data - How come this isn't
 	     * needed on R128 ? We didn't load the extra green data in the
@@ -1430,8 +1430,8 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 		r   = colors[idx].red;
 		g   = colors[(idx * 2) + 1].green;
 		b   = colors[idx].blue;
+		RADEONWaitForFifo(pScrn, 32); /* delay */
 		OUTPAL(idx * 8, r, g, b);
-		RADEONWaitForFifo(pScrn, 2); /* delay */
 	    }
 	}
     }
@@ -1442,8 +1442,8 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    r   = colors[idx].red;
 	    b   = colors[idx].blue;
 	    g   = colors[idx].green;
+	    RADEONWaitForFifo(pScrn, 32); /* delay */
 	    OUTPAL(idx, r, g, b);
-	    RADEONWaitForFifo(pScrn, 2); /* delay */
 	}
     }
 }
