@@ -595,12 +595,10 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
        * checking for overflow) is cheaper than sending floats
        * directly.
        */
-      if (ctx->Light.ColorMaterialEnabled) {
-         if (1 || ctx->Color.AlphaEnabled) 
-	    ind0 |= R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT;
-	 else
-	    ind0 |= R200_VTX_FP_RGB << R200_VTX_COLOR_0_SHIFT;
-      }
+      if (ctx->Light.ColorMaterialEnabled) 
+	 ind0 |= R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT;
+      else
+	 ind0 |= R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT;
    }
    else {
       /* TODO: make this data driven?

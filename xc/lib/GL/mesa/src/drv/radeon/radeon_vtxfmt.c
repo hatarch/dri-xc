@@ -566,11 +566,11 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
        * directly.
        */
       if (ctx->Light.ColorMaterialEnabled) {
-	 ind |= RADEON_CP_VC_FRMT_FPCOLOR;
-         if (ctx->Color.AlphaEnabled) {
-	    ind |= RADEON_CP_VC_FRMT_FPALPHA;
-         }
+	 ind |= (RADEON_CP_VC_FRMT_FPCOLOR |
+		 RADEON_CP_VC_FRMT_FPALPHA);
       }
+      else
+	 ind |= RADEON_CP_VC_FRMT_PKCOLOR; /* for alpha? */
    }
    else {
       /* TODO: make this data driven?
