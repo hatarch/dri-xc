@@ -24,7 +24,6 @@ extern void tdfxDDTriangleFuncsInit( void );
 #define TDFX_FLAT_BIT		0x01
 #define TDFX_OFFSET_BIT		0x02
 #define TDFX_TWOSIDE_BIT	0x04
-#define TDFX_NODRAW_BIT		0x08
 #define TDFX_FALLBACK_BIT	0x10
 
 

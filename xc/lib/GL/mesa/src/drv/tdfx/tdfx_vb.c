@@ -31,14 +31,29 @@ do {									\
 
 #define FOG
 
+/* The assembly is slower...
+ */
+#if 0 && defined(USE_X86_ASM)
 #define COL								\
 do {									\
-   GLubyte *col = &(VB->Color[0]->data[i][0]);				\
-   v->v.color.blue  = col[2];						\
-   v->v.color.green = col[1];						\
-   v->v.color.red   = col[0];						\
-   v->v.color.alpha = col[3];						\
+   __asm__ (								\
+      "movl (%%edx),%%eax   \n"						\
+      "bswap %%eax          \n"						\
+      "rorl $8,%%eax        \n"						\
+      "movl %%eax,16(%%edi) \n"						\
+      :									\
+      : "d" (color), "D" (v)						\
+      : "%eax" );							\
 } while (0)
+#else
+#define COL								\
+do {									\
+   v->v.color.blue  = color[2];					\
+   v->v.color.green = color[1];					\
+   v->v.color.red   = color[0];					\
+   v->v.color.alpha = color[3];					\
+} while (0)
+#endif
 
 #define TEX0_4								\
 do {									\
@@ -71,7 +86,7 @@ do {									\
 
 
 
-#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,fog)	\
+#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,fog)		\
 static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 {									\
    tdfxContextPtr fxMesa = TDFX_CONTEXT(VB->ctx);			\
@@ -84,6 +99,7 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    const GLfloat tScale0 = fxMesa->tScale0;				\
    const GLfloat sScale1 = fxMesa->sScale1;				\
    const GLfloat tScale1 = fxMesa->tScale1;				\
+   GLubyte *color;							\
    int i;								\
    (void) xoffset; (void) yoffset;					\
    (void) sScale0; (void) tScale0;					\
@@ -98,11 +114,12 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 									\
    tc0 = VB->TexCoordPtr[fxMesa->tmu_source[0]]->data;			\
    tc1 = VB->TexCoordPtr[fxMesa->tmu_source[1]]->data;			\
+   color = VB->Color[0]->data[start];					\
 									\
    v = &(TDFX_DRIVER_DATA(VB)->verts[start]);				\
 									\
    if ( VB->ClipOrMask == 0 ) {						\
-      for ( i = start ; i < end ; i++, v++ ) {				\
+      for ( i = start ; i < end ; i++, v++, color+=4 ) {		\
 	 win;								\
 	 col;								\
 	 fog;								\
@@ -110,7 +127,7 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 	 tex1;								\
       }									\
    } else {								\
-      for ( i = start ; i < end ; i++, v++ ) {				\
+      for ( i = start ; i < end ; i++, v++, color+=4 ) {		\
 	 if ( VB->ClipMask[i] == 0 ) {					\
 	    win;							\
 	    fog;							\
@@ -175,10 +192,7 @@ void tdfxDDSetupInit( void )
    setup_func[TDFX_WIN_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wft0t1;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT] = rs_wg;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT] = rs_wgt0;
-
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgt0t1;
-
-
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT] = rs_wgf;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT] = rs_wgft0;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgft0t1;

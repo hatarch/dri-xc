@@ -465,6 +465,7 @@ static void tdfx_render_elements_direct( struct vertex_buffer *VB )
 
 /* Render elements indirectly from original list of vertices.
  */
+#if 0
 static void tdfx_render_elements_indirect( struct vertex_buffer *VB )
 {
    GLcontext *ctx = VB->ctx;
@@ -489,6 +490,7 @@ static void tdfx_render_elements_indirect( struct vertex_buffer *VB )
 
    fxVB->last_elt = 0;
 }
+#endif
 
 /* Very sparsely popluated array - fix the indices.
  */

@@ -761,7 +761,12 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_STENCIL_TEST:
       FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_STENCIL;
+      if (fxMesa->haveHwStencil) 
+	 fxMesa->new_state |= TDFX_NEW_STENCIL;
+      else if (state)
+	 fxMesa->Fallback |= TDFX_FALLBACK_STENCIL;
+      else
+	 fxMesa->Fallback &= ~TDFX_FALLBACK_STENCIL;
       break;
 
    case GL_TEXTURE_1D:
@@ -1438,42 +1443,6 @@ fxIsInHardware(GLcontext * ctx)
 }
 
 #define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|NEW_PROJECTION|NEW_TEXTURE_MATRIX|NEW_USER_CLIP|NEW_CLIENT_STATE|NEW_TEXTURE_ENABLE))
-
-static void
-fxDDUpdateDDPointers(GLcontext * ctx)
-{
-   tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
-   GLuint new_state = ctx->NewState;
-
-   if (MESA_VERBOSE & (VERBOSE_DRIVER | VERBOSE_STATE))
-      fprintf(stderr, "fxmesa: fxDDUpdateDDPointers(...)\n");
-
-   if (new_state & (NEW_RASTER_OPS | NEW_TEXTURING))
-      fxMesa->is_in_hardware = fxIsInHardware(ctx);
-
-   if (fxMesa->is_in_hardware) {
-      if (fxMesa->new_state)
-	 fxSetupFXUnits(ctx);
-
-      if (new_state & INTERESTED) {
-	 fxDDChooseRenderState(ctx);
-	 fxMesa->RenderVBTables = fxDDChooseRenderVBTables(ctx);
-	 fxMesa->RenderVBClippedTab = fxMesa->RenderVBTables[0];
-	 fxMesa->RenderVBCulledTab = fxMesa->RenderVBTables[1];
-	 fxMesa->RenderVBRawTab = fxMesa->RenderVBTables[2];
-
-/*  	 ctx->Driver.RasterSetup = fxDDChooseSetupFunction(ctx); */
-      }
-
-      ctx->Driver.PointsFunc = fxMesa->PointsFunc;
-      ctx->Driver.LineFunc = fxMesa->LineFunc;
-      ctx->Driver.TriangleFunc = fxMesa->TriangleFunc;
-      ctx->Driver.QuadFunc = fxMesa->QuadFunc;
-   }
-   else {
-      fxMesa->render_index = FX_FALLBACK;
-   }
-}
 
 #endif  /* end of old, disabled code */
 

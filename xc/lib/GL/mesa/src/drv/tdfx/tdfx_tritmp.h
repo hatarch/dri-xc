@@ -38,7 +38,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 
 #if (IND & TDFX_TWOSIDE_BIT)
       {
-	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
+	 GLuint facing = ( cc < 0.0 ) ^ ctx->Polygon.FrontBit;
 	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
 	 if (IND & TDFX_FLAT_BIT) {
 	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
