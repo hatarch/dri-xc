@@ -100,6 +100,8 @@ int dmxCommonKbdOn(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
     priv->eventMask |= DMX_KEYBOARD_EVENT_MASK;
+    XSetInputFocus(priv->display, priv->window, RevertToPointerRoot,
+                   CurrentTime);
     XSelectInput(priv->display, priv->window, priv->eventMask);
     return -1;
 }
