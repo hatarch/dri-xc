@@ -64,8 +64,10 @@ extern GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
 					   GLuint min_nr );
 
 extern void radeonEmitAOS( radeonContextPtr rmesa,
-			   GLuint nr,
-			   GLint *aos_data);
+			   struct radeon_dma_region **regions,
+			   GLuint n,
+			   GLuint offset );
+
 
 
 extern void radeonFlushCmdBuf( radeonContextPtr rmesa, const char * );

@@ -455,7 +455,9 @@ struct radeon_dma_region {
    struct radeon_dma_buffer *buf;
    char *address;		/* == buf->address */
    int start, end, ptr;		/* offsets from start of buf */
-   int numverts;		/* ???  */
+   int aos_start;
+   int aos_stride;
+   int aos_size;
 };
 
 
@@ -468,18 +470,8 @@ struct radeon_dma {
    
    void (*flush)( radeonContextPtr );
 
-   char *buf0_start;		/* start of buf[0], for index calcs */
+   char *buf0_address;		/* start of buf[0], for index calcs */
    GLuint nr_released_bufs;	/* flush after so many buffers released */
-
-   /* Dma regions retained for vertex arrays and indexed vertices:
-    */
-   struct radeon_dma_region indexed_verts;
-   struct radeon_dma_region obj;
-   struct radeon_dma_region rgba;
-   struct radeon_dma_region spec;
-   struct radeon_dma_region fog;
-   struct radeon_dma_region tex[RADEON_MAX_TEXTURE_UNITS];
-   struct radeon_dma_region norm;
 };
 
 struct radeon_dri_mirror {
@@ -512,11 +504,26 @@ struct radeon_store {
  */
 struct radeon_tcl_info {
    GLuint vertex_format;
-   GLuint minimal_vertex_format;
    GLint last_offset;
    GLuint hw_primitive;
-   GLuint vertex_size;
-   void (*vertex_emit)( GLcontext *, GLuint, GLuint, void * );
+
+/*     GLuint minimal_vertex_format; */
+/*     GLuint vertex_size; */
+/*     void (*vertex_emit)( GLcontext *, GLuint, GLuint, void * ); */
+   
+   struct radeon_dma_region *aos_components[8];
+   GLuint nr_aos_components;
+
+   GLuint *Elts;
+
+   struct radeon_dma_region indexed_verts;
+   struct radeon_dma_region obj;
+   struct radeon_dma_region rgba;
+   struct radeon_dma_region spec;
+   struct radeon_dma_region fog;
+   struct radeon_dma_region tex[RADEON_MAX_TEXTURE_UNITS];
+   struct radeon_dma_region norm;
+
 };
 
 
@@ -539,6 +546,9 @@ struct radeon_swtcl_info {
 
    GLuint hw_primitive;
    GLenum render_primitive;
+   GLuint numverts;
+
+   struct radeon_dma_region indexed_verts;
 };
 
 

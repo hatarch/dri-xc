@@ -38,6 +38,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    RADEONSRCS = $(MESADRVRADEONBUILDDIR)radeon_context.c \
 		$(MESADRVRADEONBUILDDIR)radeon_ioctl.c \
 		$(MESADRVRADEONBUILDDIR)radeon_lock.c \
+		$(MESADRVRADEONBUILDDIR)radeon_maos.c \
 	        $(MESADRVRADEONBUILDDIR)radeon_screen.c \
 		$(MESADRVRADEONBUILDDIR)radeon_span.c \
 		$(MESADRVRADEONBUILDDIR)radeon_state.c \
@@ -54,6 +55,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    RADEONOBJS = $(MESADRVRADEONBUILDDIR)radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)radeon_lock.o \
+		$(MESADRVRADEONBUILDDIR)radeon_maos.o \
 	        $(MESADRVRADEONBUILDDIR)radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)radeon_state.o \
@@ -70,6 +72,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    RADEONUOBJS = $(MESADRVRADEONBUILDDIR)unshared/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_lock.o \
+		$(MESADRVRADEONBUILDDIR)unshared/radeon_maos.o \
 	        $(MESADRVRADEONBUILDDIR)unshared/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_state.o \
@@ -86,6 +89,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    RADEONDOBJS = $(MESADRVRADEONBUILDDIR)debugger/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_lock.o \
+		$(MESADRVRADEONBUILDDIR)debugger/radeon_maos.o \
 	        $(MESADRVRADEONBUILDDIR)debugger/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_state.o \
@@ -102,6 +106,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    RADEONPOBJS = $(MESADRVRADEONBUILDDIR)profiled/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_lock.o \
+		$(MESADRVRADEONBUILDDIR)profiled/radeon_maos.o \
 	        $(MESADRVRADEONBUILDDIR)profiled/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_state.o \
@@ -119,6 +124,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 LinkSourceFile(radeon_context.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_ioctl.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_lock.c, $(MESADRVSRCDIR)/radeon)
+LinkSourceFile(radeon_maos.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_screen.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_span.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_state.c, $(MESADRVSRCDIR)/radeon)

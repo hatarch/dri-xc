@@ -289,7 +289,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 				       radeonScreen->sarea_priv_offset);
 
 
-   rmesa->dma.buf0_start = rmesa->radeonScreen->buffers->list[0].address;
+   rmesa->dma.buf0_address = rmesa->radeonScreen->buffers->list[0].address;
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
@@ -342,9 +342,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * fit in a single dma buffer for indexed rendering of quad strips,
     * etc.
     */
-   ctx->Const.MaxArrayLockSize = 
-      MIN2( ctx->Const.MaxArrayLockSize,
-	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE );
+/*     ctx->Const.MaxArrayLockSize =  */
+/*        MIN2( ctx->Const.MaxArrayLockSize, */
+/*  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); */
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;

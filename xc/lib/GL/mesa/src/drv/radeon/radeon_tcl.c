@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tex.h"
 #include "radeon_tcl.h"
 #include "radeon_swtcl.h"
+#include "radeon_maos.h"
 
 #include "mmath.h"
 #include "mtypes.h"
@@ -49,190 +50,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
-
-#define RADEON_TCL_MAX_SETUP 13
-
-union emit_union { float f; GLuint ui; GLubyte ub[4]; };
-
-static struct {
-   void   (*emit)( GLcontext *, GLuint, GLuint, void * );
-   GLuint vertex_size;
-   GLuint vertex_format;
-} setup_tab[RADEON_TCL_MAX_SETUP];
-
-#define DO_W    (IND & RADEON_CP_VC_FRMT_W0)
-#define DO_RGBA (IND & RADEON_CP_VC_FRMT_PKCOLOR)
-#define DO_SPEC (IND & RADEON_CP_VC_FRMT_PKSPEC)
-#define DO_FOG  (IND & RADEON_CP_VC_FRMT_PKSPEC)
-#define DO_TEX0 (IND & RADEON_CP_VC_FRMT_ST0)
-#define DO_TEX1 (IND & RADEON_CP_VC_FRMT_ST1)
-#define DO_PTEX (IND & RADEON_CP_VC_FRMT_Q0)
-#define DO_NORM (IND & RADEON_CP_VC_FRMT_N0)
-
-#define DO_TEX2 0
-#define DO_TEX3 0
-
-#define GET_TEXSOURCE(n)  n
-#define GET_UBYTE_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteColor
-#define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
-
-#define IMPORT_FLOAT_COLORS radeon_import_float_colors
-#define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
-
-/***********************************************************************
- *             Generate vertex emit functions               *
- ***********************************************************************/
-
-
-/* Defined in order of increasing vertex size:
- */
-#define IDX 0
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR)
-#define TAG(x) x##_rgba
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 1
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 2
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0)
-#define TAG(x) x##_rgba_st
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 3
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_rgba_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 4
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_st_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 5
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1)
-#define TAG(x) x##_rgba_st_st
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 6
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_rgba_st_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 7
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1)
-#define TAG(x) x##_rgba_spec_st_st
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 8
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_st_st_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 9
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_rgpa_spec_st_st_n
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 10
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0)
-#define TAG(x) x##_rgba_stq
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 11
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_Q1|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0)
-#define TAG(x) x##_rgba_stq_stq
-#include "radeon_tcl_vbtmp.h"
-
-#define IDX 12
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_W0|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_Q1|		\
-	     RADEON_CP_VC_FRMT_N0)
-#define TAG(x) x##_w_rgpa_spec_stq_stq_n
-#include "radeon_tcl_vbtmp.h"
-
-
-
-
-
-/***********************************************************************
- *                         Initialization 
- ***********************************************************************/
-
-
-
-static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   radeonAllocDmaRegionVerts( rmesa, 
-			      &rmesa->dma.indexed_verts, 
-			      count - start,
-			      rmesa->tcl.vertex_size * 4, 
-			      4);
-
-   rmesa->tcl.vertex_emit( ctx, start, count, 
-			   rmesa->dma.indexed_verts.address + 
-			   rmesa->dma.indexed_verts.start );
-
-   rmesa->tcl.last_offset = -1;
-}
-
 
 
 
@@ -287,45 +104,13 @@ static GLboolean discreet_prim[0x10] = {
 };
    
 
-void radeonTclPrimitive( GLcontext *ctx, 
-			 GLenum prim,
-			 int hw_prim )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint se_cntl;
-   GLuint newprim = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
-
-   if (newprim != rmesa->tcl.hw_primitive ||
-       !discreet_prim[hw_prim&0xf]) {
-      RADEON_NEWPRIM( rmesa );
-      rmesa->tcl.hw_primitive = newprim;
-   }
-
-   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
-
-   if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE)) 
-      se_cntl |= RADEON_FLAT_SHADE_VTX_0;
-   else
-      se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
-
-   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      RADEON_STATECHANGE( rmesa, set );
-      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
-   }
-
-/*     if (!is_empty_list( &rmesa->hw.dirty )) */
-/*        radeonEmitState( rmesa ); */
-}
-
-
-
-
 #define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
 
 #define ELT_INIT(prim, hw_prim) \
    radeonTclPrimitive( ctx, prim, hw_prim | RADEON_CP_VC_CNTL_PRIM_WALK_IND )
+
+#define GET_ELTS() rmesa->tcl.Elts
 
 
 #define NEW_PRIMITIVE()  RADEON_NEWPRIM( rmesa )
@@ -359,13 +144,10 @@ void radeonTclPrimitive( GLcontext *ctx,
 
 static void set_array_offset( radeonContextPtr rmesa, int offset )
 {
-      radeonEmitVertexAOS( rmesa,
-			   rmesa->tcl.vertex_size,
-			   (rmesa->dri.agp_buffer_offset +
-			    rmesa->dma.indexed_verts.buf->buf->idx * 
-			    RADEON_BUFFER_SIZE +
-			    rmesa->dma.indexed_verts.start +
-			    offset * rmesa->tcl.vertex_size * 4));
+   radeonEmitAOS( rmesa,
+		  rmesa->tcl.aos_components,
+		  rmesa->tcl.nr_aos_components,
+		  offset );
 }
 
 /* How do you extend an existing primitive?
@@ -433,78 +215,65 @@ static void EMIT_PRIM( GLcontext *ctx,
 #endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
-  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts, __FUNCTION__ )
+   radeonReleaseArrays( ctx, ~0 )
+
 
 
 #define TAG(x) tcl_##x
 #include "tnl_dd/t_dd_dmatmp2.h"
 
+/**********************************************************************/
+/*                          External entrypoints                     */
+/**********************************************************************/
+
+void radeonEmitPrimitive( GLcontext *ctx, 
+			  GLuint first,
+			  GLuint last,
+			  GLuint flags )
+{
+   tcl_render_tab_verts[flags&PRIM_MODE_MASK]( ctx, first, last, flags );
+}
+
+void radeonEmitEltPrimitive( GLcontext *ctx, 
+			     GLuint first,
+			     GLuint last,
+			     GLuint flags )
+{
+   tcl_render_tab_elts[flags&PRIM_MODE_MASK]( ctx, first, last, flags );
+}
+
+void radeonTclPrimitive( GLcontext *ctx, 
+			 GLenum prim,
+			 int hw_prim )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint se_cntl;
+   GLuint newprim = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
+
+   if (newprim != rmesa->tcl.hw_primitive ||
+       !discreet_prim[hw_prim&0xf]) {
+      RADEON_NEWPRIM( rmesa );
+      rmesa->tcl.hw_primitive = newprim;
+   }
+
+   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
+   se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
+
+   if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE)) 
+      se_cntl |= RADEON_FLAT_SHADE_VTX_0;
+   else
+      se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
+
+   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
+      RADEON_STATECHANGE( rmesa, set );
+      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
+   }
+}
+
 
 /**********************************************************************/
 /*                          Render pipeline stage                     */
 /**********************************************************************/
-
-
-static void check_vector_sizes( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLuint req = rmesa->tcl.minimal_vertex_format;
-   GLuint vtx = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT];
-   
-   vtx &= ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1);
-
-
-   if (VB->ObjPtr->size == 4) {
-      req |= RADEON_CP_VC_FRMT_W0;
-   }
-
-   if (VB->TexCoordPtr[1] && VB->TexCoordPtr[1]->size == 4) {
-      req |= RADEON_CP_VC_FRMT_Q1;
-      vtx |= RADEON_TCL_VTX_Q1;
-   }
-
-   if (VB->TexCoordPtr[0] && VB->TexCoordPtr[0]->size == 4) {
-      req |= RADEON_CP_VC_FRMT_Q0;
-      vtx |= RADEON_TCL_VTX_Q0;
-   }
-
-
-   if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) {
-      RADEON_STATECHANGE( rmesa, tcl );
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
-   }
-
-   if (req != rmesa->tcl.vertex_format) {
-      int i;
-
-      for (i = 0 ; i < RADEON_TCL_MAX_SETUP ; i++) 
-	 if ((setup_tab[i].vertex_format & req) == req) 
-	    break;
-
-      if (setup_tab[i].vertex_format != rmesa->tcl.vertex_format) {
-	 if (RADEON_DEBUG & DEBUG_VERTS)
-	    fprintf(stderr, "%s: vfmt upgraded from %x to %x\n",
-		    __FUNCTION__, req,
-		    setup_tab[i].vertex_format);
-	 
-	 RADEON_NEWPRIM(rmesa);
-	 
-	 if (rmesa->dma.indexed_verts.buf)
-	    RELEASE_ELT_VERTS();
-
-	 
-	 rmesa->tcl.minimal_vertex_format = setup_tab[i].vertex_format;
-	 rmesa->tcl.vertex_format = setup_tab[i].vertex_format;
-	 rmesa->tcl.vertex_size = setup_tab[i].vertex_size;
-	 rmesa->tcl.vertex_emit = setup_tab[i].emit;
-
-/*  	 radeonSetVertexFormat( rmesa, setup_tab[i].vertex_format, */
-/*  				setup_tab[i].vertex_size ); */
-
-      }
-   }
-}
 
 
 /* TCL render.
@@ -515,7 +284,6 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
-   render_func *tab = VB->Elts ? tcl_render_tab_elts : tcl_render_tab_verts;
    GLuint i,flags = 0,length;
 
    /* TODO: separate this from the swtnl pipeline 
@@ -523,16 +291,13 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
 
-   if (rmesa->dma.indexed_verts.buf && stage->changed_inputs) 
-      RELEASE_ELT_VERTS();
-
    if (VB->Count == 0)
       return GL_FALSE;
 
-   check_vector_sizes( ctx );
+   radeonReleaseArrays( ctx, stage->changed_inputs );
+   radeonEmitArrays( ctx, stage->inputs );
 
-   if (!rmesa->dma.indexed_verts.buf)
-      emit_indexed_verts(ctx, 0, VB->Count);
+   rmesa->tcl.Elts = VB->Elts;
 
    for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
    {
@@ -545,8 +310,13 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
 		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
 		 i, i+length);
 
-      if (length)
-	 tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
+      if (!length)
+	 continue;
+
+      if (rmesa->tcl.Elts)
+	 radeonEmitEltPrimitive( ctx, i, i+length, flags );
+      else
+	 radeonEmitPrimitive( ctx, i, i+length, flags );
    }
 
    return GL_FALSE;		/* finished the pipe */
@@ -559,27 +329,21 @@ static void radeon_check_tcl_render( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint inputs = VERT_OBJ;
-   GLuint req = RADEON_CP_VC_FRMT_Z;
-   
 
    if (ctx->RenderMode == GL_RENDER) {
       /* Make all this event-driven:
        */
       if (ctx->Light.Enabled) {
-	 req |= RADEON_CP_VC_FRMT_N0;
 	 inputs |= VERT_NORM;
 
 	 if (ctx->Light.ColorMaterialEnabled) {
-	    req |= RADEON_CP_VC_FRMT_PKCOLOR;
 	    inputs |= VERT_RGBA;
 	 }
       }
       else {
-	 req |= RADEON_CP_VC_FRMT_PKCOLOR;
 	 inputs |= VERT_RGBA;
 	 
 	 if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	    req |= RADEON_CP_VC_FRMT_PKSPEC;
 	    inputs |= VERT_SPEC_RGB;
 	 }
       }
@@ -587,11 +351,9 @@ static void radeon_check_tcl_render( GLcontext *ctx,
       if (ctx->Texture.Unit[0]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[0].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[0]) {
-	       req |= RADEON_CP_VC_FRMT_N0;
 	       inputs |= VERT_NORM;
 	    }
 	 } else {
-	    req |= RADEON_CP_VC_FRMT_ST0;
 	    inputs |= VERT_TEX(0);
 	 }
       }
@@ -599,16 +361,13 @@ static void radeon_check_tcl_render( GLcontext *ctx,
       if (ctx->Texture.Unit[1]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[1].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[1]) {
-	       req |= RADEON_CP_VC_FRMT_N0;
 	       inputs |= VERT_NORM;
 	    }
 	 } else {
-	    req |= RADEON_CP_VC_FRMT_ST1;
 	    inputs |= VERT_TEX(1);
 	 }
       }
 
-      rmesa->tcl.minimal_vertex_format = req;
       stage->inputs = inputs;
       stage->active = 1;
    }
@@ -619,25 +378,9 @@ static void radeon_check_tcl_render( GLcontext *ctx,
 static void radeon_init_tcl_render( GLcontext *ctx,
 				    struct gl_pipeline_stage *stage )
 {
-   init_rgba();
-   init_n();
-   init_rgba_n();
-   init_rgba_st();
-   init_st_n();
-   init_rgba_st_st();
-   init_rgba_st_n();
-   init_rgba_spec_st_st();
-   init_st_st_n();
-   init_rgpa_spec_st_st_n();
-   init_rgba_stq();
-   init_rgba_stq_stq();
-   init_w_rgpa_spec_stq_stq_n();
-   
    stage->check = radeon_check_tcl_render;
    stage->check( ctx, stage );
 }
-
-
 
 static void dtr( struct gl_pipeline_stage *stage )
 {
@@ -693,9 +436,8 @@ static void transition_to_swtnl( GLcontext *ctx )
    tnl->Driver.NotifyMaterialChange = 
       _mesa_validate_all_lighting_tables;
 
-   if (rmesa->dma.indexed_verts.buf) 
-      RELEASE_ELT_VERTS();
-	 
+   radeonReleaseArrays( ctx, ~0 );
+
    se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
    se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
 	 
@@ -729,9 +471,9 @@ static void transition_to_hwtnl( GLcontext *ctx )
    rmesa->dma.flush = 0;
    rmesa->swtcl.vertex_format = 0;
    
-
-   if (rmesa->dma.indexed_verts.buf) 
-      RELEASE_ELT_VERTS();
+   if (rmesa->swtcl.indexed_verts.buf) 
+      radeonReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, 
+			      __FUNCTION__ );
 
    if (RADEON_DEBUG & DEBUG_FALLBACKS) 
       fprintf(stderr, "Radeon end tcl fallback\n");

@@ -124,29 +124,6 @@ void radeonEmitState( radeonContextPtr rmesa )
    }
 }
 
-void radeonEmitVertexAOS( radeonContextPtr rmesa,
-			  GLuint vertex_size,
-			  GLuint offset )
-{
-   drmRadeonCmdHeader *cmd;
-   assert(rmesa->dri.drmMinor >= 3); 
-
-   if (RADEON_DEBUG & (DEBUG_PRIMS|DEBUG_IOCTL))
-      fprintf(stderr, "%s:  vertex_size 0x%x offset 0x%x \n",
-	      __FUNCTION__, vertex_size, offset);
-
-   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 5 * sizeof(int),
-						  __FUNCTION__ );
-
-   cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
-   cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | (2 << 16);
-   cmd[2].i = 1;
-   cmd[3].i = vertex_size | (vertex_size << 8);
-   cmd[4].i = offset;
-
-
-}
-
 
 
 /* Fire a section of the retained (indexed_verts) buffer as a regular
@@ -254,28 +231,79 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
    return (GLushort *)(cmd+4);
 }
 
+
+
+void radeonEmitVertexAOS( radeonContextPtr rmesa,
+			  GLuint vertex_size,
+			  GLuint offset )
+{
+   drmRadeonCmdHeader *cmd;
+   assert(rmesa->dri.drmMinor >= 3); 
+
+   if (RADEON_DEBUG & (DEBUG_PRIMS|DEBUG_IOCTL))
+      fprintf(stderr, "%s:  vertex_size 0x%x offset 0x%x \n",
+	      __FUNCTION__, vertex_size, offset);
+
+   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 5 * sizeof(int),
+						  __FUNCTION__ );
+
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
+   cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | (2 << 16);
+   cmd[2].i = 1;
+   cmd[3].i = vertex_size | (vertex_size << 8);
+   cmd[4].i = offset;
+}
 		       
 
 void radeonEmitAOS( radeonContextPtr rmesa,
-		    GLuint n,
-		    GLint *aos_data)
+		    struct radeon_dma_region **component,
+		    GLuint nr,
+		    GLuint offset )
 {
    drmRadeonCmdHeader *cmd;
+   int sz = 3 + (nr/2 * 3) + (nr & 1) * 2;
    int i;
+   int *tmp;
 
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    assert(rmesa->dri.drmMinor >= 3); 
 
-   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, (4+n) * sizeof(*cmd),
+   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sz * sizeof(int),
 						  __FUNCTION__ );
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
-   cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | ((n-1) << 16);
+   cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | ((sz-3) << 16);
+   cmd[2].i = nr;
+   tmp = &cmd[0].i;
+   cmd += 3;
 
-   cmd += 2;
-   for (i = 0 ; i < n ; i++)
-      cmd[i].i = aos_data[i];
+   for (i = 0 ; i < nr ; i++) {
+      if (i & 1) {
+	 cmd[0].i |= ((component[i]->aos_stride << 24) | 
+		      (component[i]->aos_size << 16));
+	 cmd[2].i = (component[i]->aos_start + 
+		     offset * component[i]->aos_stride * 4);
+	 cmd += 3;
+      }
+      else {
+	 cmd[0].i = ((component[i]->aos_stride << 8) | 
+		     (component[i]->aos_size << 0));
+	 cmd[1].i = (component[i]->aos_start + 
+		     offset * component[i]->aos_stride * 4);
+      }
+   }
+
+/*     for (i = 0 ; i < nr; i++) */
+/*        fprintf(stderr, " comp %d buf %d\n", i,  */
+/*  	      component[i]->buf->buf->idx); */
+
+   if (RADEON_DEBUG & DEBUG_VERTS) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      for (i = 0 ; i < sz ; i++)
+	 fprintf(stderr, "   %d: %x\n", i, tmp[i]);
+   }
 }
 
 
@@ -394,7 +422,6 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    rmesa->dma.current.end = dmabuf->buf->total;
    rmesa->dma.current.start = 0;
    rmesa->dma.current.ptr = 0;
-   rmesa->dma.current.numverts = 0;
 
    rmesa->c_vertexBuffers++;
 }
@@ -405,6 +432,9 @@ void radeonReleaseDmaRegion( radeonContextPtr rmesa,
 {
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
+   
+   if (!region->buf)
+      return;
 
    if (rmesa->dma.flush)
       rmesa->dma.flush( rmesa );
@@ -413,7 +443,10 @@ void radeonReleaseDmaRegion( radeonContextPtr rmesa,
       drmRadeonCmdHeader *cmd;
 
       if (RADEON_DEBUG & DEBUG_IOCTL)
-	 fprintf(stderr, "%s -- DISCARD BUF\n", __FUNCTION__);  
+	 fprintf(stderr, "%s -- DISCARD BUF %d\n", __FUNCTION__,
+		 region->buf->buf->idx);  
+      
+/*        return; */
 
       cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
 						     __FUNCTION__ );
@@ -452,7 +485,6 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
    region->ptr = rmesa->dma.current.start;
    region->end = rmesa->dma.current.start + bytes;
    region->address = rmesa->dma.current.address;
-   region->numverts = 0;
    region->buf = rmesa->dma.current.buf;
    region->buf->refcount++;
 
@@ -471,7 +503,6 @@ void radeonAllocDmaRegionVerts( radeonContextPtr rmesa,
 				int alignment )
 {
    radeonAllocDmaRegion( rmesa, region, vertsize * numverts, alignment );
-   region->numverts = numverts;
 }
 
 /* ================================================================

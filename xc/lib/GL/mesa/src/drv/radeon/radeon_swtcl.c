@@ -377,7 +377,7 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
       assert (!(rmesa->swtcl.hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND));
 
       assert (current->start + 
-	      current->numverts * rmesa->swtcl.vertex_size * 4 ==
+	      rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
 	      current->ptr);
 
 
@@ -389,10 +389,10 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
 	 radeonEmitVbufPrim( rmesa,
 			     rmesa->swtcl.vertex_format,
 			     rmesa->swtcl.hw_primitive,
-			     current->numverts);
+			     rmesa->swtcl.numverts);
       }
 
-      current->numverts = 0;
+      rmesa->swtcl.numverts = 0;
       current->start = current->ptr;
 
       rmesa->dma.flush = 0;
@@ -418,7 +418,7 @@ static __inline void *radeonAllocDmaLowVerts( radeonContextPtr rmesa,
    {
       GLubyte *head = rmesa->dma.current.address + rmesa->dma.current.ptr;
       rmesa->dma.current.ptr += bytes;
-      rmesa->dma.current.numverts += nverts;
+      rmesa->swtcl.numverts += nverts;
       return head;
    }
 }
@@ -442,14 +442,14 @@ void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    radeonAllocDmaRegionVerts( rmesa, 
-			      &rmesa->dma.indexed_verts, 
+			      &rmesa->swtcl.indexed_verts, 
 			      count - start,
 			      rmesa->swtcl.vertex_size * 4, 
 			      64);
 
    setup_tab[rmesa->swtcl.SetupIndex].emit( 
       ctx, start, count, 
-      rmesa->dma.indexed_verts.address + rmesa->dma.indexed_verts.start, 
+      rmesa->swtcl.indexed_verts.address + rmesa->swtcl.indexed_verts.start, 
       rmesa->swtcl.vertex_size * 4 );
 }
 
@@ -561,9 +561,9 @@ do {									\
       radeonEmitVertexAOS( rmesa,					\
 			   rmesa->swtcl.vertex_size,			\
 			   (rmesa->dri.agp_buffer_offset +		\
-			    rmesa->dma.indexed_verts.buf->buf->idx * 	\
+			    rmesa->swtcl.indexed_verts.buf->buf->idx * 	\
 			    RADEON_BUFFER_SIZE +			\
-			    rmesa->dma.indexed_verts.start));		\
+			    rmesa->swtcl.indexed_verts.start));		\
 									\
       dest = radeonAllocEltsOpenEnded( rmesa,				\
 				       rmesa->swtcl.vertex_format,	\
@@ -580,7 +580,7 @@ do {									\
 #endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
-  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts, __FUNCTION__ )
+  radeonReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, __FUNCTION__ )
 #define EMIT_VERTS( ctx, j, nr ) \
   radeon_emit_contiguous_verts(ctx, j, (j)+(nr))
 #define EMIT_INDEXED_VERTS( ctx, start, count ) \
@@ -605,7 +605,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    GLuint i, length, flags = 0;
    render_func *tab = TAG(render_tab_verts);
 
-   if (rmesa->dma.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) 
+   if (rmesa->swtcl.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) 
       RELEASE_ELT_VERTS();
    	
    if (VB->ClipOrMask ||	     /* No clipping */
@@ -624,7 +624,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 		
    if (VB->Elts) {
       tab = TAG(render_tab_elts);
-      if (!rmesa->dma.indexed_verts.buf)
+      if (!rmesa->swtcl.indexed_verts.buf)
 	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count))
 	    return GL_TRUE;	/* too many vertices */
    }
