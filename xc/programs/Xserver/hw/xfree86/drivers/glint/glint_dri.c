@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.18 2000/06/23 23:43:43 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.20 2001/01/31 16:14:54 alanh Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -28,8 +28,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **************************************************************************/
 
 /*
- * Author:
+ * Authors:
  *   Jens Owen <jens@precisioninsight.com>
+ *   Alan Hourihane <alanh@fairlite.demon.co.uk>
  *
  */
 
@@ -56,6 +57,14 @@ static char GLINTClientDriverName[] = "gamma";
 static void GLINTDestroyContext(ScreenPtr pScreen, drmContext hwContext,
                                 DRIContextType contextStore);
 
+
+static unsigned int mylog2( unsigned int n )
+{
+   unsigned int log2 = 1;
+   while ( n > 1 ) n >>= 1, log2++;
+   return log2;
+}
+
 static int 
 GLINTDRIControlInit(int drmSubFD, int irq)
 {
@@ -68,263 +77,448 @@ GLINTDRIControlInit(int drmSubFD, int irq)
 static Bool
 GLINTInitVisualConfigs(ScreenPtr pScreen)
 {
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int numConfigs = 0;
-    __GLXvisualConfig *pConfigs = NULL;
-    GLINTConfigPrivPtr pGlintConfigs = NULL;
-    GLINTConfigPrivPtr *pGlintConfigPtrs = NULL;
-    int i;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   int numConfigs = 0;
+   __GLXvisualConfig *pConfigs = NULL;
+   GLINTConfigPrivPtr pGlintConfigs = NULL;
+   GLINTConfigPrivPtr *pGlintConfigPtrs = NULL;
+   int db, depth, stencil, accum;
+   int i;
     
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	break;
-    case 16:
-	if (pGlint->DoubleBuffer) {
-	}
-	else {
-	}
-	break;
-    case 24:
-	break;
-    case 32:
-	/* if(pGlint->Overlay): differentiate overlays when we support
-	   either alpha buffer or 3D rendering in Overlay */
-	numConfigs = 5;
+   switch ( pScrn->depth ) {
+   case 15:
+      numConfigs = 8;
 
-	if (!(pConfigs = (__GLXvisualConfig *)xnfcalloc(
-					    sizeof(__GLXvisualConfig),
-					    numConfigs))) {
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
+
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
+
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
+
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
+
+      i = 0;
+      depth = 1;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( stencil = 0 ; stencil <= 1 ; stencil++ ) {
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 5;
+               pConfigs[i].greenSize		= 5;
+               pConfigs[i].blueSize		= 5;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x00007C00;
+               pConfigs[i].greenMask		= 0x000003E0;
+               pConfigs[i].blueMask		= 0x0000001F;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 16;
+               if ( depth ) {
+                  pConfigs[i].depthSize		= 16;
+               } else {
+                  pConfigs[i].depthSize		= 0;
+	       }
+               if ( stencil ) {
+                  pConfigs[i].stencilSize	= 8;
+               } else {
+                  pConfigs[i].stencilSize	= 0;
+	       }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum || stencil ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
+      break;
+
+   case 16:
+      numConfigs = 8;
+
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
+
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
+
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
+
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
+
+      i = 0;
+      depth = 1;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( stencil = 0 ; stencil <= 1 ; stencil++ ) {
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 5;
+               pConfigs[i].greenSize		= 6;
+               pConfigs[i].blueSize		= 5;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x0000F800;
+               pConfigs[i].greenMask		= 0x000007E0;
+               pConfigs[i].blueMask		= 0x0000001F;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 16;
+               if ( depth ) {
+                  pConfigs[i].depthSize		= 16;
+               } else {
+                  pConfigs[i].depthSize		= 0;
+	       }
+               if ( stencil ) {
+                  pConfigs[i].stencilSize	= 8;
+               } else {
+                  pConfigs[i].stencilSize	= 0;
+	       }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum || stencil ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
+      break;
+
+   case 24:
+      numConfigs = 8;
+
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
+
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
+
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
+
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
+
+      i = 0;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( depth = 0 ; depth <= 1 ; depth++ ) { /* and stencil */
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 8;
+               pConfigs[i].greenSize		= 8;
+               pConfigs[i].blueSize		= 8;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x00FF0000;
+               pConfigs[i].greenMask		= 0x0000FF00;
+               pConfigs[i].blueMask		= 0x000000FF;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 32;
+               if ( depth ) {
+		     pConfigs[i].depthSize	= 16;
+                     pConfigs[i].stencilSize	= 8;
+               }
+               else {
+                     pConfigs[i].depthSize	= 0;
+                     pConfigs[i].stencilSize	= 0;
+               }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
+      break;
+
+   default:
+      return FALSE;
+      break;
+   }
+
+   pGlint->numVisualConfigs = numConfigs;
+   pGlint->pVisualConfigs = pConfigs;
+   pGlint->pVisualConfigsPriv = pGlintConfigs;
+   GlxSetVisualConfigs(numConfigs, pConfigs, (void **)pGlintConfigPtrs);
+
+   return TRUE;
+}
+
+static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   int ret, count;
+   CARD32 mode;
+
+   /* FIXME: Make these configurable...
+    */
+   pGlint->agp.size = 2 * 1024 * 1024;
+   pGlint->buffers.offset = 0;
+   pGlint->buffers.size = GLINT_DRI_BUF_COUNT * GLINT_DRI_BUF_SIZE;
+
+   if ( drmAgpAcquire( pGlint->drmSubFD ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
+      return FALSE;
+   }
+
+   /* Read AGP Capabilities */
+   mode = drmAgpGetMode(pGlint->drmSubFD) & ~0x03; /* Mask Host capabilities */
+
+   mode |= 0x01; /* Gamma only supports AGP 1x */
+
+   /* Now enable AGP only on the specified BusID */
+   if ( drmAgpEnable( pGlint->drmSubFD, mode, pGlint->PciInfo->bus,
+		      pGlint->PciInfo->device, pGlint->PciInfo->func) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n" );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+
+   ret = drmAgpAlloc( pGlint->drmSubFD, pGlint->agp.size, 0, NULL, 
+		      &pGlint->agp.handle);
+
+   if ( ret < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] %d kB allocated with handle 0x%08x\n",
+	       pGlint->agp.size/1024, pGlint->agp.handle );
+
+   if ( drmAgpBind( pGlint->drmSubFD, pGlint->agp.handle, 0 ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Could not bind memory\n" );
+      drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+
+   /* DMA buffers
+    */
+   if ( drmAddMap( pGlint->drmSubFD, pGlint->buffers.offset, 
+		   pGlint->buffers.size, DRM_AGP, 0,
+		   &pGlint->buffers.handle ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not add DMA buffers mapping\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] DMA buffers handle = 0x%08lx\n",
+	       pGlint->buffers.handle );
+
+   if ( drmMap( pGlint->drmSubFD, pGlint->buffers.handle, 
+		pGlint->buffers.size, &pGlint->buffers.map ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not map DMA buffers\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] DMA buffers mapped at 0x%08lx\n", pGlint->buffers.map);
+
+   count = drmAddBufs( pGlint->drmSubFD,
+		       GLINT_DRI_BUF_COUNT, GLINT_DRI_BUF_SIZE,
+		       DRM_AGP_BUFFER, pGlint->buffers.offset );
+   if ( count <= 0 ) {
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		  "[drm] failure adding %d %d byte DMA buffers\n",
+		  GLINT_DRI_BUF_COUNT, GLINT_DRI_BUF_SIZE );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[drm] Added %d %d byte DMA buffers\n",
+	       count, GLINT_DRI_BUF_SIZE );
+
+    {
+	int bufs;
+	
+	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+			       1,
+			       8192, /* 8K = 8MB physical memory */
+			       0,
+			       DRM_RESTRICTED /* flags */)) <= 0) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+	    DRICloseScreen(pScreen);
 	    return FALSE;
 	}
-
-	if (!(pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc(
-					    sizeof(GLINTConfigPrivRec),
-					    numConfigs))) {
-	    xfree(pConfigs);
-	    return FALSE;
-	}
-
-	if (!(pGlintConfigPtrs = (GLINTConfigPrivPtr *)xnfcalloc(
-					    sizeof(GLINTConfigPrivPtr),
-					    numConfigs))) {
-	    xfree(pGlintConfigs);
-	    xfree(pConfigs);
-	    return FALSE;
-	}
-
-	/* Init the list of Glint config pointers */
-	for (i = 0; i < numConfigs; i++)
-	    pGlintConfigPtrs[i] = &pGlintConfigs[i];
-
-	/* config 0: db=FALSE, depth=0, stencil=0, conformant (a lie) */ 
-	pConfigs[0].vid              = -1;
-	pConfigs[0].class            = -1;
-	pConfigs[0].rgba             = TRUE;
-	pConfigs[0].redSize          = 8;
-	pConfigs[0].greenSize        = 8;
-	pConfigs[0].blueSize         = 8;
-	pConfigs[0].alphaSize        = 0;
-	pConfigs[0].redMask          = 0x00ff0000;
-	pConfigs[0].greenMask        = 0x0000ff00;
-	pConfigs[0].blueMask         = 0x000000ff;
-	pConfigs[0].alphaMask        = 0;
-	pConfigs[0].accumRedSize     = 0;
-	pConfigs[0].accumGreenSize   = 0;
-	pConfigs[0].accumBlueSize    = 0;
-	pConfigs[0].accumAlphaSize   = 0;
-	pConfigs[0].doubleBuffer     = FALSE;
-	pConfigs[0].stereo           = FALSE;
-	pConfigs[0].bufferSize       = 32;
-	pConfigs[0].depthSize        = 0;
-	pConfigs[0].stencilSize      = 0;
-	pConfigs[0].auxBuffers       = 0;
-	pConfigs[0].level            = 0;
-	pConfigs[0].visualRating     = 0;
-	pConfigs[0].transparentPixel = 0;
-	pConfigs[0].transparentRed   = 0;
-	pConfigs[0].transparentGreen = 0;
-	pConfigs[0].transparentBlue  = 0;
-	pConfigs[0].transparentAlpha = 0;
-	pConfigs[0].transparentIndex = 0;
-	pGlintConfigs[0].index = 0;
-
-	/* config 1: db=FALSE, depth=16, stencil=0, conformant (a lie) */ 
-	pConfigs[1].vid              = -1;
-	pConfigs[1].class            = -1;
-	pConfigs[1].rgba             = TRUE;
-	pConfigs[1].redSize          = 8;
-	pConfigs[1].greenSize        = 8;
-	pConfigs[1].blueSize         = 8;
-	pConfigs[1].alphaSize        = 0;
-	pConfigs[1].redMask          = 0x00ff0000;
-	pConfigs[1].greenMask        = 0x0000ff00;
-	pConfigs[1].blueMask         = 0x000000ff;
-	pConfigs[1].alphaMask        = 0;
-	pConfigs[1].accumRedSize     = 0;
-	pConfigs[1].accumGreenSize   = 0;
-	pConfigs[1].accumBlueSize    = 0;
-	pConfigs[1].accumAlphaSize   = 0;
-	pConfigs[1].doubleBuffer     = FALSE;
-	pConfigs[1].stereo           = FALSE;
-	pConfigs[1].bufferSize       = 32;
-	pConfigs[1].depthSize        = 16;
-	pConfigs[1].stencilSize      = 0;
-	pConfigs[1].auxBuffers       = 0;
-	pConfigs[1].level            = 0;
-	pConfigs[1].visualRating     = 0;
-	pConfigs[1].transparentPixel = 0;
-	pConfigs[1].transparentRed   = 0;
-	pConfigs[1].transparentGreen = 0;
-	pConfigs[1].transparentBlue  = 0;
-	pConfigs[1].transparentAlpha = 0;
-	pConfigs[1].transparentIndex = 0;
-	pGlintConfigs[1].index = 1;
-
-	/* config 2: db=TRUE, depth=0, stencil=0, conformant (a lie) */ 
-	pConfigs[2].vid              = -1;
-	pConfigs[2].class            = -1;
-	pConfigs[2].rgba             = TRUE;
-	pConfigs[2].redSize          = 8;
-	pConfigs[2].greenSize        = 8;
-	pConfigs[2].blueSize         = 8;
-	pConfigs[2].alphaSize        = 0;
-	pConfigs[2].redMask          = 0x00ff0000;
-	pConfigs[2].greenMask        = 0x0000ff00;
-	pConfigs[2].blueMask         = 0x000000ff;
-	pConfigs[2].alphaMask        = 0;
-	pConfigs[2].accumRedSize     = 0;
-	pConfigs[2].accumGreenSize   = 0;
-	pConfigs[2].accumBlueSize    = 0;
-	pConfigs[2].accumAlphaSize   = 0;
-	pConfigs[2].doubleBuffer     = TRUE;
-	pConfigs[2].stereo           = FALSE;
-	pConfigs[2].bufferSize       = 32;
-	pConfigs[2].depthSize        = 0;
-	pConfigs[2].stencilSize      = 0;
-	pConfigs[2].auxBuffers       = 0;
-	pConfigs[2].level            = 0;
-	pConfigs[2].visualRating     = 0;
-	pConfigs[2].transparentPixel = 0;
-	pConfigs[2].transparentRed   = 0;
-	pConfigs[2].transparentGreen = 0;
-	pConfigs[2].transparentBlue  = 0;
-	pConfigs[2].transparentAlpha = 0;
-	pConfigs[2].transparentIndex = 0;
-	pGlintConfigs[2].index = 2;
-
-	/* config 3: db=TRUE, depth=16, stencil=0, conformant (a lie) */ 
-	pConfigs[3].vid              = -1;
-	pConfigs[3].class            = -1;
-	pConfigs[3].rgba             = TRUE;
-	pConfigs[3].redSize          = 8;
-	pConfigs[3].greenSize        = 8;
-	pConfigs[3].blueSize         = 8;
-	pConfigs[3].alphaSize        = 0;
-	pConfigs[3].redMask          = 0x00ff0000;
-	pConfigs[3].greenMask        = 0x0000ff00;
-	pConfigs[3].blueMask         = 0x000000ff;
-	pConfigs[3].alphaMask        = 0;
-	pConfigs[3].accumRedSize     = 0;
-	pConfigs[3].accumGreenSize   = 0;
-	pConfigs[3].accumBlueSize    = 0;
-	pConfigs[3].accumAlphaSize   = 0;
-	pConfigs[3].doubleBuffer     = TRUE;
-	pConfigs[3].stereo           = FALSE;
-	pConfigs[3].bufferSize       = 32;
-	pConfigs[3].depthSize        = 16;
-	pConfigs[3].stencilSize      = 0;
-	pConfigs[3].auxBuffers       = 0;
-	pConfigs[3].level            = 0;
-	pConfigs[3].visualRating     = 0;
-	pConfigs[3].transparentPixel = 0;
-	pConfigs[3].transparentRed   = 0;
-	pConfigs[3].transparentGreen = 0;
-	pConfigs[3].transparentBlue  = 0;
-	pConfigs[3].transparentAlpha = 0;
-	pConfigs[3].transparentIndex = 0;
-	pGlintConfigs[3].index = 3;
-
-	/* config 4: db=TRUE, depth=16, stencil=8, conformant (a lie) */ 
-	pConfigs[4].vid              = -1;
-	pConfigs[4].class            = -1;
-	pConfigs[4].rgba             = TRUE;
-	pConfigs[4].redSize          = 8;
-	pConfigs[4].greenSize        = 8;
-	pConfigs[4].blueSize         = 8;
-	pConfigs[4].alphaSize        = 0;
-	pConfigs[4].redMask          = 0x00ff0000;
-	pConfigs[4].greenMask        = 0x0000ff00;
-	pConfigs[4].blueMask         = 0x000000ff;
-	pConfigs[4].alphaMask        = 0;
-	pConfigs[4].accumRedSize     = 0;
-	pConfigs[4].accumGreenSize   = 0;
-	pConfigs[4].accumBlueSize    = 0;
-	pConfigs[4].accumAlphaSize   = 0;
-	pConfigs[4].doubleBuffer     = TRUE;
-	pConfigs[4].stereo           = FALSE;
-	pConfigs[4].bufferSize       = 32;
-	pConfigs[4].depthSize        = 16;
-	pConfigs[4].stencilSize      = 8;
-	pConfigs[4].auxBuffers       = 0;
-	pConfigs[4].level            = 0;
-	pConfigs[4].visualRating     = 0;
-	pConfigs[4].transparentPixel = 0;
-	pConfigs[4].transparentRed   = 0;
-	pConfigs[4].transparentGreen = 0;
-	pConfigs[4].transparentBlue  = 0;
-	pConfigs[4].transparentAlpha = 0;
-	pConfigs[4].transparentIndex = 0;
-	pGlintConfigs[4].index = 4;
-
-	break;
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] added 1 2MB byte DMA buffers\n");
     }
 
-    pGlint->numVisualConfigs = numConfigs;
-    pGlint->pVisualConfigs = pConfigs;
-    pGlint->pVisualConfigsPriv = pGlintConfigs;
-    GlxSetVisualConfigs(numConfigs, pConfigs, (void **)pGlintConfigPtrs);
+    pGlint->PCIMode = FALSE;
 
-    /*
-     * All of the above visual configs use the same local buffer memory
-     * organiation, so just set once here at the bottom
-     */
-    GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBReadFormat);
-    GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBWriteFormat);
-    if (pGlint->numMXDevices == 2) {
-    GLINT_SECONDARY_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBReadFormat);
-    GLINT_SECONDARY_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBWriteFormat);
-    }
+   return TRUE;
+}
 
-    return TRUE;
+static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   drmGAMMAInit init;
+   int ret;
+
+   memset( &init, 0, sizeof(drmGAMMAInit) );
+
+   init.sarea_priv_offset = sizeof(XF86DRISAREARec);
+
+   if (!pGlint->PCIMode) {
+       init.pcimode = 0;
+       init.buffers_offset = pGlint->buffers.handle;
+   } else {
+       init.pcimode = 1;
+   }
+
+   ret = drmGAMMAInitDMA( pGlint->drmSubFD, &init );
+
+   if ( ret < 0 ) {
+      xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		  "[drm] Failed to initialize DMA! (%d)\n", ret );
+      return FALSE;
+   }
+
+   return TRUE;
 }
 
 Bool
@@ -361,7 +555,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 
     if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA) return FALSE;
 
-    if (pGlint->numMXDevices > 2) return FALSE;
+    if (pGlint->numMultiDevices > 2) return FALSE;
 
     pDRIInfo = DRICreateInfoRec();
     if(pDRIInfo == NULL)
@@ -453,9 +647,17 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     }
 
     /* Tell the client driver how many MX's we have */
-    pGlintDRI->numMXDevices = pGlint->numMXDevices;
+    pGlintDRI->numMultiDevices = pGlint->numMultiDevices;
     /* Tell the client about our screen size setup */
     pGlintDRI->pprod = pGlint->pprod;
+
+    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
+    pGlintDRI->frontPitch = pScrn->displayWidth;
+    pGlintDRI->frontOffset = 0;
+
+    pGlintDRI->textureSize = 32 * 1024 * 1024;
+    pGlintDRI->logTextureGranularity = 
+		mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
    
     /* setup device specific direct rendering memory maps */
 
@@ -529,6 +731,10 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 
     /* setup DMA buffers */
 
+    /* TRY AGP */
+    if ( !GLINTDRIAgpInit( pScreen ) ) {
+    /* OUCH, NO AGP, TRY PCI */
+    pGlint->PCIMode = TRUE;
     if (xf86ConfigDRI.bufs_count) {
 	int i;
 	int bufs;
@@ -572,6 +778,25 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 		   bufs, GLINT_DRI_BUF_SIZE);
     }
 
+    {
+	int bufs;
+	
+	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+			       1,
+			       8192, /* 8K = 8MB physical memory */
+			       0,
+			       DRM_RESTRICTED /* flags */)) <= 0) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+	    DRICloseScreen(pScreen);
+	    return FALSE;
+	}
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] added 1 2MB byte DMA buffers\n");
+    }
+
+    /* tell the generic kernel driver how to handle Gamma DMA */
+
     /* -->> If you mark the buffer queueing policy, you'd do it here. <<-- */
     
     if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
@@ -585,7 +810,9 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
 
-    /* tell the generic kernel driver how to handle Gamma DMA */
+xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drmBufs->list[21].address);
+    } /* PCIMODE */
+
     if (pGlint->irq <= 0) {
 	pGlint->irq = drmGetInterruptFromBusID(pGlint->drmSubFD,
 					       ((pciConfigPtr)pGlint->PciInfo
@@ -616,6 +843,8 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     }
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
 
+    xf86EnableBusMaster(pGlint->PciTag);
+
     return TRUE;
 }
 
@@ -625,6 +854,17 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
+    if (pGlint->buffers.map) {
+	drmUnmap( pGlint->buffers.map, pGlint->buffers.size);
+	pGlint->buffers.map = NULL;
+    }
+
+    if (pGlint->agp.handle) {
+	drmAgpUnbind( pGlint->drmSubFD, pGlint->agp.handle );
+	drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
+	pGlint->agp.handle = 0;
+	drmAgpRelease( pGlint->drmSubFD );
+    } else {
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] unmapping %d buffers\n",
 	       pGlint->drmBufs->count);
@@ -632,6 +872,7 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
 	xf86DrvMsg(pScreen->myNum, X_INFO, 
 		   "[drm] unable to unmap DMA buffers\n");
     }
+}
 
     DRICloseScreen(pScreen);
 	    
@@ -690,6 +931,9 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);
+    DRIInfoPtr pDRIInfo = pGlint->pDRIInfo;
+    GLINTDRIPtr pGlintDRI = pDRIInfo->devPrivate;
+    FBAreaPtr fbarea;
 
     /* 
      * Setup one of 4 types of context swap handling methods
@@ -735,7 +979,60 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 
     pGlint->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
-    return(DRIFinishScreenInit(pScreen));
+				/* Allocate the shared back buffer */
+    if ((fbarea = xf86AllocateOffscreenArea(pScreen,
+						pScrn->virtualX,
+						pScrn->virtualY,
+						32, NULL, NULL, NULL))) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
+		       fbarea->box.x1, fbarea->box.y1,
+		       fbarea->box.x2, fbarea->box.y2);
+
+    	pGlintDRI->backPitch = pScrn->displayWidth;
+        pGlintDRI->backOffset = (fbarea->box.y1 * pScrn->displayWidth * 
+				pScrn->bitsPerPixel / 8) +
+				(fbarea->box.x1 * pScrn->bitsPerPixel / 8);
+	pGlintDRI->backX = fbarea->box.x1;
+	pGlintDRI->backY = fbarea->box.y1;
+    } else {
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Unable to reserve back buffer\n");
+    	pGlintDRI->backPitch = -1;
+        pGlintDRI->backOffset = -1;
+    }
+
+    if (!DRIFinishScreenInit(pScreen)) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+    if (!GLINTDRIKernelInit(pScreen)) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+    if (!pGlint->PCIMode) {
+    if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] failure mapping DMA buffers\n");
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] buffers mapped with %p\n",
+	       pGlint->drmBufs);
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] %d DMA buffers mapped\n",
+	       pGlint->drmBufs->count);
+    }
+
+#if 0
+    /* Get the X server's context */
+    pGlint->DRIctx = DRIGetContext(pScreen);
+    pGlint->buf2D  = pGlint->drmBufs->list[GLINT_DRI_BUF_COUNT + 1].address;
+#endif
+ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA8));
+ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA4));
+
+    return TRUE;
 }
 
 #define ContextDump_tag 	0x1b8
@@ -827,68 +1124,70 @@ GLINTDRISwapContext(
 	pRC->MX1.CFilterMode              = GLINT_READ_REG(FilterMode);
 	pRC->MX1.CStatisticMode           = GLINT_READ_REG(StatisticMode);
 
-        if (pGlint->numMXDevices == 2) {
+        if (pGlint->numMultiDevices == 2) {
 	pRC->MX1.CBroadcastMask           = GLINT_READ_REG(BroadcastMask);
 
-	pRC->MX2.CStartXDom               = GLINT_SECONDARY_READ_REG(StartXDom);
-	pRC->MX2.CdXDom                   = GLINT_SECONDARY_READ_REG(dXDom);
-	pRC->MX2.CStartXSub               = GLINT_SECONDARY_READ_REG(StartXSub);
-	pRC->MX2.CdXSub                   = GLINT_SECONDARY_READ_REG(dXSub);
-	pRC->MX2.CStartY                  = GLINT_SECONDARY_READ_REG(StartY);
-	pRC->MX2.CdY                      = GLINT_SECONDARY_READ_REG(dY);
-	pRC->MX2.CGLINTCount              = GLINT_SECONDARY_READ_REG(GLINTCount);
-	pRC->MX2.CPointTable0             = GLINT_SECONDARY_READ_REG(PointTable0);
-	pRC->MX2.CPointTable1             = GLINT_SECONDARY_READ_REG(PointTable1);
-	pRC->MX2.CPointTable2             = GLINT_SECONDARY_READ_REG(PointTable2);
-	pRC->MX2.CPointTable3             = GLINT_SECONDARY_READ_REG(PointTable3);
-	pRC->MX2.CRasterizerMode          = GLINT_SECONDARY_READ_REG(RasterizerMode);
-	pRC->MX2.CYLimits                 = GLINT_SECONDARY_READ_REG(YLimits);
-	pRC->MX2.CScanLineOwnership       = GLINT_SECONDARY_READ_REG(ScanLineOwnership);
-	pRC->MX2.CPixelSize               = GLINT_SECONDARY_READ_REG(PixelSize);
-	pRC->MX2.CScissorMode             = GLINT_SECONDARY_READ_REG(ScissorMode);
-	pRC->MX2.CScissorMinXY            = GLINT_SECONDARY_READ_REG(ScissorMinXY);
-	pRC->MX2.CScissorMaxXY            = GLINT_SECONDARY_READ_REG(ScissorMaxXY);
-	pRC->MX2.CScreenSize              = GLINT_SECONDARY_READ_REG(ScreenSize);
-	pRC->MX2.CAreaStippleMode         = GLINT_SECONDARY_READ_REG(AreaStippleMode);
-	pRC->MX2.CLineStippleMode         = GLINT_SECONDARY_READ_REG(LineStippleMode);
-	pRC->MX2.CLoadLineStippleCounters = GLINT_SECONDARY_READ_REG(LoadLineStippleCounters);
-	pRC->MX2.CWindowOrigin            = GLINT_SECONDARY_READ_REG(WindowOrigin);
-	pRC->MX2.CRouterMode              = GLINT_SECONDARY_READ_REG(RouterMode);
-	pRC->MX2.CTextureAddressMode      = GLINT_SECONDARY_READ_REG(TextureAddressMode);
-	pRC->MX2.CTextureReadMode         = GLINT_SECONDARY_READ_REG(TextureReadMode);
-	pRC->MX2.CTextureColorMode        = GLINT_SECONDARY_READ_REG(TextureColorMode);
-	pRC->MX2.CFogMode                 = GLINT_SECONDARY_READ_REG(FogMode);
-	pRC->MX2.CColorDDAMode            = GLINT_SECONDARY_READ_REG(ColorDDAMode);
-	pRC->MX2.CGLINTColor              = GLINT_SECONDARY_READ_REG(GLINTColor);
-	pRC->MX2.CAlphaTestMode           = GLINT_SECONDARY_READ_REG(AlphaTestMode);
-	pRC->MX2.CAntialiasMode           = GLINT_SECONDARY_READ_REG(AntialiasMode);
-	pRC->MX2.CAlphaBlendMode          = GLINT_SECONDARY_READ_REG(AlphaBlendMode);
-	pRC->MX2.CDitherMode              = GLINT_SECONDARY_READ_REG(DitherMode);
-	pRC->MX2.CFBSoftwareWriteMask     = GLINT_SECONDARY_READ_REG(FBSoftwareWriteMask);
-	pRC->MX2.CLogicalOpMode           = GLINT_SECONDARY_READ_REG(LogicalOpMode);
-	pRC->MX2.CFBWriteData             = GLINT_SECONDARY_READ_REG(FBWriteData);
-	pRC->MX2.CLBReadMode              = GLINT_SECONDARY_READ_REG(LBReadMode);
-	pRC->MX2.CLBSourceOffset          = GLINT_SECONDARY_READ_REG(LBSourceOffset);
-	pRC->MX2.CLBWindowBase            = GLINT_SECONDARY_READ_REG(LBWindowBase);
-	pRC->MX2.CLBWriteMode             = GLINT_SECONDARY_READ_REG(LBWriteMode);
-	pRC->MX2.CTextureDownloadOffset   = GLINT_SECONDARY_READ_REG(TextureDownloadOffset);
-	pRC->MX2.CLBWindowOffset          = GLINT_SECONDARY_READ_REG(LBWindowOffset);
-	pRC->MX2.CGLINTWindow             = GLINT_SECONDARY_READ_REG(GLINTWindow);
-	pRC->MX2.CStencilMode             = GLINT_SECONDARY_READ_REG(StencilMode);
-	pRC->MX2.CDepthMode               = GLINT_SECONDARY_READ_REG(DepthMode);
-	pRC->MX2.CGLINTDepth              = GLINT_SECONDARY_READ_REG(GLINTDepth);
-	pRC->MX2.CFBReadMode              = GLINT_SECONDARY_READ_REG(FBReadMode);
-	pRC->MX2.CFBSourceOffset          = GLINT_SECONDARY_READ_REG(FBSourceOffset);
-	pRC->MX2.CFBPixelOffset           = GLINT_SECONDARY_READ_REG(FBPixelOffset);
-	pRC->MX2.CFBWindowBase            = GLINT_SECONDARY_READ_REG(FBWindowBase);
-	pRC->MX2.CFBWriteMode             = GLINT_SECONDARY_READ_REG(FBWriteMode);
-	pRC->MX2.CFBHardwareWriteMask     = GLINT_SECONDARY_READ_REG(FBHardwareWriteMask);
-	pRC->MX2.CFBBlockColor            = GLINT_SECONDARY_READ_REG(FBBlockColor);
-	pRC->MX2.CPatternRamMode          = GLINT_SECONDARY_READ_REG(PatternRamMode);
-	pRC->MX2.CFBBlockColorU           = GLINT_SECONDARY_READ_REG(FBBlockColorU);
-	pRC->MX2.CFBBlockColorL           = GLINT_SECONDARY_READ_REG(FBBlockColorL);
-	pRC->MX2.CFilterMode              = GLINT_SECONDARY_READ_REG(FilterMode);
-	pRC->MX2.CStatisticMode           = GLINT_SECONDARY_READ_REG(StatisticMode);
+	ACCESSCHIP2();
+	pRC->MX2.CStartXDom               = GLINT_READ_REG(StartXDom);
+	pRC->MX2.CdXDom                   = GLINT_READ_REG(dXDom);
+	pRC->MX2.CStartXSub               = GLINT_READ_REG(StartXSub);
+	pRC->MX2.CdXSub                   = GLINT_READ_REG(dXSub);
+	pRC->MX2.CStartY                  = GLINT_READ_REG(StartY);
+	pRC->MX2.CdY                      = GLINT_READ_REG(dY);
+	pRC->MX2.CGLINTCount              = GLINT_READ_REG(GLINTCount);
+	pRC->MX2.CPointTable0             = GLINT_READ_REG(PointTable0);
+	pRC->MX2.CPointTable1             = GLINT_READ_REG(PointTable1);
+	pRC->MX2.CPointTable2             = GLINT_READ_REG(PointTable2);
+	pRC->MX2.CPointTable3             = GLINT_READ_REG(PointTable3);
+	pRC->MX2.CRasterizerMode          = GLINT_READ_REG(RasterizerMode);
+	pRC->MX2.CYLimits                 = GLINT_READ_REG(YLimits);
+	pRC->MX2.CScanLineOwnership       = GLINT_READ_REG(ScanLineOwnership);
+	pRC->MX2.CPixelSize               = GLINT_READ_REG(PixelSize);
+	pRC->MX2.CScissorMode             = GLINT_READ_REG(ScissorMode);
+	pRC->MX2.CScissorMinXY            = GLINT_READ_REG(ScissorMinXY);
+	pRC->MX2.CScissorMaxXY            = GLINT_READ_REG(ScissorMaxXY);
+	pRC->MX2.CScreenSize              = GLINT_READ_REG(ScreenSize);
+	pRC->MX2.CAreaStippleMode         = GLINT_READ_REG(AreaStippleMode);
+	pRC->MX2.CLineStippleMode         = GLINT_READ_REG(LineStippleMode);
+	pRC->MX2.CLoadLineStippleCounters = GLINT_READ_REG(LoadLineStippleCounters);
+	pRC->MX2.CWindowOrigin            = GLINT_READ_REG(WindowOrigin);
+	pRC->MX2.CRouterMode              = GLINT_READ_REG(RouterMode);
+	pRC->MX2.CTextureAddressMode      = GLINT_READ_REG(TextureAddressMode);
+	pRC->MX2.CTextureReadMode         = GLINT_READ_REG(TextureReadMode);
+	pRC->MX2.CTextureColorMode        = GLINT_READ_REG(TextureColorMode);
+	pRC->MX2.CFogMode                 = GLINT_READ_REG(FogMode);
+	pRC->MX2.CColorDDAMode            = GLINT_READ_REG(ColorDDAMode);
+	pRC->MX2.CGLINTColor              = GLINT_READ_REG(GLINTColor);
+	pRC->MX2.CAlphaTestMode           = GLINT_READ_REG(AlphaTestMode);
+	pRC->MX2.CAntialiasMode           = GLINT_READ_REG(AntialiasMode);
+	pRC->MX2.CAlphaBlendMode          = GLINT_READ_REG(AlphaBlendMode);
+	pRC->MX2.CDitherMode              = GLINT_READ_REG(DitherMode);
+	pRC->MX2.CFBSoftwareWriteMask     = GLINT_READ_REG(FBSoftwareWriteMask);
+	pRC->MX2.CLogicalOpMode           = GLINT_READ_REG(LogicalOpMode);
+	pRC->MX2.CFBWriteData             = GLINT_READ_REG(FBWriteData);
+	pRC->MX2.CLBReadMode              = GLINT_READ_REG(LBReadMode);
+	pRC->MX2.CLBSourceOffset          = GLINT_READ_REG(LBSourceOffset);
+	pRC->MX2.CLBWindowBase            = GLINT_READ_REG(LBWindowBase);
+	pRC->MX2.CLBWriteMode             = GLINT_READ_REG(LBWriteMode);
+	pRC->MX2.CTextureDownloadOffset   = GLINT_READ_REG(TextureDownloadOffset);
+	pRC->MX2.CLBWindowOffset          = GLINT_READ_REG(LBWindowOffset);
+	pRC->MX2.CGLINTWindow             = GLINT_READ_REG(GLINTWindow);
+	pRC->MX2.CStencilMode             = GLINT_READ_REG(StencilMode);
+	pRC->MX2.CDepthMode               = GLINT_READ_REG(DepthMode);
+	pRC->MX2.CGLINTDepth              = GLINT_READ_REG(GLINTDepth);
+	pRC->MX2.CFBReadMode              = GLINT_READ_REG(FBReadMode);
+	pRC->MX2.CFBSourceOffset          = GLINT_READ_REG(FBSourceOffset);
+	pRC->MX2.CFBPixelOffset           = GLINT_READ_REG(FBPixelOffset);
+	pRC->MX2.CFBWindowBase            = GLINT_READ_REG(FBWindowBase);
+	pRC->MX2.CFBWriteMode             = GLINT_READ_REG(FBWriteMode);
+	pRC->MX2.CFBHardwareWriteMask     = GLINT_READ_REG(FBHardwareWriteMask);
+	pRC->MX2.CFBBlockColor            = GLINT_READ_REG(FBBlockColor);
+	pRC->MX2.CPatternRamMode          = GLINT_READ_REG(PatternRamMode);
+	pRC->MX2.CFBBlockColorU           = GLINT_READ_REG(FBBlockColorU);
+	pRC->MX2.CFBBlockColorL           = GLINT_READ_REG(FBBlockColorL);
+	pRC->MX2.CFilterMode              = GLINT_READ_REG(FilterMode);
+	pRC->MX2.CStatisticMode           = GLINT_READ_REG(StatisticMode);
+	ACCESSCHIP1();
 	}
 
 	if (readContextType == DRI_3D_CONTEXT) {
@@ -1016,133 +1315,135 @@ GLINTDRISwapContext(
 	    pRC->MX1.CKdBStart                = GLINT_READ_REG(KdBStart);
 	    pRC->MX1.CdKdBdx                  = GLINT_READ_REG(dKdBdx);
 	    pRC->MX1.CdKdBdyDom               = GLINT_READ_REG(dKdBdyDom);
-            if (pGlint->numMXDevices == 2) {
-	    pRC->MX2.CSStart                  = GLINT_SECONDARY_READ_REG(SStart);
-	    pRC->MX2.CdSdx                    = GLINT_SECONDARY_READ_REG(dSdx);
-	    pRC->MX2.CdSdyDom                 = GLINT_SECONDARY_READ_REG(dSdyDom);
-	    pRC->MX2.CTStart                  = GLINT_SECONDARY_READ_REG(TStart);
-	    pRC->MX2.CdTdx                    = GLINT_SECONDARY_READ_REG(dTdx);
-	    pRC->MX2.CdTdyDom                 = GLINT_SECONDARY_READ_REG(dTdyDom);
-	    pRC->MX2.CQStart                  = GLINT_SECONDARY_READ_REG(QStart);
-	    pRC->MX2.CdQdx                    = GLINT_SECONDARY_READ_REG(dQdx);
-	    pRC->MX2.CdQdyDom                 = GLINT_SECONDARY_READ_REG(dQdyDom);
-	    pRC->MX2.CLOD                     = GLINT_SECONDARY_READ_REG(LOD);
-	    pRC->MX2.CdSdy                    = GLINT_SECONDARY_READ_REG(dSdy);
-	    pRC->MX2.CdTdy                    = GLINT_SECONDARY_READ_REG(dTdy);
-	    pRC->MX2.CdQdy                    = GLINT_SECONDARY_READ_REG(dQdy);
-	    pRC->MX2.CTextureFormat           = GLINT_SECONDARY_READ_REG(TextureFormat);
-	    pRC->MX2.CTextureCacheControl     = GLINT_SECONDARY_READ_REG(TextureCacheControl);
-	    pRC->MX2.CGLINTBorderColor        = GLINT_SECONDARY_READ_REG(GLINTBorderColor);
-	    pRC->MX2.CTexelLUTIndex           = GLINT_SECONDARY_READ_REG(TexelLUTIndex);
-	    pRC->MX2.CTexelLUTData            = GLINT_SECONDARY_READ_REG(TexelLUTData);
-	    pRC->MX2.CTexelLUTAddress         = GLINT_SECONDARY_READ_REG(TexelLUTAddress);
-	    pRC->MX2.CTexelLUTTransfer        = GLINT_SECONDARY_READ_REG(TexelLUTTransfer);
-	    pRC->MX2.CTextureFilterMode       = GLINT_SECONDARY_READ_REG(TextureFilterMode);
-	    pRC->MX2.CTextureChromaUpper      = GLINT_SECONDARY_READ_REG(TextureChromaUpper);
-	    pRC->MX2.CTextureChromaLower      = GLINT_SECONDARY_READ_REG(TextureChromaLower);
-	    pRC->MX2.CTxBaseAddr0             = GLINT_SECONDARY_READ_REG(TxBaseAddr0);
-	    pRC->MX2.CTxBaseAddr1             = GLINT_SECONDARY_READ_REG(TxBaseAddr1);
-	    pRC->MX2.CTxBaseAddr2             = GLINT_SECONDARY_READ_REG(TxBaseAddr2);
-	    pRC->MX2.CTxBaseAddr3             = GLINT_SECONDARY_READ_REG(TxBaseAddr3);
-	    pRC->MX2.CTxBaseAddr4             = GLINT_SECONDARY_READ_REG(TxBaseAddr4);
-	    pRC->MX2.CTxBaseAddr5             = GLINT_SECONDARY_READ_REG(TxBaseAddr5);
-	    pRC->MX2.CTxBaseAddr6             = GLINT_SECONDARY_READ_REG(TxBaseAddr6);
-	    pRC->MX2.CTxBaseAddr7             = GLINT_SECONDARY_READ_REG(TxBaseAddr7);
-	    pRC->MX2.CTxBaseAddr8             = GLINT_SECONDARY_READ_REG(TxBaseAddr8);
-	    pRC->MX2.CTxBaseAddr9             = GLINT_SECONDARY_READ_REG(TxBaseAddr9);
-	    pRC->MX2.CTxBaseAddr10            = GLINT_SECONDARY_READ_REG(TxBaseAddr10);
-	    pRC->MX2.CTxBaseAddr11            = GLINT_SECONDARY_READ_REG(TxBaseAddr11);
-	    pRC->MX2.CTexelLUT0               = GLINT_SECONDARY_READ_REG(TexelLUT0);
-	    pRC->MX2.CTexelLUT1               = GLINT_SECONDARY_READ_REG(TexelLUT1);
-	    pRC->MX2.CTexelLUT2               = GLINT_SECONDARY_READ_REG(TexelLUT2);
-	    pRC->MX2.CTexelLUT3               = GLINT_SECONDARY_READ_REG(TexelLUT3);
-	    pRC->MX2.CTexelLUT4               = GLINT_SECONDARY_READ_REG(TexelLUT4);
-	    pRC->MX2.CTexelLUT5               = GLINT_SECONDARY_READ_REG(TexelLUT5);
-	    pRC->MX2.CTexelLUT6               = GLINT_SECONDARY_READ_REG(TexelLUT6);
-	    pRC->MX2.CTexelLUT7               = GLINT_SECONDARY_READ_REG(TexelLUT7);
-	    pRC->MX2.CTexelLUT8               = GLINT_SECONDARY_READ_REG(TexelLUT8);
-	    pRC->MX2.CTexelLUT9               = GLINT_SECONDARY_READ_REG(TexelLUT9);
-	    pRC->MX2.CTexelLUT10              = GLINT_SECONDARY_READ_REG(TexelLUT10);
-	    pRC->MX2.CTexelLUT11              = GLINT_SECONDARY_READ_REG(TexelLUT11);
-	    pRC->MX2.CTexelLUT12              = GLINT_SECONDARY_READ_REG(TexelLUT12);
-	    pRC->MX2.CTexelLUT13              = GLINT_SECONDARY_READ_REG(TexelLUT13);
-	    pRC->MX2.CTexelLUT14              = GLINT_SECONDARY_READ_REG(TexelLUT14);
-	    pRC->MX2.CTexelLUT15              = GLINT_SECONDARY_READ_REG(TexelLUT15);
-	    pRC->MX2.CTexel0                  = GLINT_SECONDARY_READ_REG(Texel0);
-	    pRC->MX2.CTexel1                  = GLINT_SECONDARY_READ_REG(Texel1);
-	    pRC->MX2.CTexel2                  = GLINT_SECONDARY_READ_REG(Texel2);
-	    pRC->MX2.CTexel3                  = GLINT_SECONDARY_READ_REG(Texel3);
-	    pRC->MX2.CTexel4                  = GLINT_SECONDARY_READ_REG(Texel4);
-	    pRC->MX2.CTexel5                  = GLINT_SECONDARY_READ_REG(Texel5);
-	    pRC->MX2.CTexel6                  = GLINT_SECONDARY_READ_REG(Texel6);
-	    pRC->MX2.CTexel7                  = GLINT_SECONDARY_READ_REG(Texel7);
-	    pRC->MX2.CInterp0                 = GLINT_SECONDARY_READ_REG(Interp0);
-	    pRC->MX2.CInterp1                 = GLINT_SECONDARY_READ_REG(Interp1);
-	    pRC->MX2.CInterp2                 = GLINT_SECONDARY_READ_REG(Interp2);
-	    pRC->MX2.CInterp3                 = GLINT_SECONDARY_READ_REG(Interp3);
-	    pRC->MX2.CInterp4                 = GLINT_SECONDARY_READ_REG(Interp4);
-	    pRC->MX2.CTextureFilter           = GLINT_SECONDARY_READ_REG(TextureFilter);
-	    pRC->MX2.CTextureEnvColor         = GLINT_SECONDARY_READ_REG(TextureEnvColor);
-	    pRC->MX2.CFogColor                = GLINT_SECONDARY_READ_REG(FogColor);
-	    pRC->MX2.CFStart                  = GLINT_SECONDARY_READ_REG(FStart);
-	    pRC->MX2.CdFdx                    = GLINT_SECONDARY_READ_REG(dFdx);
-	    pRC->MX2.CdFdyDom                 = GLINT_SECONDARY_READ_REG(dFdyDom);
-	    pRC->MX2.CKsStart                 = GLINT_SECONDARY_READ_REG(KsStart);
-	    pRC->MX2.CdKsdx                   = GLINT_SECONDARY_READ_REG(dKsdx);
-	    pRC->MX2.CdKsdyDom                = GLINT_SECONDARY_READ_REG(dKsdyDom);
-	    pRC->MX2.CKdStart                 = GLINT_SECONDARY_READ_REG(KdStart);
-	    pRC->MX2.CdKdStart                = GLINT_SECONDARY_READ_REG(dKdStart);
-	    pRC->MX2.CdKddyDom                = GLINT_SECONDARY_READ_REG(dKddyDom);
-	    pRC->MX2.CRStart                  = GLINT_SECONDARY_READ_REG(RStart);
-	    pRC->MX2.CdRdx                    = GLINT_SECONDARY_READ_REG(dRdx);
-	    pRC->MX2.CdRdyDom                 = GLINT_SECONDARY_READ_REG(dRdyDom);
-	    pRC->MX2.CGStart                  = GLINT_SECONDARY_READ_REG(GStart);
-	    pRC->MX2.CdGdx                    = GLINT_SECONDARY_READ_REG(dGdx);
-	    pRC->MX2.CdGdyDom                 = GLINT_SECONDARY_READ_REG(dGdyDom);
-	    pRC->MX2.CBStart                  = GLINT_SECONDARY_READ_REG(BStart);
-	    pRC->MX2.CdBdx                    = GLINT_SECONDARY_READ_REG(dBdx);
-	    pRC->MX2.CdBdyDom                 = GLINT_SECONDARY_READ_REG(dBdyDom);
-	    pRC->MX2.CAStart                  = GLINT_SECONDARY_READ_REG(AStart);
-	    pRC->MX2.CdAdx                    = GLINT_SECONDARY_READ_REG(dAdx);
-	    pRC->MX2.CdAdyDom                 = GLINT_SECONDARY_READ_REG(dAdyDom);
-	    pRC->MX2.CConstantColor           = GLINT_SECONDARY_READ_REG(ConstantColor);
-	    pRC->MX2.CChromaUpper             = GLINT_SECONDARY_READ_REG(ChromaUpper);
-	    pRC->MX2.CChromaLower             = GLINT_SECONDARY_READ_REG(ChromaLower);
-	    pRC->MX2.CChromaTestMode          = GLINT_SECONDARY_READ_REG(ChromaTestMode);
-	    pRC->MX2.CStencilData             = GLINT_SECONDARY_READ_REG(StencilData);
-	    pRC->MX2.CGLINTStencil            = GLINT_SECONDARY_READ_REG(GLINTStencil);
-	    pRC->MX2.CZStartU                 = GLINT_SECONDARY_READ_REG(ZStartU);
-	    pRC->MX2.CZStartL                 = GLINT_SECONDARY_READ_REG(ZStartL);
-	    pRC->MX2.CdZdxU                   = GLINT_SECONDARY_READ_REG(dZdxU);
-	    pRC->MX2.CdZdxL                   = GLINT_SECONDARY_READ_REG(dZdxL);
-	    pRC->MX2.CdZdyDomU                = GLINT_SECONDARY_READ_REG(dZdyDomU);
-	    pRC->MX2.CdZdyDomL                = GLINT_SECONDARY_READ_REG(dZdyDomL);
-	    pRC->MX2.CFastClearDepth          = GLINT_SECONDARY_READ_REG(FastClearDepth);
-	    pRC->MX2.CMinRegion               = GLINT_SECONDARY_READ_REG(MinRegion);
-	    pRC->MX2.CMaxRegion               = GLINT_SECONDARY_READ_REG(MaxRegion);
-	    pRC->MX2.CKsRStart                = GLINT_SECONDARY_READ_REG(KsRStart);
-	    pRC->MX2.CdKsRdx                  = GLINT_SECONDARY_READ_REG(dKsRdx);
-	    pRC->MX2.CdKsRdyDom               = GLINT_SECONDARY_READ_REG(dKsRdyDom);
-	    pRC->MX2.CKsGStart                = GLINT_SECONDARY_READ_REG(KsGStart);
-	    pRC->MX2.CdKsGdx                  = GLINT_SECONDARY_READ_REG(dKsGdx);
-	    pRC->MX2.CdKsGdyDom               = GLINT_SECONDARY_READ_REG(dKsGdyDom);
-	    pRC->MX2.CKsBStart                = GLINT_SECONDARY_READ_REG(KsBStart);
-	    pRC->MX2.CdKsBdx                  = GLINT_SECONDARY_READ_REG(dKsBdx);
-	    pRC->MX2.CdKsBdyDom               = GLINT_SECONDARY_READ_REG(dKsBdyDom);
-	    pRC->MX2.CKdRStart                = GLINT_SECONDARY_READ_REG(KdRStart);
-	    pRC->MX2.CdKdRdx                  = GLINT_SECONDARY_READ_REG(dKdRdx);
-	    pRC->MX2.CdKdRdyDom               = GLINT_SECONDARY_READ_REG(dKdRdyDom);
-	    pRC->MX2.CKdGStart                = GLINT_SECONDARY_READ_REG(KdGStart);
-	    pRC->MX2.CdKdGdx                  = GLINT_SECONDARY_READ_REG(dKdGdx);
-	    pRC->MX2.CdKdGdyDom               = GLINT_SECONDARY_READ_REG(dKdGdyDom);
-	    pRC->MX2.CKdBStart                = GLINT_SECONDARY_READ_REG(KdBStart);
-	    pRC->MX2.CdKdBdx                  = GLINT_SECONDARY_READ_REG(dKdBdx);
-	    pRC->MX2.CdKdBdyDom               = GLINT_SECONDARY_READ_REG(dKdBdyDom);
+            if (pGlint->numMultiDevices == 2) {
+	    ACCESSCHIP2();
+	    pRC->MX2.CSStart                  = GLINT_READ_REG(SStart);
+	    pRC->MX2.CdSdx                    = GLINT_READ_REG(dSdx);
+	    pRC->MX2.CdSdyDom                 = GLINT_READ_REG(dSdyDom);
+	    pRC->MX2.CTStart                  = GLINT_READ_REG(TStart);
+	    pRC->MX2.CdTdx                    = GLINT_READ_REG(dTdx);
+	    pRC->MX2.CdTdyDom                 = GLINT_READ_REG(dTdyDom);
+	    pRC->MX2.CQStart                  = GLINT_READ_REG(QStart);
+	    pRC->MX2.CdQdx                    = GLINT_READ_REG(dQdx);
+	    pRC->MX2.CdQdyDom                 = GLINT_READ_REG(dQdyDom);
+	    pRC->MX2.CLOD                     = GLINT_READ_REG(LOD);
+	    pRC->MX2.CdSdy                    = GLINT_READ_REG(dSdy);
+	    pRC->MX2.CdTdy                    = GLINT_READ_REG(dTdy);
+	    pRC->MX2.CdQdy                    = GLINT_READ_REG(dQdy);
+	    pRC->MX2.CTextureFormat           = GLINT_READ_REG(TextureFormat);
+	    pRC->MX2.CTextureCacheControl     = GLINT_READ_REG(TextureCacheControl);
+	    pRC->MX2.CGLINTBorderColor        = GLINT_READ_REG(GLINTBorderColor);
+	    pRC->MX2.CTexelLUTIndex           = GLINT_READ_REG(TexelLUTIndex);
+	    pRC->MX2.CTexelLUTData            = GLINT_READ_REG(TexelLUTData);
+	    pRC->MX2.CTexelLUTAddress         = GLINT_READ_REG(TexelLUTAddress);
+	    pRC->MX2.CTexelLUTTransfer        = GLINT_READ_REG(TexelLUTTransfer);
+	    pRC->MX2.CTextureFilterMode       = GLINT_READ_REG(TextureFilterMode);
+	    pRC->MX2.CTextureChromaUpper      = GLINT_READ_REG(TextureChromaUpper);
+	    pRC->MX2.CTextureChromaLower      = GLINT_READ_REG(TextureChromaLower);
+	    pRC->MX2.CTxBaseAddr0             = GLINT_READ_REG(TxBaseAddr0);
+	    pRC->MX2.CTxBaseAddr1             = GLINT_READ_REG(TxBaseAddr1);
+	    pRC->MX2.CTxBaseAddr2             = GLINT_READ_REG(TxBaseAddr2);
+	    pRC->MX2.CTxBaseAddr3             = GLINT_READ_REG(TxBaseAddr3);
+	    pRC->MX2.CTxBaseAddr4             = GLINT_READ_REG(TxBaseAddr4);
+	    pRC->MX2.CTxBaseAddr5             = GLINT_READ_REG(TxBaseAddr5);
+	    pRC->MX2.CTxBaseAddr6             = GLINT_READ_REG(TxBaseAddr6);
+	    pRC->MX2.CTxBaseAddr7             = GLINT_READ_REG(TxBaseAddr7);
+	    pRC->MX2.CTxBaseAddr8             = GLINT_READ_REG(TxBaseAddr8);
+	    pRC->MX2.CTxBaseAddr9             = GLINT_READ_REG(TxBaseAddr9);
+	    pRC->MX2.CTxBaseAddr10            = GLINT_READ_REG(TxBaseAddr10);
+	    pRC->MX2.CTxBaseAddr11            = GLINT_READ_REG(TxBaseAddr11);
+	    pRC->MX2.CTexelLUT0               = GLINT_READ_REG(TexelLUT0);
+	    pRC->MX2.CTexelLUT1               = GLINT_READ_REG(TexelLUT1);
+	    pRC->MX2.CTexelLUT2               = GLINT_READ_REG(TexelLUT2);
+	    pRC->MX2.CTexelLUT3               = GLINT_READ_REG(TexelLUT3);
+	    pRC->MX2.CTexelLUT4               = GLINT_READ_REG(TexelLUT4);
+	    pRC->MX2.CTexelLUT5               = GLINT_READ_REG(TexelLUT5);
+	    pRC->MX2.CTexelLUT6               = GLINT_READ_REG(TexelLUT6);
+	    pRC->MX2.CTexelLUT7               = GLINT_READ_REG(TexelLUT7);
+	    pRC->MX2.CTexelLUT8               = GLINT_READ_REG(TexelLUT8);
+	    pRC->MX2.CTexelLUT9               = GLINT_READ_REG(TexelLUT9);
+	    pRC->MX2.CTexelLUT10              = GLINT_READ_REG(TexelLUT10);
+	    pRC->MX2.CTexelLUT11              = GLINT_READ_REG(TexelLUT11);
+	    pRC->MX2.CTexelLUT12              = GLINT_READ_REG(TexelLUT12);
+	    pRC->MX2.CTexelLUT13              = GLINT_READ_REG(TexelLUT13);
+	    pRC->MX2.CTexelLUT14              = GLINT_READ_REG(TexelLUT14);
+	    pRC->MX2.CTexelLUT15              = GLINT_READ_REG(TexelLUT15);
+	    pRC->MX2.CTexel0                  = GLINT_READ_REG(Texel0);
+	    pRC->MX2.CTexel1                  = GLINT_READ_REG(Texel1);
+	    pRC->MX2.CTexel2                  = GLINT_READ_REG(Texel2);
+	    pRC->MX2.CTexel3                  = GLINT_READ_REG(Texel3);
+	    pRC->MX2.CTexel4                  = GLINT_READ_REG(Texel4);
+	    pRC->MX2.CTexel5                  = GLINT_READ_REG(Texel5);
+	    pRC->MX2.CTexel6                  = GLINT_READ_REG(Texel6);
+	    pRC->MX2.CTexel7                  = GLINT_READ_REG(Texel7);
+	    pRC->MX2.CInterp0                 = GLINT_READ_REG(Interp0);
+	    pRC->MX2.CInterp1                 = GLINT_READ_REG(Interp1);
+	    pRC->MX2.CInterp2                 = GLINT_READ_REG(Interp2);
+	    pRC->MX2.CInterp3                 = GLINT_READ_REG(Interp3);
+	    pRC->MX2.CInterp4                 = GLINT_READ_REG(Interp4);
+	    pRC->MX2.CTextureFilter           = GLINT_READ_REG(TextureFilter);
+	    pRC->MX2.CTextureEnvColor         = GLINT_READ_REG(TextureEnvColor);
+	    pRC->MX2.CFogColor                = GLINT_READ_REG(FogColor);
+	    pRC->MX2.CFStart                  = GLINT_READ_REG(FStart);
+	    pRC->MX2.CdFdx                    = GLINT_READ_REG(dFdx);
+	    pRC->MX2.CdFdyDom                 = GLINT_READ_REG(dFdyDom);
+	    pRC->MX2.CKsStart                 = GLINT_READ_REG(KsStart);
+	    pRC->MX2.CdKsdx                   = GLINT_READ_REG(dKsdx);
+	    pRC->MX2.CdKsdyDom                = GLINT_READ_REG(dKsdyDom);
+	    pRC->MX2.CKdStart                 = GLINT_READ_REG(KdStart);
+	    pRC->MX2.CdKdStart                = GLINT_READ_REG(dKdStart);
+	    pRC->MX2.CdKddyDom                = GLINT_READ_REG(dKddyDom);
+	    pRC->MX2.CRStart                  = GLINT_READ_REG(RStart);
+	    pRC->MX2.CdRdx                    = GLINT_READ_REG(dRdx);
+	    pRC->MX2.CdRdyDom                 = GLINT_READ_REG(dRdyDom);
+	    pRC->MX2.CGStart                  = GLINT_READ_REG(GStart);
+	    pRC->MX2.CdGdx                    = GLINT_READ_REG(dGdx);
+	    pRC->MX2.CdGdyDom                 = GLINT_READ_REG(dGdyDom);
+	    pRC->MX2.CBStart                  = GLINT_READ_REG(BStart);
+	    pRC->MX2.CdBdx                    = GLINT_READ_REG(dBdx);
+	    pRC->MX2.CdBdyDom                 = GLINT_READ_REG(dBdyDom);
+	    pRC->MX2.CAStart                  = GLINT_READ_REG(AStart);
+	    pRC->MX2.CdAdx                    = GLINT_READ_REG(dAdx);
+	    pRC->MX2.CdAdyDom                 = GLINT_READ_REG(dAdyDom);
+	    pRC->MX2.CConstantColor           = GLINT_READ_REG(ConstantColor);
+	    pRC->MX2.CChromaUpper             = GLINT_READ_REG(ChromaUpper);
+	    pRC->MX2.CChromaLower             = GLINT_READ_REG(ChromaLower);
+	    pRC->MX2.CChromaTestMode          = GLINT_READ_REG(ChromaTestMode);
+	    pRC->MX2.CStencilData             = GLINT_READ_REG(StencilData);
+	    pRC->MX2.CGLINTStencil            = GLINT_READ_REG(GLINTStencil);
+	    pRC->MX2.CZStartU                 = GLINT_READ_REG(ZStartU);
+	    pRC->MX2.CZStartL                 = GLINT_READ_REG(ZStartL);
+	    pRC->MX2.CdZdxU                   = GLINT_READ_REG(dZdxU);
+	    pRC->MX2.CdZdxL                   = GLINT_READ_REG(dZdxL);
+	    pRC->MX2.CdZdyDomU                = GLINT_READ_REG(dZdyDomU);
+	    pRC->MX2.CdZdyDomL                = GLINT_READ_REG(dZdyDomL);
+	    pRC->MX2.CFastClearDepth          = GLINT_READ_REG(FastClearDepth);
+	    pRC->MX2.CMinRegion               = GLINT_READ_REG(MinRegion);
+	    pRC->MX2.CMaxRegion               = GLINT_READ_REG(MaxRegion);
+	    pRC->MX2.CKsRStart                = GLINT_READ_REG(KsRStart);
+	    pRC->MX2.CdKsRdx                  = GLINT_READ_REG(dKsRdx);
+	    pRC->MX2.CdKsRdyDom               = GLINT_READ_REG(dKsRdyDom);
+	    pRC->MX2.CKsGStart                = GLINT_READ_REG(KsGStart);
+	    pRC->MX2.CdKsGdx                  = GLINT_READ_REG(dKsGdx);
+	    pRC->MX2.CdKsGdyDom               = GLINT_READ_REG(dKsGdyDom);
+	    pRC->MX2.CKsBStart                = GLINT_READ_REG(KsBStart);
+	    pRC->MX2.CdKsBdx                  = GLINT_READ_REG(dKsBdx);
+	    pRC->MX2.CdKsBdyDom               = GLINT_READ_REG(dKsBdyDom);
+	    pRC->MX2.CKdRStart                = GLINT_READ_REG(KdRStart);
+	    pRC->MX2.CdKdRdx                  = GLINT_READ_REG(dKdRdx);
+	    pRC->MX2.CdKdRdyDom               = GLINT_READ_REG(dKdRdyDom);
+	    pRC->MX2.CKdGStart                = GLINT_READ_REG(KdGStart);
+	    pRC->MX2.CdKdGdx                  = GLINT_READ_REG(dKdGdx);
+	    pRC->MX2.CdKdGdyDom               = GLINT_READ_REG(dKdGdyDom);
+	    pRC->MX2.CKdBStart                = GLINT_READ_REG(KdBStart);
+	    pRC->MX2.CdKdBdx                  = GLINT_READ_REG(dKdBdx);
+	    pRC->MX2.CdKdBdyDom               = GLINT_READ_REG(dKdBdyDom);
+	    ACCESSCHIP1();
 	    }
 
 	    /* send gamma the context dump command */
 	    GLINT_WAIT(3);
-            if (pGlint->numMXDevices == 2)
+            if (pGlint->numMultiDevices == 2)
 	    	GLINT_WRITE_REG(1, BroadcastMask);
 	    GLINT_WRITE_REG(3<<14, FilterMode);  /* context bits on gamma */
 	    GLINT_WRITE_REG(GLINT_GAMMA_CONTEXT_MASK, ContextDump);
@@ -1175,7 +1476,7 @@ dumpIndex,readValue);
 	    readValue = GLINT_READ_REG(OutputFIFO);
 
 	    GLINT_SLOW_WRITE_REG(1<<10, FilterMode);
-            if (pGlint->numMXDevices == 2)
+            if (pGlint->numMultiDevices == 2)
 	    	GLINT_SLOW_WRITE_REG(3,BroadcastMask);
 	}
     }
@@ -1187,7 +1488,7 @@ dumpIndex,readValue);
 
 	    /* send context restore command */
 	    GLINT_WAIT(1);
-            if (pGlint->numMXDevices == 2)
+            if (pGlint->numMultiDevices == 2)
 	    	GLINT_WRITE_REG(1, BroadcastMask);
 
 	    GLINT_WAIT(3);
@@ -1216,7 +1517,7 @@ dumpIndex,pWC->Gamma[dumpIndex]);
 	    pGlint->AccelInfoRec->NeedToSync = TRUE;
 	    
 	    /* finally the MX portions */
-            if (pGlint->numMXDevices == 2)
+            if (pGlint->numMultiDevices == 2)
 	    	GLINT_SLOW_WRITE_REG(1, BroadcastMask);
 	    GLINT_SLOW_WRITE_REG(pWC->MX1.CSStart,                  SStart);
 	    GLINT_SLOW_WRITE_REG(pWC->MX1.CdSdx,                    dSdx);
@@ -1340,7 +1641,7 @@ dumpIndex,pWC->Gamma[dumpIndex]);
 	    GLINT_SLOW_WRITE_REG(pWC->MX1.CdKdBdx,                  dKdBdx);
 	    GLINT_SLOW_WRITE_REG(pWC->MX1.CdKdBdyDom,               dKdBdyDom);
 
-            if (pGlint->numMXDevices == 2) {
+            if (pGlint->numMultiDevices == 2) {
 	    GLINT_SLOW_WRITE_REG(2, BroadcastMask);
 	    GLINT_SLOW_WRITE_REG(pWC->MX2.CSStart,                  SStart);
 	    GLINT_SLOW_WRITE_REG(pWC->MX2.CdSdx,                    dSdx);
@@ -1469,7 +1770,7 @@ dumpIndex,pWC->Gamma[dumpIndex]);
 	/* restore the 2D portion of the new context */
 
 	/* Restore MX1's registers */
-        if (pGlint->numMXDevices == 2)
+        if (pGlint->numMultiDevices == 2)
 	    GLINT_SLOW_WRITE_REG(1, BroadcastMask);
 	GLINT_SLOW_WRITE_REG(pWC->MX1.CStartXDom,               StartXDom);
 	GLINT_SLOW_WRITE_REG(pWC->MX1.CdXDom,                   dXDom);
@@ -1532,7 +1833,7 @@ dumpIndex,pWC->Gamma[dumpIndex]);
 	GLINT_SLOW_WRITE_REG(pWC->MX1.CStatisticMode,           StatisticMode);
 
 	/* Restore MX2's registers */
-        if (pGlint->numMXDevices == 2) {
+        if (pGlint->numMultiDevices == 2) {
 	GLINT_SLOW_WRITE_REG(2, BroadcastMask);
 	GLINT_SLOW_WRITE_REG(pWC->MX2.CStartXDom,               StartXDom);
 	GLINT_SLOW_WRITE_REG(pWC->MX2.CdXDom,                   dXDom);
@@ -1625,7 +1926,7 @@ GLINTDRIInitBuffers(
     GLINT_WRITE_REG(0, FBWriteMode);
     GLINT_WRITE_REG(0, LBWindowBase);
     GLINT_WRITE_REG(1, LBWriteMode);
-    if (pGlint->numMXDevices == 2) {
+    if (pGlint->numMultiDevices == 2) {
     GLINT_WRITE_REG( pGlint->pprod     | 
 		     LBRM_ScanlineInt2   , LBReadMode);
     } else {

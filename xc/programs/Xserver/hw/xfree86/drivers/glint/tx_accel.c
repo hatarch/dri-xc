@@ -1,5 +1,5 @@
 /*
- * Copyright 1997,1998 by Alan Hourihane, Wigan, England.
+ * Copyright 1997-2001 by Alan Hourihane, Wigan, England.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -28,7 +28,7 @@
  * 
  * GLINT 500TX / MX accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/tx_accel.c,v 1.22 2000/05/10 20:01:32 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/tx_accel.c,v 1.24 2001/02/02 11:45:58 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -43,10 +43,12 @@
 
 #include "glint_regs.h"
 #include "glint.h"
+#include "glint_dri.h"
 
 #include "xaalocal.h"	/* For replacements */
 
 static void TXSync(ScrnInfoPtr pScrn);
+static void DualTXSync(ScrnInfoPtr pScrn);
 static void TXSetupForFillRectSolid(ScrnInfoPtr pScrn, int color, int rop,
 						unsigned int planemask);
 static void TXSubsequentFillRectSolid(ScrnInfoPtr pScrn, int x, int y,
@@ -63,6 +65,11 @@ static void TXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir,
 				    		int transparency_color);
 static void TXSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
 						int x2, int y2, int w, int h);
+static void GammaSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir,
+						int rop, unsigned int planemask,
+				    		int transparency_color);
+static void GammaSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
+						int x2, int y2, int w, int h);
 static void TXWriteBitmap(ScrnInfoPtr pScrn, int x, int y, int w, int h,
     				unsigned char *src, int srcwidth,
 				int skipleft, int fg, int bg, int rop,
@@ -74,10 +81,6 @@ static void TXWritePixmap(ScrnInfoPtr pScrn, int x, int y, int w, int h,
    				unsigned char *src, int srcwidth, int rop,
    				unsigned int planemask, int trans,
    				int bpp, int depth);
-static void TXSetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg,
-				int bg, int rop, unsigned int planemask);
-static void TXSubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x,
-				int y, int w, int h, int skipleft);
 static void TXSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg,
 				int bg, int rop, unsigned int planemask);
 static void TXSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x,
@@ -104,9 +107,30 @@ TXInitializeEngine(ScrnInfoPtr pScrn)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     /* Initialize the Accelerator Engine to defaults */
+    pGlint->rasterizerMode = UNIT_DISABLE;
 
+    if (pGlint->MultiAperture) {
+    	pGlint->rasterizerMode = RMMultiGLINT;
+
+    	/* Only write the following register to the first chip */
+    	GLINT_SLOW_WRITE_REG(1, BroadcastMask);
+    	GLINT_SLOW_WRITE_REG(0x00000001,    ScanLineOwnership);
+
+    	/* Only write the following register to the second chip */
+    	GLINT_SLOW_WRITE_REG(2, BroadcastMask);
+    	GLINT_SLOW_WRITE_REG(0x00000005,    ScanLineOwnership);
+
+    	/* Make sure the rest of the register writes go to both chip's */
+    	GLINT_SLOW_WRITE_REG(3, BroadcastMask);
+
+    	GLINT_SLOW_WRITE_REG(pGlint->pprod | LBRM_ScanlineInt2,	LBReadMode);
+    	pGlint->pprod |= FBRM_ScanlineInt2;
+    } else {
+    	GLINT_SLOW_WRITE_REG(pGlint->pprod, LBReadMode);
+    }
+
+    GLINT_SLOW_WRITE_REG(pGlint->rasterizerMode, RasterizerMode);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ScissorMode);
-    GLINT_SLOW_WRITE_REG(pGlint->pprod,	LBReadMode);
     GLINT_SLOW_WRITE_REG(pGlint->pprod,	FBReadMode);
     GLINT_SLOW_WRITE_REG(0, dXSub);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	LBWriteMode);
@@ -134,7 +158,6 @@ TXInitializeEngine(ScrnInfoPtr pScrn)
     GLINT_SLOW_WRITE_REG(0x400,		FilterMode);
     GLINT_SLOW_WRITE_REG(0xffffffff,	FBHardwareWriteMask);
     GLINT_SLOW_WRITE_REG(0xffffffff,	FBSoftwareWriteMask);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	RasterizerMode);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	GLINTDepth);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBSourceOffset);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBPixelOffset);
@@ -192,7 +215,10 @@ TXAccelInit(ScreenPtr pScreen)
 		     LINEAR_FRAMEBUFFER |
 		     OFFSCREEN_PIXMAPS;
  
-    infoPtr->Sync = TXSync;
+    if (pGlint->MultiAperture)
+    	infoPtr->Sync = DualTXSync;
+    else
+    	infoPtr->Sync = TXSync;
 
     infoPtr->SetClippingRectangle = TXSetClippingRectangle;
     infoPtr->DisableClipping = TXDisableClipping;
@@ -217,10 +243,20 @@ TXAccelInit(ScreenPtr pScreen)
     infoPtr->PolySegmentThinSolid = TXPolySegmentThinSolidWrapper;
     infoPtr->PolylinesThinSolid = TXPolylinesThinSolidWrapper;
 
-    infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY |
-				       ONLY_LEFT_TO_RIGHT_BITBLT;
-    infoPtr->SetupForScreenToScreenCopy = TXSetupForScreenToScreenCopy;
-    infoPtr->SubsequentScreenToScreenCopy = TXSubsequentScreenToScreenCopy;
+    if (!pGlint->MultiAperture) {
+    	infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY |
+					       ONLY_LEFT_TO_RIGHT_BITBLT;
+    	infoPtr->SetupForScreenToScreenCopy = TXSetupForScreenToScreenCopy;
+    	infoPtr->SubsequentScreenToScreenCopy = TXSubsequentScreenToScreenCopy;
+#if 0
+    } else {
+    	infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY | GXCOPY_ONLY |
+						NO_PLANEMASK |
+					       ONLY_LEFT_TO_RIGHT_BITBLT;
+    	infoPtr->SetupForScreenToScreenCopy = GammaSetupForScreenToScreenCopy;
+    	infoPtr->SubsequentScreenToScreenCopy = GammaSubsequentScreenToScreenCopy;
+#endif
+    }
 
     infoPtr->Mono8x8PatternFillFlags = HARDWARE_PATTERN_PROGRAMMED_ORIGIN |
 				       HARDWARE_PATTERN_SCREEN_ORIGIN |
@@ -228,37 +264,25 @@ TXAccelInit(ScreenPtr pScreen)
     infoPtr->SetupForMono8x8PatternFill = TXSetupForMono8x8PatternFill;
     infoPtr->SubsequentMono8x8PatternFillRect = TXSubsequentMono8x8PatternFillRect;
 
-    if (!pGlint->UsePCIRetry) {
-        infoPtr->ScanlineCPUToScreenColorExpandFillFlags = 
+    infoPtr->ScanlineCPUToScreenColorExpandFillFlags = 
 					       TRANSPARENCY_ONLY |
 					       BIT_ORDER_IN_BYTE_LSBFIRST;
 
-        pGlint->XAAScanlineColorExpandBuffers[0] =
+    pGlint->XAAScanlineColorExpandBuffers[0] =
 	    xnfalloc(((pScrn->virtualX + 63)/32) *4* (pScrn->bitsPerPixel / 8));
-    	pGlint->XAAScanlineColorExpandBuffers[1] =
+    pGlint->XAAScanlineColorExpandBuffers[1] =
 	    xnfalloc(((pScrn->virtualX + 63)/32) *4* (pScrn->bitsPerPixel / 8));
 
-        infoPtr->NumScanlineColorExpandBuffers = 2;
-    	infoPtr->ScanlineColorExpandBuffers = 
+    infoPtr->NumScanlineColorExpandBuffers = 2;
+    infoPtr->ScanlineColorExpandBuffers = 
 					pGlint->XAAScanlineColorExpandBuffers;
 
-    	infoPtr->SetupForScanlineCPUToScreenColorExpandFill =
+    infoPtr->SetupForScanlineCPUToScreenColorExpandFill =
 				TXSetupForScanlineCPUToScreenColorExpandFill;
-    	infoPtr->SubsequentScanlineCPUToScreenColorExpandFill = 
+    infoPtr->SubsequentScanlineCPUToScreenColorExpandFill = 
 				TXSubsequentScanlineCPUToScreenColorExpandFill;
-    	infoPtr->SubsequentColorExpandScanline = 
+    infoPtr->SubsequentColorExpandScanline = 
 				TXSubsequentColorExpandScanline;
-    } else {
-        infoPtr->CPUToScreenColorExpandFillFlags = TRANSPARENCY_ONLY |
-					       SYNC_AFTER_COLOR_EXPAND |
-      					       CPU_TRANSFER_PAD_DWORD |
-      					       BIT_ORDER_IN_BYTE_LSBFIRST;
-        infoPtr->ColorExpandBase = pGlint->IOBase + OutputFIFO + 4;
-        infoPtr->SetupForCPUToScreenColorExpandFill =
-				TXSetupForCPUToScreenColorExpandFill;
-        infoPtr->SubsequentCPUToScreenColorExpandFill = 
-				TXSubsequentCPUToScreenColorExpandFill;
-    } 
 
     infoPtr->ColorExpandRange = MAX_FIFO_ENTRIES;
 
@@ -312,40 +336,18 @@ static void TXLoadCoord(
     }
 #else
     	GLINT_WRITE_REG(w<<16, StartXSub);
-	pGlint->startxsub = w;
     	GLINT_WRITE_REG(x<<16,StartXDom);
-	pGlint->startxdom = x;
     	GLINT_WRITE_REG(y<<16,StartY);
-	pGlint->starty = y;
     	GLINT_WRITE_REG(h,GLINTCount);
-	pGlint->count = h;
     	GLINT_WRITE_REG(a<<16,dXDom);
-	pGlint->dxdom = a;
     	GLINT_WRITE_REG(d<<16,dY);
+	pGlint->startxsub = w;
+	pGlint->startxdom = x;
+	pGlint->starty = y;
+	pGlint->count = h;
+	pGlint->dxdom = a;
 	pGlint->dy = d;
 #endif
-}
-
-static void MoveDWORDS(
-   register CARD32* dest,
-   register CARD32* src,
-   register int dwords )
-{
-     while(dwords & ~0x03) {
-	*dest = *src;
-	*(dest + 1) = *(src + 1);
-	*(dest + 2) = *(src + 2);
-	*(dest + 3) = *(src + 3);
-	src += 4;
-	dest += 4;
-	dwords -= 4;
-     }	
-     if (!dwords) return;
-     *dest = *src;
-     if (dwords == 1) return;
-     *(dest + 1) = *(src + 1);
-     if (dwords == 2) return;
-     *(dest + 2) = *(src + 2);
 }
 
 static void
@@ -363,10 +365,44 @@ TXSync(
     GLINT_WRITE_REG(0, GlintSync);
     do {
    	while(GLINT_READ_REG(OutFIFOWords) == 0);
-#define Sync_tag 0x188
 	readValue = GLINT_READ_REG(OutputFIFO);
     } while (readValue != Sync_tag);
 }
+
+static void
+DualTXSync(
+	ScrnInfoPtr pScrn
+){
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    unsigned long readValue;
+
+    CHECKCLIPPING;
+
+    while (GLINT_READ_REG(DMACount) != 0);
+    GLINT_WAIT(3);
+    
+    /* hack! this shouldn't need to be reloaded */
+    GLINT_WRITE_REG(3, BroadcastMask); 
+    GLINT_WRITE_REG(0x400, FilterMode);
+    GLINT_WRITE_REG(0, GlintSync);
+
+    /* Read 1st MX until Sync Tag shows */
+    ACCESSCHIP1();
+    do {
+   	while(GLINT_READ_REG(OutFIFOWords) == 0);
+	readValue = GLINT_READ_REG(OutputFIFO);
+    } while (readValue != Sync_tag);
+
+    ACCESSCHIP2();
+    /* Read 2nd MX until Sync Tag shows */
+    do {
+   	while(GLINT_READ_REG(OutFIFOWords) == 0);
+	readValue = GLINT_READ_REG(OutputFIFO);
+    } while (readValue != Sync_tag);
+
+    ACCESSCHIP1();
+}
+
 
 static void
 TXSetupForFillRectSolid(
@@ -492,7 +528,7 @@ TXSetupForScanlineCPUToScreenColorExpandFill(
     REPLICATE(bg);
     GLINT_WAIT(6);
     DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(0, RasterizerMode);
+    GLINT_WRITE_REG(pGlint->rasterizerMode, RasterizerMode);
     if (rop == GXcopy) {
         GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
         GLINT_WRITE_REG(UNIT_DISABLE, PatternRamMode);
@@ -541,7 +577,8 @@ TXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     while (dwords >= infoRec->ColorExpandRange) {
     	GLINT_WAIT(infoRec->ColorExpandRange);
     	GLINT_WRITE_REG((infoRec->ColorExpandRange - 2)<<16 | 0x0D, OutputFIFO);
-    	MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,
+    	GLINT_MoveDWORDS(
+		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,
 		infoRec->ColorExpandRange - 1);
     	dwords -= (infoRec->ColorExpandRange - 1);
 	src += (infoRec->ColorExpandRange - 1);
@@ -549,49 +586,10 @@ TXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     if (dwords) {
     	GLINT_WAIT(dwords);
     	GLINT_WRITE_REG((dwords - 1)<<16 | 0x0D, OutputFIFO);
-    	MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,dwords);
+    	GLINT_MoveDWORDS(
+		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,dwords);
     }
     pGlint->cpucount += 1;
-}
-
-static void
-TXSetupForCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int fg, int bg, 
-	int rop, 
-	unsigned int planemask
-){
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    REPLICATE(fg);
-
-    DO_PLANEMASK(planemask);
-    if (rop == GXcopy) {
-        GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-        GLINT_WRITE_REG(UNIT_DISABLE, PatternRamMode);
-        GLINT_WRITE_REG(fg, FBBlockColor);
-        pGlint->FrameBufferReadMode = FastFillEnable;
-    } else {
-        GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-        GLINT_WRITE_REG(UNIT_ENABLE, PatternRamMode);
-        GLINT_WRITE_REG(fg, PatternRamData0);
-        pGlint->FrameBufferReadMode = FastFillEnable | SpanOperation;
-    }
-    LOADROP(rop);
-}
-
-static void
-TXSubsequentCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int x, int y, int w, int h,
-	int skipleft
-){
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int dwords = ((w + 31) >> 5) * h;
-
-    TXLoadCoord(pScrn, x, y, x+w, h, 0, 1);
-    GLINT_WRITE_REG(PrimitiveTrapezoid | pGlint->FrameBufferReadMode | 
-							SyncOnBitMask, Render);
-    GLINT_WRITE_REG((dwords - 1)<<16 | 0x0D, OutputFIFO);
 }
 
 void TXSetupForMono8x8PatternFill(
@@ -696,7 +694,7 @@ TXWriteBitmap(ScrnInfoPtr pScrn,
 
     GLINT_WAIT(11);
     DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(0, RasterizerMode);
+    GLINT_WRITE_REG(pGlint->rasterizerMode, RasterizerMode);
     LOADROP(rop);
     if (rop == GXcopy) {
 	mode = 0;
@@ -710,7 +708,6 @@ TXWriteBitmap(ScrnInfoPtr pScrn,
     TXLoadCoord(pScrn, x, y, x+w, h, 0, 1);
 
     if(bg == -1) {
-	/* >>>>> set fg <<<<<<<< */
 	REPLICATE(fg);
 	GLINT_WAIT(3);
 	if (rop == GXcopy) {
@@ -775,7 +772,7 @@ SECOND_PASS:
 	SecondPass = FALSE;
 	REPLICATE(bg);
 	GLINT_WAIT(4);
-	GLINT_WRITE_REG(InvertBitMask, RasterizerMode);
+	GLINT_WRITE_REG(InvertBitMask | pGlint->rasterizerMode, RasterizerMode);
 	if (rop == GXcopy) {
 	    GLINT_WRITE_REG(bg, FBBlockColor);
 	} else {
@@ -785,7 +782,7 @@ SECOND_PASS:
     }
 
     GLINT_WAIT(2);
-    GLINT_WRITE_REG(0, RasterizerMode);
+    GLINT_WRITE_REG(pGlint->rasterizerMode, RasterizerMode);
     CHECKCLIPPING;
     SET_SYNC_FLAG(infoRec);
 }
@@ -848,7 +845,8 @@ TXWritePixmap(
 	/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
        	GLINT_WRITE_REG(((infoRec->ColorExpandRange - 2) << 16) | (0x15 << 4) | 
 				0x05, OutputFIFO);
-	MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
+	GLINT_MoveDWORDS(
+		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
  		(CARD32*)srcp, infoRec->ColorExpandRange - 1);
 	count -= infoRec->ColorExpandRange - 1;
 	srcp += infoRec->ColorExpandRange - 1;
@@ -858,7 +856,8 @@ TXWritePixmap(
 	/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
 				0x05, OutputFIFO);
-	MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
+	GLINT_MoveDWORDS(
+		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
  		(CARD32*)srcp, count);
       }
       src += srcwidth;
@@ -961,4 +960,64 @@ TXSubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
                 (octant & YDECREASING) ? -1 : 1, 
                 (octant & YMAJOR) ? Y_AXIS : X_AXIS,
                 x, y, dmin + e, dmin, -dmaj, len);
+}
+
+static void
+GammaSetupForScreenToScreenCopy(
+	ScrnInfoPtr pScrn,
+	int xdir, int  ydir, 	
+	int rop,
+	unsigned int planemask, 
+	int transparency_color
+){
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    
+    pGlint->BltScanDirection = ydir;
+
+    GLINT_WAIT(5);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(UNIT_DISABLE, PatternRamMode);
+
+    if (rop == GXcopy) {
+	GLINT_WRITE_REG(pGlint->pprod | FBRM_SrcEnable, FBReadMode);
+    } else {
+	GLINT_WRITE_REG(pGlint->pprod | FBRM_SrcEnable | FBRM_DstEnable, FBReadMode);
+    }
+    LOADROP(rop);
+}
+
+static void
+GammaSubsequentScreenToScreenCopy(
+	ScrnInfoPtr pScrn, 
+	int x1, int y1, 
+	int x2, int y2,
+	int w, int h
+){
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    int srcaddr, dstaddr;
+
+    GLINT_WAIT(8);
+    if (pGlint->BltScanDirection != 1) {
+	y1 += h - 1;
+	y2 += h - 1;
+        TXLoadCoord(pScrn, x2, y2, x2+w, h, 0, -1);
+    } else {
+        TXLoadCoord(pScrn, x2, y2, x2+w, h, 0, 1);
+    }	
+
+    srcaddr = y1 * pScrn->displayWidth + x1;
+    dstaddr = y2 * pScrn->displayWidth + x2;
+
+    GLINT_WRITE_REG(srcaddr - dstaddr, FBSourceOffset);
+    GLINT_WRITE_REG(PrimitiveTrapezoid| FastFillEnable | SpanOperation, Render);
+
+#if 0 /* Need help from the kernel for this */
+	/* Shove it offscreen */
+    GLINT_WRITE_REG( 0x200, FilterMode); /* Let Color Data through */
+    GLINT_WRITE_REG( pScrn->FbAddress + ((y1 * pScrn->displayWidth) + x1) * pScrn->bitsPerPixel/8, DMARectangleWriteAddress);
+    GLINT_WRITE_REG( pScrn->displayWidth * pScrn->bitsPerPixel / 8, DMARectangleWriteLinePitch);
+    GLINT_WRITE_REG((x2-x1) | (y2-y1)<<12 | ((pScrn->bitsPerPixel/8)-1)<<24 | 
+	       1<<26, 0x539);
+    DMA_WRITE( 0x400, 0x180); /* put filtermode back */
+#endif
 }

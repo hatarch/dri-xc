@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint.h,v 1.37 2000/11/14 17:32:59 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint.h,v 1.44 2001/02/07 13:26:18 alanh Exp $ */
 /*
- * Copyright 1997,1998 by Alan Hourihane <alanh@fairlite.demon.co.uk>
+ * Copyright 1997-2001 by Alan Hourihane <alanh@fairlite.demon.co.uk>
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -45,7 +45,7 @@
 #include "glint_dripriv.h"
 #endif
 
-#define GLINT_MAX_MX_DEVICES 2
+#define GLINT_MAX_MULTI_DEVICES 2
 #define GLINT_VGA_MMIO_OFF 0x6000
 
 #define VERSION 4000
@@ -57,26 +57,33 @@
 
 typedef struct {
 	CARD32 glintRegs[0x2000];
-	CARD32 glintSecondRegs[0x2000];
-	CARD32 DacRegs[0x100];  /* used by internal DACs */
+	CARD32 DacRegs[0x100];
 	CARD8 cmap[0x300];
 } GLINTRegRec, *GLINTRegPtr;
 
 #define GLINTPTR(p)	((GLINTPtr)((p)->driverPrivate))
 
 typedef struct {
+    int			lastInstance;
+    int			refCount;
+} GLINTEntRec, *GLINTEntPtr;
+
+typedef struct {
     pciVideoPtr		PciInfo;
-    pciVideoPtr		MXPciInfo[GLINT_MAX_MX_DEVICES];
-    int			numMXDevices;
+    pciVideoPtr		MultiPciInfo[GLINT_MAX_MULTI_DEVICES];
+    int			numMultiDevices;
+    int			MultiChip;
+    Bool		MultiAperture;
     PCITAG		PciTag;
     EntityInfoPtr	pEnt;
+    GLINTEntPtr		entityPrivate;	
     RamDacHelperRecPtr	RamDac;
-    int			MemClock;
     int			Chipset;
     int                 ChipRev;
     int			HwBpp;
     int			BppShift;
     int			pprod;
+    int			LBRam;
     int			ForeGroundColor;
     int			BackGroundColor;
     int			bppalign;
@@ -94,7 +101,7 @@ typedef struct {
     int			cpuheight;
     int			cpucount;
     int			planemask;
-    int			realMXWidth;
+    int			realWidth;
     CARD32		IOAddress;
     unsigned long	FbAddress;
     int                 irq;
@@ -102,6 +109,7 @@ typedef struct {
     unsigned char *     IOBaseVGA;
     unsigned char *	FbBase;
     long		FbMapSize;
+    long		IOOffset;
     DGAModePtr		DGAModes;
     int			numDGAModes;
     Bool		DGAactive;
@@ -110,56 +118,66 @@ typedef struct {
     Bool		NoAccel;
     Bool		FBDev;
     Bool		ShadowFB;
-    Bool		WriteBitmap;
     unsigned char *	ShadowPtr;
     int			ShadowPitch;
     Bool		Dac6Bit;
     Bool		HWCursor;
     Bool		ClippingOn;
-    Bool		UsePCIRetry;
     Bool		UseBlockWrite;
     Bool		UseFireGL3000;
+    CARD8		VGAdata[65536];
     Bool		VGAcore;
+    Bool		STATE;
+    Bool		ScanlineDirect;
     int			MXFbSize;
     CARD32		rasterizerMode;
     int			MinClock;
     int			MaxClock;
     int			RefClock;
-    GLINTRegRec		SavedReg;
-    GLINTRegRec		ModeReg;
+    GLINTRegRec		SavedReg[GLINT_MAX_MULTI_DEVICES]; 
+    GLINTRegRec		ModeReg[GLINT_MAX_MULTI_DEVICES];
     CARD32		AccelFlags;
     CARD32		ROP;
     CARD32		FrameBufferReadMode;
     CARD32		BltScanDirection;
     CARD32		TexMapFormat;
     CARD32		PixelWidth;
+    CARD32		FIFOSize;
     RamDacRecPtr	RamDacRec;
     xf86CursorInfoPtr	CursorInfoRec;
     XAAInfoRecPtr	AccelInfoRec;
     CloseScreenProcPtr	CloseScreen;
+    ScreenBlockHandlerProcPtr BlockHandler;
     GCPtr		CurrentGC;
     DrawablePtr		CurrentDrawable;
     I2CBusPtr		DDCBus, VSBus;
+    CARD32		FGCursor;
+    CARD32		BGCursor;
+    CARD8		HardwareCursorPattern[1024];
     CARD8*		XAAScanlineColorExpandBuffers[2];
+    CARD8*		ScratchBuffer;
     CARD32		RasterizerSwap;
+    void		(*LoadCursorCallback)(ScrnInfoPtr);
+    void		(*CursorColorCallback)(ScrnInfoPtr);
+    CARD32		PM3_PixelSize;
     int			PM3_Config2D;
     int			PM3_Render2D;
     int			PM3_AreaStippleMode;
     int			PM3_VideoControl;
-    Bool		PM3_UseGamma;
-    pciVideoPtr		PM3_GammaPciInfo;
-    PCITAG		PM3_GammaPciTag;
-    CARD32		PM3_GammaIOAddress;
-    unsigned char *     PM3_GammaIOBase;
 #ifdef XF86DRI
     Bool		directRenderingEnabled;
+    Bool		PCIMode;
     DRIInfoPtr		pDRIInfo;
     int			drmSubFD;
     drmBufMapPtr        drmBufs;         /* Map of DMA buffers */
+    drmRegion		agp;
+    drmRegion		buffers;
     int			numVisualConfigs;
     __GLXvisualConfig*	pVisualConfigs;
     GLINTConfigPrivPtr	pVisualConfigsPriv;
     GLINTRegRec		DRContextRegs;
+    int			DRIctx;
+    unsigned char 	*buf2D;
 #endif
 } GLINTRec, *GLINTPtr;
 
@@ -212,28 +230,26 @@ void PermediaInitializeEngine(ScrnInfoPtr pScrn);
 void Permedia2VRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void Permedia2VSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool Permedia2VInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+void Permedia2VPreInit(ScrnInfoPtr pScrn);
 Bool Permedia2vHWCursorInit(ScreenPtr pScreen);
 
-/* pm3_dac.c */
 void Permedia3PreInit(ScrnInfoPtr pScrn);
 int Permedia3MemorySizeDetect(ScrnInfoPtr pScrn);
 void Permedia3Restore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void Permedia3Save(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
-Bool Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode);
-/* pm3_accel.c */
-/* Not needed, ... is it ever called outside of pm3_accel.c ?
-void Permedia3Sync(ScrnInfoPtr pScrn);
-*/
+Bool Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg);
 Bool Permedia3AccelInit(ScreenPtr pScreen);
 void Permedia3InitializeEngine(ScrnInfoPtr pScrn);
-/* End of pm3 stuff */
+void Permedia3Sync(ScrnInfoPtr pScrn);
+void DualPermedia3Sync(ScrnInfoPtr pScrn);
 
 void TXRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void TXSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
-Bool TXInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+Bool TXInit(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr glintReg);
 Bool TXAccelInit(ScreenPtr pScreen);
 void TXInitializeEngine(ScrnInfoPtr pScrn);
 
+void SXInitializeEngine(ScrnInfoPtr pScrn);
 Bool SXAccelInit(ScreenPtr pScreen);
 
 void DualMXRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
@@ -256,17 +272,17 @@ Bool glintIBM640HWCursorInit(ScreenPtr pScreen);
 void glintOutTIIndReg(ScrnInfoPtr pScrn,
 		     CARD32 reg, unsigned char mask, unsigned char data);
 unsigned char glintInTIIndReg(ScrnInfoPtr pScrn, CARD32 reg);
-void DUALglintOutTIIndReg(ScrnInfoPtr pScrn,
+void GMX2000OutIndReg(ScrnInfoPtr pScrn,
 		     CARD32 reg, unsigned char mask, unsigned char data);
-unsigned char DUALglintInTIIndReg(ScrnInfoPtr pScrn, CARD32 reg);
+unsigned char GMX2000InIndReg(ScrnInfoPtr pScrn, CARD32 reg);
 void glintTIWriteAddress(ScrnInfoPtr pScrn, CARD32 index);
 void glintTIReadAddress(ScrnInfoPtr pScrn, CARD32 index);
 void glintTIWriteData(ScrnInfoPtr pScrn, unsigned char data);
 unsigned char glintTIReadData(ScrnInfoPtr pScrn);
-void DUALglintTIWriteAddress(ScrnInfoPtr pScrn, CARD32 index);
-void DUALglintTIReadAddress(ScrnInfoPtr pScrn, CARD32 index);
-void DUALglintTIWriteData(ScrnInfoPtr pScrn, unsigned char data);
-unsigned char DUALglintTIReadData(ScrnInfoPtr pScrn);
+void GMX2000WriteAddress(ScrnInfoPtr pScrn, CARD32 index);
+void GMX2000ReadAddress(ScrnInfoPtr pScrn, CARD32 index);
+void GMX2000WriteData(ScrnInfoPtr pScrn, unsigned char data);
+unsigned char GMX2000ReadData(ScrnInfoPtr pScrn);
 Bool glintTIHWCursorInit(ScreenPtr pScreen);
 
 void Permedia2OutIndReg(ScrnInfoPtr pScrn,
@@ -282,6 +298,10 @@ void Permedia2LoadPalette(ScrnInfoPtr pScrn, int numColors, int *indices,
     			  LOCO *colors, VisualPtr pVisual);
 void Permedia2LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices,
     			  LOCO *colors, VisualPtr pVisual);
+void Permedia3LoadPalette(ScrnInfoPtr pScrn, int numColors, int *indices,
+    			  LOCO *colors, VisualPtr pVisual);
+void Permedia3LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices,
+    			  LOCO *colors, VisualPtr pVisual);
 void Permedia2I2CUDelay(I2CBusPtr b, int usec);
 void Permedia2I2CPutBits(I2CBusPtr b, int scl, int sda);
 void Permedia2I2CGetBits(I2CBusPtr b, int *scl, int *sda);
@@ -291,6 +311,11 @@ void Permedia2VideoUninit(ScrnInfoPtr pScrn);
 void Permedia2VideoEnterVT(ScrnInfoPtr pScrn);
 void Permedia2VideoLeaveVT(ScrnInfoPtr pScrn);
 
+void Permedia3VideoInit(ScreenPtr pScreen);
+void Permedia3VideoUninit(ScrnInfoPtr pScrn);
+void Permedia3VideoEnterVT(ScrnInfoPtr pScrn);
+void Permedia3VideoLeaveVT(ScrnInfoPtr pScrn);
+
 void Permedia2vOutIndReg(ScrnInfoPtr pScrn,
 		   CARD32, unsigned char mask, unsigned char data);
 unsigned char Permedia2vInIndReg(ScrnInfoPtr pScrn, CARD32);
@@ -299,6 +324,8 @@ Bool GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 void GLINTAdjustFrame(int scrnIndex, int x, int y, int flags);
 
 extern int partprodPermedia[];
+
+Bool GLINTDGAInit(ScreenPtr pScreen);
 
 Bool GLINTDRIScreenInit(ScreenPtr pScreen);
 Bool GLINTDRIFinishScreenInit(ScreenPtr pScreen);
@@ -314,4 +341,10 @@ void GLINT_VERB_WRITE_REG(GLINTPtr, CARD32 v, int r, char *file, int line);
 CARD32 GLINT_VERB_READ_REG(GLINTPtr, CARD32 r, char *file, int line);
 
 void GLINTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+
+void GLINT_MoveBYTE(CARD32* dest, unsigned char* src, int dwords);
+void GLINT_MoveWORDS(CARD32* dest, unsigned short* src, int dwords);
+void GLINT_MoveDWORDS(CARD32* dest, CARD32* src, int dwords);
+
+int Shiftbpp(ScrnInfoPtr pScrn, int value);
 #endif /* _GLINT_H_ */
