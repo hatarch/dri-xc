@@ -16,6 +16,12 @@ DRIVER += gamma
 #if GlxBuiltInTdfx
 DRIVER += tdfx
 #endif
+#if GlxBuiltInMga
+DRIVER += common mga
+#endif
+#if GlxBuiltInI810
+DRIVER += common i810
+#endif
 
 SUBDIRS = $(DRIVER)
 #else
@@ -23,6 +29,9 @@ SUBDIRS += gamma
 #if HasGlide3
 SUBDIRS += tdfx
 #endif
+SUBDIRS += common
+SUBDIRS += mga
+SUBDIRS += i810
 #endif
 
 MakeSubdirs($(SUBDIRS))
