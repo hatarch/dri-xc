@@ -408,6 +408,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       rmesa->vblwait = GL_TRUE;
 
    rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
+   rmesa->iw.irq_seq = -1;
 
    rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
    
