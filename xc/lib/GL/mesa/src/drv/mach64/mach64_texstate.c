@@ -192,6 +192,28 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
       return;
 
+/*                 REPLACE  MODULATE   DECAL              GL_BLEND
+ *
+ * ALPHA           C = Cf   C = Cf     undef              C = Cf
+ *                 A = At   A = AfAt                      A = AfAt
+ *
+ * LUMINANCE       C = Ct   C = CfCt   undef              C = Cf(1-Ct)+CcCt 
+ *                 A = Af   A = Af                        A = Af
+ *
+ * LUMINANCE_ALPHA C = Ct   C = CfCt   undef              C = Cf(1-Ct)+CcCt
+ *                 A = At   A = AfAt                      A = AfAt
+ *
+ * INTENSITY       C = Ct   C = CfCt   undef              C = Cf(1-Ct)+CcCt
+ *                 A = At   A = AfAt                      A = Af(1-At)+AcAt
+ *
+ * RGB             C = Ct   C = CfCt   C = Ct             C = Cf(1-Ct)+CcCt
+ *                 A = Af   A = Af     A = Af             A = Af
+ *
+ * RGBA            C = Ct   C = CfCt   C = Cf(1-At)+CtAt  C = Cf(1-Ct)+CcCt
+ *                 A = At   A = AfAt   A = Af             A = AfAt 
+ */
+
+
    if ( unit == 0 ) {
       s &= ~MACH64_TEX_LIGHT_FCN_MASK;
 
@@ -221,7 +243,21 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_RGB:
 	    s |= MACH64_TEX_LIGHT_FCN_REPLACE;
 	    break;
-	 default: /* undefined */
+	 case GL_ALPHA:
+	 case GL_LUMINANCE_ALPHA:
+	    /* undefined - disable texturing, pass fragment unmodified  */
+	    /* Also, pass fragment alpha instead of texture alpha */
+	    s &= ~MACH64_TEX_MAP_AEN;
+	    s |= MACH64_TEXTURE_DISABLE;
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 case GL_LUMINANCE:
+	 case GL_INTENSITY:
+	    /* undefined - disable texturing, pass fragment unmodified  */
+	    s |= MACH64_TEXTURE_DISABLE;
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 default:
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 }
@@ -233,8 +269,8 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 default:
 	    /* Most blending modes not supported by RagePRO, use software */
-	    mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
-	    mmesa->setup.scale_3d_cntl |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 }
       default:
@@ -271,15 +307,24 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	    break;
 	 default: /* not supported by RagePRO */
-	    mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	    break;
 	 }
 	 break;
       case GL_DECAL:
-      default: /* not supported by RagePRO */
-	 mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
-	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    /* undefined, disable compositing and pass fragment unmodified */
+	    mmesa->setup.tex_cntl &= ~MACH64_TEXTURE_COMPOSITE;
+	    break;
+	 default: /* not supported by RagePRO */
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	 }
 	 break;
       }
    }
@@ -307,6 +352,10 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
    mmesa->setup.scale_3d_cntl	|=  MACH64_TEXTURE_DISABLE;
    mmesa->setup.tex_cntl	&= ~MACH64_TEXTURE_COMPOSITE;
 
+   /* Need to make sure state is uploaded, but is this necessary here? */
+   mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
+		    MACH64_UPLOAD_TEXTURE);
+
    if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
 
       assert(t);  /* should have driver tex data by now */
@@ -320,13 +369,9 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
 #if 1 
       /* FIXME: Check what should be done here */
       /* Upload teximages */
-      if (t->dirty_images) {
+      if (t->dirty) {
          mach64SetTexImages( mmesa, tObj );
       }
-#else
-      /* Force the texture unit state to be loaded into the hardware */
-      mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
-		       MACH64_UPLOAD_TEXTURE);
 #endif
 
       /* Bind to the given texture unit */
