@@ -322,29 +322,30 @@ static void i830DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
    _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
 
-static GLboolean i830OpenFullScreen (__DRIcontextPrivate *driContextPriv)
+static GLboolean i830OpenCloseFullScreen (__DRIcontextPrivate *driContextPriv)
 {
    return GL_TRUE;  
 }
 
-static GLboolean i830CloseFullScreen (__DRIcontextPrivate *driContextPriv)
-{
-   return GL_TRUE;  
-}
-
-static struct __DriverAPIRec i830API = {
-   i830InitDriver,
-   i830DestroyScreen,
-   i830CreateContext,
-   i830DestroyContext,
-   i830CreateBuffer,
-   i830DestroyBuffer,
-   i830SwapBuffers,
-   i830MakeCurrent,
-   i830UnbindContext,
-   i830OpenFullScreen,
-   i830CloseFullScreen
+static const struct __DriverAPIRec i830API = {
+   .InitDriver      = i830InitDriver,
+   .DestroyScreen   = i830DestroyScreen,
+   .CreateContext   = i830CreateContext,
+   .DestroyContext  = i830DestroyContext,
+   .CreateBuffer    = i830CreateBuffer,
+   .DestroyBuffer   = i830DestroyBuffer,
+   .SwapBuffers     = i830SwapBuffers,
+   .MakeCurrent     = i830MakeCurrent,
+   .UnbindContext   = i830UnbindContext,
+   .OpenFullScreen  = i830OpenCloseFullScreen,
+   .CloseFullScreen = i830OpenCloseFullScreen,
+   .GetSwapInfo     = NULL,
+   .GetMSC          = NULL,
+   .WaitForMSC      = NULL,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
+
 
 /*
  * This is the bootstrap function for the driver.

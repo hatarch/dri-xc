@@ -163,11 +163,19 @@ struct __DriverAPIRec {
   
     /**
      * Full screen mode opening callback.
+     * 
+     * \deprecated Full screen functionality is no longer used by DRI.
+     *             Drivers should simply install a function returning 
+     *             \c GL_TRUE for backwards compatability.
      */
     GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
 
     /**
      * Full screen mode closing callback.
+     * 
+     * \deprecated Full screen functionality is no longer used by DRI.
+     *             Drivers should simply install a function returning 
+     *             \c GL_TRUE for backwards compatability.
      */
     GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
 

@@ -297,42 +297,29 @@ void __driRegisterExtensions( void )
 }
 
 static GLboolean
-tdfxOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+tdfxOpenCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-#if 0 /* When new glide3 calls exist */
-    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
-    return((GLboolean)grDRISetupFullScreen(GL_TRUE));
-#else
     return GL_TRUE;
-#endif
 }
 
 
-static GLboolean
-tdfxCloseFullScreen(__DRIcontextPrivate *driContextPriv)
-{
-#if 0 /* When new glide3 calls exist */
-    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
-    return((GLboolean)grDRISetupFullScreen(GL_FALSE));
-#else
-    return GL_TRUE;
-#endif
-}
-
-
-
-static struct __DriverAPIRec tdfxAPI = {
-   tdfxInitDriver,
-   tdfxDestroyScreen,
-   tdfxCreateContext,
-   tdfxDestroyContext,
-   tdfxCreateBuffer,
-   tdfxDestroyBuffer,
-   tdfxSwapBuffers,
-   tdfxMakeCurrent,
-   tdfxUnbindContext,
-   tdfxOpenFullScreen,
-   tdfxCloseFullScreen
+static const struct __DriverAPIRec tdfxAPI = {
+   .InitDriver      = tdfxInitDriver,
+   .DestroyScreen   = tdfxDestroyScreen,
+   .CreateContext   = tdfxCreateContext,
+   .DestroyContext  = tdfxDestroyContext,
+   .CreateBuffer    = tdfxCreateBuffer,
+   .DestroyBuffer   = tdfxDestroyBuffer,
+   .SwapBuffers     = tdfxSwapBuffers,
+   .MakeCurrent     = tdfxMakeCurrent,
+   .UnbindContext   = tdfxUnbindContext,
+   .OpenFullScreen  = tdfxOpenCloseFullScreen,
+   .CloseFullScreen = tdfxOpenCloseFullScreen,
+   .GetSwapInfo     = NULL,
+   .GetMSC          = NULL,
+   .WaitForMSC      = NULL,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
 
 

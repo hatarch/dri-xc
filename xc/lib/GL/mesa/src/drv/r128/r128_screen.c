@@ -208,58 +208,8 @@ r128DestroyScreen( __DRIscreenPrivate *sPriv )
 /* Initialize the fullscreen mode.
  */
 static GLboolean
-r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
+r128OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
-#if 0
-   r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
-   drmR128Fullscreen fullscreen;
-   GLint ret;
-
-   /* FIXME: Do we need to check this?
-    */
-   if ( !r128Ctx->glCtx->Visual.doubleBufferMode )
-      return GL_TRUE;
-
-   LOCK_HARDWARE( rmesa );
-   r128WaitForIdleLocked( rmesa );
-
-   /* Ignore errors.  If this fails, we simply don't do page flipping.
-    */
-   fullscreen.func = DRM_R128_INIT_FULLSCREEN;
-   ret = drmCommandWrite( rmesa->driFd, DRM_R128_FULLSCREEN, 
-                          &fullscreen, sizeof(drmR128Fullscreen) );
-
-   UNLOCK_HARDWARE( rmesa );
-
-   rmesa->doPageFlip = ( ret == 0 );
-#endif
-
-   return GL_TRUE;
-}
-
-/* Shut down the fullscreen mode.
- */
-static GLboolean
-r128CloseFullScreen( __DRIcontextPrivate *driContextPriv )
-{
-#if 0
-   r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
-   drmR128Fullscreen fullscreen;
-   LOCK_HARDWARE( rmesa );
-   r128WaitForIdleLocked( rmesa );
-
-   /* Don't care if this fails, we're not page flipping anymore.
-    */
-   fullscreen.func = DRM_R128_CLEANUP_FULLSCREEN;
-   drmCommandWrite( rmesa->driFd, DRM_R128_FULLSCREEN, 
-                    &fullscreen, sizeof(drmR128Fullscreen) );
-
-   UNLOCK_HARDWARE( rmesa );
-
-   rmesa->doPageFlip = GL_FALSE;
-   rmesa->currentPage = 0;
-#endif
-
    return GL_TRUE;
 }
 
@@ -367,8 +317,8 @@ static struct __DriverAPIRec r128API = {
    .SwapBuffers     = r128SwapBuffers,
    .MakeCurrent     = r128MakeCurrent,
    .UnbindContext   = r128UnbindContext,
-   .OpenFullScreen  = r128OpenFullScreen,
-   .CloseFullScreen = r128CloseFullScreen,
+   .OpenFullScreen  = r128OpenCloseFullScreen,
+   .CloseFullScreen = r128OpenCloseFullScreen,
    .GetSwapInfo     = NULL,
    .GetMSC          = driGetMSC32,
    .WaitForMSC      = driWaitForMSC32,
