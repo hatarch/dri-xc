@@ -694,6 +694,14 @@ extern CARD8 __glXSetupForCommand(Display *dpy);
 /* Return the size, in bytes, of some pixel data */
 extern GLint __glImageSize(GLint, GLint, GLint, GLenum, GLenum);
 
+/* Return the number of elements per group of a specified format*/
+extern GLint __glElementsPerGroup(GLenum format, GLenum type);
+
+/* Return the number of bytes per element, based on the element type (other
+** than GL_BITMAP).
+*/
+extern GLint __glBytesPerElement(GLenum type);
+
 /* Return the k value for a given map target */
 extern GLint __glEvalComputeK(GLenum);
 

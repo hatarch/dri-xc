@@ -426,28 +426,6 @@ void glEnable(GLenum cap)
     __GLX_LOAD_VARIABLES();
     if (!gc->currentDpy) return;
 
-    switch (cap) {
-#if 0
-      case GL_VERTEX_ARRAY_EXT:
-	  gc->state.vertArray.vertex.enable = GL_TRUE;
-	  return;
-      case GL_NORMAL_ARRAY_EXT:
-	  gc->state.vertArray.normal.enable = GL_TRUE;
-	  return;
-      case GL_COLOR_ARRAY_EXT:
-	  gc->state.vertArray.color.enable = GL_TRUE;
-	  return;
-      case GL_INDEX_ARRAY_EXT:
-	  gc->state.vertArray.index.enable = GL_TRUE;
-	  return;
-      case GL_TEXTURE_COORD_ARRAY_EXT:
-	  gc->state.vertArray.texCoord[gc->state.vertArray.activeTexture].enable = GL_TRUE;
-	  return;
-      case GL_EDGE_FLAG_ARRAY_EXT:
-	  gc->state.vertArray.edgeFlag.enable = GL_TRUE;
-	  return;
-#endif
-    }
     __GLX_BEGIN(X_GLrop_Enable,8);
     __GLX_PUT_LONG(4,cap);
     __GLX_END(8);
@@ -460,28 +438,6 @@ void glDisable(GLenum cap)
     __GLX_LOAD_VARIABLES();
     if (!gc->currentDpy) return;
 
-    switch (cap) {
-#if 0
-      case GL_VERTEX_ARRAY_EXT:
-	  gc->state.vertArray.vertex.enable = GL_FALSE;
-	  return;
-      case GL_NORMAL_ARRAY_EXT:
-	  gc->state.vertArray.normal.enable = GL_FALSE;
-	  return;
-      case GL_COLOR_ARRAY_EXT:
-	  gc->state.vertArray.color.enable = GL_FALSE;
-	  return;
-      case GL_INDEX_ARRAY_EXT:
-	  gc->state.vertArray.index.enable = GL_FALSE;
-	  return;
-      case GL_TEXTURE_COORD_ARRAY_EXT:
-	  gc->state.vertArray.texCoord[gc->state.vertArray.activeTexture].enable = GL_FALSE;
-	  return;
-      case GL_EDGE_FLAG_ARRAY_EXT:
-	  gc->state.vertArray.edgeFlag.enable = GL_FALSE;
-	  return;
-#endif
-    }
     __GLX_BEGIN(X_GLrop_Disable,8);
     __GLX_PUT_LONG(4,cap);
     __GLX_END(8);

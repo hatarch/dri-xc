@@ -69,6 +69,7 @@ static const char GLServerExtensions[] =
 			"GL_EXT_blend_logic_op "
  			"GL_EXT_blend_minmax "
  			"GL_EXT_blend_subtract "
+			"GL_EXT_clip_volume_hint "
 			"GL_EXT_copy_texture "
 			"GL_EXT_draw_range_elements "
 			"GL_EXT_fog_coord "
@@ -78,22 +79,44 @@ static const char GLServerExtensions[] =
 			"GL_EXT_rescale_normal "
 			"GL_EXT_secondary_color "
 			"GL_EXT_separate_specular_color "
+			"GL_EXT_shadow_funcs "
  			"GL_EXT_stencil_two_side "
 			"GL_EXT_stencil_wrap "
 			"GL_EXT_subtexture "
 			"GL_EXT_texture "
 			"GL_EXT_texture3D "
+			"GL_EXT_texture_edge_clamp "
  			"GL_EXT_texture_env_add "
  			"GL_EXT_texture_env_combine "
  			"GL_EXT_texture_env_dot3 "
+			"GL_EXT_texture_lod "
  			"GL_EXT_texture_lod_bias "
 			"GL_EXT_texture_object "
+			"GL_EXT_texture_rectangle "
 			"GL_EXT_vertex_array "
+			"GL_APPLE_packed_pixels "
+			"GL_ATI_texture_mirror_once "
+			"GL_ATI_texture_env_combine3 "
+#if 0
+    /* This is currently removed because there seem to be some problems with
+     * it and the software-only indirect rendering path.  At this point, I'm
+     * not sure which side (client or server) has the problem. - idr
+     */
+ 			"GL_HP_occlusion_test "
+#endif
 			"GL_IBM_texture_mirrored_repeat "
+			"GL_MESA_pack_invert "
+			"GL_MESA_ycbcr_texture "
 			"GL_NV_blend_square "
+			"GL_NV_texgen_reflection "
+			"GL_NV_texture_rectangle "
+			"GL_SGIS_generate_mipmap "
 			"GL_SGIS_texture_border_clamp "
 			"GL_SGIS_texture_edge_clamp "
-			"GL_SGIS_generate_mipmap "
+			"GL_SGIS_texture_lod "
+			"GL_SGIX_depth_texture "
+			"GL_SGIX_shadow "
+			"GL_SGIX_shadow_ambient "
 			;
 
 /*
