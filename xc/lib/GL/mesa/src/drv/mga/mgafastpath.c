@@ -490,7 +490,8 @@ void mgaDDFastPath( struct vertex_buffer *VB )
 
    if (gl_reduce_prim[prim] == GL_TRIANGLES && 
        VB->Count < (MGA_DMA_BUF_SZ / 48) &&
-       (ctx->ModelProjectMatrix.flags & MAT_FLAG_GENERAL)) 
+       (ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
+					 MAT_FLAG_PERSPECTIVE))) 
    {
       mgaDDEltPath( VB );
       return;
