@@ -75,7 +75,7 @@ logbase2(int n)
 /*
  * Compute various texture image parameters.
  * Input:  w, h - source texture width and height
- * Output:  lodlevel - Glide lod level token
+ * Output:  lodlevel - Glide lod level token for the larger texture dimension
  *          aspectratio - Glide aspect ratio token
  *          sscale - S scale factor used during triangle setup
  *          tscale - T scale factor used during triangle setup
@@ -111,21 +111,14 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
     if (ar >= 0) {
         ASSERT(width >= height);
         lod = logw;
-#if 1
         s = 256.0;
-#else
-        s = ctx->Const.MaxTextureSize;
-#endif
         ws = 1;
-        if (ar < 3) {
-#if 1
+        if (ar <= GR_ASPECT_LOG2_8x1) {
             t = 256 >> ar;
-#else
-            t = ctx->Const.MaxTextureSize >> ar;
-#endif
             hs = 1;
         }
         else {
+            /* have to stretch image height */
             t = 32.0;
             hs = 1 << (ar - 3);
         }
@@ -133,29 +126,23 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
     else {
         ASSERT(width < height);
         lod = logh;
-#if 1
         t = 256.0;
-#else
-        t = ctx->Const.MaxTextureSize;
-#endif
         hs = 1;
-        if (-ar < 3) {
-#if 1
+        if (ar >= GR_ASPECT_LOG2_1x8) {
             s = 256 >> -ar;
-#else
-            s = ctx->Const.MaxTextureSize >> - ar;
-#endif
             ws = 1;
         }
         else {
+            /* have to stretch image width */
             s = 32.0;
             ws = 1 << (-ar - 3);
         }
     }
-    if (ar < -3)
-        ar = -3;
-    if (ar > 3)
-        ar = 3;
+
+    if (ar < GR_ASPECT_LOG2_1x8)
+        ar = GR_ASPECT_LOG2_1x8;
+    else if (ar > GR_ASPECT_LOG2_8x1)
+        ar = GR_ASPECT_LOG2_8x1;
 
     if (lodlevel)
         *lodlevel = (GrLOD_t) lod;
@@ -170,9 +157,6 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
     if (hscale)
         *hscale = hs;
 }
-
-
-
 
 
 
@@ -196,43 +180,34 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     GLint minl, maxl;
 
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxTexValidate(...) Start\n");
-    }
-
     ASSERT(ti);
 
-    if (ti->validated) {
-        if (MESA_VERBOSE & VERBOSE_DRIVER) {
-            fprintf(stderr,
-                    "fxmesa: fxTexValidate(...) End (validated=GL_TRUE)\n");
-        }
+    if (ti->validated)
         return;
-    }
 
     minl = ti->minLevel = tObj->BaseLevel;
     maxl = ti->maxLevel = MIN2(tObj->MaxLevel, tObj->Image[0]->MaxLog2);
 
+    /* compute largeLodLog2, aspect ratio and texcoord scale factors */
     tdfxTexGetInfo(ctx, tObj->Image[minl]->Width, tObj->Image[minl]->Height,
                    &ti->info.largeLodLog2,
-                   &ti->info.aspectRatioLog2, &(ti->sScale),
-                   &(ti->tScale), NULL, NULL);
+                   &ti->info.aspectRatioLog2,
+                   &(ti->sScale), &(ti->tScale), NULL, NULL);
 
-    if ((tObj->MinFilter != GL_NEAREST) && (tObj->MinFilter != GL_LINEAR))
+    if ((tObj->MinFilter != GL_NEAREST) && (tObj->MinFilter != GL_LINEAR)) {
+        /* mipmapping: need to compute smallLodLog2 */
         tdfxTexGetInfo(ctx, tObj->Image[maxl]->Width,
                        tObj->Image[maxl]->Height,
                        &ti->info.smallLodLog2, NULL,
                        NULL, NULL, NULL, NULL);
-    else
+    }
+    else {
+        /* not mipmapping: smallLodLog2 = largeLodLog2 */
         ti->info.smallLodLog2 = ti->info.largeLodLog2;
+    }
 
     ti->validated = GL_TRUE;
-
     ti->info.data = NULL;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxTexValidate(...) End\n");
-    }
 }
 
 
@@ -840,6 +815,10 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     GLboolean isCompressedFormat;
     GLint texsize;
     void *uncompressedImage;
+
+    if (texImage->Width > 256 || texImage->Height > 256) {
+       printf("Large texture %d x %d\n", texImage->Width, texImage->Height);
+    }
 
     isCompressedFormat = texImage->IsCompressed;
     if (target != GL_TEXTURE_2D || texImage->Border > 0)
