@@ -1872,24 +1872,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
 #if !defined(__powerpc__)
 
-	  /* Without DDC, we have no use for the I2C bus */
-	  pMga->i2cInit = NULL;
-	}
-    }
-#if MGAuseI2C
-    /* - DDC can use I2C bus */
-    /* Load I2C if we have the code to use it */
-    if (pMga->i2cInit) {
-      if ( xf86LoadSubModule(pScrn, "i2c") ) {
-	xf86LoaderReqSymLists(i2cSymbols,NULL);
-      } else {
-	/* i2c module not found, we can do without it */
-	pMga->i2cInit = NULL;
-	pMga->I2C = NULL;
-      }
-    }
-#endif /* MGAuseI2C */
-
     /* Read and print the Monitor DDC info */
     pScrn->monitor->DDC = MGAdoDDC(pScrn);
 #endif /* !__powerpc__ */
