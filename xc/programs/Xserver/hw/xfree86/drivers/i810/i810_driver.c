@@ -1395,7 +1395,7 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 #ifdef XF86DRI
   if (pI810->directRenderingEnabled) {
-    DRILock(screenInfo.screens[pScrn->scrnIndex]);
+    DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
 /*      I810SwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]); */
   }
 #endif
@@ -1834,7 +1834,7 @@ I810LeaveVT(int scrnIndex, int flags) {
    vgaHWLock(hwp);
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) 
-      DRILock( screenInfo.screens[scrnIndex] );
+      DRILock( screenInfo.screens[scrnIndex], 0 );
 #endif
 }
 
