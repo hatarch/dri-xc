@@ -104,6 +104,7 @@ typedef void (*build_f_func)( GLfloat *f,
 #define FIRST_NORMAL     normals->start
 #define CUR_NORMAL       (void) normal
 #define NEXT_NORMAL      STRIDE_F(normal, normals->stride)
+#define LOCAL_VARS
 #define CHECK            if (cullmask[i])
 #define LOCAL_VARS       
 #include "texgen_tmp.h"

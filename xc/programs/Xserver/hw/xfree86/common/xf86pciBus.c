@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.28 2000/12/08 20:13:35 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.34 2001/02/16 21:38:38 tsi Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -175,45 +175,63 @@ FindPCIVideoInfo(void)
 	    if ((PCISHAREDIOCLASSES(baseclass, subclass))
 		&& (pcrp->pci_command & PCI_CMD_IO_ENABLE) &&
 		(pcrp->pci_prog_if == 0)) {
-		/* assumption: primary bus is always VGA */
-	            primaryBus.type = BUS_PCI;
-	            primaryBus.id.pci.bus = pcrp->busnum;
-		    primaryBus.id.pci.device = pcrp->devnum;
-		    primaryBus.id.pci.func = pcrp->funcnum;
+
+		/*
+		 * Attempt to ensure that VGA is actually routed to this
+		 * adapter on entry.  This needs to be fixed when we finally
+		 * grok host bridges (and multiple bus trees).
+		 */
+		j = info->bus;
+		while (j > 0) {
+		    PciBusPtr pBus = xf86PciBus;
+		    while (pBus && j != pBus->secondary)
+			pBus = pBus->next;
+		    if (!pBus || !(pBus->brcontrol & PCI_PCI_BRIDGE_VGA_EN))
+			break;
+		    j = pBus->brbus;
+		}
+		if (j <= 0) {
+		    if (primaryBus.type == BUS_NONE) {
+			/* assumption: primary bus is always VGA */
+			primaryBus.type = BUS_PCI;
+			primaryBus.id.pci.bus = pcrp->busnum;
+			primaryBus.id.pci.device = pcrp->devnum;
+			primaryBus.id.pci.func = pcrp->funcnum;
+		    } else if (primaryBus.type < BUS_last) {
+			xf86Msg(X_NOTICE,
+			    "More than one primary device found\n");
+			primaryBus.type ^= (BusType)(-1);
+		    }
+		}
 	    }
 	    
 	    for (j = 0; j < 6; j++) {
 		info->memBase[j] = 0;
 		info->ioBase[j] = 0;
-		if (PCINONSYSTEMCLASSES(info->class, info->subclass)) {
-		    info->size[j]  = pciGetBaseSize(pcrp->tag, j, TRUE, 
-						    &info->validSize);
+		if (PCINONSYSTEMCLASSES(baseclass, subclass)) {
+		    info->size[j] =
+			pciGetBaseSize(pcrp->tag, j, TRUE, &info->validSize);
 		} else {
 		    info->size[j] = pcrp->basesize[j];
 		    info->validSize = pcrp->minBasesize;
 		}
-		/* pciGetBaseSize(pcrp->tag, j, FALSE, NULL) */
 		info->type[j] = 0;
 	    }
 
-	    if (!(pcrp->pci_base0) && info->size[0]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base0 = pciCheckForBrokenBase(pcrp->tag,0);
-	    if (!(pcrp->pci_base1) && info->size[1]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base1 = pciCheckForBrokenBase(pcrp->tag,1);
-	    if (!(pcrp->pci_base2) && info->size[2]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base2 = pciCheckForBrokenBase(pcrp->tag,2);
-	    if (!(pcrp->pci_base3) && info->size[3]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base3 = pciCheckForBrokenBase(pcrp->tag,3);
-	    if (!(pcrp->pci_base4) && info->size[4]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base4 = pciCheckForBrokenBase(pcrp->tag,4);
-	    if (!(pcrp->pci_base5) && info->size[5]
-		&& PCINONSYSTEMCLASSES(info->class, info->subclass))
-		pcrp->pci_base5 = pciCheckForBrokenBase(pcrp->tag,5);
+	    if (PCINONSYSTEMCLASSES(baseclass, subclass)) {
+		if (!pcrp->pci_base0 && info->size[0])
+		    pcrp->pci_base0 = pciCheckForBrokenBase(pcrp->tag, 0);
+		if (!pcrp->pci_base1 && info->size[1])
+		    pcrp->pci_base1 = pciCheckForBrokenBase(pcrp->tag, 1);
+		if (!pcrp->pci_base2 && info->size[2])
+		    pcrp->pci_base2 = pciCheckForBrokenBase(pcrp->tag, 2);
+		if (!pcrp->pci_base3 && info->size[3])
+		    pcrp->pci_base3 = pciCheckForBrokenBase(pcrp->tag, 3);
+		if (!pcrp->pci_base4 && info->size[4])
+		    pcrp->pci_base4 = pciCheckForBrokenBase(pcrp->tag, 4);
+		if (!pcrp->pci_base5 && info->size[5])
+		    pcrp->pci_base5 = pciCheckForBrokenBase(pcrp->tag, 5);
+	    }
 	    
 	    /*
 	     * 64-bit base addresses are checked for and avoided.
@@ -752,7 +770,7 @@ removeOverlapsWithBridges(int busIndex, resPtr target)
 	}
     }
     
-    RemoveOverlaps(target,bridgeRes,TRUE);
+    RemoveOverlaps(target, bridgeRes, TRUE, TRUE);
     if (range.rEnd > target->block_end) {
 	correctPciSize(range.rBegin,range.rEnd - range.rBegin,
 		       target->block_end - target->block_begin,
@@ -902,9 +920,9 @@ xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
 	    if (ResIsEstimated(&pRes->val)) {
 		range = pRes->val;
 
-		RemoveOverlaps(pRes, *activeRes, TRUE);
-		if (xf86Info.estimateSizesAggressively > 0)
-		    RemoveOverlaps(pRes, *inactiveRes, TRUE);
+		RemoveOverlaps(pRes, *activeRes, TRUE, TRUE);
+		RemoveOverlaps(pRes, *inactiveRes, TRUE, 
+		    (xf86Info.estimateSizesAggressively > 0));
 		
 		if (range.rEnd > pRes->block_end) {
 		    correctPciSize(range.rBegin,range.rEnd - range.rBegin,
@@ -923,14 +941,16 @@ xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
 	xf86PrintResList(3, *activeRes);
     }
 
-    if (*inactiveRes && (xf86Info.estimateSizesAggressively > 1)) {
+    if (*inactiveRes) {
 	/* Check for overlaps */
 	for (pRes = *inactiveRes; pRes; pRes = pRes->next) {
 	    if (ResIsEstimated(&pRes->val)) {
 		range = pRes->val;
 
-		RemoveOverlaps(pRes, *activeRes, TRUE);
-		RemoveOverlaps(pRes, *inactiveRes, TRUE);
+		RemoveOverlaps(pRes, *activeRes, TRUE,
+		    (xf86Info.estimateSizesAggressively > 1));
+		RemoveOverlaps(pRes, *inactiveRes, TRUE,
+		    (xf86Info.estimateSizesAggressively > 1));
 		
 		if (range.rEnd > pRes->block_end) {
 		    correctPciSize(range.rBegin,range.rEnd - range.rBegin,
@@ -946,7 +966,7 @@ xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
 	    }
 	}
 	xf86MsgVerb(X_INFO, 3,
-	    "Ative PCI resource ranges after removing overlaps:\n");
+	    "Inactive PCI resource ranges after removing overlaps:\n");
 	xf86PrintResList(3, *inactiveRes);
     }
 }
@@ -968,7 +988,7 @@ ResourceBrokerInitPci(resPtr *osRes)
      */
 
     for (tmp = *osRes; tmp; tmp = tmp->next) 
-	RemoveOverlaps(tmp, activeRes, FALSE);
+	RemoveOverlaps(tmp, activeRes, FALSE, TRUE);
 
     xf86MsgVerb(X_INFO, 3, "OS-reported resource ranges after removing"
 		" overlaps with PCI:\n");
@@ -976,7 +996,7 @@ ResourceBrokerInitPci(resPtr *osRes)
 
     pciAvoidRes = xf86AddRangesToList(pciAvoidRes,PciAvoid,-1);
     for (tmp = pciAvoidRes; tmp; tmp = tmp->next) 
-	RemoveOverlaps(tmp, activeRes, FALSE);
+	RemoveOverlaps(tmp, activeRes, FALSE, TRUE);
     tmp = xf86DupResList(*osRes);
     pciAvoidRes = xf86JoinResLists(pciAvoidRes,tmp);
     
@@ -1424,40 +1444,54 @@ getValidBIOSBase(PCITAG tag, int *num)
     if ((*num < 0) || (*num > 5) ||
 	!pvp->memBase[*num] || (pvp->size[*num] < biosSize)) {
 	*num = -1;
+    } else {
+	P_M_RANGE(range, TAG(pvp), pvp->memBase[*num], biosSize,
+	    ResExcMemBlock);
+	if (!xf86IsSubsetOf(range, m) || ChkConflict(&range, avoid, SETUP))
+	    *num = -1;
+    }
+
+    if (*num < 0) {
 	for (n = 0;  n <= 5;  n++) {
 	    if (pvp->memBase[n] && (pvp->size[n] >= biosSize)) {
-		*num = n;
-		break;
+		/* keep bios size ! */
+		P_M_RANGE(range, TAG(pvp), pvp->memBase[*num],
+		    biosSize, ResExcMemBlock);
+		if (xf86IsSubsetOf(range, m) &&
+		    !ChkConflict(&range, avoid, SETUP)) {
+			*num = n;
+			break;
+		}
 	    }
 	}
     }
 
-    if (*num >= 0) {
-	/* then try suggested memBase */
-	/* keep bios size ! */
-	P_M_RANGE(range,TAG(pvp),pvp->memBase[*num],biosSize,ResExcMemBlock);
-	if (xf86IsSubsetOf(range,m) && !ChkConflict(&range,avoid,SETUP)) {
-	    xf86FreeResList(avoid);
-	    xf86FreeResList(m);
-	    return pvp->memBase[*num];
-	}
-    }
+    /*
+     * Return a possible window.  Note that this doesn't deal with host bridges
+     * yet.  But the fix for that belongs elsewhere.
+     */
     while (m) {
 	range = xf86GetBlock(ResExcMemBlock,
-			     PCI_SIZE(ResMem,TAG(pvp),(1 << biosSize)),
+			     PCI_SIZE(ResMem, TAG(pvp), 1 << biosSize),
 			     m->block_begin, m->block_end,
-			     PCI_SIZE(ResMem,TAG(pvp),alignment), avoid);
-	if (range.type != ResEnd)
-	    break;
+			     PCI_SIZE(ResMem, TAG(pvp), alignment), avoid);
+	if (range.type != ResEnd) {
+	    xf86FreeResList(avoid);
+	    xf86FreeResList(m);
+	    return M2B(TAG(pvp), range.rBase);
+	}
 	m = m->next;
     }
-    
+
     xf86FreeResList(avoid);
     xf86FreeResList(m);
-    xf86MsgVerb(X_INFO,5,"GetVaildBIOSBase for %x:%x:%x: BIOSbase 0x%lx\n",
-		pvp->bus,pvp->device,pvp->func, 
-		(memType)M2B(TAG(pvp),range.rBase));
-    return M2B(TAG(pvp),range.rBase);
+
+    if (*num >= 0) {
+	/* then try suggested memBase */
+	return pvp->memBase[*num];
+    }
+    
+    return 0;
 }
 
 /*
@@ -1561,7 +1595,9 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
     int MaxBus = 0;
     int i;
     memType base, limit;
-    
+
+    resPtr pciBusAccWindows = xf86PciBusAccWindowsFromOS();
+
     if (pciInfo == NULL) return NULL;
     
     /* Add each PCI-PCI bridge */
@@ -1674,6 +1710,7 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->brdev = pcrp->devnum;
 		PciBus->brfunc = pcrp->funcnum;
 		PciBus->subclass = sub_class;
+		PciBus->brcontrol = PCI_PCI_BRIDGE_VGA_EN;
 		xf86MsgVerb(X_INFO,3,"PCI-to-ISA bridge:\n");
 		break;
 	    case PCI_SUBCLASS_BRIDGE_HOST:
@@ -1682,12 +1719,13 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->primary = -1;
 		PciBus->secondary = -1; /* to be set below */
 		PciBus->subclass = sub_class;
+		PciBus->brcontrol = PCI_PCI_BRIDGE_VGA_EN;
 		PciBus->preferred_io = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResIo);
+		    pciBusAccWindows,ResIo);
 		PciBus->preferred_mem = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResMem);
+		    pciBusAccWindows,ResMem);
 		PciBus->preferred_pmem = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResMem);
+		    pciBusAccWindows,ResMem);
 		xf86MsgVerb(X_INFO,3,"Host-to-PCI bridge:\n");
 		break;
 	    default:
@@ -1719,11 +1757,11 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->secondary = i;
 		PciBus->subclass = PCI_SUBCLASS_BRIDGE_HOST;
 		PciBus->preferred_io = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResIo);
+		    pciBusAccWindows,ResIo);
 		PciBus->preferred_mem = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResMem);
+		    pciBusAccWindows,ResMem);
 		PciBus->preferred_pmem = xf86ExtractTypeFromList(
-		    xf86PciBusAccWindowsFromOS(),ResMem);
+		    pciBusAccWindows,ResMem);
 		xf86MsgVerb(X_INFO,3,"Host-to-PCI bridge:\n");
 	    }
 	}
@@ -1754,6 +1792,7 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 	printBridgeInfo(PciBus);
     }
     
+    xf86FreeResList(pciBusAccWindows);
     return PciBusBase;
     
 }
@@ -1803,7 +1842,7 @@ ValidatePci(void)
      * Mark all pciInfoRecs that need to be validated. These are
      * the ones which have been assigned to a screen.
      */
-    Sys = NULL;
+    Sys = xf86DupResList(osRes);
     for (i=0; i<xf86NumScreens; i++) {
 	for (m = 0; m < xf86Screens[i]->numEntities; m++)
 	    if ((pvp = xf86GetPciInfoForEntity(xf86Screens[i]->entityList[m])))
@@ -1890,7 +1929,7 @@ ValidatePci(void)
      */
     while ((pvp = xf86PciVideoInfo[n++])) {
 	resPtr res_mp = NULL, res_m_io = NULL;
-	resPtr NonSys = NULL;
+	resPtr NonSys;
 	resPtr tmp, avoid = NULL;
 
 	if (!pvp->validate) continue;
@@ -1987,8 +2026,10 @@ ValidatePci(void)
 		if (xf86IsSubsetOf(range,res_m_io)
 		    && ! ChkConflict(&range,own,SETUP)
 		    && ! ChkConflict(&range,avoid,SETUP)
-		    && ! ChkConflict(&range,NonSys,SETUP))
+		    && ! ChkConflict(&range,NonSys,SETUP)) {
+		    xf86FreeResList(own);
 		    continue;
+		}
 		xf86MsgVerb(X_WARNING, 0,
 			"****INVALID IO ALLOCATION**** b: 0x%lx e: 0x%lx "
 			"correcting\a\n", range.rBegin,range.rEnd);
@@ -2002,14 +2043,18 @@ ValidatePci(void)
 		    if (xf86IsSubsetOf(range,res_mp)
 			&& ! ChkConflict(&range,own,SETUP)
 			&& ! ChkConflict(&range,avoid,SETUP)
-			&& ! ChkConflict(&range,NonSys,SETUP))
+			&& ! ChkConflict(&range,NonSys,SETUP)) {
+		        xf86FreeResList(own);
 			continue;
+		    }
 		}
 		if (xf86IsSubsetOf(range,res_m_io)
 		    && ! ChkConflict(&range,own,SETUP)
 		    && ! ChkConflict(&range,avoid,SETUP)
-		    && ! ChkConflict(&range,NonSys,SETUP))
+		    && ! ChkConflict(&range,NonSys,SETUP)) {
+		    xf86FreeResList(own);
 		    continue;
+		}
 		xf86MsgVerb(X_WARNING, 0,
 			"****INVALID MEM ALLOCATION**** b: 0x%lx e: 0x%lx "
 			"correcting\a\n", range.rBegin,range.rEnd);
@@ -2343,7 +2388,8 @@ xf86ClaimPciSlot(int bus, int device, int func, DriverPtr drvp,
 	p->pciBusId.func = func;
 	p->active = active;
 	p->inUse = FALSE;
-        xf86AddDevToEntity(num, dev);
+	if (dev)
+            xf86AddDevToEntity(num, dev);
 	/* Here we initialize the access structure */
 	p->access = xnfcalloc(1,sizeof(EntityAccessRec));
 	while (ppaccp && *ppaccp) {
@@ -2755,7 +2801,7 @@ getPciClassFlags(pciConfigPtr *pcrpp)
 
 /*
  * xf86FindPciVendorDevice() xf86FindPciClass(): These functions
- * are ment to be used by the pci bios emulation. Some bioses
+ * are meant to be used by the pci bios emulation. Some bioses
  * need to see if there are _other_ chips of the same type around
  * so by setting pvp_exclude one pci device can be explicitely
  * _excluded if required.

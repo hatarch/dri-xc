@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/dri/dri.c,v 1.24 2000/12/07 20:26:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/dri/dri.c,v 1.29 2000/12/22 02:40:00 mvojkovi Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -358,24 +358,18 @@ DRIFinishScreenInit(ScreenPtr pScreen)
 	pDRIPriv->wrap.PostValidateTree = pScreen->PostValidateTree;
 	pScreen->PostValidateTree = pDRIInfo->wrap.PostValidateTree;
     }
-
-    /* Potentential optimization:  don't wrap the following routines if
-         pDRIInfo->bufferRequests == DRI_NO_WINDOWS */
-    if (pDRIInfo->wrap.PaintWindowBackground) {
-	pDRIPriv->wrap.PaintWindowBackground = pScreen->PaintWindowBackground;
-	pScreen->PaintWindowBackground = pDRIInfo->wrap.PaintWindowBackground;
-    }
-    if (pDRIInfo->wrap.PaintWindowBorder) {
-	pDRIPriv->wrap.PaintWindowBorder = pScreen->PaintWindowBorder;
-	pScreen->PaintWindowBorder = pDRIInfo->wrap.PaintWindowBorder;
+    if (pDRIInfo->wrap.WindowExposures) {
+	pDRIPriv->wrap.WindowExposures = pScreen->WindowExposures;
+	pScreen->WindowExposures = pDRIInfo->wrap.WindowExposures;
     }
     if (pDRIInfo->wrap.CopyWindow) {
 	pDRIPriv->wrap.CopyWindow = pScreen->CopyWindow;
 	pScreen->CopyWindow = pDRIInfo->wrap.CopyWindow;
     }
-    if (pDRIInfo->wrap.ClipNotify)
-       miClipNotify(pDRIInfo->wrap.ClipNotify);
-
+    if (pDRIInfo->wrap.ClipNotify) {
+	pDRIPriv->wrap.ClipNotify = pScreen->ClipNotify;
+	pScreen->ClipNotify = pDRIInfo->wrap.ClipNotify;
+    }
     if (pDRIInfo->wrap.AdjustFrame) {
 	ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
 	pDRIPriv->wrap.AdjustFrame = pScrn->AdjustFrame;
@@ -1172,8 +1166,7 @@ DRICreateInfoRec(void)
     /* Wrapped function defaults */
     inforec->wrap.WakeupHandler         = DRIDoWakeupHandler;
     inforec->wrap.BlockHandler          = DRIDoBlockHandler;
-    inforec->wrap.PaintWindowBackground = DRIPaintWindow;
-    inforec->wrap.PaintWindowBorder     = DRIPaintWindow;
+    inforec->wrap.WindowExposures       = DRIWindowExposures;
     inforec->wrap.CopyWindow            = DRICopyWindow;
     inforec->wrap.ValidateTree          = DRIValidateTree;
     inforec->wrap.PostValidateTree      = DRIPostValidateTree;
@@ -1456,30 +1449,23 @@ DRIPaintWindow(WindowPtr pWin, RegionPtr prgn, int what)
 	/* unwrap */
 	pScreen->PaintWindowBackground = pDRIPriv->wrap.PaintWindowBackground;
 
-	/* call lower layers */
-	(*pScreen->PaintWindowBackground)(pWin, prgn, what);
 
-	/* rewrap */
-	pDRIPriv->wrap.PaintWindowBackground = pScreen->PaintWindowBackground;
-	pScreen->PaintWindowBackground = DRIPaintWindow;
+static int
+DRITreeTraversal(WindowPtr pWin, pointer data)
+{
+    DRIDrawablePrivPtr pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
+
+    if(pDRIDrawablePriv) {
+        ScreenPtr pScreen = pWin->drawable.pScreen;
+        DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+        RegionPtr reg = (RegionPtr)data;
+
+        REGION_UNION(pScreen, reg, reg, &(pWin->clipList));
+
+        if(pDRIPriv->nrWindows == 1)
+	   return WT_STOPWALKING;
     }
-    else {
-	if (pDRIPriv->pDriverInfo->bufferRequests == DRI_ALL_WINDOWS) {
-	    /* call DDX driver's DRI specific InitBuffer */
-	    (*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
-			    pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
-	}
-
-	/* unwrap */
-	pScreen->PaintWindowBorder = pDRIPriv->wrap.PaintWindowBorder;
-
-	/* call lower layers */
-	(*pScreen->PaintWindowBorder)(pWin, prgn, what);
-
-	/* rewrap */
-	pDRIPriv->wrap.PaintWindowBorder = pScreen->PaintWindowBorder;
-	pScreen->PaintWindowBorder = DRIPaintWindow;
-    }
+    return WT_WALKCHILDREN;
 }
 
 void
@@ -1487,26 +1473,24 @@ DRICopyWindow(WindowPtr pWin, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    DRIDrawablePrivPtr pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
 
-    /* HACK until we have newly transitioned 3D->2D windows repainted */
-    if ((pDRIPriv->pDriverInfo->bufferRequests == DRI_3D_WINDOWS_ONLY) &&
-          (pDRIDrawablePriv)) {
+    if(pDRIPriv->nrWindows > 0) {
+       RegionRec reg;
 
-	(*pDRIPriv->pDriverInfo->MoveBuffers)(pWin, ptOldOrg, prgnSrc,
-				pDRIDrawablePriv->drawableIndex);
-    }
-    else if (pDRIPriv->pDriverInfo->bufferRequests == DRI_ALL_WINDOWS) {
-        if (pDRIDrawablePriv) {
+       REGION_INIT(pScreen, &reg, NullBox, 0);
+       TraverseTree(pWin, DRITreeTraversal, (pointer)(&reg));
 
-	    (*pDRIPriv->pDriverInfo->MoveBuffers)(pWin, ptOldOrg, prgnSrc,
-				    pDRIDrawablePriv->drawableIndex);
-	}
-	else {
-	    /* call DDX driver's DRI specific InitBuffer */
-	    (*pDRIPriv->pDriverInfo->MoveBuffers)(pWin, ptOldOrg, prgnSrc,
+       if(REGION_NOTEMPTY(pScreen, &reg)) {
+           REGION_TRANSLATE(pScreen, &reg, ptOldOrg.x - pWin->drawable.x,  
+                                        ptOldOrg.y - pWin->drawable.y);
+           REGION_INTERSECT(pScreen, &reg, &reg, prgnSrc);
+
+           /* The MoveBuffers interface is not ideal */
+           (*pDRIPriv->pDriverInfo->MoveBuffers)(pWin, ptOldOrg, &reg,
 				pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
-	}
+       }
+
+       REGION_UNINIT(pScreen, &reg);
     }
 
     /* unwrap */
@@ -1580,10 +1564,9 @@ DRISpinLockTimeout(drmLock *lock, int val, unsigned long timeout /* in mS */)
     DRM_SPINLOCK_TAKE(lock, val);
 }
 
-int
-DRIValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
+static void
+DRILockTree(ScreenPtr pScreen)
 {
-    ScreenPtr pScreen = pParent->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     int returnValue;
 
@@ -1621,6 +1604,30 @@ DRIValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
 					      DRI_2D_CONTEXT,
 					      pDRIPriv->hiddenContextStore);
     }
+}
+
+/* It appears that somebody is relying on the lock being set even 
+   if we aren't touching 3D windows */ 
+
+#define DRI_BROKEN
+
+static Bool DRIWindowsTouched = FALSE;
+
+int
+DRIValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
+{
+    ScreenPtr pScreen = pParent->drawable.pScreen;
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    int returnValue;
+
+    DRIWindowsTouched = FALSE;
+
+#ifdef DRI_BROKEN
+    if(!DRIWindowsTouched) {
+        DRILockTree(pScreen);
+        DRIWindowsTouched = TRUE;
+    }
+#endif
 
     /* unwrap */
     pScreen->ValidateTree = pDRIPriv->wrap.ValidateTree;
@@ -1660,22 +1667,40 @@ DRIPostValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
 	pScreen->PostValidateTree = DRIPostValidateTree;
     }
 
-    if (pParent) {
+    if (DRIWindowsTouched) {
 	/* Release spin lock */
 	DRM_SPINUNLOCK(&pDRIPriv->pSAREA->drawable_lock, 1);
+        DRIWindowsTouched = FALSE;
     }
 }
 
 void
 DRIClipNotify(WindowPtr pWin, int dx, int dy)
 {
-    DRIScreenPrivPtr pDRIPriv;
+    ScreenPtr pScreen = pWin->drawable.pScreen;
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr	pDRIDrawablePriv;
 
     if ((pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin))) {
-	pDRIPriv = DRI_SCREEN_PRIV(pWin->drawable.pScreen);
+
+#ifndef DRI_BROKEN
+        if(!DRIWindowsTouched) {
+            DRILockTree(pScreen);
+            DRIWindowsTouched = TRUE;
+        }
+#endif
+
 	pDRIPriv->pSAREA->drawableTable[pDRIDrawablePriv->drawableIndex].stamp
 	    = DRIDrawableValidationStamp++;
+    }
+
+    if(pDRIPriv->wrap.ClipNotify) {
+        pScreen->ClipNotify = pDRIPriv->wrap.ClipNotify;
+
+        (*pScreen->ClipNotify)(pWin, dx, dy);
+
+        pDRIPriv->wrap.ClipNotify = pScreen->ClipNotify;
+        pScreen->ClipNotify = DRIClipNotify;
     }
 }
 
@@ -1917,4 +1942,79 @@ DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 {
     FreeResourceByType(pDrawable->id, DRIFullScreenResType, FALSE);
     return TRUE;
+}
+
+
+/* 
+ * DRIMoveBuffersHelper swaps the regions rects in place leaving you
+ * a region with the rects in the order that you need to blit them,
+ * but it is possibly (likely) an invalid region afterwards.  If you
+ * need to use the region again for anything you have to call 
+ * REGION_VALIDATE on it, or better yet, save a copy first.
+ */
+
+void
+DRIMoveBuffersHelper(
+   ScreenPtr pScreen, 
+   int dx,
+   int dy,
+   int *xdir, 
+   int *ydir, 
+   RegionPtr reg
+)
+{
+   BoxPtr extents, pbox, firstBox, lastBox;
+   BoxRec tmpBox;
+   int y, nbox;
+
+   extents = REGION_EXTENTS(pScreen, reg);
+   nbox = REGION_NUM_RECTS(reg);
+   pbox = REGION_RECTS(reg);
+
+   if((dy > 0) && (dy < (extents->y2 - extents->y1))) {
+     *ydir = -1;
+     if(nbox > 1) {
+        firstBox = pbox;
+        lastBox = pbox + nbox - 1;
+        while((unsigned long)firstBox < (unsigned long)lastBox) {
+           tmpBox = *firstBox;
+           *firstBox = *lastBox;
+           *lastBox = tmpBox;
+           firstBox++;
+           lastBox--;
+        }
+     }
+   } else *ydir = 1;
+
+   if((dx > 0) && (dx < (extents->x2 - extents->x1))) {
+     *xdir = -1;
+     if(nbox > 1) {
+        firstBox = lastBox = pbox;
+        y = pbox->y1;
+        while(--nbox) {
+           pbox++;
+           if(pbox->y1 == y) lastBox++;
+           else {
+              while((unsigned long)firstBox < (unsigned long)lastBox) {
+                 tmpBox = *firstBox;
+                 *firstBox = *lastBox;
+                 *lastBox = tmpBox;
+                 firstBox++;
+                 lastBox--;
+              }
+
+              firstBox = lastBox = pbox;
+              y = pbox->y1;
+           }
+         }
+         while((unsigned long)firstBox < (unsigned long)lastBox) {
+           tmpBox = *firstBox;
+           *firstBox = *lastBox;
+           *lastBox = tmpBox;
+           firstBox++;
+           lastBox--;
+        }
+     }
+   } else *xdir = 1;
+
 }

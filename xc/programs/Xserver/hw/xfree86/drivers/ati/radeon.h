@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.8 2000/12/08 14:41:16 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.13 2001/01/21 21:19:19 tsi Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -66,10 +66,6 @@
 #define RADEON_DEBUG    0       /* Turn off debugging output                */
 #define RADEON_TIMEOUT  2000000 /* Fall out of wait loops after this count */
 #define RADEON_MMIOSIZE 0x80000
-/* Atomic updates of PLL clock don't seem to always work and stick, thus
- * the bit never resets. Here - we use our own check by reading back the
- * register we've just wrote to make sure it's got the Right! value */
-#define RADEON_ATOMIC_UPDATE 0  /* Use PLL Atomic updates (seems broken) */
 
 #define RADEON_VBIOS_SIZE 0x00010000
 
@@ -201,7 +197,6 @@ typedef struct {
     unsigned long     LinearAddr; /* Frame buffer physical address           */
     unsigned long     MMIOAddr;   /* MMIO region physical address            */
     unsigned long     BIOSAddr;   /* BIOS physical address                   */
-    Bool              BIOSFromPCI; /* BIOS is read from PCI space            */
 
     unsigned char     *MMIO;      /* Map of MMIO region                      */
     unsigned char     *FB;        /* Map of frame buffer                     */
@@ -292,6 +287,8 @@ typedef struct {
     unsigned long     agpOffset;
     unsigned char     *AGP;             /* Map */
     int               agpMode;
+
+    CARD32            pciCommand;
 
     Bool              CPInUse;          /* CP has been used by X server */
     int               CPMode;           /* CP mode that server/clients use */

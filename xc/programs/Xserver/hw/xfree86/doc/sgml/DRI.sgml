@@ -12,9 +12,8 @@
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
     <date>15 March 2001
 
-<p>
     <ident>
-    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.15 2000/12/12 18:54:29 dawes Exp $
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.16 2001/01/08 01:07:33 martin Exp $
     </ident>
 
     <toc>

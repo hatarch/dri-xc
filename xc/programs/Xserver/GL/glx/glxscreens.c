@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/GL/glx/glxscreens.c,v 1.5 2001/02/16 13:24:05 eich Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -299,4 +300,18 @@ void __glXScreenInit(GLint numscreens)
 	}
     }
     __glXNumActiveScreens = numscreens;
+}
+
+void __glXScreenReset(void)
+{
+  int i;
+
+  for (i = 0; i < __glXNumActiveScreens; i++) {
+      __glXFree(__glXActiveScreens[i].GLXvendor);
+      __glXFree(__glXActiveScreens[i].GLXversion);
+      __glXFree(__glXActiveScreens[i].GLXextensions);
+  }
+  xfree(__glXActiveScreens);
+  __glXActiveScreens = NULL;
+  __glXNumActiveScreens = 0;
 }
