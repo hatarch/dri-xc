@@ -178,13 +178,17 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: allocation of %d DCACHE pages failed\n", 
 		    alloc.pg_count);
+	 pI810->DcacheKey = -1;
       }	else {
 	 pI810->DcacheMem.Start = tom;
 	 pI810->DcacheMem.Size = 1024 * 4096;
 	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
 	 tom = pI810->DcacheMem.End;
       }
+   } else {
+      pI810->DcacheKey = -1;
    }
+   
 
 
    /* Mouse cursor -- The i810 (crazy) needs a physical address in
@@ -199,6 +203,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: No physical memory available for mouse\n", 
 		    alloc.pg_count);
+      pI810->HwcursKey = -1;
    } else {
       bind.pg_start = tom / 4096;
       bind.key = alloc.key;
@@ -209,10 +214,11 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: allocation of %d physical pages failed\n", 
 		    alloc.pg_count);
+	 pI810->HwcursKey = -1;
       }	else {
 	 pI810->CursorPhysical = alloc.physical;
 	 pI810->CursorStart = tom;
-	 
+
 	 tom += 4096;
       }
    }
@@ -319,21 +325,31 @@ I810BindGARTMemory( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
    struct _agp_bind bind;
 
-   if (!pI810->GttBound) {
+   
+   if (
+#ifdef XF86DRI
+       !pI810->directRenderingEnabled &&
+#endif
+      !pI810->GttBound) {
       if (ioctl(pI810->gartfd, AGPIOC_ACQUIRE, 0) != 0)
-        FatalError ("i810: Unable to acquire agp interface on VT switch!!\n");
+	 FatalError ("i810: Unable to acquire agp interface on VT switch!!\n");
       bind.pg_start = (off_t) pI810->VramOffset;
       bind.key = pI810->VramKey;
       if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0)
-        FatalError("i810: Unable to bind agp memory on VT switch!!\n");
-      bind.pg_start = (off_t) pI810->DcacheOffset;
-      bind.key = pI810->DcacheKey;
-      if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0)
-        FatalError("i810: Unable to bind agp dcache on VT switch!!\n");
-      bind.pg_start = (off_t) pI810->HwcursOffset;
-      bind.key = pI810->HwcursKey;
-      if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0)
-        FatalError("i810: Unable to bind agp hardware cursor on VT switch!!\n");
+	 FatalError("i810: Unable to bind agp memory on VT switch!!\n");
+      if (pI810->DcacheKey != -1) {
+	 bind.pg_start = (off_t) pI810->DcacheOffset;
+	 bind.key = pI810->DcacheKey;
+	 if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0)
+	    FatalError("i810: Unable to bind agp dcache on VT switch!!\n");
+      }
+      if (pI810->HwcursKey != -1) {
+	 bind.pg_start = (off_t) pI810->HwcursOffset;
+	 bind.key = pI810->HwcursKey;
+	 if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0)
+	    FatalError("i810: Unable to bind agp hardware cursor"
+		       " on VT switch!!\n");
+      }
       pI810->GttBound = 1;
    }
    return TRUE;
@@ -349,19 +365,29 @@ I810UnbindGARTMemory( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
    struct _agp_unbind unbind;
 
-   if (pI810->GttBound) {
+   if (
+#ifdef XF86DRI
+       !pI810->directRenderingEnabled &&
+#endif
+       pI810->GttBound) {
       unbind.priority = 0;
       unbind.key = pI810->VramKey;
       if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-        FatalError("i810: Unable to bind agp memory on VT switch!!\n");
-      unbind.key = pI810->DcacheKey;
-      if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-        FatalError("i810: Unable to bind agp dcache on VT switch!!\n");
-      unbind.key = pI810->HwcursKey;
-      if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-        FatalError("i810: Unable to bind agp hardware cursor on VT switch!!\n");
+	 FatalError("i810: Unable to bind agp memory on VT switch!!\n");
+      if (pI810->DcacheKey != -1) {
+	 unbind.key = pI810->DcacheKey;
+	 if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
+	    FatalError("i810: Unable to bind agp dcache on VT switch!!\n");
+      }
+
+      if (pI810->HwcursKey != -1) {
+	 unbind.key = pI810->HwcursKey;
+	 if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
+	    FatalError("i810: Unable to bind agp hardware cursor on "
+		       "VT switch!!\n");
+      }
       if (ioctl(pI810->gartfd, AGPIOC_RELEASE, 0) != 0)
-        FatalError("i810: Unable to release agp interface on VT switch!!\n");
+	 FatalError("i810: Unable to release agp interface on VT switch!!\n");
       pI810->GttBound = 0;
    }
 

@@ -1915,6 +1915,7 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 #endif
 
+   if(pScrn->vtSema == TRUE) I810UnbindGARTMemory(pScrn);
    I810Restore(pScrn);
    vgaHWLock(hwp);
    I810UnmapMem(pScrn);
