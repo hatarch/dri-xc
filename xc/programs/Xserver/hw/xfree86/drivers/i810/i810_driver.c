@@ -256,34 +256,21 @@ static const char *drmSymbols[] = {
    "drmAgpRelease",
    "drmAvailable",
    "drmAuthMagic",
-#ifdef HAVE_DRM_COMMAND
    "drmCommandNone",
    "drmCommandRead",
    "drmCommandWrite",
    "drmCommandWriteRead",
-#endif
    "drmCreateContext",
    "drmCtlInstHandler",
    "drmDestroyContext",
    "drmFreeVersion",
    "drmGetInterruptFromBusID",
-#ifdef HAVE_DRM_COMMAND
    "drmGetLibVersion",
-#endif
    "drmGetVersion",
-#ifndef HAVE_DRM_COMMAND
    "drmI810CleanupDma",
    "drmI810InitDma",
    "drmI830CleanupDma",
    "drmI830InitDma",
-#endif
-   NULL
-};
-
-static const char *drmOptionalSymbols[] = {
-#ifndef HAVE_DRM_COMMAND
-   "drmGetLibVersion",
-#endif
    NULL
 };
 
@@ -369,7 +356,7 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
       LoaderRefSymLists(I810vgahwSymbols,
 			I810fbSymbols, I810xaaSymbols, I810ramdacSymbols,
 #ifdef XF86DRI
-			drmSymbols, drmOptionalSymbols, driSymbols,
+			drmSymbols, driSymbols,
 #endif
 			I810vbeSymbols, vbeOptionalSymbols,
 			I810ddcSymbols, I810int10Symbols, NULL);
