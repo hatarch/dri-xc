@@ -96,6 +96,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 		    sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch ); 
    }
 
+   /* parse information in __driConfigOptions */
+   driParseOptionInfo (&screen->optionCache);
 
    /* This is first since which regions we map depends on whether or
     * not we are using a PCI card.

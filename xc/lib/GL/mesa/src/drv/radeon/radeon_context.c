@@ -69,6 +69,20 @@ int RADEON_DEBUG = (0);
 #endif
 
 
+/* Radeon configuration
+ */
+#include "xmlpool.h"
+
+const char __driConfigOptions[] =
+DRI_CONF_BEGIN
+    DRI_CONF_SECTION_DEBUG
+        DRI_CONF_DEBUG_DMA(false)
+    DRI_CONF_SECTION_END
+    DRI_CONF_SECTION_TEXTURE
+        DRI_CONF_PREFERRED_BPT(0,"0,16,32")
+    DRI_CONF_SECTION_END
+DRI_CONF_END;
+const GLuint driNConfigOptions = 10;
 
 /* Return the width and height of the given buffer.
  */
@@ -264,6 +278,10 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    rmesa->dri.hwContext = driContextPriv->hHWContext;
    rmesa->dri.hwLock = &sPriv->pSAREA->lock;
    rmesa->dri.fd = sPriv->fd;
+
+   /* Parse configuration files */
+   driParseConfigFiles (&rmesa->optionCache, &screen->optionCache,
+			screen->driScreen->myNum, "radeon");
 
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
