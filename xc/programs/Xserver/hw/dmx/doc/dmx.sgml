@@ -959,7 +959,7 @@ requests are handled in the DMX system:
 and analyzed to determine where the performance bottlenecks exist.
 There are four main areas that will be addressed.
 
-<p>First, to obtain reasonable interactivity in the first development
+<p>First, to obtain reasonable interactivity with the first development
 phase, XSync() was called after each protocol request.  The XSync()
 function flushes any pending protocol requests.  It then waits for the
 back-end to process the request and send a reply that the request has
@@ -1017,9 +1017,13 @@ accepting Xinerama's expose event solution.
 <p>Also note that the approach proposed in the second and third
 optimizations might cause backing store algorithms in the back-end to be
 defeated, so a DMX X server configuration flag will be added to disable
-this optimization.
+these optimizations.
 
-<p>Status: Begun and partially implemented.
+<p>Status: The optimizations proposed above are complete.  It was
+determined that the using the xfs font server was sufficient and
+creating a new mechanism to pass glyphs was redundant; therefore, the
+fourth optimization proposed above was not included in DMX.
+<!-- September 2002 -->
 
 
 <sect1>DMX X extension support
@@ -1035,7 +1039,10 @@ them directly to the windows on the back-end server's screens.  An
 example of a client that can make effective use of this extension is
 Chromium.
 
-<p>Status: The initial protocol specification has been written.
+<p>Status: The protocol specification has been written and implemented.
+Future changes might be required based on feedback and other proposed
+enhancements to DMX.
+<!-- September 2002 -->
 
 
 <sect1>Common X extension support
