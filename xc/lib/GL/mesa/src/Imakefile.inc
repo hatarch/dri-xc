@@ -22,6 +22,7 @@ MESA_CORE_INCLUDES = -I$(MESASRCDIR)/src/array_cache \
 COREMESABASESRCS = \
 		$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)api_arrayelt.c \
+		$(MESABUILDDIR)api_compat.c \
 		$(MESABUILDDIR)api_eval.c \
 		$(MESABUILDDIR)api_loopback.c \
 		$(MESABUILDDIR)api_noop.c \
@@ -144,6 +145,7 @@ COREMESASRCS = $(COREMESABASESRCS) \
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(accum.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_arrayelt.c, $(MESASRCDIR)/src)
+LinkSourceFile(api_compat.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_eval.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_loopback.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_noop.c, $(MESASRCDIR)/src)
@@ -210,6 +212,7 @@ GLAPINOOPOBJS = $(MESABUILDDIR)glapinoop.o
 COREMESABASEOBJS = \
 		$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)api_arrayelt.o \
+		$(MESABUILDDIR)api_compat.o \
 		$(MESABUILDDIR)api_eval.o \
 		$(MESABUILDDIR)api_loopback.o \
 		$(MESABUILDDIR)api_noop.o \
@@ -338,6 +341,7 @@ GLAPINOOPUOBJS = $(MESABUILDDIR)unshared/glapinoop.o
 
 COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/api_arrayelt.o \
+		$(MESABUILDDIR)unshared/api_compat.o \
 		$(MESABUILDDIR)unshared/api_eval.o \
 		$(MESABUILDDIR)unshared/api_loopback.o \
 		$(MESABUILDDIR)unshared/api_noop.o \
@@ -464,6 +468,7 @@ GLAPINOOPDOBJS = $(MESABUILDDIR)debugger/glapinoop.o
 
 COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/api_arrayelt.o \
+		$(MESABUILDDIR)debugger/api_compat.o \
 		$(MESABUILDDIR)debugger/api_eval.o \
 		$(MESABUILDDIR)debugger/api_loopback.o \
 		$(MESABUILDDIR)debugger/api_noop.o \
@@ -590,6 +595,7 @@ GLAPINOOPPOBJS = $(MESABUILDDIR)profiled/glapinoop.o
 
 COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/api_arrayelt.o \
+		$(MESABUILDDIR)profiled/api_compat.o \
 		$(MESABUILDDIR)profiled/api_eval.o \
 		$(MESABUILDDIR)profiled/api_loopback.o \
 		$(MESABUILDDIR)profiled/api_noop.o \

@@ -185,6 +185,9 @@ GLboolean _ae_create_context( GLcontext *ctx )
    {
       firsttime = 0;
 
+      /* Don't really want to use api_compat.h for this, but the
+       * rational for using _glaph_get_proc_address is the same.
+       */
       fogcoordfuncs[0] = _glapi_get_proc_address("glSecondaryColor3bvEXT");
       fogcoordfuncs[1] = _glapi_get_proc_address("glSecondaryColor3ubvEXT");
       fogcoordfuncs[2] = _glapi_get_proc_address("glSecondaryColor3svEXT");
