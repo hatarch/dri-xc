@@ -123,9 +123,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gammaDDInitDriverFuncs( ctx );
    gammaDDInitStateFuncs( ctx );
    gammaDDInitSpanFuncs( ctx );
-#if 0
    gammaDDInitTextureFuncs( ctx );
-#endif
    gammaDDInitTriFuncs( ctx );
    gammaDDInitState( gmesa );
 

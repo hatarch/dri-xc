@@ -145,6 +145,8 @@ struct gamma_texture_object_t {
    GLuint max_level;
    GLuint dirty_images;
 
+   GLint firstLevel, lastLevel;  /* upload tObj->Image[first .. lastLevel] */
+
    struct { 
       const struct gl_texture_image *image;
       int offset;		/* into BufAddr */
@@ -169,7 +171,7 @@ void gammaUpdateTextureState( GLcontext *ctx );
 void gammaDDInitTextureFuncs( GLcontext *ctx );
 
 void gammaDestroyTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t);
-int gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t );
 
 void gammaResetGlobalLRU( gammaContextPtr gmesa );
 void gammaTexturesGone( gammaContextPtr gmesa, 
@@ -267,6 +269,7 @@ struct gamma_context {
    	gammaTextureObjectPtr CurrentTexObj[2];
    	struct gamma_texture_object_t TexObjList;
    	struct gamma_texture_object_t SwappedOut; 
+	GLenum TexEnvImageFmt[2];
 
 	memHeap_t *texHeap;
 

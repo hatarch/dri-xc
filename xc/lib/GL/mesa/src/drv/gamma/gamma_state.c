@@ -1280,14 +1280,6 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       gmesa->new_state |= GAMMA_NEW_STIPPLE;
       break;
 
-#if 0
-   case GL_TEXTURE_GEN_S:
-   case GL_TEXTURE_GEN_T:
-      FLUSH_BATCH( gmesa );
-      gmesa->new_state |= GAMMA_NEW_TEXGEN;
-      break;
-#endif
-
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
@@ -1485,14 +1477,12 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 
     PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #endif
-#if 0
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0IMAGE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0IMAGE;
         if (gmesa->CurrentTexObj[0]) {
 	 	gammaUploadTexImages(gmesa, gmesa->CurrentTexObj[0]);
 	}
     }
-#endif
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0) {
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
@@ -1570,13 +1560,8 @@ void gammaDDUpdateHWState( GLcontext *ctx )
       if ( new_state & GAMMA_NEW_STIPPLE )
 	 gammaUpdateStipple( ctx );
 
-#if 0
-      if ( new_state & GAMMA_NEW_TEXGEN )
-	 gammaUpdateTexGen( ctx );
-
       if ( new_state & GAMMA_NEW_TEXTURE )
 	 gammaUpdateTextureState( ctx );
-#endif
    }
 
    /* HACK ! */

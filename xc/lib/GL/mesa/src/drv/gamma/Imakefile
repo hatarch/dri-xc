@@ -67,7 +67,10 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_span.c \
 		gamma_tris.c \
 		gamma_vb.c \
-		gamma_dd.c
+		gamma_dd.c \
+		gamma_tex.c \
+		gamma_texmem.c \
+		gamma_texstate.c
 
     GAMMAOBJS = gamma_xmesa.o \
 		gamma_lock.o \
@@ -78,7 +81,10 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_span.o \
 		gamma_tris.o \
 		gamma_vb.o \
-		gamma_dd.o
+		gamma_dd.o \
+		gamma_tex.o \
+		gamma_texmem.o \
+		gamma_texstate.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
