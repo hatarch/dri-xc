@@ -209,8 +209,7 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
-  int pixmapCacheLinesMin;
-  int pixmapCacheLinesMax;
+  int pixmapCacheLines;
   FBAreaPtr reservedArea;
   Bool ShowCache;
   FBLinearPtr videoScratch;
@@ -218,6 +217,7 @@ typedef struct _TDFXRec {
   void (*VideoTimerCallback)(ScrnInfoPtr, Time);
   XF86VideoAdaptorPtr adaptor;
   ScreenBlockHandlerProcPtr BlockHandler;
+  OptionInfoPtr Options;
 } TDFXRec;
 
 typedef struct {
