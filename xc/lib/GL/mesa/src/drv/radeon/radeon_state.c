@@ -408,6 +408,13 @@ static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
 
 static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
+
+   rmesa->state.line.re_line_pattern = ((((GLuint)factor & 0xff) << 16) |
+					((GLuint)pattern));
+   rmesa->state.line.re_line_state = 0;
 }
 
 
@@ -830,8 +837,16 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_LINE_STIPPLE:
-      /* TODO
+#if 0
+      /* FIXME: This is non-conformant at the moment...
        */
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      if ( state ) {
+	 rmesa->state.context.pp_cntl |=  RADEON_PATTERN_ENABLE;
+      } else {
+	 rmesa->state.context.pp_cntl &= ~RADEON_PATTERN_ENABLE;
+      }
+#endif
       break;
 
    case GL_COLOR_LOGIC_OP:
