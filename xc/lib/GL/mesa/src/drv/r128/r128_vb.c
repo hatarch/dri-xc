@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_vb.c,v 1.3 2000/06/25 16:03:43 tsi Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -97,7 +97,7 @@ do {                                                                    \
     }                                                                   \
 } while (0)
 
-#if USE_RHW2
+#ifdef USE_RHW2
 #define TEX1_4                                                          \
 do {                                                                    \
     if (VB->TexCoordPtr[1]->size == 4) {                                \
@@ -116,7 +116,7 @@ do {                                                                    \
 #endif
 #endif
 
-#if USE_RHW2
+#ifdef USE_RHW2
 #define COORD                                                           \
 do {                                                                    \
     GLfloat *win = VB->Win.data[i];                                     \
