@@ -5,10 +5,11 @@
 
 #include <xf86drm.h>
 
+#define MAX_CHIPS 4
+
 typedef struct {
-  drmHandle regs;
+  drmHandle regs[MAX_CHIPS];
   drmSize regsSize;
-  drmAddress regsMap;
   int deviceID;
   int width;
   int height;
@@ -22,6 +23,8 @@ typedef struct {
   int depthOffset;
   int textureOffset;
   int textureSize;
+  int numChips;
+  int numSamples;
 } TDFXDRIRec, *TDFXDRIPtr;
 
 #endif

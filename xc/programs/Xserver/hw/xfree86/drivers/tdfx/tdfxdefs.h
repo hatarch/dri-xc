@@ -1,6 +1,6 @@
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.6 2000/06/17 00:03:25 martin Exp $ */
 /*
-   Voodoo Banshee driver version 1.0.1
+   Voodoo driver version 1.0.1
 
    Author: Daryll Strauss
 
@@ -29,6 +29,8 @@
 #define SST_DAC_MODE_2X			BIT(0)
 #define SST_VIDEO_2X_MODE_EN            BIT(26)
 #define SST_VGA0_EXTENSIONS             BIT(6)
+#define SST_DISABLE_LEGACY_VGA		BIT(9)
+#define SST_EXTENDED_VIDEO_OUT		BIT(12)
 #define SST_WAKEUP_3C3                  1
 #define SST_VGA0_WAKEUP_SELECT_SHIFT    8
 #define SST_VGA0_LEGACY_DECODE_SHIFT    9
@@ -201,8 +203,10 @@
 #define SST_3D_CHIPMASK			SST_3D_OFFSET+0x214
 
 /* NAPALM REGISTERS */
+#define CFG_PCI_COMMAND			4
 #define CFG_MEM0BASE			16
 #define CFG_MEM1BASE			20
+#define CFG_IOBASE 			24
 #define CFG_INIT_ENABLE        		64
 #define CFG_PCI_DECODE         		72
 #define CFG_VIDEO_CTRL0        		128
@@ -373,5 +377,7 @@
 #define SLICTL_3D_EN			BIT(26)
 
 #define SST_POWERDOWN_DAC               BIT(8)
+
+#define VGA_PIO_OFFSET 0x300
 
 #endif

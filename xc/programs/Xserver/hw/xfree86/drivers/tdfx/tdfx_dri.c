@@ -264,6 +264,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
+  int i;
 
   switch (pScrn->bitsPerPixel) {
   case 8:
@@ -409,15 +410,20 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
      }
   }
 
+  pTDFXDRI->numChips=pTDFX->numChips;
+  pTDFXDRI->numSamples=pTDFX->numSamples;
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
-  if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr[0], 
-		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
-    TDFXDRICloseScreen(pScreen);
-    xf86DrvMsg(pScreen->myNum, X_ERROR, "drmAddMap failed, disabling DRI.\n");
-    return FALSE;
+  for (i=0; i<pTDFX->numChips; i++) {
+    if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr[i], 
+		  pTDFXDRI->regsSize, DRM_REGISTERS, 0, 
+		  &pTDFXDRI->regs[i])<0) {
+      TDFXDRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "drmAddMap failed, disabling DRI.\n");
+      return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
+	       pTDFXDRI->regs[i]);
   }
-  xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
-	       pTDFXDRI->regs);
 
   if (!(TDFXInitVisualConfigs(pScreen))) {
     TDFXDRICloseScreen(pScreen);
@@ -500,21 +506,6 @@ TDFXDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-#if 0
-  ScrnInfoPtr pScrn;
-
-  pScrn = xf86Screens[pScreen->myNum];
-  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-    TDFXCheckSync(pScrn);
-    TDFXLostContext(pScreen);
-  }
-  if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
-    TDFXSwapContextPrivate(pScreen);
-    TDFXNeedSync(pScrn);
-  }
-#endif
 }
 
 static void
@@ -699,13 +690,24 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 static Bool
 TDFXDRIOpenFullScreen(ScreenPtr pScreen)
 {
-    xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
-    return TRUE;
+  ScrnInfoPtr pScrn;
+  TDFXPtr pTDFX;
+
+  xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
+  pScrn = xf86Screens[pScreen->myNum];
+  pTDFX=TDFXPTR(pScrn);
+  if (pTDFX->numChips>1)
+    TDFXSetupSLI(pScrn, TRUE, pTDFX->numSamples);
+  return TRUE;
 }
 
 static Bool
 TDFXDRICloseFullScreen(ScreenPtr pScreen)
 {
-    xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
-    return TRUE;
+  ScrnInfoPtr pScrn;
+
+  xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
+  pScrn = xf86Screens[pScreen->myNum];
+  TDFXDisableSLI(pScrn);
+  return TRUE;
 }

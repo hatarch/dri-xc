@@ -86,11 +86,12 @@ void
 TDFXFirstSync(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
 
+  fprintf(stderr, "Locking\n");
   if (!pTDFX->syncDone) {
 #ifdef XF86DRI
     if (pTDFX->directRenderingEnabled) {
       DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
-      TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]);
+      TDFXSwapContextFifo(screenInfo.screens[pScrn->scrnIndex]);
     }
 #endif
     pTDFX->syncDone=TRUE;
@@ -107,7 +108,6 @@ TDFXCheckSync(ScrnInfoPtr pScrn) {
     pTDFX->syncDone=FALSE;
 #ifdef XF86DRI
     if (pTDFX->directRenderingEnabled) {
-      TDFXLostContext(screenInfo.screens[pScrn->scrnIndex]);
       DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
     }
 #endif
@@ -235,21 +235,7 @@ TDFXAccelInit(ScreenPtr pScreen)
   infoPtr->SubsequentScreenToScreenCopy = TDFXSubsequentScreenToScreenCopy;
   infoPtr->ScreenToScreenCopyFlags = commonFlags;
 
-#ifndef PROP_3DFX
-  /* We can use direct method because we're writing straight to the board */
-  infoPtr->SetupForCPUToScreenColorExpandFill =
-    TDFXSetupForCPUToScreenColorExpandFill;
-  infoPtr->SubsequentCPUToScreenColorExpandFill =
-    TDFXSubsequentCPUToScreenColorExpandFill;
-  infoPtr->ColorExpandBase = pTDFX->MMIOBase+SST_2D_LAUNCH;
-  infoPtr->ColorExpandRange = 128;
-  infoPtr->CPUToScreenColorExpandFillFlags = commonFlags |
-    CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD |
-    LEFT_EDGE_CLIPPING; /* | LEFT_EDGE_CLIPPING_NEGATIVE_X; */
-  pTDFX->scanlineColorExpandBuffers[0]=0;
-  pTDFX->scanlineColorExpandBuffers[1]=0;
-#else
-  /* When we're using the proprietary interface we have to use indirect */
+  /* When we're using the fifo we have to use indirect expansion */
   pTDFX->scanlineColorExpandBuffers[0] = xalloc((pScrn->virtualX+62)/32*4);
   pTDFX->scanlineColorExpandBuffers[1] = xalloc((pScrn->virtualX+62)/32*4);
   infoPtr->NumScanlineColorExpandBuffers=2;
@@ -263,7 +249,6 @@ TDFXAccelInit(ScreenPtr pScreen)
   infoPtr->ScanlineCPUToScreenColorExpandFillFlags = commonFlags |
     CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD |
     LEFT_EDGE_CLIPPING; /* | LEFT_EDGE_CLIPPING_NEGATIVE_X; */
-#endif
 
   infoPtr->SetupForMono8x8PatternFill = TDFXSetupForMono8x8PatternFill;
   infoPtr->SubsequentMono8x8PatternFillRect =

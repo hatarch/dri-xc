@@ -4,19 +4,22 @@
 #include "xf86_OSproc.h"
 #include "xf86Pci.h"
 #include "tdfx.h"
+#include "vgaHW.h"
 
 #define AACLKOUTDEL 0x2
-#define CFGSWAPALGORITHM 0x1
 
-/* #define RD_ABORT_ERROR */
-#define H3VDD
-
-static Bool TDFXDisableSLI(TDFXPtr pTDFX)
+Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
   int i;
   int v;
 
+  pTDFX=TDFXPTR(pScrn);
+  TDFXShutdownFifo(pScrn->pScreen);
+  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg);
   for (i=0; i<pTDFX->numChips; i++) {
+    pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL, 0);
+
     v=pciReadLong(pTDFX->PciTag[i], CFG_INIT_ENABLE);
     pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE,
 		 v&~(CFG_SNOOP_MEMBASE0 | CFG_SNOOP_EN | CFG_SNOOP_MEMBASE0_EN |
@@ -27,10 +30,6 @@ static Bool TDFXDisableSLI(TDFXPtr pTDFX)
     pciWriteLong(pTDFX->PciTag[i], CFG_SLI_LFB_CTRL, 
 		 v&~(CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN | 
 		     CFG_SLI_RD_EN));
-#ifdef H3VDD
-    pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL, 0);
-    pTDFX->writeChipLong(pTDFX, i, SST_3D_AACTRL, 0);
-#endif
     v=pciReadLong(pTDFX->PciTag[i], CFG_AA_LFB_CTRL);
     pciWriteLong(pTDFX->PciTag[i], CFG_AA_LFB_CTRL,
 		 v&~(CFG_AA_LFB_CPU_WR_EN | CFG_AA_LFB_DPTCH_WR_EN |
@@ -45,31 +44,59 @@ static Bool TDFXDisableSLI(TDFXPtr pTDFX)
     pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL1, 0);
     pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2, 0);
 
-    if (pTDFX->numChips>1) {
-      v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
-      pTDFX->writeChipLong(pTDFX, i, PCIINIT0,
-			   (v&~(SST_PCI_DISABLE_IO|SST_PCI_DISABLE_MEM|
-				SST_PCI_RETRY_INTERVAL)) |
-			   (0<<SST_PCI_RETRY_INTERVAL_SHIFT) |
-			   SST_PCI_FORCE_FB_HIGH);
-    } else {
-      v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
-      pTDFX->writeChipLong(pTDFX, i, PCIINIT0,
-			   (v&~(SST_PCI_DISABLE_IO|SST_PCI_DISABLE_MEM|
-				SST_PCI_RETRY_INTERVAL)) |
-			   (0<<SST_PCI_RETRY_INTERVAL_SHIFT));
-    }
-
-#if 0
-    if (i>0) {
-      pTDFX->writeChipLong(pTDFX, i, DACMODE, 
-			   SST_DAC_DPMS_ON_VSYNC | SST_DAC_DPMS_ON_HSYNC);
+    v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
+    pTDFX->writeChipLong(pTDFX, i, PCIINIT0,
+			 (v&~(SST_PCI_DISABLE_IO|SST_PCI_DISABLE_MEM|
+			      SST_PCI_RETRY_INTERVAL)));
+    if (i) {
+      pTDFX->writeChipLong(pTDFX, i, DACMODE, 0);
       v=pTDFX->readChipLong(pTDFX, i, VIDPROCCFG);
       pTDFX->writeChipLong(pTDFX, i, VIDPROCCFG, v&~SST_VIDEO_PROCESSOR_EN);
     }
-#endif
   }
+  TDFXInitFifo(pScrn->pScreen);
   return TRUE;
+}
+
+/*
+  The BIOS initializes state on the first chip. Copy those values to the
+  rest of them.
+*/
+static void
+TDFXCopyRegs(ScrnInfoPtr pScrn)
+{
+  int i, v0, v1, g0, g1;
+  TDFXPtr pTDFX;
+
+  pTDFX = TDFXPTR(pScrn);
+  for (i=1; i<pTDFX->numChips; i++) {
+    pTDFX->writeChipLong(pTDFX, i, DRAMINIT0, 
+			 pTDFX->readChipLong(pTDFX, 0, DRAMINIT0));
+    pTDFX->writeChipLong(pTDFX, i, DRAMINIT1, 
+			 pTDFX->readChipLong(pTDFX, 0, DRAMINIT1));
+    pTDFX->writeChipLong(pTDFX, i, MISCINIT0, 
+			 pTDFX->readChipLong(pTDFX, 0, MISCINIT0));
+    pTDFX->writeChipLong(pTDFX, i, MISCINIT1, 
+			 pTDFX->readChipLong(pTDFX, 0, MISCINIT1));
+    pTDFX->writeChipLong(pTDFX, i, DRAMDATA, 0x37);
+			 /* pTDFX->readChipLong(pTDFX, 0, DRAMDATA)); */
+    pTDFX->writeChipLong(pTDFX, i, DRAMCOMMAND, 0x10d); 
+    			/* pTDFX->readChipLong(pTDFX, 0, DRAMCOMMAND)); */
+    pTDFX->writeChipLong(pTDFX, i, AGPINIT, 
+			 pTDFX->readChipLong(pTDFX, 0, AGPINIT));
+    pTDFX->writeChipLong(pTDFX, i, PLLCTRL0, 
+			 pTDFX->readChipLong(pTDFX, 0, PLLCTRL0));
+    pTDFX->writeChipLong(pTDFX, i, PLLCTRL1, 
+			 pTDFX->readChipLong(pTDFX, 0, PLLCTRL1));
+    pTDFX->writeChipLong(pTDFX, i, PCIINIT0, 
+			 pTDFX->readChipLong(pTDFX, 0, PCIINIT0));
+    pTDFX->writeChipLong(pTDFX, i, TMUGBEINIT, 
+			 pTDFX->readChipLong(pTDFX, 0, TMUGBEINIT));
+    pTDFX->writeChipLong(pTDFX, i, VGAINIT0, 
+			 pTDFX->readChipLong(pTDFX, 0, VGAINIT0));
+    pTDFX->writeChipLong(pTDFX, i, VGAINIT1, 
+			 pTDFX->readChipLong(pTDFX, 0, VGAINIT1));
+  }
 }
 
 Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
@@ -77,9 +104,29 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
   TDFXPtr pTDFX;
   int i, sliLines, sliLinesLog2, nChipsLog2, v;
   int sli_renderMask, sli_compareMask, sli_scanMask;
-  int sliAnalog, dwFormat;
+  int sliAnalog, dwFormat, dwClkDbl;
+  Bool oldVtSema;
 
   pTDFX=TDFXPTR(pScrn);
+  ErrorF("Here we go!!!\n");
+  pTDFX->sync(pScrn);
+  pTDFX->syncDone=FALSE;
+  TDFXShutdownFifo(pScrn->pScreen);
+  oldVtSema=pScrn->vtSema;
+  pScrn->vtSema=TRUE;
+  for (i=1; i<pTDFX->numChips; i++) {
+    pciWriteWord(pTDFX->PciTag[i-1], CFG_PCI_COMMAND, 0x2);
+    pciWriteWord(pTDFX->PciTag[i], CFG_PCI_COMMAND, 0x3);
+    TDFXEnableVGAPIO(pScrn, TRUE);
+    TDFXVgaProtect(pScrn, TRUE);
+    TDFXVgaRestoreMode(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg);
+    TDFXVgaProtect(pScrn, FALSE);
+    TDFXEnableVGAPIO(pScrn, FALSE);
+  }
+  pScrn->vtSema=oldVtSema;
+  pciWriteWord(pTDFX->PciTag[pTDFX->numChips-1], CFG_PCI_COMMAND, 0x2);
+  pciWriteWord(pTDFX->PciTag[0], CFG_PCI_COMMAND, 0x3);
+  TDFXCopyRegs(pScrn);
   if (pScrn->depth == 24 || pScrn->depth==32) {
     if ((aaSamples == 4) && (pTDFX->numChips>1)) {
       pTDFX->pixelFormat=GR_PIXFMT_AA_4_ARGB_8888;
@@ -99,14 +146,12 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
   } else if (pScrn->depth == 8) {
     pTDFX->pixelFormat=GR_PIXFMT_I_8;
   }
-  if (!sliEnable && !aaSamples) { /* Turn off */
-    return TDFXDisableSLI(pTDFX);
-  }
-
-  if (pScrn->virtualY>768) sliLinesLog2=5;
+  
+  if (pScrn->currentMode->VDisplay>768) sliLinesLog2=5;
   else sliLinesLog2=4;
   sliLines=1<<sliLinesLog2;
-  if (pScrn->virtualY*pScrn->virtualX>1600*1024) sliAnalog=1;
+  if (pScrn->currentMode->VDisplay*pScrn->currentMode->HDisplay>1600*1024) 
+    sliAnalog=1;
   else sliAnalog=0;
   /* XXX We need to avoid SLI in double scan modes somehow */
 
@@ -120,23 +165,21 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
   case 4:
     nChipsLog2=2;
     break;
+  case 8:
+    nChipsLog2=3;
   default:
     return FALSE;
     /* XXX Huh? Unsupported configuration */
   }
 
   for (i=0; i<pTDFX->numChips; i++) {
+    dwClkDbl=pTDFX->readChipLong(pTDFX, i, VIDPROCCFG)&SST_DAC_MODE_2X;
+
     /* Do we want to set these differently for a VIA board? */
     v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
     v=(v&~(SST_PCI_RETRY_INTERVAL|SST_PCI_FORCE_FB_HIGH)) |
-		     SST_PCI_READ_WS | SST_PCI_WRITE_WS |
-		     SST_PCI_DISABLE_IO | SST_PCI_DISABLE_MEM |
-		     (5<<SST_PCI_RETRY_INTERVAL_SHIFT);
-    pTDFX->writeChipLong(pTDFX, i, PCIINIT0,
-			 (v&~(SST_PCI_RETRY_INTERVAL|SST_PCI_FORCE_FB_HIGH)) |
-			 SST_PCI_READ_WS | SST_PCI_WRITE_WS |
-			 SST_PCI_DISABLE_IO | SST_PCI_DISABLE_MEM |
-			 (5<<SST_PCI_RETRY_INTERVAL_SHIFT));
+      SST_PCI_READ_WS | SST_PCI_WRITE_WS;
+    pTDFX->writeChipLong(pTDFX, i, PCIINIT0, v);
     v=pTDFX->readChipLong(pTDFX, i, TMUGBEINIT);
     pTDFX->writeChipLong(pTDFX, i, TMUGBEINIT, 
 			 (v&~(SST_AA_CLK_DELAY | SST_AA_CLK_INVERT)) |
@@ -145,21 +188,17 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
 
     if (pTDFX->numChips>1) {
       v=pciReadLong(pTDFX->PciTag[i], CFG_INIT_ENABLE);
-      pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, v |
-		   (CFGSWAPALGORITHM << CFG_SWAPBUFFER_ALGORITHM_SHIFT) |
-		   CFG_SWAP_ALGORITHM | ((!i)? CFG_SWAP_MASTER : 0));
+      v&=~CFG_SWAP_MASTER;
+      v|=CFG_SWAP_ALGORITHM|CFG_SNOOP_EN;
       if (!i) {
-	v=pciReadLong(pTDFX->PciTag[i], CFG_INIT_ENABLE);
-	pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, 
-			 v | CFG_SNOOP_EN);
-	v=pciReadLong(pTDFX->PciTag[i], CFG_PCI_DECODE);
+	v|=CFG_SWAP_MASTER;
+	pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, v);
       } else {
-	v=pciReadLong(pTDFX->PciTag[i], CFG_INIT_ENABLE);
-	v=(v & ~CFG_SNOOP_MEMBASE0) | CFG_SNOOP_EN | 
+	v=(v & ~CFG_SNOOP_MEMBASE0) | 
 	  CFG_SNOOP_MEMBASE0_EN | CFG_SNOOP_MEMBASE1_EN |
 	  CFG_SNOOP_SLAVE | CFG_SNOOP_FBIINIT_WR_EN |
 	  (((pTDFX->MMIOAddr[0]>>22)&0x3ff)<<CFG_SNOOP_MEMBASE0_SHIFT) |
-	  ((pTDFX->numChips>2)? CFG_SWAP_QUICK : 0);
+          ((pTDFX->numChips>2)? CFG_SWAP_QUICK : 0);
 	pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, v);
 	v=pciReadLong(pTDFX->PciTag[i], CFG_PCI_DECODE);
 	v=(v & ~CFG_SNOOP_MEMBASE1) |
@@ -169,28 +208,31 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
     }
 
     if (sliEnable && aaSamples<4) {
-      /* SLI is on and we're using less than 4 AA samples */
-      sli_renderMask = (pTDFX->numChips-1) << sliLinesLog2;
-      sli_compareMask = i << sliLinesLog2;
-      sli_scanMask = sliLines - 1;
-      v = (sli_renderMask << CFG_SLI_LFB_RENDERMASK_SHIFT) |
-	(sli_compareMask << CFG_SLI_LFB_COMPAREMASK_SHIFT) |
-	(sli_scanMask << CFG_SLI_LFB_SCANMASK_SHIFT) |
-	(nChipsLog2 << CFG_SLI_LFB_NUMCHIPS_LOG2_SHIFT) |
-	CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN;
-#ifndef RD_ABORT_ERROR
-      v|=CFG_SLI_RD_EN;
-#endif
-      pciWriteLong(pTDFX->PciTag[i], CFG_SLI_LFB_CTRL, v);
+      if (pTDFX->numChips==4 && aaSamples==2 && sliAnalog) {
+	/* Now instead of {4-way SLI, 2 sample AA} we do 2 subsamples spread
+	** over 2 chips, then with each pair analog SLI'ed...
+	*/
 
-#ifdef H3VDD
-      pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL,
-			   (sli_renderMask << SLICTL_3D_RENDERMASK_SHIFT) |
-			   (sli_compareMask << SLICTL_3D_COMPAREMASK_SHIFT) |
-			   (sli_scanMask << SLICTL_3D_SCANMASK_SHIFT) |
-			   (nChipsLog2 << SLICTL_3D_NUMCHIPS_LOG2_SHIFT) |
-			   SLICTL_3D_EN);
-#endif
+	sli_renderMask = ((pTDFX->numChips>>1)-1) << sliLinesLog2;
+	sli_compareMask = (i>>1) << sliLinesLog2;
+	sli_scanMask = sliLines - 1;
+	v = (sli_renderMask << CFG_SLI_LFB_RENDERMASK_SHIFT) |
+	  (sli_compareMask << CFG_SLI_LFB_COMPAREMASK_SHIFT) |
+	  (sli_scanMask << CFG_SLI_LFB_SCANMASK_SHIFT) |
+	  (nChipsLog2 << CFG_SLI_LFB_NUMCHIPS_LOG2_SHIFT) |
+	  CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN | CFG_SLI_RD_EN;
+	pciWriteLong(pTDFX->PciTag[i], CFG_SLI_LFB_CTRL, v);
+      } else {
+	sli_renderMask = (pTDFX->numChips-1) << sliLinesLog2;
+	sli_compareMask = i << sliLinesLog2;
+	sli_scanMask = sliLines - 1;
+	v=(sli_renderMask << CFG_SLI_LFB_RENDERMASK_SHIFT) |
+	  (sli_compareMask << CFG_SLI_LFB_COMPAREMASK_SHIFT) |
+	  (sli_scanMask << CFG_SLI_LFB_SCANMASK_SHIFT) |
+	  (nChipsLog2 << CFG_SLI_LFB_NUMCHIPS_LOG2_SHIFT) |
+	  CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN | CFG_SLI_RD_EN;
+	pciWriteLong(pTDFX->PciTag[i], CFG_SLI_LFB_CTRL, v);
+      }
     } else if (!sliEnable && aaSamples) {
       /* SLI is off and AA is on */
       sli_renderMask = 0;
@@ -201,13 +243,6 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
 		   (sli_compareMask << CFG_SLI_LFB_COMPAREMASK_SHIFT) |
 		   (sli_scanMask << CFG_SLI_LFB_SCANMASK_SHIFT) |
 		   (0x0 << CFG_SLI_LFB_NUMCHIPS_LOG2_SHIFT));
-#ifdef H3VDD
-      pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL,
-			   (sli_renderMask << SLICTL_3D_RENDERMASK_SHIFT) |
-			   (sli_compareMask << SLICTL_3D_COMPAREMASK_SHIFT) |
-			   (sli_scanMask << SLICTL_3D_SCANMASK_SHIFT) |
-			   (0 << SLICTL_3D_NUMCHIPS_LOG2_SHIFT));
-#endif
     } else {
       /* SLI is on && aaSamples=4 */
       sli_renderMask = ((pTDFX->numChips>>1)-1) << sliLinesLog2;
@@ -217,58 +252,85 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
 	(sli_compareMask << CFG_SLI_LFB_COMPAREMASK_SHIFT) |
 	(sli_scanMask << CFG_SLI_LFB_SCANMASK_SHIFT) |
 	((nChipsLog2-1) << CFG_SLI_LFB_NUMCHIPS_LOG2_SHIFT) |
-	CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN;
-#ifndef RD_ABORT_ERROR
-      v|=CFG_SLI_RD_EN;
-#endif
+	CFG_SLI_LFB_CPU_WR_EN | CFG_SLI_LFB_DPTCH_WR_EN | CFG_SLI_RD_EN;
       pciWriteLong(pTDFX->PciTag[i], CFG_SLI_LFB_CTRL, v);
-#ifdef H3VDD
-      pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL,
-			   (sli_renderMask << SLICTL_3D_RENDERMASK_SHIFT) |
-			   (sli_compareMask << SLICTL_3D_COMPAREMASK_SHIFT) |
-			   (sli_scanMask << SLICTL_3D_SCANMASK_SHIFT) |
-			   ((nChipsLog2-1) << SLICTL_3D_NUMCHIPS_LOG2_SHIFT) |
-			   SLICTL_3D_EN);
-#endif
     }
 
-    TDFXSetLFBConfig(pTDFX);
+  /* Do LFB Memory config stuff !!! */
+    /* TDFXSetLFBConfig(pTDFX); */
+
     if (pTDFX->cpp==2) dwFormat = CFG_AA_LFB_RD_FORMAT_16BPP;
     else dwFormat = CFG_AA_LFB_RD_FORMAT_32BPP;
-    if (pTDFX->numChips==2 && !sliEnable && aaSamples==2)
-      dwFormat|=CFG_AA_LFB_RD_DIVIDE_BY_4;
+
+    if (aaSamples==4 ||
+	(pTDFX->numChips == 2 && !sliEnable && aaSamples<4) ||
+	(pTDFX->numChips == 4 && sliEnable && aaSamples<4 && sliAnalog) ||
+	(pTDFX->numChips == 4 && !sliEnable && aaSamples==4 && sliAnalog))
+      dwFormat |= CFG_AA_LFB_RD_DIVIDE_BY_4;
+
+#if 0
     /* Thess are wrong, because we don't know where the secondary buffers
-       are located */
+       are located !!! */
     pTDFX->writeChipLong(pTDFX, i, CFG_AA_LFB_CTRL, 
 			 (pScrn->videoRam<<10 /* 2nd buf */ << CFG_AA_BASEADDR_SHIFT) |
 			 CFG_AA_LFB_CPU_WR_EN | CFG_AA_LFB_DPTCH_WR_EN |
 			 CFG_AA_LFB_RD_EN | dwFormat |
 			 ((aaSamples==4)?CFG_AA_LFB_RD_DIVIDE_BY_4:0));
+
     pTDFX->writeChipLong(pTDFX, i, CFG_AA_ZBUFF_APERTURE,
 			 ((pTDFX->depthOffset>>12)<<CFG_AA_DEPTH_BUFFER_BEG_SHIFT) |
 			 ((pScrn->videoRam>>2)<<CFG_AA_DEPTH_BUFFER_END_SHIFT));
-
-    if (pTDFX->numChips>1 && i && (aaSamples || sliEnable)) {
+#else
+    pciWriteLong(pTDFX->PciTag[i], CFG_AA_LFB_CTRL, 0);
+    pciWriteLong(pTDFX->PciTag[i], CFG_AA_ZBUFF_APERTURE, 0);
+#endif
+    
+    /* Setup vga_vsync_offset field... */
+    if (pTDFX->numChips > 1 && i && (aaSamples || sliEnable)) {
       int vsyncOffsetPixels, vsyncOffsetChars, vsyncOffsetHXtra;
 
-      if (aaSamples || (pTDFX->numChips==4 && sliEnable && aaSamples==4 &&
-			sliAnalog && i==3)) {
-	vsyncOffsetPixels=7;
-	vsyncOffsetChars=4;
-	vsyncOffsetHXtra=0;
+      if (sliAnalog &&
+	   /* Now instead of {4-way SLI, 2 sample AA} we do 2 subsamples
+	   ** spread over 2 chips, then with each pair analog SLI'ed...
+           */
+	   !(pTDFX->numChips == 4 && sliEnable && aaSamples==2 && sliAnalog &&
+	     i != 1) &&
+	   /* Now instead of {2-way SLI, 4 sample AA} we do 4 subsamples
+	   ** spread over 4 chips, then with each pair analog SLI'ed...
+	   ** This covers the aaSample8x case also...
+	   */
+	   (!(pTDFX->numChips == 4 && sliEnable && aaSamples==4 && sliAnalog &&
+	     i != 2 && !dwClkDbl) ||
+
+	  /* Handle four chips, 2-way analog SLI with digital 4-sample AA... */
+	  (pTDFX->numChips == 4 && sliEnable && aaSamples==4 && !sliAnalog &&
+	   i == 2))) {
+	/* The desired value for the hardware is actually
+	** vsyncOffsetPixels = 7, vsyncOffsetChars = 3, but the
+	** vga_crtc_fast module has a bug in it which causes us to
+	** have to bump the vsyncOffsetChars field when using
+	** vsyncOffsetPixels = 7
+	*/
+	vsyncOffsetPixels = 7;
+	vsyncOffsetChars = 4;
+	vsyncOffsetHXtra = 0;
       } else {
-	vsyncOffsetPixels=7;
-	vsyncOffsetChars=5;
-	vsyncOffsetHXtra=0;
+	/* Run slave 8 clocks ahead...
+	** Desired value is vsyncOffsetPixels = 7, vsyncOffsetChars = 4
+	** but workaround bug in vga_crtc_fast as explained above...
+        */
+	vsyncOffsetPixels = 7;
+	vsyncOffsetChars = 5;
+	vsyncOffsetHXtra = 0;
       }
-      v=pciReadLong(pTDFX->PciTag[i], CFG_SLI_AA_MISC);
-      pciWriteLong(pTDFX->PciTag[i], CFG_SLI_AA_MISC, 
-		   (v&~CFG_VGA_VSYNC_OFFSET) |
-		   (vsyncOffsetPixels << CFG_VGA_VSYNC_OFFSET_PIXELS_SHIFT) |
-		   (vsyncOffsetChars << CFG_VGA_VSYNC_OFFSET_CHARS_SHIFT) |
-		   (vsyncOffsetHXtra <<
-		    CFG_VGA_VSYNC_OFFSET_HXTRA_SHIFT));
+      v=((pciReadLong(pTDFX->PciTag[i], CFG_SLI_AA_MISC) &
+	  ~CFG_VGA_VSYNC_OFFSET) |
+	 (vsyncOffsetPixels << CFG_VGA_VSYNC_OFFSET_PIXELS_SHIFT) |
+	 (vsyncOffsetChars << CFG_VGA_VSYNC_OFFSET_CHARS_SHIFT) |
+	 (vsyncOffsetHXtra << CFG_VGA_VSYNC_OFFSET_HXTRA_SHIFT));
+      pciWriteLong(pTDFX->PciTag[i], CFG_SLI_AA_MISC, v);
     }
+
     if (pTDFX->numChips==1 && aaSamples) {
       /* 1 chip 2 AA */
       pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0,
@@ -362,7 +424,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
 		     (0x0 << CFG_SLI_RENDERMASK_CRT_SHIFT) |
 		     (0x0 << CFG_SLI_COMPAREMASK_CRT_SHIFT));
 	pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2,
-		     ((0x0<<sliLinesLog2) << CFG_SLI_RENDERMASK_AAFIFO_SHIFT) |
+		     ((0x1<<sliLinesLog2) << CFG_SLI_RENDERMASK_AAFIFO_SHIFT) |
 		     ((0x1<<sliLinesLog2) << CFG_SLI_COMPAREMASK_AAFIFO_SHIFT));
       } else {
 	pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0,
@@ -764,5 +826,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples)
       pTDFX->writeChipLong(pTDFX, i, MISCINIT1, v|SST_POWERDOWN_DAC);
     }
   }
+  TDFXInitFifo(pScrn->pScreen);
+  ErrorF("Done\n");
   return TRUE;
 }
