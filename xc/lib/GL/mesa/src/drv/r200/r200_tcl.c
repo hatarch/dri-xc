@@ -496,6 +496,7 @@ static void transition_to_hwtnl( GLcontext *ctx )
       fprintf(stderr, "R200 end tcl fallback\n");
 }
 
+
 static char *fallbackStrings[] = {
    "Rasterization fallback",
    "Unfilled triangles",

@@ -277,6 +277,12 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       return &_mesa_texformat_al88;
 /*       return &_mesa_texformat_i8; */
 
+   case GL_YCBCR_MESA:
+      if (type == GL_UNSIGNED_SHORT_8_8_APPLE)
+         return &_mesa_texformat_ycbcr;
+      else
+         return &_mesa_texformat_ycbcr_rev;
+
    default:
       _mesa_problem(ctx, "unexpected texture format in r200ChoosTexFormat");
       return NULL;

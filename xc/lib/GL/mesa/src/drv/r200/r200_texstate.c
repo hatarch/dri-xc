@@ -50,7 +50,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 static void r200SetTexImages( r200ContextPtr rmesa,
-				struct gl_texture_object *tObj )
+			      struct gl_texture_object *tObj,
+			      GLenum target )
 {
    r200TexObjPtr t = (r200TexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
@@ -85,6 +86,12 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       break;
    case MESA_FORMAT_ARGB4444:
       txformat = R200_TXFORMAT_ARGB4444;
+      break;
+   case MESA_FORMAT_YCBCR:
+      txformat = R200_TXFORMAT_YVYU422;
+      break;
+   case MESA_FORMAT_YCBCR_REV:
+      txformat = R200_TXFORMAT_VYUY422;
       break;
    default:
       _mesa_problem(NULL, "unexpected texture format in r200TexImage2D");
@@ -140,29 +147,49 @@ static void r200SetTexImages( r200ContextPtr rmesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-/*    fprintf(stderr,  */
-/* 	   "\nBaseLevel %d MinLod %f MaxLod %f MaxLevel %d\n",  */
-/* 	   tObj->BaseLevel, tObj->MinLod, tObj->MaxLod, */
-/* 	   tObj->MaxLevel); */
+   fprintf(stderr,  
+ 	   "%s: BaseLevel %d MinLod %f MaxLod %f MaxLevel %d\n",  
+	   __FUNCTION__,
+ 	   tObj->BaseLevel, tObj->MinLod, tObj->MaxLod, 
+ 	   tObj->MaxLevel); 
 
 
-   firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
-   firstLevel = MAX2(firstLevel, tObj->BaseLevel);
-   lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
-   lastLevel = MAX2(lastLevel, tObj->BaseLevel);
-   lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
-   lastLevel = MIN2(lastLevel, tObj->MaxLevel);
-   lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+   switch (target) {
+   case GL_TEXTURE_1D:
+   case GL_TEXTURE_2D:
+      firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
+      firstLevel = MAX2(firstLevel, tObj->BaseLevel);
+      lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
+      lastLevel = MAX2(lastLevel, tObj->BaseLevel);
+      lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
+      lastLevel = MIN2(lastLevel, tObj->MaxLevel);
+      lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+      log2Width = tObj->Image[firstLevel]->WidthLog2;
+      log2Height = tObj->Image[firstLevel]->HeightLog2;
+      break;
+   case GL_TEXTURE_RECTANGLE_NV:
+      firstLevel = lastLevel = 0;
+      log2Width = log2Height = 1; /* ? */
+      break;
+   default:
+      return;
+   }
 
    /* save these values */
    t->firstLevel = firstLevel;
    t->lastLevel = lastLevel;
 
-
    numLevels = lastLevel - firstLevel + 1;
 
-   log2Width = tObj->Image[firstLevel]->WidthLog2;
-   log2Height = tObj->Image[firstLevel]->HeightLog2;
+   fprintf(stderr, 
+	   "%s: firstLevel %d last Level %d w,h: %d,%d log(w,h) %d,%d\n",  
+	   __FUNCTION__, firstLevel, lastLevel,
+	   tObj->Image[firstLevel]->Width,
+	   tObj->Image[firstLevel]->Height,
+	   tObj->Image[firstLevel]->WidthLog2,
+	   tObj->Image[firstLevel]->HeightLog2);
+
+   
 
    for ( i = 0 ; i < numLevels ; i++ ) {
       const struct gl_texture_image *texImage;
@@ -186,9 +213,9 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
       size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
-      assert( (totalSize & 31) == 0 );
+      assert( (totalSize & 31) == 0 ); /* ?? */
 
-      while ( width < blitWidth && height > 1 ) {
+      if ( width < blitWidth && height > 1 ) {
 	 width *= 2;
 	 height /= 2;
       }
@@ -214,7 +241,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	 }
       }
 
-      if ( 0 )
+      if ( 1 )
 	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
 		  i, blitWidth, baseImage->Width, baseImage->Height,
 		  t->image[i].width, t->image[i].height,
@@ -234,6 +261,16 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 		       R200_TXFORMAT_HEIGHT_MASK);
    t->pp_txformat |= ((log2Width << R200_TXFORMAT_WIDTH_SHIFT) |
 		      (log2Height << R200_TXFORMAT_HEIGHT_SHIFT));
+
+   t->pp_txsize = (((tObj->Image[firstLevel]->Width - 1) << 0) |
+		   ((tObj->Image[firstLevel]->Height - 1) << 16));
+
+   /* Only need to round to nearest 32 for textures, but the blitter
+    * requires 64-byte aligned pitches, and we may/may not need the
+    * blitter.
+    */
+   t->pp_txpitch = ((tObj->Image[firstLevel]->Width * baseImage->TexFormat->TexelBytes) + 63) & ~(63);
+   t->pp_txpitch -= 32;
 
    t->dirty_state = TEX_ALL;
 
@@ -1048,7 +1085,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 #define TEXOBJ_TXFORMAT_MASK (R200_TXFORMAT_WIDTH_MASK |	\
 			      R200_TXFORMAT_HEIGHT_MASK |	\
 			      R200_TXFORMAT_FORMAT_MASK |	\
-			      R200_TXFORMAT_ALPHA_IN_MAP)
+			      R200_TXFORMAT_ALPHA_IN_MAP |      \
+                              R200_TXFORMAT_NON_POWER2)
 
 
 
@@ -1192,92 +1230,21 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
 }
 
 
-
-
-static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
+static void disable_tex( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
-      struct gl_texture_object *tObj = texUnit->_Current;
-      r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
-      GLenum format;
-
-      /* Fallback if there's a texture border */
-      if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
-         return GL_FALSE;
-
-      /* Upload teximages (not pipelined)
-       */
-      if ( t->dirty_images ) {
-	 R200_FIREVERTICES( rmesa );
-	 r200SetTexImages( rmesa, tObj );
-	 /* Fallback if we can't upload:
-	  */
-	 if ( !t->memBlock ) 
-	    return GL_FALSE;
-      }
-
-      /* Update state if this is a different texture object to last
-       * time.
-       */
-      if ( rmesa->state.texture.unit[unit].texobj != t ) {
-	 rmesa->state.texture.unit[unit].texobj = t;
-	 t->dirty_state |= 1<<unit;
-	 r200UpdateTexLRU( rmesa, t ); /* XXX: should be locked! */
-      }
-
-
-      /* Newly enabled?
-       */
-      if ( 1|| !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit))) {
-	 R200_STATECHANGE( rmesa, ctx );
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= (R200_TEX_0_ENABLE | 
-					    R200_TEX_BLEND_0_ENABLE) << unit;
-
-	 R200_STATECHANGE( rmesa, vtx );
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 4 << (unit * 3);
-
-	 rmesa->recheck_texgen[unit] = GL_TRUE;
-      }
-
-      if (t->dirty_state & (1<<unit)) {
-	 import_tex_obj_state( rmesa, unit, t );
-      }
-      
-      if (rmesa->recheck_texgen[unit]) {
-	 GLboolean fallback = !r200_validate_texgen( ctx, unit );
-	 TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), fallback);
-	 rmesa->recheck_texgen[unit] = 0;
-	 rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
-      }
-
-      format = tObj->Image[tObj->BaseLevel]->Format;
-      if ( rmesa->state.texture.unit[unit].format != format ||
-	   rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
-	 rmesa->state.texture.unit[unit].format = format;
-	 rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
-	 r200UpdateTextureEnv( ctx, unit );
-      }
-
-   }
-   else if ( texUnit->_ReallyEnabled ) {
-      /* 3d textures, etc:
-       */
-      return GL_FALSE;
-   }
-   else if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit)) {
+   if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit)) {
       /* Texture unit disabled */
       rmesa->state.texture.unit[unit].texobj = 0;
       R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~((R200_TEX_0_ENABLE |
 					   R200_TEX_BLEND_0_ENABLE) << unit);
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_TEX_BLEND_0_ENABLE; 
-
+	 
       R200_STATECHANGE( rmesa, tcl );
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] &= ~(7 << (unit * 3));
-
+	 
       if (rmesa->TclFallback & (R200_TCL_FALLBACK_TEXGEN_0<<unit)) {
 	 TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), GL_FALSE);
       }
@@ -1286,13 +1253,13 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
        * enabled, right?  Fix this for >2 texunits.
        */
       if (unit == 0) 
- 	 r200UpdateTextureEnv( ctx, unit ); 
+	 r200UpdateTextureEnv( ctx, unit ); 
 
-
+	 
       {
 	 GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
 	 GLuint tmp = rmesa->TexGenEnabled;
-
+	    
 	 rmesa->TexGenEnabled &= ~(R200_TEXGEN_TEXMAT_0_ENABLE<<unit);
 	 rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
 	 rmesa->TexGenEnabled &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
@@ -1306,9 +1273,136 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 }
       }
    }
+}
+
+static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
+
+   /* Need to load the 2d images associated with this unit.
+    */
+   if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
+      t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
+      t->dirty_images = ~0;
+   }
+
+   if ( t->dirty_images ) {
+      R200_FIREVERTICES( rmesa );
+      r200SetTexImages( rmesa, tObj, GL_TEXTURE_2D );
+      if ( !t->memBlock ) 
+	 return GL_FALSE;
+   }
+      
+   return GL_TRUE;
+}
+
+static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
+
+   if (!(t->pp_txformat & R200_TXFORMAT_NON_POWER2)) {
+      t->pp_txformat |= R200_TXFORMAT_NON_POWER2;
+      t->dirty_images = ~0;
+   }
+
+   if ( t->dirty_images ) {
+      R200_FIREVERTICES( rmesa );
+      r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
+      if ( !t->memBlock ) 
+	 return GL_FALSE;
+   }
 
    return GL_TRUE;
 }
+
+
+static GLboolean update_tex_common( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
+   GLenum format;
+
+   /* Fallback if there's a texture border */
+   if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
+      return GL_FALSE;
+
+   /* Update state if this is a different texture object to last
+    * time.
+    */
+   if ( rmesa->state.texture.unit[unit].texobj != t ) {
+      rmesa->state.texture.unit[unit].texobj = t;
+      t->dirty_state |= 1<<unit;
+      r200UpdateTexLRU( rmesa, t ); /* XXX: should be locked! */
+   }
+
+
+   /* Newly enabled?
+    */
+   if ( 1|| !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit))) {
+      R200_STATECHANGE( rmesa, ctx );
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= (R200_TEX_0_ENABLE | 
+					 R200_TEX_BLEND_0_ENABLE) << unit;
+
+      R200_STATECHANGE( rmesa, vtx );
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 4 << (unit * 3);
+
+      rmesa->recheck_texgen[unit] = GL_TRUE;
+   }
+
+   if (t->dirty_state & (1<<unit)) {
+      import_tex_obj_state( rmesa, unit, t );
+   }
+      
+   if (rmesa->recheck_texgen[unit]) {
+      GLboolean fallback = !r200_validate_texgen( ctx, unit );
+      TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), fallback);
+      rmesa->recheck_texgen[unit] = 0;
+      rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
+   }
+
+   format = tObj->Image[tObj->BaseLevel]->Format;
+   if ( rmesa->state.texture.unit[unit].format != format ||
+	rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
+      rmesa->state.texture.unit[unit].format = format;
+      rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
+      r200UpdateTextureEnv( ctx, unit );
+   }
+   
+   return GL_TRUE;
+}
+
+
+
+static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+
+   if ( texUnit->_ReallyEnabled & (TEXTURE0_RECT) ) {
+      return (enable_tex_rect( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
+      return (enable_tex_2d( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled ) {
+      return GL_FALSE;
+   }
+   else {
+      disable_tex( ctx, unit );
+      return GL_TRUE;
+   }
+}
+
 
 void r200UpdateTextureState( GLcontext *ctx )
 {

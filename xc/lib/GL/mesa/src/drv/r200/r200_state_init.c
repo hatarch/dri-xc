@@ -558,6 +558,7 @@ void r200InitState( r200ContextPtr rmesa )
        R200_VPORT_X_OFFSET_ENA |
        R200_VPORT_Y_OFFSET_ENA |
        R200_VPORT_Z_OFFSET_ENA |
+       R200_VTX_ST_DENORMALIZED | /* FIXME: Turn on for tex rect only */
        R200_VTX_W0_FMT); 
 
 

@@ -157,6 +157,8 @@ r200TryReadPixels( GLcontext *ctx,
    GLint pitch = pack->RowLength ? pack->RowLength : width;
    GLint blit_format;
 
+   fprintf(stderr, "%s: AA\n", __FUNCTION__);
+
    /* Only accelerate reading to agp buffers.
     */
    if ( !r200IsAgpMemory(rmesa, pixels, 
@@ -186,6 +188,7 @@ r200TryReadPixels( GLcontext *ctx,
       return GL_FALSE;
    }
 
+   fprintf(stderr, "%s: BB\n", __FUNCTION__);
 
    /* Although the blits go on the command buffer, need to do this and
     * fire with lock held to guarentee cliprects and drawOffset are
@@ -265,6 +268,7 @@ r200ReadPixels( GLcontext *ctx,
 		 const struct gl_pixelstore_attrib *pack,
 		 GLvoid *pixels )
 {
+   fprintf(stderr, "%s\n", __FUNCTION__);
    if (!r200TryReadPixels( ctx, x, y, width, height, format, type, pack, pixels))
       _swrast_ReadPixels( ctx, x, y, width, height, format, type, pack, pixels);
 }
@@ -370,7 +374,7 @@ r200TryDrawPixels( GLcontext *ctx,
    GLuint cpp = rmesa->r200Screen->cpp;
    GLint size = width * pitch * cpp;
 
-   fprintf(stderr, "%s: AA\n", __FUNCTION__);
+/*    fprintf(stderr, "%s: AA\n", __FUNCTION__); */
 
    switch (format) {
    case GL_RGB:
@@ -403,7 +407,7 @@ r200TryDrawPixels( GLcontext *ctx,
    }
 
 
-   fprintf(stderr, "%s: BB\n", __FUNCTION__);
+/*    fprintf(stderr, "%s: BB\n", __FUNCTION__); */
 
    if ( r200IsAgpMemory(rmesa, pixels, size) )
    {
@@ -428,7 +432,7 @@ r200DrawPixels( GLcontext *ctx,
 		 const struct gl_pixelstore_attrib *unpack,
 		 const GLvoid *pixels )
 {
-   if (1 || !r200TryDrawPixels( ctx, x, y, width, height, format, type,
+   if (!r200TryDrawPixels( ctx, x, y, width, height, format, type,
 			  unpack, pixels ))
       _swrast_DrawPixels( ctx, x, y, width, height, format, type,
 			  unpack, pixels );
@@ -448,7 +452,7 @@ void r200InitPixelFuncs( GLcontext *ctx )
    ctx->Driver.ReadPixels = _swrast_ReadPixels;
 
    if (getenv("R200_AGP_BLITS")) {
-      ctx->Driver.ReadPixels = r200ReadPixels; 
+      ctx->Driver.ReadPixels = r200ReadPixels;  
       ctx->Driver.DrawPixels = r200DrawPixels; 
    }
 }

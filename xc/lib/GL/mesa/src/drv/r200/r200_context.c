@@ -178,6 +178,10 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_blend_minmax" );
 
 /*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
+
+   _mesa_enable_extension( ctx, "GL_MESA_ycbcr_texture" );
+   _mesa_enable_extension( ctx, "GL_NV_texture_rectangle" );
+
 }
 
 extern const struct gl_pipeline_stage _r200_render_stage;

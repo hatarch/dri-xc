@@ -769,6 +769,7 @@ static void r200ResetLineStipple( GLcontext *ctx );
  *                    Emit primitives as inline vertices               *
  ***********************************************************************/
 
+#undef LOCAL_VARS
 #define CTX_ARG r200ContextPtr rmesa
 #define CTX_ARG2 rmesa
 #define GET_VERTEX_DWORDS() rmesa->swtcl.vertex_size
