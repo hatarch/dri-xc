@@ -41,14 +41,6 @@
 
 #define MACH64_DRIVER_DATA(vb) ((mach64VertexBufferPtr)((vb)->driver_data))
 
-#define MACH64_WIN_BIT		0x01
-#define MACH64_RGBA_BIT		0x02
-#define MACH64_FOG_BIT		0x04
-#define MACH64_SPEC_BIT		0x08
-#define MACH64_TEX0_BIT		0x10
-#define MACH64_TEX1_BIT		0x20
-#define MACH64_MAX_SETUPFUNC	0x40
-
 extern void mach64CheckTexSizes( GLcontext *ctx );
 extern void mach64ChooseVertexState( GLcontext *ctx );
 
