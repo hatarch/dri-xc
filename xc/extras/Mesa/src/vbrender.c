@@ -450,7 +450,7 @@ do {							\
     GLuint vlist[VB_SIZE];			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;    	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) vlist; (void) eflag;
+    (void) vlist; (void) eflag; (void) stipplecounter;
 
 #define TAG(x) x##_cull
 #define INIT(x)  FLUSH_PRIM(x)
@@ -489,7 +489,7 @@ do {						\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) eflag;
+    (void) eflag; (void) stipplecounter;
 
 #define INIT(x)  FLUSH_PRIM(x);
 #define RESET_STIPPLE *stipplecounter = 0
@@ -527,7 +527,7 @@ do {						\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) eflag;
+    (void) eflag; (void) stipplecounter;
 
 #define INIT(x)  FLUSH_PRIM(x);
 #define TAG(x) x##_clipped

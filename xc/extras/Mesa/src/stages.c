@@ -709,7 +709,7 @@ CONST struct gl_pipeline_stage gl_default_pipeline[] = {
      PIPE_OP_NORM_XFORM,
      PIPE_PRECALC|PIPE_IMMEDIATE,
      0,
-     NEW_LIGHTING|NEW_FOG|NEW_TEXTURING,	/* state change (recheck) */
+     NEW_LIGHTING|NEW_FOG|NEW_TEXTURING|NEW_NORMAL_TRANSFORM,	/* state change (recheck) */
      NEW_NORMAL_TRANSFORM,	/* cva state change (recalc) */
      0, 0,
      DYN_STATE,
@@ -788,8 +788,8 @@ CONST struct gl_pipeline_stage gl_default_pipeline[] = {
      PIPE_OP_RAST_SETUP_0|PIPE_OP_RAST_SETUP_1,
      PIPE_PRECALC|PIPE_IMMEDIATE,
      0,
-     NEW_LIGHTING|NEW_TEXTURING|NEW_RASTER_OPS|NEW_POLYGON,
-     NEW_LIGHTING|NEW_TEXTURING|NEW_RASTER_OPS|NEW_POLYGON,
+     NEW_LIGHTING|NEW_TEXTURING|NEW_RASTER_OPS|NEW_POLYGON|NEW_TEXTURE_ENV,
+     NEW_LIGHTING|NEW_TEXTURING|NEW_RASTER_OPS|NEW_POLYGON|NEW_TEXTURE_ENV,
      0, 0,
      DYN_STATE,
      check_full_setup,

@@ -200,9 +200,14 @@ void XMesaDestroyContext(XMesaContext c)
   tdfxContextPrivate *cPriv;
 
   cPriv=(tdfxContextPrivate*)c->private;
+  fprintf(stderr, "Destory context cPriv=%x\n", cPriv);
   if (cPriv) {
     gl_destroy_context(cPriv->glCtx);
     gl_destroy_framebuffer(cPriv->glBuffer);
+  }
+  if (c==gCC) {
+    gCC=0;
+    gCCPriv=0;
   }
 }
 
@@ -254,7 +259,6 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
     gCC     = c;
     gCCPriv = (tdfxContextPrivate *)c->private;
 
-    fprintf(stderr, "Make current\n");
     driDrawPriv = gCC->driContextPriv->driDrawablePriv;
     if (!gCCPriv->initDone) {
       gCCPriv->width=driDrawPriv->w;

@@ -1,4 +1,4 @@
-/* Id: xmesa.h,v 1.3 1999/02/26 08:52:29 martin Exp $ */
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -23,17 +23,15 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/lib/GL/mesa/include/GL/xmesa.h,v 1.4 1999/06/27 14:07:25 dawes Exp $ */
 
 
 /*
- * Log: xmesa.h,v $
- * Revision 1.3  1999/02/26 08:52:29  martin
- * Updated Mesa to the official version checked into the Mesa cvs archive
- * Cleaned up the XMesa interface
- * Fixed support for standalone Mesa
- * Removed several unused files in the lib/GL/mesa/src subdirectory
- * Moved glcore.h back to include/GL/internal/glcore.h
+ * $Log$
+ * Revision 1.1.1.1.2.1  1999/11/24 18:41:37  brianp
+ * bumped version to 3.1
+ *
+ * Revision 1.1.1.1  1999/08/19 00:55:40  jtg
+ * Imported sources
  *
  * Revision 1.3  1999/02/24 22:43:27  jens
  * Name changes to get XMesa to compile standalone inside XFree86
@@ -114,7 +112,7 @@ extern struct Library *XLibBase;
 
 
 #define XMESA_MAJOR_VERSION 3
-#define XMESA_MINOR_VERSION 0
+#define XMESA_MINOR_VERSION 1
 
 
 
@@ -139,9 +137,6 @@ typedef struct xmesa_visual *XMesaVisual;
 
 typedef struct xmesa_buffer *XMesaBuffer;
 
-
-
-
 #if defined(GLX_DIRECT_RENDERING) && !defined(XFree86Server)
 /*
  * Initialize the XMesa driver.
@@ -153,6 +148,7 @@ extern GLboolean XMesaInitDriver( __DRIscreenPrivate *driScrnPriv );
  */
 extern void XMesaResetDriver( __DRIscreenPrivate *driScrnPriv );
 #endif
+
 
 /*
  * Create a new X/Mesa visual.
@@ -205,6 +201,7 @@ extern XMesaContext XMesaCreateContext( XMesaVisual v,
 #endif
 				      );
 
+
 /*
  * Destroy a rendering context as returned by XMesaCreateContext()
  */
@@ -222,6 +219,7 @@ extern XMesaBuffer XMesaCreateWindowBuffer( XMesaVisual v,
 					  );
 
 
+
 /*
  * Create an XMesaBuffer from an X pixmap.
  */
@@ -232,6 +230,7 @@ extern XMesaBuffer XMesaCreatePixmapBuffer( XMesaVisual v,
 					    , __DRIdrawablePrivate *driDrawPriv
 #endif
 					  );
+
 
 
 /*

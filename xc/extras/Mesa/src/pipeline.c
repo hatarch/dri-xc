@@ -54,7 +54,7 @@
 #ifndef MESA_VERBOSE
 int MESA_VERBOSE = 0 
 /*                 | VERBOSE_PIPELINE */
-               | VERBOSE_IMMEDIATE
+/*                 | VERBOSE_IMMEDIATE */
 /*                 | VERBOSE_VARRAY */
 /*                 | VERBOSE_TEXTURE */
 /*                 | VERBOSE_API */
@@ -62,6 +62,7 @@ int MESA_VERBOSE = 0
 /*                 | VERBOSE_STATE */
 /*                 | VERBOSE_CULL */
 /*                 | VERBOSE_DISPLAY_LIST */
+/*                 | VERBOSE_LIGHTING */
 ;
 #endif
 

@@ -1,4 +1,4 @@
-/* Id: glx.h,v 1.2 1999/02/26 08:52:29 martin Exp $ */
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -25,46 +25,9 @@
  */
 
 
-/*
- * Log: glx.h,v $
- * Revision 1.2  1999/02/26 08:52:29  martin
- * Updated Mesa to the official version checked into the Mesa cvs archive
- * Cleaned up the XMesa interface
- * Fixed support for standalone Mesa
- * Removed several unused files in the lib/GL/mesa/src subdirectory
- * Moved glcore.h back to include/GL/internal/glcore.h
- *
- * Revision 3.3  1999/02/14 03:39:09  brianp
- * new copyright
- *
- * Revision 3.2  1998/06/18 03:44:00  brianp
- * replaced "uint" with "unsigned int"
- *
- * Revision 3.1  1998/06/01 00:00:17  brianp
- * added GLX_SGI_video_sync extension
- *
- * Revision 3.0  1998/02/20 05:06:01  brianp
- * initial rev
- *
- */
-
 
 #ifndef GLX_H
 #define GLX_H
-
-
-/*
- * A pseudo-GLX implementation to allow GLX-based OpenGL programs to
- * work with Mesa.
- *
- * Notes:
- *   1. If the visual passed to glXGetConfig was not one returned by
- *      glXChooseVisual then the GLX_RGBA and GLX_DOUBLEBUFFER queries
- *      will always return True and the GLX_DEPTH_SIZE query will always
- *      return non-zero.
- *   2. The glXIsDirect() function always returns True.
- */
-
 
 
 #include <X11/Xlib.h>
@@ -158,13 +121,13 @@ enum _GLX_CONFIGS {
 /*
  * Compile-time extension tests
  */
-#ifdef MESA
 #define GLX_EXT_visual_info		1
 #define GLX_MESA_pixmap_colormap	1
 #define GLX_MESA_release_buffers	1
 #define GLX_MESA_copy_sub_buffer	1
+#define GLX_MESA_set_3dfx_mode		1
 #define GLX_SGI_video_sync		1
-#endif
+#define GLX_ARB_get_proc_address	1
 
 
 
@@ -232,29 +195,32 @@ extern const char *glXGetClientString( Display *dpy, int name );
 
 
 
-/*
- * Mesa GLX Extensions
- */
-
-#ifdef GLX_MESA_pixmap_colormap
+/* GLX_MESA_pixmap_colormap */
 extern GLXPixmap glXCreateGLXPixmapMESA( Display *dpy, XVisualInfo *visual,
                                          Pixmap pixmap, Colormap cmap );
-#endif
 
-#ifdef GLX_MESA_release_buffers
+
+/* GLX_MESA_release_buffers */
 extern Bool glXReleaseBuffersMESA( Display *dpy, GLXDrawable d );
-#endif
 
-#ifdef GLX_MESA_copy_sub_buffer
+
+/* GLX_MESA_copy_sub_buffer */
 extern void glXCopySubBufferMESA( Display *dpy, GLXDrawable drawable,
                                   int x, int y, int width, int height );
-#endif
 
-#ifdef GLX_SGI_video_sync
+
+/* GLX_MESA_set_3dfx_mode */
+extern GLboolean glXSet3DfxModeMESA( GLint mode );
+
+
+/* GLX_SGI_video_sync */
 extern int glXGetVideoSyncSGI(unsigned int *count);
 extern int glXWaitVideoSyncSGI(int divisor, int remainder,
                                unsigned int *count);
-#endif
+
+
+/* GLX_ARB_get_proc_address */
+extern void (*glXGetProcAddressARB(const GLubyte *procName))();
 
 
 
