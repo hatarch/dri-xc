@@ -107,15 +107,15 @@ radeon_print_vertex( GLcontext *ctx, const radeonVertex *v )
 
 
 #if (defined (USE_X86_ASM))
-#define COPY_DWORDS( j, vb, vertsize, v )		\
+#define COPY_DWORDS( j, vb, vertsize, v )	\
    __asm__ __volatile__( "rep ; movsl"		\
 			 : "=%c" (j), "=D" (vb)	\
-			 : "0" (vertsize), 	\
-			   "D" ((long)vb), 	\
+			 : "0" (vertsize),	\
+			   "D" ((long)vb),	\
 			   "S" ((long)v)	\
 			 : "esi" )
 #else
-#define COPY_DWORDS( j, vb, vertsize, v )		\
+#define COPY_DWORDS( j, vb, vertsize, v )	\
 do {						\
    for ( j = 0 ; j < vertsize ; j++ )		\
       vb[j] = v->ui[j];				\
@@ -795,24 +795,17 @@ void radeonChooseRenderState(GLcontext *ctx)
       rmesa->draw_tri = radeon_draw_triangle;
 
       if (flags & ANY_RASTER_FLAGS) {
-	 if (flags & DD_TRI_LIGHT_TWOSIDE)    index |= RADEON_TWOSIDE_BIT;
-	 if (flags & DD_TRI_OFFSET)	      index |= RADEON_OFFSET_BIT;
-	 if (flags & DD_TRI_UNFILLED)	      index |= RADEON_UNFILLED_BIT;
+	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
+	 if (flags & DD_TRI_OFFSET)        index |= RADEON_OFFSET_BIT;
+	 if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
       }
 
       /* Hook in fallbacks for specific primitives.
        */
-      if (flags & (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK))
-      {
-	 if (flags & POINT_FALLBACK) 
-	    rmesa->draw_point = radeon_fallback_point;
-	 
-	 if (flags & LINE_FALLBACK) 
-	    rmesa->draw_line = radeon_fallback_line;
-	 
-	 if (flags & TRI_FALLBACK) 
-	    rmesa->draw_tri = radeon_fallback_tri;
-	 
+      if (flags & (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)) {
+	 if (flags & POINT_FALLBACK) rmesa->draw_point = radeon_fallback_point;
+	 if (flags & LINE_FALLBACK)  rmesa->draw_line = radeon_fallback_line;
+	 if (flags & TRI_FALLBACK)   rmesa->draw_tri = radeon_fallback_tri;
 	 index |= RADEON_FALLBACK_BIT;
       }
    }

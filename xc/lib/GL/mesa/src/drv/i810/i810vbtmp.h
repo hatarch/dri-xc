@@ -52,7 +52,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (IND & I810_TEX0_BIT)
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
 	 if (IND & I810_TEX1_BIT) 
-	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc1 + start * tc1_stride);
 	 if (IND & I810_RGBA_BIT) 
 	    STRIDE_4UB(col, start * col_stride);
 	 if (IND & I810_SPEC_BIT) 

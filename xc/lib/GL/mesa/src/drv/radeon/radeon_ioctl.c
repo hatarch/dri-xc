@@ -233,7 +233,8 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
    int i;
 
 /*     fprintf(stderr, "prims %d states %d dma %d\n\n",  */
-/*  	   rmesa->primnr, rmesa->statenr, rmesa->vertex_low); */
+/*  	   rmesa->primnr, rmesa->statenr,  */
+/*  	   rmesa->vertex_low - rmesa->prim[0].start); */
    
    /* Copy internal state buffer to sarea (will be fixed with per-context
     * mappings).

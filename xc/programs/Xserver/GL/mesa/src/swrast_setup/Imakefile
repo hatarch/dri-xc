@@ -5,6 +5,10 @@ XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/X/Imakefile,v 1.8 2000/08/01 20:
 
 LinkSourceFile(ss_context.c, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_context.h, $(MESASRCDIR)/src/swrast_setup)
+LinkSourceFile(ss_copytmp.h, $(MESASRCDIR)/src/swrast_setup)
+LinkSourceFile(ss_interp.c, $(MESASRCDIR)/src/swrast_setup)
+LinkSourceFile(ss_interp.h, $(MESASRCDIR)/src/swrast_setup)
+LinkSourceFile(ss_interptmp.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_triangle.c, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_triangle.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_tritmp.h, $(MESASRCDIR)/src/swrast_setup)
@@ -13,8 +17,8 @@ LinkSourceFile(ss_vb.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_vbtmp.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(swrast_setup.h, $(MESASRCDIR)/src/swrast_setup)
 
-         SRCS = ss_context.c ss_triangle.c ss_vb.c
-         OBJS = ss_context.o ss_triangle.o ss_vb.o
+         SRCS = ss_context.c ss_triangle.c ss_vb.c ss_interp.c
+         OBJS = ss_context.o ss_triangle.o ss_vb.o ss_interp.o
 
      INCLUDES = -I. -I.. -I../../include \
                 -I$(SERVERSRC)/include -I$(XINCLUDESRC) \

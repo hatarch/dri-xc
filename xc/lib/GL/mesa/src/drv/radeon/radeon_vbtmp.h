@@ -51,6 +51,20 @@ static void TAG(emit)( GLcontext *ctx,
    if (VB->importable_data) {
       /* May have nonstandard strides:
        */
+      if (start) {
+	 clip =  (GLfloat (*)[4])((GLubyte *)clip + start * clip_stride);
+	 if (IND & RADEON_TEX0_BIT)
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
+	 if (IND & RADEON_TEX1_BIT) 
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc1 + start * tc1_stride);
+	 if (IND & RADEON_RGBA_BIT) 
+	    STRIDE_4UB(col, start * col_stride);
+	 if (IND & RADEON_SPEC_BIT) 
+	    STRIDE_4UB(spec, start * spec_stride);
+	 if (IND & RADEON_FOG_BIT) 
+	    STRIDE_F(fog, start * fog_stride);
+      }
+
       for (i=start; i < end; i++, v = (radeonVertex *)((GLubyte *)v + stride)) {
 	 if (IND & RADEON_XYZW_BIT) {
 	    v->v.x   = clip[0][0];	
@@ -176,6 +190,11 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
     * place, and there is no 'w' coordinate.  
     */
    if (VB->importable_data) {
+      if (start) {
+	 clip =  (GLfloat (*)[4])((GLubyte *)clip + start * clip_stride);
+	 STRIDE_4UB(col, start * col_stride);
+      }
+
       for (i=start; i < end; i++, v+=4) {
 	 v[0] = clip[0][0];	
 	 v[1] = clip[0][1];	

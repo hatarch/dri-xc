@@ -286,6 +286,8 @@ void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
 
+/*     fprintf(stderr, "radeonValidateBuildProjVerts\n"); */
+
    if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
       ind |= RADEON_SPEC_BIT;
 
@@ -321,6 +323,8 @@ void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 
    if (count)
       ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
+
+/*     fprintf(stderr, "radeonValidateBuildProjVerts: %d\n", rmesa->SetupIndex); */
 }
 
 

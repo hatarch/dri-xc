@@ -133,7 +133,6 @@ LinkSourceFile(varray.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.h, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.h, $(MESASRCDIR)/src)
-LinkSourceFile(vtxfmt_tmp.h, $(MESASRCDIR)/src)
 LinkSourceFile(winpos.c, $(MESASRCDIR)/src)
 LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 

@@ -1,30 +1,36 @@
-/* $Id$ */
+/* $XFree86$ */
+/**************************************************************************
+
+Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+                     VA Linux Systems Inc., Fremont, California.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
 
 /*
- * Intel radeon DRI driver for Mesa 3.5
+ * Authors:
+ *   Keith Whitwell <keithw@valinux.com>
  *
- * Copyright (C) 1999-2000  Keith Whitwell   All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included
- * in all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NONINFRINGEMENT.  IN NO EVENT SHALL KEITH WHITWELL BE LIABLE FOR
- * ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
- * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
- * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
- *
- * Author:
- *    Keith Whitwell <keithw@valinux.com> 
  */
 
 
@@ -79,8 +85,6 @@ static GLboolean emit_elt_verts( GLcontext *ctx, GLuint start, GLuint count )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint nr = count - start;
 
-/*     fprintf(stderr, "%s: start %d count %d nr %d\n", __FUNCTION__, start, count, nr ); */
-
    if ( nr * rmesa->vertsize * 4 > RADEON_BUFFER_SIZE )
       return GL_FALSE;
 
@@ -127,11 +131,14 @@ static __inline void emit_elt_quads( radeonContextPtr rmesa,
    GLint quads = nr/4;
    GLint i;
 
+   if (quads <= 0) 
+      return;
+
    RADEON_STATECHANGE(rmesa, 0);
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = 0 ; i < nr-3 ; i+=4, dest += 6, elts += 4 ) {
+   for ( i = 0 ; i < quads ; i++, dest += 6, elts += 4 ) {
       EMIT_TWO_ELTS( dest,   elts[0], elts[1] );
       EMIT_TWO_ELTS( dest+2, elts[3], elts[1] );
       EMIT_TWO_ELTS( dest+4, elts[2], elts[3] );
@@ -147,6 +154,9 @@ static __inline void emit_elt_quad_strips( radeonContextPtr rmesa,
    GLushort *dest;
    GLint i;
    GLint quads = (nr/2)-1;
+
+   if (quads <= 0) 
+      return;
 
    RADEON_STATECHANGE(rmesa, 0);
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
@@ -172,15 +182,17 @@ static __inline void emit_vert_quads( radeonContextPtr rmesa,
    GLint quads = nr/4;
    GLint i;
 
+   if (quads <= 0) 
+      return;
 
    RADEON_STATECHANGE(rmesa, 0);
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = 0 ; i < quads ; i++, dest += 6 ) {
-      EMIT_TWO_ELTS( dest,   (i*4+0), (i*4+1) );
-      EMIT_TWO_ELTS( dest+2, (i*4+3), (i*4+1) );
-      EMIT_TWO_ELTS( dest+4, (i*4+2), (i*4+3) );
+   for ( i = 0 ; i < quads*4 ; i+=4, dest += 6 ) {
+      EMIT_TWO_ELTS( dest,   (i+0), (i+1) );
+      EMIT_TWO_ELTS( dest+2, (i+3), (i+1) );
+      EMIT_TWO_ELTS( dest+4, (i+2), (i+3) );
    }
 
    RADEON_STATECHANGE(rmesa, 0);
@@ -202,10 +214,10 @@ static __inline void emit_vert_quad_strips( radeonContextPtr rmesa,
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = 0 ; i < quads ; i++, dest += 6 ) {
-      EMIT_TWO_ELTS( dest,   (i*2+0), (i*2+1) );
-      EMIT_TWO_ELTS( dest+2, (i*2+2), (i*2+1) );
-      EMIT_TWO_ELTS( dest+4, (i*2+3), (i*2+2) );
+   for ( i = 0 ; i < quads*2 ; i+=2, dest += 6 ) {
+      EMIT_TWO_ELTS( dest,   (i+0), (i+1) );
+      EMIT_TWO_ELTS( dest+2, (i+2), (i+1) );
+      EMIT_TWO_ELTS( dest+4, (i+3), (i+2) );
    }
 
    RADEON_STATECHANGE(rmesa, 0);
@@ -345,7 +357,7 @@ static void dma_render_line_loop_verts( GLcontext *ctx,
    currentsz--;
    dmasz--;
 
-   if (currentsz < 8)
+   if (currentsz < 8) 
       currentsz = dmasz;
 
    for ( ; j < count - 1; j += nr - 1 ) {
@@ -404,6 +416,7 @@ static void dma_render_tri_strip_verts( GLcontext *ctx,
 
    currentsz = (((int)rmesa->vertex_high - (int)rmesa->vertex_low) / 
 		(rmesa->vertsize * 4));
+
    if (currentsz < 8) {
       RADEON_FIREVERTICES( rmesa );
       currentsz = dmasz;
@@ -492,8 +505,6 @@ static void dma_render_quad_strip_verts( GLcontext *ctx,
    int currentsz = (((int)rmesa->vertex_high - (int)rmesa->vertex_low) / 
 		    (rmesa->vertsize * 4));
 
-/*     return; */
-
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
       if (emit_elt_verts( ctx, start, count )) {   
 	 int dmasz = (RADEON_BUFFER_SIZE - 20) / 2;
@@ -565,8 +576,6 @@ static void dma_render_quads_verts( GLcontext *ctx,
 				    GLuint count,
 				    GLuint flags )
 {
-/*     return; */
-
    /* Radeon doesn't have a quad primitive type -- try to simulate it
     * using indexed vertices and the triangle primitive:
     */
@@ -1039,6 +1048,9 @@ static GLboolean radeon_run_render( GLcontext *ctx,
       return GL_TRUE;
    }
 
+   if (ctx->Driver.BuildProjectedVertices == radeonValidateBuildProjVerts) 
+      radeonValidateBuildProjVerts( ctx, 0, 0, 0 );
+
    if (VB->Elts) {
       tab = dma_render_tab_elts;
       if (!rmesa->retained_buffer && !emit_elt_verts(ctx, 0, VB->Count)) {
@@ -1047,8 +1059,6 @@ static GLboolean radeon_run_render( GLcontext *ctx,
       }
    } else {
       tab = dma_render_tab_verts;
-      if (ctx->Driver.BuildProjectedVertices == radeonValidateBuildProjVerts) 
-	 radeonValidateBuildProjVerts( ctx, 0, 0, 0 );
    }
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)

@@ -1,5 +1,5 @@
 
-#define ProjectRoot ~/XF39
+#define ProjectRoot /home/keithw/XF39
 #define BuildXF86DRM NO
 
 
