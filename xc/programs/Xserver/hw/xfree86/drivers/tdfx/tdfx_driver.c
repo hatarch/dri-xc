@@ -172,9 +172,7 @@ typedef enum {
   OPTION_USE_PIO,
   OPTION_SHOWCACHE,
   OPTION_VIDEO_KEY,
-  OPTION_NO_SLI,
-  OPTION_OVERLAY_XV,
-  OPTION_TEXTURE_XV
+  OPTION_NO_SLI
 } TDFXOpts;
 
 static OptionInfoRec TDFXOptions[] = {
@@ -184,8 +182,6 @@ static OptionInfoRec TDFXOptions[] = {
   { OPTION_SHOWCACHE, "ShowCache", OPTV_BOOLEAN, {0}, FALSE},
   { OPTION_VIDEO_KEY, "VideoKey", OPTV_INTEGER, {0}, FALSE},
   { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
-  { OPTION_OVERLAY_XV, "OverlayXvideo", OPTV_BOOLEAN, {1}, TRUE},
-  { OPTION_TEXTURE_XV, "TextureXvideo", OPTV_BOOLEAN, {1}, TRUE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
 
@@ -969,18 +965,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     pTDFX->ShowCache = FALSE;
   }
 
-  if (xf86GetOptValBool(TDFXOptions, OPTION_OVERLAY_XV, &(pTDFX->OverlayXvideo))) {
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Overlay Xvideo Adaptor %s\n", pTDFX->OverlayXvideo ? "Enabled" : "Disabled");
-  } else {
-    pTDFX->OverlayXvideo = TRUE;
-  }
-
-  if (xf86GetOptValBool(TDFXOptions, OPTION_TEXTURE_XV, &(pTDFX->TextureXvideo))) {
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Texture Xvideo Adaptor %s\n", pTDFX->TextureXvideo ? "Enabled" : "Disabled");
-  } else {
-    pTDFX->TextureXvideo = TRUE;
-  }
-
   if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n", pTDFX->videoKey);
   } else {
@@ -1682,7 +1666,7 @@ calcBufferSize(int xres, int yres, Bool tiled, int cpp)
 
 static void allocateMemory(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX;
-  int memRemaining, fifoSize, screenSizeInTiles;
+  int memRemaining, fifoSize, screenSizeInTiles, cursorSize;
 
   pTDFX = TDFXPTR(pScrn);
 
@@ -1727,8 +1711,9 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   /* CMDFIFO_PAGES pages, but no more than  */
   /* 255. We give 4096 bytes to the cursor  */
   fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
+  cursorSize = 4096;
   pTDFX->cursorOffset = 0;
-  pTDFX->fifoOffset = 4096;
+  pTDFX->fifoOffset = pTDFX->cursorOffset + cursorSize;
   pTDFX->fifoSize = fifoSize;
   /* Now, place the front buffer, forcing   */
   /* it to be on a page boundary too, just  */
@@ -1756,10 +1741,6 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
              "Fifo Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fifoOffset,
              pTDFX->fifoOffset + pTDFX->fifoSize);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-             "Front Buffer Offset: [0x%08X, 0x%08X)\n",
-             pTDFX->fbOffset,
-             pTDFX->fbOffset + fbSize);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Texture Offset: [0x%08X, 0x%08X)\n",
              pTDFX->texOffset,
@@ -2105,18 +2086,6 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   if (pTDFX->scanlineColorExpandBuffers[1])
     xfree(pTDFX->scanlineColorExpandBuffers[1]);
   pTDFX->scanlineColorExpandBuffers[1]=0;
-
-  if (pTDFX->overlayAdaptor) {
-    xfree(pTDFX->overlayAdaptor->pPortPrivates[0].ptr);
-    xf86XVFreeVideoAdaptorRec(pTDFX->overlayAdaptor);
-    pTDFX->overlayAdaptor = NULL;
-  }
-  
-  if (pTDFX->textureAdaptor) {
-    xfree(pTDFX->textureAdaptor->pPortPrivates[0].ptr); /* FIXME: use loop */
-    xf86XVFreeVideoAdaptorRec(pTDFX->textureAdaptor);
-    pTDFX->textureAdaptor = NULL;
-  }
 
   if (pTDFX->adaptor) {
      xfree(pTDFX->adaptor->pPortPrivates[0].ptr);

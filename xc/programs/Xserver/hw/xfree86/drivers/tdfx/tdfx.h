@@ -205,14 +205,9 @@ typedef struct _TDFXRec {
   int pixmapCacheLinesMax;
   FBAreaPtr reservedArea;
   Bool ShowCache;
-  Bool OverlayXvideo;
-  Bool TextureXvideo;
   int videoKey;
   void (*VideoTimerCallback)(ScrnInfoPtr, Time);
-  FBLinearPtr overlayBuffer;
-  FBAreaPtr textureBuffer;
-  XF86VideoAdaptorPtr overlayAdaptor;
-  XF86VideoAdaptorPtr textureAdaptor;
+  XF86VideoAdaptorPtr adaptor;
   ScreenBlockHandlerProcPtr BlockHandler;
 } TDFXRec;
 
