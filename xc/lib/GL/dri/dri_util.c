@@ -874,8 +874,7 @@ static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
  * to __DriverAPIRec::CreateContext to create the context.
  */
 static void *driCreateContext(Display *dpy, XVisualInfo *vis,
-                              void *sharedPrivate, __DRIcontext *pctx,
-			       __GLXFBConfig * fbconfig)
+                              void *sharedPrivate, __DRIcontext *pctx)
 {
     __DRIscreen *pDRIScreen;
     __DRIcontextPrivate *pcp;

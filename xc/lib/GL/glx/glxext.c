@@ -54,6 +54,7 @@
 #include "Xthreads.h"
 #endif
 #include "glxextensions.h"
+#include "glcontextmodes.h"
 
 #include <assert.h>
 
@@ -330,7 +331,7 @@ FillInVisuals( __GLXscreenConfigs * psc )
 
     glx_visual_count = 0;
     for ( i = 0 ; i < psc->numConfigs ; i++ ) {
-	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	if ( (psc->configs[i].visualID != GLX_DONT_CARE)
 	     && (psc->configs[i].sampleBuffers == 0)
 	     && (psc->configs[i].samples == 0)
 	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
@@ -348,15 +349,49 @@ FillInVisuals( __GLXscreenConfigs * psc )
 
     glx_visual_count = 0;
     for ( i = 0 ; i < psc->numConfigs ; i++ ) {
-	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	if ( (psc->configs[i].visualID != GLX_DONT_CARE)
 	     && (psc->configs[i].sampleBuffers == 0)
 	     && (psc->configs[i].samples == 0)
 	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
 	     && ((psc->configs[i].xRenderable == GL_TRUE)
 		 || (psc->configs[i].xRenderable == GLX_DONT_CARE)) ) {
-	    (void) memcpy( & psc->old_configs[glx_visual_count],
-			   & psc->configs[i],
-			   sizeof( __GLXvisualConfig ) );
+
+#define COPY_VALUE(src_tag,dst_tag) \
+    psc->old_configs[glx_visual_count]. dst_tag = psc->configs[i]. src_tag
+
+	    COPY_VALUE( visualID,  vid );
+	    COPY_VALUE( rgbMode,   rgba );
+	    COPY_VALUE( stereoMode, stereo );
+	    COPY_VALUE( doubleBufferMode, doubleBuffer );
+	    
+	    psc->old_configs[glx_visual_count].class = 
+		_gl_convert_to_x_visual_type( psc->configs[i].visualType );
+
+	    COPY_VALUE( level, level );
+	    COPY_VALUE( numAuxBuffers, auxBuffers );
+
+	    COPY_VALUE( redBits,        redSize );
+	    COPY_VALUE( greenBits,      greenSize );
+	    COPY_VALUE( blueBits,       blueSize );
+	    COPY_VALUE( alphaBits,      alphaSize );
+	    COPY_VALUE( rgbBits,        bufferSize );
+	    COPY_VALUE( accumRedBits,   accumRedSize );
+	    COPY_VALUE( accumGreenBits, accumGreenSize );
+	    COPY_VALUE( accumBlueBits,  accumBlueSize );
+	    COPY_VALUE( accumAlphaBits, accumAlphaSize );
+	    COPY_VALUE( depthBits,      depthSize );
+	    COPY_VALUE( stencilBits,    stencilSize );
+
+	    COPY_VALUE( visualRating, visualRating );
+	    COPY_VALUE( transparentPixel, transparentPixel );
+	    COPY_VALUE( transparentRed,   transparentRed );
+	    COPY_VALUE( transparentGreen, transparentGreen );
+	    COPY_VALUE( transparentBlue,  transparentBlue );
+	    COPY_VALUE( transparentAlpha, transparentAlpha );
+	    COPY_VALUE( transparentIndex, transparentIndex );
+
+#undef COPY_VALUE
+
 	    glx_visual_count++;
 	}
     }
@@ -367,7 +402,7 @@ FillInVisuals( __GLXscreenConfigs * psc )
 
 
 void 
-__glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count, 
+__glXInitializeVisualConfigFromTags( __GLcontextModes *config, int count, 
 				     const INT32 *bp, Bool tagged_only,
 				     Bool fbconfig_style_tags )
 {
@@ -375,57 +410,57 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 
     if (!tagged_only) {
 	/* Copy in the first set of properties */
-	config->vid = *bp++;
-	config->class = *bp++;
-	config->rgba = *bp++;
+	config->visualID = *bp++;
 
-	config->redSize = *bp++;
-	config->greenSize = *bp++;
-	config->blueSize = *bp++;
-	config->alphaSize = *bp++;
-	config->accumRedSize = *bp++;
-	config->accumGreenSize = *bp++;
-	config->accumBlueSize = *bp++;
-	config->accumAlphaSize = *bp++;
+	config->visualType = _gl_convert_from_x_visual_type( *bp++ );
 
-	config->doubleBuffer = *bp++;
-	config->stereo = *bp++;
+	config->rgbMode = *bp++;
 
-	config->bufferSize = *bp++;
-	config->depthSize = *bp++;
-	config->stencilSize = *bp++;
-	config->auxBuffers = *bp++;
+	config->redBits = *bp++;
+	config->greenBits = *bp++;
+	config->blueBits = *bp++;
+	config->alphaBits = *bp++;
+	config->accumRedBits = *bp++;
+	config->accumGreenBits = *bp++;
+	config->accumBlueBits = *bp++;
+	config->accumAlphaBits = *bp++;
+
+	config->doubleBufferMode = *bp++;
+	config->stereoMode = *bp++;
+
+	config->rgbBits = *bp++;
+	config->depthBits = *bp++;
+	config->stencilBits = *bp++;
+	config->numAuxBuffers = *bp++;
 	config->level = *bp++;
 
 	count -= __GLX_MIN_CONFIG_PROPS;
     }
     else {
-	config->vid = (XID) GLX_DONT_CARE;
-	config->class = GLX_DONT_CARE;
-        if ( fbconfig_style_tags )
-          config->rgba = GL_TRUE; /* glXChooseFBConfig() */
-        else
-          config->rgba = GL_FALSE; /* glXChooseVisual() */
+	config->visualID = (XID) GLX_DONT_CARE;
+	config->visualType = GLX_DONT_CARE;
+	config->rgbMode = ( fbconfig_style_tags )
+	    ? GL_TRUE /* glXChooseFBConfig() */
+	    : GL_FALSE; /* glXChooseVisual() */
 
-	config->redSize = 0;
-	config->greenSize = 0;
-	config->blueSize = 0;
-	config->alphaSize = 0;
-	config->accumRedSize = 0;
-	config->accumGreenSize = 0;
-	config->accumBlueSize = 0;
-	config->accumAlphaSize = 0;
+	config->redBits = 0;
+	config->greenBits = 0;
+	config->blueBits = 0;
+	config->alphaBits = 0;
+	config->accumRedBits = 0;
+	config->accumGreenBits = 0;
+	config->accumBlueBits = 0;
+	config->accumAlphaBits = 0;
 
-        if ( fbconfig_style_tags )
-          config->doubleBuffer = GLX_DONT_CARE; /* glXChooseFBConfig() */
-        else
-          config->doubleBuffer = GL_FALSE; /* glXChooseVisual() */
-	config->stereo = GL_FALSE;
+	config->doubleBufferMode = ( fbconfig_style_tags )
+	    ? GLX_DONT_CARE /* glXChooseFBConfig() */
+	    : GL_FALSE; /* glXChooseVisual() */
+	config->stereoMode = GL_FALSE;
 
-	config->bufferSize = 0;
-	config->depthSize = 0;
-	config->stencilSize = 0;
-	config->auxBuffers = 0;
+	config->rgbBits = 0;
+	config->depthBits = 0;
+	config->stencilBits = 0;
+	config->numAuxBuffers = 0;
 	config->level = 0;
     }
 
@@ -443,8 +478,9 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
     config->transparentAlpha = GLX_DONT_CARE;
     config->transparentIndex = GLX_DONT_CARE;
 
+    config->floatMode = GL_FALSE;
     config->drawableType = GLX_WINDOW_BIT;
-    config->renderType = (config->rgba) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
+    config->renderType = (config->rgbMode) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
     config->xRenderable = GLX_DONT_CARE;
     config->fbconfigID = (GLXFBConfigID)(GLX_DONT_CARE);
 
@@ -458,94 +494,66 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
     config->samples = 0;
     config->swapMethod = GLX_SWAP_UNDEFINED_OML;
 
+#define FETCH_OR_SET(tag) \
+    config-> tag = ( fbconfig_style_tags ) ? *bp++ : 1
+
     for (i = 0; i < count; i += 2 ) {
 	switch(*bp++) {
 	  case GLX_RGBA:
-	    if ( fbconfig_style_tags ) {
-		config->rgba = *bp++;
-	    }
-	    else {
-		config->rgba = 1;
-	    }
-	    config->renderType = (config->rgba) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
+	    FETCH_OR_SET( rgbMode );
+	    config->renderType = (config->rgbMode) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
 	    break;
 	  case GLX_BUFFER_SIZE:
-	    config->bufferSize = *bp++;
+	    config->rgbBits = *bp++;
 	    break;
 	  case GLX_LEVEL:
 	    config->level = *bp++;
 	    break;
 	  case GLX_DOUBLEBUFFER:
-	    if ( fbconfig_style_tags ) {
-		config->doubleBuffer = *bp++;
-	    }
-	    else {
-		config->doubleBuffer = 1;
-	    }
+	    FETCH_OR_SET( doubleBufferMode );
 	    break;
 	  case GLX_STEREO:
-	    if ( fbconfig_style_tags ) {
-		config->stereo = *bp++;
-	    }
-	    else {
-		config->stereo = 1;
-	    }
+	    FETCH_OR_SET( stereoMode );
 	    break;
 	  case GLX_AUX_BUFFERS:
-	    config->auxBuffers = *bp++;
+	    config->numAuxBuffers = *bp++;
 	    break;
 	  case GLX_RED_SIZE:
-	    config->redSize = *bp++;
+	    config->redBits = *bp++;
 	    break;
 	  case GLX_GREEN_SIZE:
-	    config->greenSize = *bp++;
+	    config->greenBits = *bp++;
 	    break;
 	  case GLX_BLUE_SIZE:
-	    config->blueSize = *bp++;
+	    config->blueBits = *bp++;
 	    break;
 	  case GLX_ALPHA_SIZE:
-	    config->alphaSize = *bp++;
+	    config->alphaBits = *bp++;
 	    break;
 	  case GLX_DEPTH_SIZE:
-	    config->depthSize = *bp++;
+	    config->depthBits = *bp++;
 	    break;
 	  case GLX_STENCIL_SIZE:
-	    config->stencilSize = *bp++;
+	    config->stencilBits = *bp++;
 	    break;
 	  case GLX_ACCUM_RED_SIZE:
-	    config->accumRedSize = *bp++;
+	    config->accumRedBits = *bp++;
 	    break;
 	  case GLX_ACCUM_GREEN_SIZE:
-	    config->accumGreenSize = *bp++;
+	    config->accumGreenBits = *bp++;
 	    break;
 	  case GLX_ACCUM_BLUE_SIZE:
-	    config->accumBlueSize = *bp++;
+	    config->accumBlueBits = *bp++;
 	    break;
 	  case GLX_ACCUM_ALPHA_SIZE:
-	    config->accumAlphaSize = *bp++;
+	    config->accumAlphaBits = *bp++;
 	    break;
 	  case GLX_VISUAL_CAVEAT_EXT:
 	    config->visualRating = *bp++;    
 	    break;
-	  case GLX_X_VISUAL_TYPE: {
-		switch ( *bp ) {
-		  case GLX_TRUE_COLOR:
-		    config->class = TrueColor;   break;
-		  case GLX_DIRECT_COLOR:
-		    config->class = DirectColor; break;
-		  case GLX_PSEUDO_COLOR:
-		    config->class = PseudoColor; break;
-		  case GLX_STATIC_COLOR:
-		    config->class = StaticColor; break;
-		  case GLX_GRAY_SCALE:
-		    config->class = GrayScale;   break;
-		  case GLX_STATIC_GRAY:
-		    config->class = StaticGray;  break;
-		}
-
-		bp++;
-		break;
-	    }
+	  case GLX_X_VISUAL_TYPE:
+	    config->visualType = *bp++;
+	    break;
 	  case GLX_TRANSPARENT_TYPE:
 	    config->transparentPixel = *bp++;    
 	    break;
@@ -565,7 +573,7 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 	    config->transparentAlpha = *bp++;    
 	    break;
 	  case GLX_VISUAL_ID:
-	    config->vid = *bp++;
+	    config->visualID = *bp++;
 	    break;
 	  case GLX_DRAWABLE_TYPE:
 	    config->drawableType = *bp++;
@@ -607,11 +615,19 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 	    config->samples = *bp++;
 	    break;
 	  case None:
-	    return;
+	    i = count;
+	    break;
 	  default:
 	    break;
 	}
     }
+
+    config->haveAccumBuffer = ((config->accumRedBits +
+			       config->accumGreenBits +
+			       config->accumBlueBits +
+			       config->accumAlphaBits) > 0);
+    config->haveDepthBuffer = (config->depthBits > 0);
+    config->haveStencilBuffer = (config->stencilBits > 0);
 }
 
 
@@ -627,7 +643,7 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
     xGLXGetFBConfigsSGIXReq *sgi_req;
     xGLXGetVisualConfigsReply reply;
     __GLXscreenConfigs *psc;
-    __GLXFBConfig *config;
+    __GLcontextModes *config;
     GLint i, j, nprops, screens;
     INT32 buf[__GLX_TOTAL_CONFIG], *props;
     unsigned supported_request = 0;
@@ -729,8 +745,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	}
 
 	/* Allocate memory for our config structure */
-	psc->configs = (__GLXFBConfig*)
-	    Xmalloc(reply.numVisuals * sizeof(__GLXFBConfig));
+	psc->configs = (__GLcontextModes*)
+	    Xmalloc(reply.numVisuals * sizeof(__GLcontextModes));
 	psc->numConfigs = reply.numVisuals;
 	if (!psc->configs) {
 	    UnlockDisplay(dpy);

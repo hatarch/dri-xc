@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include "GL/glxint.h"
 #include "GL/glxproto.h"
+#include "GL/internal/glcore.h"
 #include "glapitable.h"
 #ifdef NEED_GL_FUNCS_WRAPPED
 #include "indirect.h"
@@ -132,7 +133,7 @@ struct __DRIscreenRec {
     ** context dependent methods.
     */
     void *(*createContext)(Display *dpy, XVisualInfo *vis, void *sharedPrivate,
-			   __DRIcontext *pctx, __GLXFBConfig * fbconfig);
+			   __DRIcontext *pctx);
 
     /*
     ** Method to create the private DRI drawable data and initialize the
@@ -608,7 +609,7 @@ extern void __glFreeAttributeState(__GLXcontext *);
 ** a pointer to the config data for that screen (if the screen supports GL).
 */
 typedef struct __GLXscreenConfigsRec {
-    __GLXFBConfig *configs;
+    __GLcontextModes *configs;
     int numConfigs;
     __GLXvisualConfig * old_configs;
     int numOldConfigs;
@@ -804,7 +805,7 @@ extern void _XSend(Display*, const void*, long);
 #endif
 
 
-extern void __glXInitializeVisualConfigFromTags( __GLXFBConfig *config,
+extern void __glXInitializeVisualConfigFromTags( __GLcontextModes *config,
     int count, const INT32 *bp, Bool tagged_only, Bool fbconfig_style_tags );
 
 extern char *__glXInternalQueryServerString( Display *dpy, int opcode,

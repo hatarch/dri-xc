@@ -47,6 +47,7 @@
 #include <extensions/xf86vmode.h>
 #endif
 #include "glxextensions.h"
+#include "glcontextmodes.h"
 #include <sys/time.h>
 
 const char __glXGLClientExtensions[] = 
@@ -159,7 +160,7 @@ static const char __glXGLXClientVersion[] = "1.2";
 
 static void * DriverCreateContextWrapper( __GLXscreenConfigs *psc,
     Display *dpy, XVisualInfo *vis, void *shared, __DRIcontext *ctx,
-    __GLXFBConfig *fbconfig );
+    __GLcontextModes *fbconfig );
 
 static Bool dummyBindContext2( Display *dpy, int scrn,
     GLXDrawable draw, GLXDrawable read, GLXContext gc );
@@ -199,13 +200,15 @@ static Bool dummyUnbindContext2( Display *dpy, int scrn,
  */
 
 static void * DriverCreateContextWrapper( __GLXscreenConfigs *psc,
-					  Display *dpy, XVisualInfo *vis, void *shared,
-			    __DRIcontext *ctx, __GLXFBConfig *fbconfig )
+					  Display *dpy, XVisualInfo *vis,
+					  void *shared,
+					  __DRIcontext *ctx,
+					  __GLcontextModes *fbconfig )
 {
     void * ctx_priv;
 
-    ctx_priv = (*psc->driScreen.createContext)(dpy, vis, shared, ctx,
-					       fbconfig);
+    (void) fbconfig;
+    ctx_priv = (*psc->driScreen.createContext)(dpy, vis, shared, ctx);
     if ( ctx_priv != NULL ) {
 	if ( ctx->unbindContext2 == NULL ) {
 	    ctx->unbindContext2 = dummyUnbindContext2;
@@ -414,7 +417,7 @@ GLXContext AllocateGLXContext( Display *dpy )
 
 static
 GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
-			 __GLXFBConfig * fbconfig, GLXContext shareList,
+			 __GLcontextModes * fbconfig, GLXContext shareList,
 			 Bool allowDirect, GLXContextID contextID,
 			 Bool use_glx_1_3, int renderType)
 {
@@ -450,7 +453,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 			gc->fbconfigID = None;
 		    }
 		    else {
-			gc->vid = fbconfig->vid;
+			gc->vid = fbconfig->visualID;
 			gc->fbconfigID = fbconfig->fbconfigID;
 		    }
 		}
@@ -911,151 +914,6 @@ void GLX_PREFIX(glXSwapBuffers)(Display *dpy, GLXDrawable drawable)
 }
 
 
-static int GetConfigData(const __GLXFBConfig *pConfig, int attribute,
-			 int *value_return)
-{
-    switch (attribute) {
-      case GLX_USE_GL:
-	*value_return = GL_TRUE;
-	return Success;
-      case GLX_BUFFER_SIZE:
-	*value_return =  pConfig->bufferSize;
-	return Success;
-      case GLX_RGBA:
-	*value_return = pConfig->rgba;
-	return Success;
-      case GLX_RED_SIZE:
-	*value_return =  pConfig->redSize;
-	return Success;
-      case GLX_GREEN_SIZE:
-	*value_return =  pConfig->greenSize;
-	return Success;
-      case GLX_BLUE_SIZE:
-	*value_return =  pConfig->blueSize;
-	return Success;
-      case GLX_ALPHA_SIZE:
-	*value_return =  pConfig->alphaSize;
-	return Success;
-      case GLX_DOUBLEBUFFER:
-	*value_return =  pConfig->doubleBuffer;
-	return Success;
-      case GLX_STEREO:
-	*value_return =  pConfig->stereo;
-	return Success;
-      case GLX_AUX_BUFFERS:
-	*value_return =  pConfig->auxBuffers;
-	return Success;
-      case GLX_DEPTH_SIZE:
-	*value_return =  pConfig->depthSize;
-	return Success;
-      case GLX_STENCIL_SIZE:
-	*value_return =  pConfig->stencilSize;
-	return Success;
-      case GLX_ACCUM_RED_SIZE:
-	*value_return =  pConfig->accumRedSize;
-	return Success;
-      case GLX_ACCUM_GREEN_SIZE:
-	*value_return =  pConfig->accumGreenSize;
-	return Success;
-      case GLX_ACCUM_BLUE_SIZE:
-	*value_return =  pConfig->accumBlueSize;
-	return Success;
-      case GLX_ACCUM_ALPHA_SIZE:
-	*value_return =  pConfig->accumAlphaSize;
-	return Success;
-      case GLX_LEVEL:
-	*value_return =  pConfig->level;
-	return Success;
-      case GLX_TRANSPARENT_TYPE_EXT:
-	*value_return = pConfig->transparentPixel;
-	return Success;
-      case GLX_TRANSPARENT_RED_VALUE_EXT:
-	*value_return = pConfig->transparentRed;
-	return Success;
-      case GLX_TRANSPARENT_GREEN_VALUE_EXT:
-	*value_return = pConfig->transparentGreen;
-	return Success;
-      case GLX_TRANSPARENT_BLUE_VALUE_EXT:
-	*value_return = pConfig->transparentBlue;
-	return Success;
-      case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
-	*value_return = pConfig->transparentAlpha;
-	return Success;
-      case GLX_TRANSPARENT_INDEX_VALUE_EXT:
-	*value_return = pConfig->transparentIndex;
-	return Success;
-      case GLX_X_VISUAL_TYPE_EXT:
-	switch(pConfig->class) {
-	  case TrueColor:
-	    *value_return = GLX_TRUE_COLOR;   break;
-	  case DirectColor:
-	    *value_return = GLX_DIRECT_COLOR; break;
-	  case PseudoColor:
-	    *value_return = GLX_PSEUDO_COLOR; break;
-	  case StaticColor:
-	    *value_return = GLX_STATIC_COLOR; break;
-	  case GrayScale:
-	    *value_return = GLX_GRAY_SCALE;   break;
-	  case StaticGray:
-	    *value_return = GLX_STATIC_GRAY;  break;
-	  default:
-	    *value_return = GLX_NONE;         break;
-	}
-	return Success;
-      case GLX_VISUAL_CAVEAT_EXT:
-	*value_return = pConfig->visualRating;
-	return Success;
-      case GLX_VISUAL_ID:
-	*value_return = pConfig->vid;
-	return Success;
-      case GLX_DRAWABLE_TYPE:
-	*value_return = pConfig->drawableType;
-	return Success;
-      case GLX_RENDER_TYPE:
-	*value_return = pConfig->renderType;
-	return Success;
-      case GLX_X_RENDERABLE:
-	*value_return = pConfig->xRenderable;
-	return Success;
-      case GLX_FBCONFIG_ID:
-	*value_return = pConfig->fbconfigID;
-	return Success;
-      case GLX_MAX_PBUFFER_WIDTH:
-	*value_return = pConfig->maxPbufferWidth;
-	return Success;
-      case GLX_MAX_PBUFFER_HEIGHT:
-	*value_return = pConfig->maxPbufferHeight;
-	return Success;
-      case GLX_MAX_PBUFFER_PIXELS:
-	*value_return = pConfig->maxPbufferPixels;
-	return Success;
-      case GLX_OPTIMAL_PBUFFER_WIDTH_SGIX:
-	*value_return = pConfig->optimalPbufferWidth;
-	return Success;
-      case GLX_OPTIMAL_PBUFFER_HEIGHT_SGIX:
-	*value_return = pConfig->optimalPbufferHeight;
-	return Success;
-      case GLX_SWAP_METHOD_OML:
-	*value_return = pConfig->swapMethod;
-	return Success;
-      case GLX_SAMPLE_BUFFERS_SGIS:
-	*value_return = pConfig->sampleBuffers;
-	return Success;
-      case GLX_SAMPLES_SGIS:
-	*value_return = pConfig->samples;
-	return Success;
-
-      /* Applications are NOT allowed to query GLX_VISUAL_SELECT_GROUP_SGIX.
-       * It is ONLY for communication between the GLX client and the GLX
-       * server.
-       */
-      case GLX_VISUAL_SELECT_GROUP_SGIX:
-      default:
-	return GLX_BAD_ATTRIBUTE;
-    }
-}
-
-
 /*
 ** Return configuration information for the given display, screen and
 ** visual combination.
@@ -1073,9 +931,10 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
 
 	/* Lookup attribute after first finding a match on the visual */
 	for ( i = 0 ; i < psc->numConfigs ; i++ ) {
-	    if (psc->configs[i].vid == vis->visualid) {
-		return GetConfigData( & psc->configs[i], attribute,
-				      value_return );
+	    if (psc->configs[i].visualID == vis->visualid) {
+		return _gl_get_context_mode_data( & psc->configs[i], 
+						  attribute,
+						  value_return );
 	    }
 	}
 	
@@ -1126,35 +985,35 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
  * \param b  Server specified config to test against \c a.
  */
 static Bool
-fbconfigs_compatible( const __GLXFBConfig * const a,
-		      const __GLXFBConfig * const b )
+fbconfigs_compatible( const __GLcontextModes * const a,
+		      const __GLcontextModes * const b )
 {
-    MATCH_DONT_CARE( doubleBuffer );
-    MATCH_DONT_CARE( class );
+    MATCH_DONT_CARE( doubleBufferMode );
+    MATCH_DONT_CARE( visualType );
     MATCH_DONT_CARE( visualRating );
     MATCH_DONT_CARE( xRenderable );
     MATCH_DONT_CARE( fbconfigID );
     MATCH_DONT_CARE( swapMethod );
 
-    MATCH_MINIMUM( bufferSize );
-    MATCH_MINIMUM( auxBuffers );
-    MATCH_MINIMUM( redSize );
-    MATCH_MINIMUM( greenSize );
-    MATCH_MINIMUM( blueSize );
-    MATCH_MINIMUM( alphaSize );
-    MATCH_MINIMUM( depthSize );
-    MATCH_MINIMUM( stencilSize );
-    MATCH_MINIMUM( accumRedSize );
-    MATCH_MINIMUM( accumGreenSize );
-    MATCH_MINIMUM( accumBlueSize );
-    MATCH_MINIMUM( accumAlphaSize );
+    MATCH_MINIMUM( rgbBits );
+    MATCH_MINIMUM( numAuxBuffers );
+    MATCH_MINIMUM( redBits );
+    MATCH_MINIMUM( greenBits );
+    MATCH_MINIMUM( blueBits );
+    MATCH_MINIMUM( alphaBits );
+    MATCH_MINIMUM( depthBits );
+    MATCH_MINIMUM( stencilBits );
+    MATCH_MINIMUM( accumRedBits );
+    MATCH_MINIMUM( accumGreenBits );
+    MATCH_MINIMUM( accumBlueBits );
+    MATCH_MINIMUM( accumAlphaBits );
     MATCH_MINIMUM( sampleBuffers );
     MATCH_MINIMUM( maxPbufferWidth );
     MATCH_MINIMUM( maxPbufferHeight );
     MATCH_MINIMUM( maxPbufferPixels );
     MATCH_MINIMUM( samples );
 
-    MATCH_DONT_CARE( stereo );
+    MATCH_DONT_CARE( stereoMode );
     MATCH_EXACT( level );
 
     if ( ((a->drawableType & b->drawableType) == 0)
@@ -1228,33 +1087,33 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
  * \sa qsort, glXChooseVisual, glXChooseFBConfig, glXChooseFBConfigSGIX
  */
 static int
-fbconfig_compare( const __GLXFBConfig * const * const a,
-		  const __GLXFBConfig * const * const b )
+fbconfig_compare( const __GLcontextModes * const * const a,
+		  const __GLcontextModes * const * const b )
 {
     /* The order of these comparisons must NOT change.  It is defined by
      * SGIX_fbconfig, SGIX_pbuffer, and ARB_multisample.
      */
 
     PREFER_SMALLER( visualSelectGroup );
-    PREFER_SMALLER( bufferSize );
+    PREFER_SMALLER( rgbBits );
 
-    if ( ((*a)->doubleBuffer != (*b)->doubleBuffer) ) {
+    if ( ((*a)->doubleBufferMode != (*b)->doubleBufferMode) ) {
 	/* Prefer single-buffer.
 	 */
-	return ( !(*a)->doubleBuffer ) ? -1 : 1;
+	return ( !(*a)->doubleBufferMode ) ? -1 : 1;
     }
 
-    PREFER_SMALLER( auxBuffers );
+    PREFER_SMALLER( numAuxBuffers );
 
-    PREFER_LARGER( redSize );
-    PREFER_LARGER( greenSize );
-    PREFER_LARGER( blueSize );
-    PREFER_LARGER( alphaSize );
-    PREFER_LARGER( stencilSize );
-    PREFER_LARGER( accumRedSize );
-    PREFER_LARGER( accumGreenSize );
-    PREFER_LARGER( accumBlueSize );
-    PREFER_LARGER( accumAlphaSize );
+    PREFER_LARGER( redBits );
+    PREFER_LARGER( greenBits );
+    PREFER_LARGER( blueBits );
+    PREFER_LARGER( alphaBits );
+    PREFER_LARGER( stencilBits );
+    PREFER_LARGER( accumRedBits );
+    PREFER_LARGER( accumGreenBits );
+    PREFER_LARGER( accumBlueBits );
+    PREFER_LARGER( accumAlphaBits );
 
     PREFER_SMALLER( sampleBuffers );
     PREFER_SMALLER( samples );
@@ -1293,10 +1152,10 @@ fbconfig_compare( const __GLXFBConfig * const * const a,
  * \sa glXChooseVisual, glXChooseFBConfig, glXChooseFBConfigSGIX
  */
 static int
-choose_visual( __GLXFBConfig ** configs, int num_configs,
+choose_visual( __GLcontextModes ** configs, int num_configs,
 	       const int *attribList, GLboolean fbconfig_style_tags )
 {
-    __GLXFBConfig    test_config;
+    __GLcontextModes    test_config;
     int   base;
     int   i;
 
@@ -1332,7 +1191,7 @@ choose_visual( __GLXFBConfig ** configs, int num_configs,
      * specifications.
      */
     
-    qsort( configs, base, sizeof( __GLXFBConfig * ),
+    qsort( configs, base, sizeof( __GLcontextModes * ),
 	   (int (*)(const void*, const void*)) fbconfig_compare );
     return base;
 }
@@ -1350,8 +1209,8 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     XVisualInfo *visualList;
     __GLXdisplayPrivate *priv;
     __GLXscreenConfigs *psc;
-    __GLXFBConfig  test_config;
-    const __GLXFBConfig *best_config = NULL;
+    __GLcontextModes  test_config;
+    const __GLcontextModes *best_config = NULL;
     int i;
 
     /*
@@ -1377,7 +1236,7 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     */
     for (i = 0; i < psc->numConfigs; i++) {
 	if ( fbconfigs_compatible( & test_config, &psc->configs[i] ) ) {
-	    const __GLXFBConfig * const temp = &psc->configs[i];
+	    const __GLcontextModes * const temp = &psc->configs[i];
 
 	    if ( (best_config == None)
 		 || (fbconfig_compare( &temp, &best_config ) > 0) ) {
@@ -1394,7 +1253,7 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     visualList = NULL;
     if (best_config != NULL) {
 	visualTemplate.screen = screen;
-	visualTemplate.visualid = best_config->vid;
+	visualTemplate.visualid = best_config->visualID;
 	visualList = XGetVisualInfo( dpy, VisualScreenMask|VisualIDMask,
 				     &visualTemplate, &i );
     }
@@ -1750,11 +1609,11 @@ void GLX_PREFIX(glXFreeContextEXT)(Display *dpy, GLXContext ctx)
 
 GLXFBConfig *GLX_PREFIX(glXChooseFBConfig)(Display *dpy, int screen, const int *attribList, int *nitems)
 {
-    __GLXFBConfig ** config_list;
+    __GLcontextModes ** config_list;
     int   list_size;
 
 
-    config_list = (__GLXFBConfig **) 
+    config_list = (__GLcontextModes **) 
 	GLX_PREFIX(glXGetFBConfigs)( dpy, screen, & list_size );
 
     if ( (config_list != NULL) && (list_size > 0) ) {
@@ -1773,7 +1632,7 @@ GLXFBConfig *GLX_PREFIX(glXChooseFBConfig)(Display *dpy, int screen, const int *
 
 GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int renderType, GLXContext shareList, Bool allowDirect)
 {
-    return CreateContext( dpy, NULL, (__GLXFBConfig *) config, shareList,
+    return CreateContext( dpy, NULL, (__GLcontextModes *) config, shareList,
 			  allowDirect, None, True, renderType );
 }
 
@@ -1838,14 +1697,14 @@ GLXDrawable GLX_PREFIX(glXGetCurrentReadDrawable)(void)
 GLXFBConfig *GLX_PREFIX(glXGetFBConfigs)(Display *dpy, int screen, int *nelements)
 {
     __GLXdisplayPrivate *priv = __glXInitialize(dpy);
-    __GLXFBConfig ** config = NULL;
+    __GLcontextModes ** config = NULL;
     int   i;
 
     if ( (priv->screenConfigs != NULL)
 	 && (screen >= 0) && (screen <= ScreenCount(dpy))
 	 && (priv->screenConfigs[screen].numConfigs > 0)
 	 && (priv->screenConfigs[screen].configs->fbconfigID != ((XID)-1)) ) {
-	config = (__GLXFBConfig **) Xmalloc( sizeof(__GLXFBConfig *)
+	config = (__GLcontextModes **) Xmalloc( sizeof(__GLcontextModes *)
 				 * priv->screenConfigs[screen].numConfigs );
 	if ( config != NULL ) {
 	    *nelements = priv->screenConfigs[screen].numConfigs;
@@ -1861,7 +1720,7 @@ GLXFBConfig *GLX_PREFIX(glXGetFBConfigs)(Display *dpy, int screen, int *nelement
 int GLX_PREFIX(glXGetFBConfigAttrib)(Display *dpy, GLXFBConfig config, int attribute, int *value)
 {
     __GLXdisplayPrivate *priv = __glXInitialize(dpy);
-    __GLXFBConfig * fbconfig = (__GLXFBConfig *) config;
+    __GLcontextModes * fbconfig = (__GLcontextModes *) config;
     const int screen_count = ScreenCount(dpy);
     int  i;
 
@@ -1873,7 +1732,7 @@ int GLX_PREFIX(glXGetFBConfigAttrib)(Display *dpy, GLXFBConfig config, int attri
 		 && (priv->screenConfigs[i].configs->fbconfigID != ((XID)-1))
 		 && (fbconfig >= & priv->screenConfigs[i].configs[0])
 		 && (fbconfig < & priv->screenConfigs[i].configs[numConfigs]) ) {
-		return GetConfigData(fbconfig, attribute, value);
+		return _gl_get_context_mode_data(fbconfig, attribute, value);
 	    }
 	}
     }
@@ -1893,13 +1752,13 @@ void GLX_PREFIX(glXGetSelectedEvent)(Display *dpy, GLXDrawable drawable, unsigne
 XVisualInfo *GLX_PREFIX(glXGetVisualFromFBConfig)(Display *dpy, GLXFBConfig config)
 {
     XVisualInfo visualTemplate;
-    __GLXFBConfig * fbconfig = (__GLXFBConfig *) config;
+    __GLcontextModes * fbconfig = (__GLcontextModes *) config;
     int  count;
 
     /*
     ** Get a list of all visuals, return if list is empty
     */
-    visualTemplate.visualid = fbconfig->vid;
+    visualTemplate.visualid = fbconfig->visualID;
     return XGetVisualInfo(dpy,VisualIDMask,&visualTemplate,&count);
 }
 
@@ -2282,7 +2141,7 @@ GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfig
     xGLXCreateGLXPixmapWithConfigSGIXReq *req;
     GLXPixmap xid = None;
     CARD8 opcode;
-    const __GLXFBConfig * const fbconfig = (__GLXFBConfig *) config;
+    const __GLcontextModes * const fbconfig = (__GLcontextModes *) config;
     __GLXscreenConfigs * psc;
 
 
@@ -2319,7 +2178,7 @@ GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfig
 GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, int renderType, GLXContext shareList, Bool allowDirect)
 {
     GLXContext gc = NULL;
-    const __GLXFBConfig * const fbconfig = (__GLXFBConfig *) config;
+    const __GLcontextModes * const fbconfig = (__GLcontextModes *) config;
     __GLXscreenConfigs * psc;
 
 
@@ -2330,7 +2189,7 @@ GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigS
     psc = GetGLXScreenConfigs( dpy, fbconfig->screen );
     if ( (psc != NULL) 
 	 && __glXExtensionBitIsEnabled( psc, SGIX_fbconfig_bit ) ) {
-	gc = CreateContext( dpy, NULL, (__GLXFBConfig *) config, shareList,
+	gc = CreateContext( dpy, NULL, (__GLcontextModes *) config, shareList,
 			    allowDirect, None, False, renderType );
     }
 
@@ -2348,7 +2207,7 @@ GLXFBConfigSGIX GLX_PREFIX(glXGetFBConfigFromVisualSGIX)(Display *dpy, XVisualIn
 	 && __glXExtensionBitIsEnabled( psc, SGIX_fbconfig_bit )
 	 && (psc->configs[0].fbconfigID != ((XID)-1)) ) {
 	for ( i = 0 ; i < psc->numConfigs ; i++ ) {
-	    if ( psc->configs[i].vid == vis->visualid ) {
+	    if ( psc->configs[i].visualID == vis->visualid ) {
 		return (GLXFBConfigSGIX) & (psc->configs[i]);
 	    }
 	}
