@@ -62,7 +62,7 @@ extern void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
 
 #ifndef DEFAULT_DRIVER_DIR
-/* this should be defined in the Imakefile */
+/* this is normally defined in the Imakefile */
 #define DEFAULT_DRIVER_DIR "/usr/X11R6/lib/modules/dri"
 #endif
 
@@ -104,6 +104,8 @@ static void Find_CreateScreenFuncs(Display *dpy,
 {
     const int numScreens = ScreenCount(dpy);
     int scrn;
+
+    __glXRegisterExtensions();
 
     for (scrn = 0; scrn < numScreens; scrn++) {
         int directCapable;
@@ -254,17 +256,14 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
 
 
 #ifndef BUILT_IN_DRI_DRIVER
-
-static GLboolean verbose = GL_FALSE;  /* for debugging only */
-
-
 /*
  * Use the DRI and dlopen/dlsym facilities to find the GL extensions
  * possible on the given display and screen.
  */
 static void
-get_extensions_on_display(Display *dpy, int scrNum)
+register_extensions_on_screen(Display *dpy, int scrNum)
 {
+   GLboolean verbose = GL_FALSE;  /* for debugging only */
    int eventBase, errorBase;
    Bool b, b2;
    int driMajor, driMinor, driPatch;
@@ -338,44 +337,57 @@ get_extensions_on_display(Display *dpy, int scrNum)
       }
    }
 }
-
 #endif /* !BUILT_IN_DRI_DRIVER */
 
 
 
 /*
-** This is called as soon as libGL is loaded.
 ** Here we'll query the DRI driver for each screen and let each
-** driver register its GL extension functions.
+** driver register its GL extension functions.  We only have to
+** do this once.  But it MUST be done before we create any contexts
+** (i.e. before any dispatch tables are created) and before
+** glXGetProcAddressARB() returns.
+**
+** Currently called by glXGetProcAddress(), __glXInitialize(), and
+** __glXNewIndirectAPI().
 */
-static void
-#if defined(__GNUC__)
-__attribute__ ((constructor))
-#endif
-register_extensions(void)
+void
+__glXRegisterExtensions(void)
 {
+   static GLboolean alreadyCalled = GL_FALSE;
+   if (alreadyCalled)
+      return;
+
 #ifdef BUILT_IN_DRI_DRIVER
    __driRegisterExtensions();
 #else
-   int displayNum;
-   for (displayNum = 0; ; displayNum++) {
-      char displayName[200];
-      Display *dpy;
-      snprintf(displayName, 199, ":%d.0", displayNum);
-      dpy = XOpenDisplay(displayName);
-      if (dpy) {
-         const int numScreens = ScreenCount(dpy);
-         int screenNum;
-         for (screenNum = 0; screenNum < numScreens; screenNum++) {
-            get_extensions_on_display(dpy, screenNum);
+   {
+      int displayNum;
+      for (displayNum = 0; ; displayNum++) {
+         char displayName[200];
+         Display *dpy;
+         snprintf(displayName, 199, ":%d.0", displayNum);
+         dpy = XOpenDisplay(displayName);
+         if (dpy) {
+            const int numScreens = ScreenCount(dpy);
+            int screenNum;
+            for (screenNum = 0; screenNum < numScreens; screenNum++) {
+               register_extensions_on_screen(dpy, screenNum);
+            }
+            XCloseDisplay(dpy);
          }
-         XCloseDisplay(dpy);
-      }
-      else {
-         break;
+         else {
+            break;
+         }
       }
    }
 #endif
+
+   alreadyCalled = GL_TRUE;
 }
 
+
 #endif /* GLX_DIRECT_RENDERING */
+
+
+

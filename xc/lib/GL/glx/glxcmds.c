@@ -1719,6 +1719,8 @@ void (*glXGetProcAddressARB(const GLubyte *procName))()
    typedef void (*gl_function)();
    gl_function f;
 
+   __glXRegisterExtensions();
+
    f = (gl_function) get_glx_proc_address((const char *) procName);
    if (f) {
       return f;

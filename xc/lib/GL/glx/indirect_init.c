@@ -49,8 +49,14 @@ static int NoOp(void)
 __GLapi *__glXNewIndirectAPI(void)
 {
     __GLapi *glAPI;
-    const GLuint entries = _glapi_get_dispatch_table_size();
+    GLuint entries;
 
+    /* Have to register dynamic extensions before allocating any
+     * dispatch tables.
+     */
+    __glXRegisterExtensions();
+
+    entries = _glapi_get_dispatch_table_size();
     glAPI = (__GLapi *) Xmalloc(entries * sizeof(void *));
 
     /* first, set all entries to point to no-op functions */
