@@ -31,7 +31,7 @@
 
 
 #include "assyntax.h"
-#include "../glapioffsets.h"
+#include "glapioffsets.h"
 
 #ifndef __WIN32__
 
