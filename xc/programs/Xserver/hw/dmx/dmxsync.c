@@ -44,6 +44,7 @@ static int        dmxSyncPending;
 
 static void dmxDoSync(DMXScreenInfo *dmxScreen)
 {
+    dmxScreen->needsSync = False;
     if (!dmxStatInterval) {
         XSync(dmxScreen->display, False);
     } else {
@@ -54,7 +55,6 @@ static void dmxDoSync(DMXScreenInfo *dmxScreen)
         gettimeofday(&stop, 0);
         dmxStatSync(dmxScreen, &stop, &start, dmxSyncPending);
     }
-    dmxScreen->needsSync = False;
 }
 
 static CARD32 dmxSyncCallback(OsTimerPtr timer, CARD32 time, pointer arg)
@@ -68,7 +68,7 @@ static CARD32 dmxSyncCallback(OsTimerPtr timer, CARD32 time, pointer arg)
         }
     }
     dmxSyncPending = 0;
-    return 0;
+    return 0;                   /* Do not place on queue again */
 }
 
 static void dmxSyncBlockHandler(pointer blockData, OSTimePtr pTimeout,
@@ -104,12 +104,36 @@ void dmxSyncInit(void)
 
 void dmxSync(DMXScreenInfo *dmxScreen, Bool now)
 {
-    if (dmxSyncInterval && !now) {
-        dmxScreen->needsSync = True;
-        if (!dmxSyncPending++)
-            dmxSyncTimer = TimerSet(dmxSyncTimer, 0, dmxSyncInterval,
-                                    dmxSyncCallback, NULL);
+    static unsigned long dmxGeneration = 0;
+
+    if (dmxSyncInterval) {
+        if (dmxGeneration != serverGeneration) {
+            /* Server generation does a TimerInit, which frrees all
+             * timers.  So, at this point dmxSyncTimer is either:
+             * 1) NULL, iff dmxGeneration == 0,
+             * 2) freed, if it was on a queue (dmxSyncPending != 0), or
+             * 3) allocated, if it wasn't on a queue (dmxSyncPending == 0)
+             */
+            if (dmxSyncTimer && !dmxSyncPending) xfree(dmxSyncTimer);
+            dmxSyncTimer  = NULL;
+            now           = True;
+            dmxGeneration = serverGeneration;
+        }
+        if (now) {
+            if (!TimerForce(dmxSyncTimer)) dmxSyncCallback(NULL, 0, NULL);
+            /* At this point, dmxSyncPending == 0 because
+             * dmxSyncCallback must have been called. */
+            if (dmxSyncPending)
+                dmxLog(dmxFatal, "dmxSync(%s,%d): dmxSyncPending = %d\n",
+                       dmxScreen->name, now, dmxSyncPending);
+        } else {
+            dmxScreen->needsSync = True;
+            if (!dmxSyncPending++)
+                dmxSyncTimer = TimerSet(dmxSyncTimer, 0, dmxSyncInterval,
+                                        dmxSyncCallback, NULL);
+        }
     } else {
         dmxDoSync(dmxScreen);
     }
 }
+
