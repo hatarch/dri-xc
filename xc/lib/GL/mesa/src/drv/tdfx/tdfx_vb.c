@@ -59,18 +59,6 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
    dst->ui[3] = src->ui[3];
 }
 
-/* Can do better with integer math:
- */
-#define INTERP_UB( t, dstub, outub, inub )	\
-do {						\
-      GLfloat inf = CHAN_TO_FLOAT( inub );	\
-      GLfloat outf = CHAN_TO_FLOAT( outub );	\
-      GLfloat dstf = LINTERP( t, inf, outf );	\
-      UNCLAMPED_FLOAT_TO_CHAN( dstub, dstf );	\
-} while (0)
-
-#define INTERP_F( t, dstf, outf, inf ) dstf = LINTERP( t, inf, outf )
-
 typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
 
 static struct {

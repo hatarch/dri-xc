@@ -66,8 +66,8 @@ do {						\
 #define QUAD( a, b, c, d )			\
 do {						\
    if (DO_FALLBACK) {				\
-      fxMesa->draw_triangle( fxMesa, a, c, d );	\
-      fxMesa->draw_triangle( fxMesa, c, b, d );	\
+      fxMesa->draw_triangle( fxMesa, a, b, d );	\
+      fxMesa->draw_triangle( fxMesa, b, c, d );	\
    } else {					\
       grDrawTriangle( a, b, d );		\
       grDrawTriangle( b, c, d );		\
