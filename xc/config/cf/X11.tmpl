@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.114 2001/04/23 15:53:45 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.115.2.3 2001/06/01 02:24:14 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -257,7 +257,7 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildPexExt		NO
 #endif
 #ifndef BuildPexLib
-#define BuildPexLib		(BuildPex && !BuildServersOnly)
+#define BuildPexLib		(BuildPexExt && !BuildServersOnly)
 #endif
 #ifndef BuildXInputExt
 #define BuildXInputExt		NO
@@ -1348,6 +1348,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
               RGB = $(BINDIR)/rgb
             FONTC = $(BINDIR)/bdftopcf
         MKFONTDIR = $(BINDIR)/mkfontdir
+         XFTCACHE = $(BINDIR)/xftcache
       MKHTMLINDEX = $(BINDIR)/mkhtmlindex
           UCS2ANY = $(BINDIR)/ucs2any.pl
       BDFTRUNCATE = $(BINDIR)/bdftruncate.pl
@@ -1356,7 +1357,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
               RGB = $(CLIENTENVSETUP) $(XBUILDBINDIR)/rgb
             FONTC = $(CLIENTENVSETUP) $(XBUILDBINDIR)/bdftopcf
         MKFONTDIR = $(CLIENTENVSETUP) $(XBUILDBINDIR)/mkfontdir
-         XFTCACHE = $(CLIENTENVSETUP) $(XBUILDBINDIR)/xftcache
+         XFTCACHE = $(CLIENTENVSETUP) XFT_CONFIG=$(XFTLIBSRC)/XftConfig $(XBUILDBINDIR)/xftcache
 #if HasPerl
       MKHTMLINDEX = RunPerlScript($(CONFIGSRC)/util/mkhtmlindex.pl,)
 #else
@@ -1811,18 +1812,6 @@ ProjectUnsharedLibReferences(XXF86RUSH,Xxf86rush,$(XXF86RUSHLIBSRC),XBuildLibDir
 SharedLibReferences(XV,Xv,$(XVLIBSRC),SOXVREV,SharedXvRev)
 #else
 ProjectUnsharedLibReferences(XV,Xv,$(XVLIBSRC),XBuildLibDir)
-#endif
-#endif
-
-#if BuildXineramaLibrary
-    XINERAMALIBSRC = $(LIBSRC)/Xinerama
-#if SharedLibXinerama
-#ifndef SharedXineramaRev
-#define SharedXineramaRev 1.0
-#endif
-SharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),SOXINERAMAREV,SharedXineramaRev)
-#else
-ProjectUnsharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),XBuildLibDir)
 #endif
 #endif
 
@@ -2928,21 +2917,25 @@ clean::									@@\
 #define PostProcessTroffPS(temp,real) $(MV) temp real
 #endif
 
-#ifndef MakeSimpleDoc
-#define MakeSimpleDoc(file,srcs)					@@\
+#ifndef MakeDepSimpleDoc
+#define MakeDepSimpleDoc(file,deps,srcs)				@@\
 all:: file.PS file.txt							@@\
 .PRECIOUS: file.PS							@@\
 									@@\
-file.PS: srcs								@@\
+file.PS: deps								@@\
 	-$(TROFF) $(MSMACROS) $(XDOCMACROS) srcs 2> index.raw > file.nPS \@@\
 	&& PostProcessTroffPS(file.nPS,$@)				@@\
 	@if grep '^[^1-9.]' index.raw; then exit 1; else test $$? -le 1; fi @@\
 									@@\
-file.txt: srcs								@@\
+file.txt: deps								@@\
 	$(NROFF) $(MSMACROS) $(XDOCMACROS) srcs 2> index.raw | $(COL) $(COLFLAGS) > $@ @@\
 									@@\
 clean::									@@\
 	$(RM) index.raw file.nPS file.PS file.txt
+#endif
+
+#ifndef MakeSimpleDoc(file,srcs)
+#define MakeSimpleDoc(file,srcs) MakeDepSimpleDoc(file,srcs,srcs)
 #endif
 
 #ifndef MakeTblDoc

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.21 2001/04/27 14:40:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.25.2.2 2001/05/31 08:36:15 alanh Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -145,7 +145,7 @@ typedef enum {
     OPTION_FBDEV
 } RADEONOpts;
 
-OptionInfoRec RADEONOptions[] = {
+const OptionInfoRec RADEONOptions[] = {
     { OPTION_NOACCEL,      "NoAccel",          OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_SW_CURSOR,    "SWcursor",         OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_DAC_6BIT,     "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
@@ -305,6 +305,106 @@ static const char *vbeSymbols[] = {
     NULL
 };
 #endif
+
+#if !defined(__alpha__)
+# define RADEONPreInt10Save(s, r1, r2)
+# define RADEONPostInt10Check(s, r1, r2)
+#else /* __alpha__ */
+static void
+RADEONSaveRegsZapMemCntl(ScrnInfoPtr pScrn, CARD32 *MEM_CNTL, CARD32 *MEMSIZE)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO;
+    int mapped = 0;
+
+    /*
+     * First make sure we have the pci and mmio info and that mmio is mapped
+     */
+    if (!info->PciInfo)
+	info->PciInfo = xf86GetPciInfoForEntity(info->pEnt->index);
+    if (!info->PciTag)
+	info->PciTag = pciTag(info->PciInfo->bus, info->PciInfo->device,
+			      info->PciInfo->func);
+    if (!info->MMIOAddr) 
+	info->MMIOAddr = info->PciInfo->memBase[2] & 0xffffff00;
+    if (!info->MMIO) {
+	RADEONMapMMIO(pScrn);
+	mapped = 1;
+    }
+    RADEONMMIO = info->MMIO;
+
+    /*
+     * Save the values and zap MEM_CNTL
+     */
+    *MEM_CNTL = INREG(RADEON_MEM_CNTL);
+    *MEMSIZE = INREG(RADEON_CONFIG_MEMSIZE);
+    OUTREG(RADEON_MEM_CNTL, 0);
+
+    /*
+     * Unmap mmio space if we mapped it
+     */
+    if (mapped) 
+	RADEONUnmapMMIO(pScrn);
+}
+
+static void
+RADEONCheckRegs(ScrnInfoPtr pScrn, CARD32 Saved_MEM_CNTL, CARD32 Saved_MEMSIZE)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO;
+    CARD32 MEM_CNTL;
+    int mapped = 0;
+
+    /*
+     * If we don't have a valid (non-zero) saved MEM_CNTL, get out now
+     */
+    if (!Saved_MEM_CNTL)
+	return;
+
+    /*
+     * First make sure that mmio is mapped
+     */
+    if (!info->MMIO) {
+	RADEONMapMMIO(pScrn);
+	mapped = 1;
+    }
+    RADEONMMIO = info->MMIO;
+
+    /*
+     * If either MEM_CNTL is currently zero or inconistent (configured for 
+     * two channels with the two channels configured differently), restore
+     * the saved registers.
+     */
+    MEM_CNTL = INREG(RADEON_MEM_CNTL);
+    if (!MEM_CNTL || 
+	((MEM_CNTL & 1) && 
+	 (((MEM_CNTL >> 8) & 0xff) != ((MEM_CNTL >> 24) & 0xff)))) {
+	/*
+	 * Restore the saved registers
+	 */
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "Restoring MEM_CNTL (%08x), setting to %08x\n",
+		   MEM_CNTL, Saved_MEM_CNTL);
+	OUTREG(RADEON_MEM_CNTL, Saved_MEM_CNTL);
+
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "Restoring CONFIG_MEMSIZE (%08x), setting to %08x\n",
+		   INREG(RADEON_CONFIG_MEMSIZE), Saved_MEMSIZE);
+	OUTREG(RADEON_CONFIG_MEMSIZE, Saved_MEMSIZE);
+    }
+
+    /*
+     * Unmap mmio space if we mapped it
+     */
+    if (mapped) 
+	RADEONUnmapMMIO(pScrn);
+}
+
+# define RADEONPreInt10Save(s, r1, r2) 		\
+    RADEONSaveRegsZapMemCntl((s), (r1), (r2))
+# define RADEONPostInt10Check(s, r1, r2)	\
+    RADEONCheckRegs((s), (r1), (r2))
+#endif /* __alpha__ */
 
 /* Allocate our private RADEONInfoRec. */
 static Bool RADEONGetRec(ScrnInfoPtr pScrn)
@@ -731,7 +831,7 @@ static Bool RADEONPreInitWeight(ScrnInfoPtr pScrn)
 	if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight)) return FALSE;
     } else {
 	pScrn->rgbBits = 8;
-	if (xf86ReturnOptValBool(RADEONOptions, OPTION_DAC_6BIT, FALSE)) {
+	if (xf86ReturnOptValBool(info->Options, OPTION_DAC_6BIT, FALSE)) {
 	    pScrn->rgbBits = 6;
 	    info->dac6bits = TRUE;
 	}
@@ -899,7 +999,7 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 		   "Using flat panel for display\n");
 #else
 				/* Panel CRT mode override */
-	if ((info->CRTOnly = xf86ReturnOptValBool(RADEONOptions,
+	if ((info->CRTOnly = xf86ReturnOptValBool(info->Options,
 						  OPTION_CRT, FALSE))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Using external CRT instead of "
@@ -913,12 +1013,12 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 				/* Panel width/height overrides */
 	info->PanelXRes = 0;
 	info->PanelYRes = 0;
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_PANEL_WIDTH, &(info->PanelXRes))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Flat panel width: %d\n", info->PanelXRes);
 	}
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_PANEL_HEIGHT, &(info->PanelYRes))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Flat panel height: %d\n", info->PanelYRes);
@@ -930,7 +1030,7 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 
 #ifdef XF86DRI
 				/* AGP/PCI */
-    if (xf86ReturnOptValBool(RADEONOptions, OPTION_IS_PCI, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_IS_PCI, FALSE)) {
 	info->IsPCI = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forced into PCI-only mode\n");
     } else {
@@ -1018,8 +1118,8 @@ static Bool RADEONPreInitModes(ScrnInfoPtr pScrn)
 				   64 * pScrn->bitsPerPixel, /* pitchInc */
 				   128,         /* minHeight */
 				   2048,        /* maxHeight */
-				   pScrn->virtualX,
-				   pScrn->virtualY,
+				   pScrn->display->virtualX,
+				   pScrn->display->virtualY,
 				   info->FbMapSize,
 				   LOOKUP_BEST_REFRESH);
 
@@ -1069,7 +1169,9 @@ static Bool RADEONPreInitModes(ScrnInfoPtr pScrn)
 /* This is called by RADEONPreInit to initialize the hardware cursor. */
 static Bool RADEONPreInitCursor(ScrnInfoPtr pScrn)
 {
-    if (!xf86ReturnOptValBool(RADEONOptions, OPTION_SW_CURSOR, FALSE)) {
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    if (!xf86ReturnOptValBool(info->Options, OPTION_SW_CURSOR, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "ramdac")) return FALSE;
     }
     return TRUE;
@@ -1078,7 +1180,9 @@ static Bool RADEONPreInitCursor(ScrnInfoPtr pScrn)
 /* This is called by RADEONPreInit to initialize hardware acceleration. */
 static Bool RADEONPreInitAccel(ScrnInfoPtr pScrn)
 {
-    if (!xf86ReturnOptValBool(RADEONOptions, OPTION_NOACCEL, FALSE)) {
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) return FALSE;
     }
     return TRUE;
@@ -1100,7 +1204,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr   info = RADEONPTR(pScrn);
 
-    if (xf86ReturnOptValBool(RADEONOptions, OPTION_CP_PIO, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_CP_PIO, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forcing CP into PIO mode\n");
 	info->CPMode = RADEON_DEFAULT_CP_PIO_MODE;
     } else {
@@ -1116,7 +1220,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
     if (!info->IsPCI) {
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_MODE, &(info->agpMode))) {
 	    if (info->agpMode < 1 || info->agpMode > RADEON_AGP_MAX_MODE) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1127,7 +1231,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 		       "Using AGP %dx mode\n", info->agpMode);
 	}
 
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
 	    switch (info->agpSize) {
 	    case 4:
@@ -1145,7 +1249,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	    }
 	}
 
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_RING_SIZE, &(info->ringSize))) {
 	    if (info->ringSize < 1 || info->ringSize >= (int)info->agpSize) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1155,7 +1259,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	    }
 	}
 
-	if (xf86GetOptValInteger(RADEONOptions,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_BUFFER_SIZE, &(info->bufSize))) {
 	    if (info->bufSize < 1 || info->bufSize >= (int)info->agpSize) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1183,13 +1287,13 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	info->agpTexSize = info->agpSize - (info->ringSize + info->bufSize);
     }
 
-    if (xf86GetOptValInteger(RADEONOptions, OPTION_USEC_TIMEOUT,
+    if (xf86GetOptValInteger(info->Options, OPTION_USEC_TIMEOUT,
 			     &(info->CPusecTimeout))) {
 	/* This option checked by the RADEON DRM kernel module */
     }
 
     /* Depth moves are disabled by default since they are extremely slow */
-    if ((info->depthMoves = xf86ReturnOptValBool(RADEONOptions,
+    if ((info->depthMoves = xf86ReturnOptValBool(info->Options,
 						 OPTION_DEPTH_MOVE, FALSE))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling depth moves\n");
     } else {
@@ -1216,6 +1320,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 {
     RADEONInfoPtr    info;
     xf86Int10InfoPtr pInt10 = NULL;
+    CARD32 save1, save2;
 
 #ifdef XFree86LOADER
     /*
@@ -1253,8 +1358,11 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
     info->pEnt         = xf86GetEntityInfo(pScrn->entityList[0]);
     if (info->pEnt->location.type != BUS_PCI) goto fail;
 
+    RADEONPreInt10Save(pScrn, &save1, &save2);
+
     if (flags & PROBE_DETECT) {
 	RADEONProbeDDC(pScrn, info->pEnt->index);
+	RADEONPostInt10Check(pScrn, save1, save2);
 	return TRUE;
     }
 
@@ -1286,11 +1394,13 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 				/* We can't do this until we have a
 				   pScrn->display. */
     xf86CollectOptions(pScrn, NULL);
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, RADEONOptions);
+    if (!(info->Options = xalloc(sizeof(RADEONOptions))))     goto fail;
+    memcpy(info->Options, RADEONOptions, sizeof(RADEONOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, info->Options);
 
     if (!RADEONPreInitWeight(pScrn))    goto fail;
 
-    if (xf86ReturnOptValBool(RADEONOptions, OPTION_FBDEV, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_FBDEV, FALSE)) {
 	info->FBDev = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using framebuffer device\n");
@@ -1311,13 +1421,18 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
     if (!info->FBDev)
 	if (!RADEONPreInitInt10(pScrn, &pInt10)) goto fail;
 
+    RADEONPostInt10Check(pScrn, save1, save2);
+
     if (!RADEONPreInitConfig(pScrn))             goto fail;
 
     if (!RADEONGetBIOSParameters(pScrn, pInt10)) goto fail;
 
     if (!RADEONGetPLLParameters(pScrn))          goto fail;
 
-    if (!RADEONPreInitDDC(pScrn, pInt10))        goto fail;
+    /* shouldn't fail just because we can't get DDC */
+    RADEONPreInitDDC(pScrn, pInt10);
+
+    RADEONPostInt10Check(pScrn, save1, save2);
 
     if (!RADEONPreInitGamma(pScrn))              goto fail;
 
@@ -1501,7 +1616,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			   info->CurrentLayout.pixel_bytes);
 	int maxy        = info->FbMapSize / width_bytes;
 
-	if (xf86ReturnOptValBool(RADEONOptions, OPTION_NOACCEL, FALSE)) {
+	if (xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	    xf86DrvMsg(scrnIndex, X_WARNING,
 		       "Acceleration disabled, not initializing the DRI\n");
 	    info->directRenderingEnabled = FALSE;
@@ -1781,7 +1896,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     xf86SetSilkenMouse(pScreen);
 
 				/* Acceleration setup */
-    if (!xf86ReturnOptValBool(RADEONOptions, OPTION_NOACCEL, FALSE)) {
+    if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (RADEONAccelInit(pScreen)) {
 	    xf86DrvMsg(scrnIndex, X_INFO, "Acceleration enabled\n");
 	    info->accelOn = TRUE;
@@ -1800,7 +1915,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
 				/* Hardware cursor setup */
-    if (!xf86ReturnOptValBool(RADEONOptions, OPTION_SW_CURSOR, FALSE)) {
+    if (!xf86ReturnOptValBool(info->Options, OPTION_SW_CURSOR, FALSE)) {
 	if (RADEONCursorInit(pScreen)) {
 	    int width, height;
 
@@ -2378,7 +2493,11 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 			     ? RADEON_CRTC_INTERLACE_EN
 			     : 0));
 
-    save->crtc_ext_cntl = RADEON_VGA_ATI_LINEAR | RADEON_XCRT_CNT_EN;
+    if (info->Chipset == PCI_CHIP_RADEON_VE) {
+	save->crtc_ext_cntl = RADEON_VGA_ATI_LINEAR | RADEON_CRTC_CRT_ON;
+    } else {
+	save->crtc_ext_cntl = RADEON_VGA_ATI_LINEAR | RADEON_XCRT_CNT_EN;
+    }
     save->dac_cntl      = (RADEON_DAC_MASK_ALL
 			   | RADEON_DAC_VGA_ADR_EN
 			   | (info->dac6bits ? 0 : RADEON_DAC_8BIT_EN));

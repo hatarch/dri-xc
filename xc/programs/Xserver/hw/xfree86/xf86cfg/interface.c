@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/interface.c,v 1.21 2001/04/01 14:00:15 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/interface.c,v 1.23.2.1 2001/05/21 22:24:02 paulo Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -130,7 +130,7 @@ static char XF86Config_path_static[1024];
 static char XkbConfig_path_static[1024];
 Bool xf86config_set = False;
 
-Bool textmode = False;
+Bool textmode = False, nomodules = False;
 
 xf86cfgComputer computer;
 xf86cfgDevice cpu_device;
@@ -171,6 +171,9 @@ static XtActionsRec actions[] = {
     {"testmode-cancel", CancelTestModeAction},
     {"help-close", HelpCancelAction},
     {"expert-close", ExpertCloseAction},
+#ifdef USE_MODULES
+    {"module-options-close", ModuleOptionsCancelAction},
+#endif
 };
 
 static char *device_names[] = {
@@ -214,7 +217,7 @@ main(int argc, char *argv[])
     XGCValues values;
     XF86ConfLayoutPtr lay;
     int i, startedx;
-    char *menuPixmapPath;
+    char *menuPixmapPath = NULL;
     XrmValue from, to;
 
 #ifdef USE_MODULES
@@ -249,6 +252,8 @@ main(int argc, char *argv[])
 	else if (strcmp(argv[i], "-textmode") == 0)
 	    textmode = True;
 #endif
+	else if (strcmp(argv[i], "-nomodules") == 0)
+	    nomodules = True;
     }
 
 #ifdef HAS_NCURSES
@@ -259,8 +264,8 @@ main(int argc, char *argv[])
 #endif
     
     startedx = startx();
-/*    if (XF86Config_path == NULL)
-	XF86Config_path = "/etc/X11/XF86Config-4";*/
+    if (XF86Config_path == NULL)
+	XF86Config_path = "XF86Config-4";
     if (XkbConfig_path == NULL)
 	XkbConfig_path = XkbConfigDir XkbConfigFile;
     toplevel = XtAppInitialize(&appcon, "XF86Cfg",
@@ -271,9 +276,9 @@ main(int argc, char *argv[])
     if (DPY == NULL)
 	DPY = XtDisplay(toplevel);
 
-    if (strlen(menuPixmapPath)) {
-	XtGetApplicationResources(toplevel, (XtPointer)&menuPixmapPath,
-				  appResources, XtNumber(appResources), NULL, 0);
+    XtGetApplicationResources(toplevel, (XtPointer)&menuPixmapPath,
+			      appResources, XtNumber(appResources), NULL, 0);
+    if (menuPixmapPath && strlen(menuPixmapPath)) {
 	from.size = strlen(menuPixmapPath);
 	from.addr = menuPixmapPath;
 	to.size = sizeof(Pixmap);
@@ -479,6 +484,7 @@ main(int argc, char *argv[])
     }
 
 #ifdef USE_MODULES
+    if (!nomodules)
 	LoaderInitializeOptions();
 #endif
 
@@ -1419,7 +1425,7 @@ OptionsCallback(Widget w, XtPointer user_data, XtPointer call_data)
     int i;
     XF86OptionPtr *options;
 #ifdef USE_MODULES
-    xf86cfgDriverOptions *drv_opts = NULL;
+    xf86cfgModuleOptions *drv_opts = NULL;
 #endif
 
     if (config_mode == CONFIG_SCREEN) {
@@ -1446,19 +1452,37 @@ OptionsCallback(Widget w, XtPointer user_data, XtPointer call_data)
 		case KEYBOARD:
 		    options = (XF86OptionPtr*)&(((XF86ConfInputPtr)
 			(computer.devices[i]->config))->inp_option_lst);
+#ifdef USE_MODULES
+		    if (!nomodules) {
+			char *drv = ((XF86ConfInputPtr)
+				(computer.devices[i]->config))->inp_driver;
+
+			if (drv) {
+			    drv_opts = module_options;
+			    while (drv_opts) {
+				if (drv_opts->type == InputModule &&
+				    strcmp(drv_opts->name, drv) == 0)
+				    break;
+				drv_opts = drv_opts->next;
+			    }
+			}
+		    }
+#endif
+
 		    break;
 		case CARD:
 		    options = (XF86OptionPtr*)&(((XF86ConfDevicePtr)
 			(computer.devices[i]->config))->dev_option_lst);
 #ifdef USE_MODULES
-		    {
+		    if (!nomodules) {
 			char *drv = ((XF86ConfDevicePtr)
 				(computer.devices[i]->config))->dev_driver;
 
 			if (drv) {
-			    drv_opts = video_driver_info;
+			    drv_opts = module_options;
 			    while (drv_opts) {
-				if (strcmp(drv_opts->name, drv) == 0)
+				if (drv_opts->type == VideoModule &&
+				    strcmp(drv_opts->name, drv) == 0)
 				    break;
 				drv_opts = drv_opts->next;
 			    }

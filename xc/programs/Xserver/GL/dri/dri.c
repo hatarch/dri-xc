@@ -91,6 +91,7 @@ static void    DRIDestroyDummyContext(ScreenPtr pScreen, Bool hasCtxPriv);
 				   This will make it easy to turn off some
 				   messages later, based on verbosity
 				   level. */
+
 /*
  * Since we're already referencing things from the XFree86 common layer in
  * this file, we'd might as well just call xf86VDrvMsgVerb, and have
@@ -161,7 +162,7 @@ tryagain:
     if (!drmWasAvailable) {
        /* drmOpen loaded the kernel module, print a message to say so */
        DRIDrvMsg(pScreen->myNum, X_INFO,
-                 "[drm] loaded kernel module \"%s\"\n",
+                 "[drm] loaded kernel module for \"%s\" driver\n",
                  pDRIInfo->drmDriverName);
     }
 
@@ -476,6 +477,7 @@ DRICloseScreen(ScreenPtr pScreen)
 	}
 
 	drmClose(pDRIPriv->drmFD);
+
 	xfree(pDRIPriv);
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
     }

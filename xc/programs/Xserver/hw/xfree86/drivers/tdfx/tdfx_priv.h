@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.h,v 1.9 2001/04/05 21:29:17 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.h,v 1.11 2001/06/05 15:54:15 alanh Exp $ */
 
 
 #ifndef _TDFX_FIFO_H_
@@ -11,7 +11,7 @@ typedef int   int32;
 typedef short int16;
 typedef char  int8;
 
-#define CMDFIFO_PAGES 255
+#define CMDFIFO_PAGES 64
 
 #define PROPSAREADATA \
   volatile int fifoPtr; \
@@ -82,6 +82,7 @@ typedef volatile struct _H3CmdFifo
 Bool TDFXInitFifo(ScreenPtr pScreen);
 void TDFXShutdownFifo(ScreenPtr pScreen);
 void TDFXAllocateSlots(TDFXPtr pTDFX, int slots);
+void TDFXSendNOPFifo2D(ScrnInfoPtr pScreen);
 
 #define CHECK_FOR_ROOM(_n) \
 	if ((pTDFX->fifoSlots -= (_n)) < 0) \

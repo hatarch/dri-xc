@@ -28,7 +28,7 @@
  * 
  * GLINT 500TX / MX accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/tx_accel.c,v 1.26 2001/04/19 09:28:32 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/tx_accel.c,v 1.26.2.2 2001/05/30 10:08:19 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -93,8 +93,6 @@ static void TXPolylinesThinSolidWrapper(DrawablePtr pDraw, GCPtr pGC,
    				int mode, int npt, DDXPointPtr pPts);
 static void TXPolySegmentThinSolidWrapper(DrawablePtr pDraw, GCPtr pGC,
  				int nseg, xSegment *pSeg);
-
-#define MAX_FIFO_ENTRIES		15
 
 void
 TXInitializeEngine(ScrnInfoPtr pScrn)
@@ -252,14 +250,14 @@ TXAccelInit(ScreenPtr pScreen)
 					       TRANSPARENCY_ONLY |
 					       BIT_ORDER_IN_BYTE_LSBFIRST;
 
-    pGlint->XAAScanlineColorExpandBuffers[0] =
-	    xnfalloc(((pScrn->virtualX + 63)/32) *4* (pScrn->bitsPerPixel / 8));
-    pGlint->XAAScanlineColorExpandBuffers[1] =
-	    xnfalloc(((pScrn->virtualX + 63)/32) *4* (pScrn->bitsPerPixel / 8));
-
-    infoPtr->NumScanlineColorExpandBuffers = 2;
+    infoPtr->NumScanlineColorExpandBuffers = 1;
+    pGlint->ScratchBuffer                 = xalloc(((pScrn->virtualX+62)/32*4)
+					    + (pScrn->virtualX
+					    * pScrn->bitsPerPixel / 8));
     infoPtr->ScanlineColorExpandBuffers = 
 					pGlint->XAAScanlineColorExpandBuffers;
+    pGlint->XAAScanlineColorExpandBuffers[0] = 
+					pGlint->IOBase + OutputFIFO + 4;
 
     infoPtr->SetupForScanlineCPUToScreenColorExpandFill =
 				TXSetupForScanlineCPUToScreenColorExpandFill;
@@ -268,7 +266,7 @@ TXAccelInit(ScreenPtr pScreen)
     infoPtr->SubsequentColorExpandScanline = 
 				TXSubsequentColorExpandScanline;
 
-    infoPtr->ColorExpandRange = MAX_FIFO_ENTRIES;
+    infoPtr->ColorExpandRange = pGlint->FIFOSize;
 
     infoPtr->WriteBitmap = TXWriteBitmap;
     infoPtr->WritePixmap = TXWritePixmap;
@@ -279,6 +277,8 @@ TXAccelInit(ScreenPtr pScreen)
     if (memory > (16383*1024)) memory = 16383*1024;
     AvailFBArea.y2 = memory / (pScrn->displayWidth * 
 					  pScrn->bitsPerPixel / 8);
+
+    if (AvailFBArea.y2 > 4095) AvailFBArea.y2 = 4095;
 
     xf86InitFBManager(pScreen, &AvailFBArea);
 
@@ -537,43 +537,57 @@ TXSubsequentScanlineCPUToScreenColorExpandFill(
 
     pGlint->dwords = ((w + 31) >> 5); /* dwords per scanline */
 
-    pGlint->cpucount = y;
-    pGlint->cpuheight = h;
-    GLINT_WAIT(6);
-    TXLoadCoord(pScrn, x, pGlint->cpucount, x+w, 1, 0, 1);
+    pGlint->cpucount = h;
+
+    GLINT_WAIT(8);
+    TXLoadCoord(pScrn, x, y, (x+w), h, 0, 1);
+    GLINT_WRITE_REG(PrimitiveTrapezoid | pGlint->FrameBufferReadMode | SyncOnBitMask,
+							Render);
+#if defined(__alpha__)
+    if (0) /* force Alpha to use indirect always */
+#else
+    if ((pGlint->dwords*h) < pGlint->FIFOSize)
+#endif
+    {
+	/* Turn on direct for less than FIFOSize dword colour expansion */
+    	pGlint->XAAScanlineColorExpandBuffers[0] = pGlint->IOBase+OutputFIFO+4;
+	pGlint->ScanlineDirect = 1;
+    	GLINT_WRITE_REG(((pGlint->dwords*h)-1)<<16 | 0x0D, OutputFIFO);
+    	GLINT_WAIT(pGlint->dwords*h);
+    } else {
+	/* Use indirect for anything else */
+    	pGlint->XAAScanlineColorExpandBuffers[0] = pGlint->ScratchBuffer;
+	pGlint->ScanlineDirect   = 0;
+    }
+
+    pGlint->cpucount--;
 }
 
 static void
 TXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 {
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    CARD32 *src;
+    CARD32 *srcp = (CARD32*)pGlint->XAAScanlineColorExpandBuffers[bufno];
     int dwords = pGlint->dwords;
 
-    GLINT_WAIT(7);
-    TXLoadCoord(pScrn, pGlint->startxdom, pGlint->cpucount, pGlint->startxsub, 1, 0, 1);
-
-    GLINT_WRITE_REG(PrimitiveTrapezoid | pGlint->FrameBufferReadMode | SyncOnBitMask,
-							Render);
-
-    src = (CARD32*)pGlint->XAAScanlineColorExpandBuffers[bufno];
-    while (dwords >= infoRec->ColorExpandRange) {
-    	GLINT_WAIT(infoRec->ColorExpandRange);
-    	GLINT_WRITE_REG((infoRec->ColorExpandRange - 2)<<16 | 0x0D, OutputFIFO);
-    	GLINT_MoveDWORDS(
-		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,
-		infoRec->ColorExpandRange - 1);
-    	dwords -= (infoRec->ColorExpandRange - 1);
-	src += (infoRec->ColorExpandRange - 1);
+    if (!pGlint->ScanlineDirect) {
+	while(dwords >= pGlint->FIFOSize) {
+	    GLINT_WAIT(pGlint->FIFOSize);
+            GLINT_WRITE_REG(((pGlint->FIFOSize - 2) << 16) | 0x0D, OutputFIFO);
+	    GLINT_MoveDWORDS(
+			(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
+	 		(CARD32*)srcp, pGlint->FIFOSize - 1);
+	    dwords -= pGlint->FIFOSize - 1;
+	    srcp += pGlint->FIFOSize - 1;
+	}
+	if(dwords) {
+	    GLINT_WAIT(dwords + 1);
+            GLINT_WRITE_REG(((dwords - 1) << 16) | 0x0D, OutputFIFO);
+	    GLINT_MoveDWORDS(
+			(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
+	 		(CARD32*)srcp, dwords);
+	}
     }
-    if (dwords) {
-    	GLINT_WAIT(dwords);
-    	GLINT_WRITE_REG((dwords - 1)<<16 | 0x0D, OutputFIFO);
-    	GLINT_MoveDWORDS(
-		(CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4), src,dwords);
-    }
-    pGlint->cpucount += 1;
 }
 
 void TXSetupForMono8x8PatternFill(
