@@ -56,13 +56,9 @@
    }
 
 
-/*
- * XXX the mgaDDFlush() call here shouldn't be needed.  But without it,
- * the span read routines just don't work reliably. (BrianP)
- */
 #define HW_LOCK()				\
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
-   mgaDDFlush((GLcontext *) ctx);		\
+   FLUSH_BATCH(mmesa);				\
    LOCK_HARDWARE_QUIESCENT(mmesa);
 
 
