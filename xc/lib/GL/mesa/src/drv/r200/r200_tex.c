@@ -62,26 +62,32 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum rwrap )
 {
-   t->pp_txfilter &= ~(R200_CLAMP_S_MASK | R200_CLAMP_T_MASK);
+   GLboolean  is_clamp = GL_FALSE;
+   GLboolean  is_clamp_to_border = GL_FALSE;
+
+   t->pp_txfilter &= ~(R200_CLAMP_S_MASK | R200_CLAMP_T_MASK | R200_BORDER_MODE_D3D);
 
    switch ( swrap ) {
    case GL_REPEAT:
       t->pp_txfilter |= R200_CLAMP_S_WRAP;
       break;
    case GL_CLAMP:
-      t->pp_txfilter |= R200_CLAMP_S_CLAMP_LAST;
+      t->pp_txfilter |= R200_CLAMP_S_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_CLAMP_TO_EDGE:
       t->pp_txfilter |= R200_CLAMP_S_CLAMP_LAST;
       break;
    case GL_CLAMP_TO_BORDER:
-      t->pp_txfilter |= R200_CLAMP_S_CLAMP_BORDER;
+      t->pp_txfilter |= R200_CLAMP_S_CLAMP_GL;
+      is_clamp_to_border = GL_TRUE;
       break;
    case GL_MIRRORED_REPEAT:
       t->pp_txfilter |= R200_CLAMP_S_MIRROR;
       break;
    case GL_MIRROR_CLAMP_ATI:
-      t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_BORDER;
+      t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_MIRROR_CLAMP_TO_EDGE_ATI:
       t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_LAST;
@@ -95,19 +101,22 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txfilter |= R200_CLAMP_T_WRAP;
       break;
    case GL_CLAMP:
-      t->pp_txfilter |= R200_CLAMP_T_CLAMP_LAST;
+      t->pp_txfilter |= R200_CLAMP_T_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_CLAMP_TO_EDGE:
       t->pp_txfilter |= R200_CLAMP_T_CLAMP_LAST;
       break;
    case GL_CLAMP_TO_BORDER:
-      t->pp_txfilter |= R200_CLAMP_T_CLAMP_BORDER;
+      t->pp_txfilter |= R200_CLAMP_T_CLAMP_GL | R200_BORDER_MODE_D3D;
+      is_clamp_to_border = GL_TRUE;
       break;
    case GL_MIRRORED_REPEAT:
       t->pp_txfilter |= R200_CLAMP_T_MIRROR;
       break;
    case GL_MIRROR_CLAMP_ATI:
-      t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_BORDER;
+      t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_MIRROR_CLAMP_TO_EDGE_ATI:
       t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_LAST;
@@ -123,19 +132,22 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txformat_x |= R200_CLAMP_Q_WRAP;
       break;
    case GL_CLAMP:
-      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_LAST;
+      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_CLAMP_TO_EDGE:
       t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_LAST;
       break;
    case GL_CLAMP_TO_BORDER:
-      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_BORDER;
+      t->pp_txformat_x |= R200_CLAMP_Q_CLAMP_GL;
+      is_clamp_to_border = GL_TRUE;
       break;
    case GL_MIRRORED_REPEAT:
       t->pp_txformat_x |= R200_CLAMP_Q_MIRROR;
       break;
    case GL_MIRROR_CLAMP_ATI:
-      t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_BORDER;
+      t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_GL;
+      is_clamp = GL_TRUE;
       break;
    case GL_MIRROR_CLAMP_TO_EDGE_ATI:
       t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_LAST;
@@ -143,6 +155,12 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
    default:
       _mesa_problem(NULL, "bad R wrap mode in %s", __FUNCTION__);
    }
+
+   if ( is_clamp_to_border ) {
+      t->pp_txfilter |= R200_BORDER_MODE_D3D;
+   }
+
+   t->border_fallback = (is_clamp && is_clamp_to_border);
 }
 
 static void r200SetTexMaxAnisotropy( r200TexObjPtr t, GLfloat max )
@@ -258,6 +276,7 @@ static r200TexObjPtr r200AllocTexObj( struct gl_texture_object *texObj )
       /* Initialize non-image-dependent parts of the state:
        */
       t->base.tObj = texObj;
+      t->border_fallback = GL_FALSE;
 
       make_empty_list( & t->base );
 

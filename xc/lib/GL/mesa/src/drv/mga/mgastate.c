@@ -1053,11 +1053,13 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 	     sizeof(sarea->TexState[1]));
    }
 
-   if (sarea->TexState[0].texctl2 !=
-       sarea->TexState[1].texctl2) {
-      memcpy(&sarea->TexState[1],
-	     &sarea->TexState[0],
-	     sizeof(sarea->TexState[0]));
+   if ( (sarea->TexState[0].texctl2 & TMC_borderen_MASK) !=
+	(sarea->TexState[1].texctl2 & TMC_borderen_MASK) ) {
+      const int borderen = sarea->TexState[1].texctl2 & ~TMC_borderen_MASK;
+
+      memcpy( &sarea->TexState[1], &sarea->TexState[0],
+	      sizeof(sarea->TexState[0]) );
+      sarea->TexState[1].texctl2 |= borderen;
       mmesa->dirty |= MGA_UPLOAD_TEX1|MGA_UPLOAD_TEX0;
    }
 

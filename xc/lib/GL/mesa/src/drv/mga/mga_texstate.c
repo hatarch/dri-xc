@@ -658,7 +658,8 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    mmesa->setup.dwgctl |= DC_opcod_texture_trap;
    mmesa->dirty |= MGA_UPLOAD_CONTEXT | (MGA_UPLOAD_TEX0 << unit);
 
-   return GL_TRUE;
+   FALLBACK( ctx, MGA_FALLBACK_BORDER_MODE, t->border_fallback );
+   return !t->border_fallback;
 }
 
 

@@ -57,16 +57,50 @@
 static void 
 mgaSetTexWrapping( mgaTextureObjectPtr t, GLenum swrap, GLenum twrap )
 {
-   GLuint val = 0;
-
-   if (swrap != GL_REPEAT)
-      val |= TMC_clampu_enable;
-
-   if (twrap != GL_REPEAT)
-      val |= TMC_clampv_enable;
+   GLboolean  is_clamp = GL_FALSE;
+   GLboolean  is_clamp_to_edge = GL_FALSE;
 
    t->setup.texctl &= (TMC_clampu_MASK & TMC_clampv_MASK);
-   t->setup.texctl |= val;
+   t->setup.texctl2 &= (TMC_borderen_MASK);
+
+   switch( swrap ) {
+   case GL_REPEAT:
+      break;
+   case GL_CLAMP:
+      t->setup.texctl |= TMC_clampu_enable;
+      is_clamp = GL_TRUE;
+      break;
+   case GL_CLAMP_TO_EDGE:
+      t->setup.texctl |= TMC_clampu_enable;
+      is_clamp_to_edge = GL_TRUE;
+      break;
+   case GL_CLAMP_TO_BORDER:
+      t->setup.texctl |= TMC_clampu_enable;
+      break;
+   default:
+      _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
+   }
+
+   switch( twrap ) {
+   case GL_REPEAT:
+      break;
+   case GL_CLAMP:
+      t->setup.texctl |= TMC_clampv_enable;
+      is_clamp = GL_TRUE;
+      break;
+   case GL_CLAMP_TO_EDGE:
+      t->setup.texctl |= TMC_clampv_enable;
+      is_clamp_to_edge = GL_TRUE;
+      break;
+   default:
+      _mesa_problem(NULL, "bad T wrap mode in %s", __FUNCTION__);
+   }
+
+   if ( is_clamp ) {
+      t->setup.texctl2 |= TMC_borderen_enable;
+   }
+
+   t->border_fallback = (is_clamp && is_clamp_to_edge);
 }
 
 
@@ -266,6 +300,8 @@ mgaAllocTexObj( struct gl_texture_object *tObj )
       t->setup.texfilter = (TF_minfilter_nrst 
 			    | TF_magfilter_nrst 
 			    | TF_filteralpha_enable);
+
+      t->border_fallback = GL_FALSE;
 
       make_empty_list( & t->base );
 

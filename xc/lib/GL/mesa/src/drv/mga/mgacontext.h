@@ -59,6 +59,7 @@
 #define MGA_FALLBACK_RENDERMODE     0x10
 #define MGA_FALLBACK_STENCIL        0x20
 #define MGA_FALLBACK_DEPTH          0x40
+#define MGA_FALLBACK_BORDER_MODE    0x80
 
 
 /* Use the templated vertex formats:
@@ -142,6 +143,12 @@ typedef struct mga_texture_object_s
    GLuint             age;
 
    mga_texture_regs_t setup;
+
+   /* If one texture dimension wraps with GL_CLAMP and the other with
+    * GL_CLAMP_TO_EDGE, we have to fallback to software.  We would also have
+    * to fallback for GL_CLAMP_TO_BORDER.
+    */
+   GLboolean          border_fallback;
 } mgaTextureObject_t;
 
 struct mga_hw_state {
