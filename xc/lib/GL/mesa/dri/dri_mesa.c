@@ -165,7 +165,6 @@ __glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
     modes->greenMask = config->greenMask;
     modes->blueMask = config->blueMask;
     modes->alphaMask = config->alphaMask;
-    assert( !modes->rgbMode || ((config->bufferSize & 0x7) == 0) );
     modes->rgbBits = config->bufferSize;
     modes->indexBits = config->bufferSize;
 
