@@ -762,22 +762,22 @@ are handled and required by the core X11 protocol.  Additional types of
 input devices may be attached and utilized via the XInput extension.
 These are usually referred to as ``extended input devices''.
 <P>
-<P>There are some options as to how the front end X server gets its core
+<P>There are some options as to how the front-end X server gets its core
 input devices:
 <P>
 <OL>
 <LI>The physical input devices (e.g., keyboard and mouse) can be
-attached directly to the front end X server.  In this case, the
-keyboard and mouse on the machine running the front end X server
-will be used.  The front end will have drivers to read the raw input
+attached directly to the front-end X server.  In this case, the
+keyboard and mouse on the machine running the front-end X server
+will be used.  The front-end will have drivers to read the raw input
 from those devices and convert it into the required X input events
 (key press/release, pointer button press/release, pointer motion).
-The front end keyboard driver will keep track of keyboard properties
+The front-end keyboard driver will keep track of keyboard properties
 such as key and modifier mappings, autorepeat state, keyboard sound
-and led state.  Similarly the front end pointer driver will keep
+and led state.  Similarly the front-end pointer driver will keep
 track if pointer properties such as the button mapping and movement
 acceleration parameters.  With this option, input is handled fully
-in the front end X server, and the back end X servers are used in a
+in the front-end X server, and the back-end X servers are used in a
 display-only mode.
 
 <P>There are some options for how the input device support could be
@@ -798,56 +798,56 @@ support PS/2 mice and keyboard under Linux.  The mouse driver
 can indirectly handle other mouse types if the Linux utility
 <CODE>gpm</CODE> is used as to translate the native mouse protocol into
 PS/2 mouse format.  These drivers could be adapted and built in
-to the front end X server if this range of hardware and OS
+to the front-end X server if this range of hardware and OS
 support is sufficient.</LI>
 </OL>
 <P>
 </LI>
-<LI>The front end can make use of the core input devices attached
-to a single back end X server.  In this case, the front end will get
-the core input events from that back end, and the keyboard and mouse
+<LI>The front-end can make use of the core input devices attached
+to a single back-end X server.  In this case, the front-end will get
+the core input events from that back-end, and the keyboard and mouse
 used to control the distributed X array will be physically connected
-to that back end.  The keyboard and pointer state will also be
-handled in that back end, with the front end simply acting as a
+to that back-end.  The keyboard and pointer state will also be
+handled in that back-end, with the front-end simply acting as a
 proxy for input-device related X requests.
 </LI>
-<LI>The front end can make use of the core input devices attached
-to one or more of the back end X servers.  This is like option 2,
-except that the core input events from multiple back ends are
-merged into a single input event stream.  This can work sanely
-when only a single set of input devices is used at any given time.
-The keyboard and pointer state will be handled in the front end,
-with changes propagated to the back end servers as needed.  This
-option can work well when the keyboards and pointers on each back
-end are the same.  When they are different (different numbers of
-buttons, different keys, etc) there are issues to resolve in how the
-front end exports a single set of consistent core input devices.
+<LI>The front-end can make use of the core input devices attached
+to one or more of the back-end X servers.  This is like option 2,
+except that the core input events from multiple back-ends are merged
+into a single input event stream.  This can work sanely when only a
+single set of input devices is used at any given time.  The keyboard
+and pointer state will be handled in the front-end, with changes
+propagated to the back-end servers as needed.  This option can work
+well when the keyboards and pointers on each back-end are the same.
+When they are different (different numbers of buttons, different
+keys, etc) there are issues to resolve in how the front-end exports
+a single set of consistent core input devices.
 </LI>
-<LI>A variation on option 3 is to nominate one back end X server
-(or even the front end X server) as providing the core input
+<LI>A variation on option 3 is to nominate one back-end X server
+(or even the front-end X server) as providing the core input
 devices, and allowing access to the core input devices on the other
-back ends as extended input devices.  Among other things, this
+back-ends as extended input devices.  Among other things, this
 would allow the current core devices to be switched at run time,
 and it would allow XInput-aware applications to access the full
 capabilities of each back-end's core input devices simultaneously.
-The back end X servers would not need to support the XInput
+The back-end X servers would not need to support the XInput
 extension for this to work.  The XFree86 implementation of the
 XInput extension allows multiple extended input devices to generate
 core input events, and leveraging this would be an option for
 implementing option 3.
 </LI>
-<LI>The front end server could create a console window that is
-displayed on an X server independent of the back end X servers.
+<LI>The front-end server could create a console window that is
+displayed on an X server independent of the back-end X servers.
 This console window could display things like the physical screen
-layout, and the front end could get its core input events from events
+layout, and the front-end could get its core input events from events
 delivered to the console window.
 </LI>
 </OL>
 <P>
 <P>Although extended input devices are not specifically mentioned in the
 Distributed X requirements, option 4 above could be further extended to
-make extended input devices attached to back end X servers visible,
-and/or to allow extended input devices to be attached to the front end X
+make extended input devices attached to back-end X servers visible,
+and/or to allow extended input devices to be attached to the front-end X
 server.
 <P>
 <P>The bootstrap code (Xdmx) currently has dummy input devices.  These
@@ -864,19 +864,19 @@ in the bootstrap code.
 <P>Input-related work required with the bootstrap code:
 <P>
 <UL>
-<LI>Evaluate using back end input devices vs attaching the input
-devices directly to the front end:
+<LI>Evaluate using back-end input devices vs attaching the input
+devices directly to the front-end:
 
 <UL>
-<LI>Implement back end input in the bootstrap code.</LI>
-<LI>Implement front end input in the bootstrap code.</LI>
+<LI>Implement back-end input in the bootstrap code.</LI>
+<LI>Implement front-end input in the bootstrap code.</LI>
 <LI>Evaluate both options with the bootstrap code extended to
-drive more than one back end.</LI>
+drive more than one back-end.</LI>
 </UL>
 </LI>
 </UL>
 <P>
-<P>Status: Not yet started.
+<P>Status: The input code is complete.  
 <P>
 <P>
 <H2>3.3 Output device handling</H2>
@@ -947,7 +947,7 @@ is maintained both in the front and back-end servers.
 <P>This solution suffers from two main drawbacks.  First, protocol
 requests are sent to all back-end servers -- even those that will
 completely clip the rendering primitive -- which wastes bandwidth
-and processing time.  Second, state is maintained both in the front
+and processing time.  Second, state is maintained both in the front-
 and back-end servers.  These drawbacks are not as severe as in
 option 1 (above) and can either be overcome through optimizations or
 are acceptable.  Therefore, this option will be used in the final
@@ -955,13 +955,7 @@ implementation.
 </LI>
 </OL>
 <P>
-<P>Status: The initial bootstrap code implements option 1 above and
-consists of a single back-end server with the front-end server's feeding
-it via a shadow framebuffer with XPutImage() calls.  This solution is
-temporary and only used as a implementation vehicle that will allow
-independent development of the input and output sections of the DMX
-system.  The next stage in the output device development will implement
-the more efficient Xnest-style option.
+<P>Status: Both the shadow framebuffer and Xnest-style code is complete.
 <P>
 <P>
 <H2>3.4 Optimizing DMX</H2>
@@ -1080,10 +1074,37 @@ unoptimized implementation, based on an Xnest-style implementation.
 <P>The goal of Phase I is to provide fundamental functionality that can
 act as a foundation for ongoing work:
 <OL>
-<LI>Develop the proxy X server</LI>
-<LI>Develop graphical configuration tool</LI>
-<LI>Pass the X Test Suite</LI>
+<LI>Develop the proxy X server
+<UL>
+<LI>The proxy X server will operate on the X11 protocol and
+relay requests as necessary to correctly perform the request.</LI>
+<LI>Work will be based on the existing work for Xinerama and
+Xnest.</LI>
+<LI>Input events and windowing operations are handled in the
+proxy server and rendering requests are repackaged and sent to
+each of the back-end servers for display.</LI>
+<LI>The multiple screen layout (including support for
+operlapping screens) will be user configurable in the XF86Config
+file or through the configuration tool.</LI>
+</UL>
+</LI>
+<LI>Develop graphical configuration tool
+<UL>
+<LI>There will be potentially a large number of X servers to
+configure into a single display.  The tool will allow the user
+to specify which servers are involved in the configuration and
+how they should be laid out.</LI>
+</UL>
+</LI>
+<LI>Pass the X Test Suite
+<UL>
+<LI>The X Test Suite covers the basic X11 operations.  All
+tests known to succeed must correctly operate in the distributed
+X environment.</LI>
+</UL>
+</LI>
 </OL>
+<P>
 <P>For this phase, the back-end X servers are assumed to be unmodified X
 servers that do not support any DMX-related protocol extensions; future
 optimization pathways are considered, but are not implemented; and the
@@ -1092,16 +1113,35 @@ tree (e.g., Xt).
 <P>
 <H3>Results</H3>
 
-<P>General results description.  Using Xnest as default.
+<P>The proxy X server, Xdmx, was developed to distribute X11 protocol
+requests to the set of back-end X servers.  It opens a window on each
+back-end server, which represents the part of the front-end's root
+window that is visible on that screen.  It mirrors window, pixmap and
+other state in each back-end server.  Drawing requests are sent to
+either windows or pixmaps on each back-end server.  This code is based
+on Xnest and uses the existing Xinerama extension.
 <P>
-<P>The configuration file format was defined (see grammar in Xdmx man
-page) and a parser was implemented that is used by the Xdmx server and
-by a standalone xdmxconfig utility.  The parsing support was implemented
-such that it can be easily factored out of the X source tree for use
-with other tools (e.g., vdl).  Support for converting legacy vdl-format
-configuration files to the DMX format is provided by the vdltodmx
-utility.  The xdmxconfig graphics tool can be used to create and edit
-DMX-format configuration files.  The -configfile and -config
+<P>Input events can be taken from (1) devices attached to the back-end
+server, (2) core devices attached directly to the Xdmx server, or (3)
+from a "console" window on anther X server.  Events for these devices
+are gathered, processed and delivered to clients attached to the Xdmx
+server.
+<P>
+<P>An intuitive configuration format was developed to help the user
+easily configure the multiple back-end X servers.  It was defined (see
+grammar in Xdmx man page) and a parser was implemented that is used by
+the Xdmx server and by a standalone xdmxconfig utility.  The parsing
+support was implemented such that it can be easily factored out of the X
+source tree for use with other tools (e.g., vdl).  Support for
+converting legacy vdl-format configuration files to the DMX format is
+provided by the vdltodmx utility.
+<P>
+<P>Originally, the configuration file was going to be a subsection of
+XFree86's XF86Config file, but that was not possible since Xdmx is a
+completely separate X server.  Thus, a separate config file format was
+developed as mentioned above.  In addition, a graphical configuration
+tool, xdmxconfig, was developed to allow the user to create and arrange
+the screens in the configuration file.  The -configfile and -config
 command-line options can be used to start Xdmx using a configuration
 file.
 <P>
@@ -1152,7 +1192,7 @@ interpreted:
 XWriteBitmapFile: Test 3
               
 </PRE>
-<P>Depending on the video card used for the back end, other
+<P>Depending on the video card used for the back-end, other
 failures may also occur because of bugs in the low-level
 driver implementation.  Over time, failures of this kind
 are usually fixed by XFree86, but will show up in Xdmx
@@ -1172,7 +1212,7 @@ additional exploration that was not part of Phase I.
 <P>Xinerama is constantly improving, and the list of
 Xinerama-related failures depends on XFree86 version and
 the underlying graphics hardware.  We tested with a
-variety of hardware, including nVidia, 3dfx, ATI Radeon,
+variety of hardware, including nVidia, S3, ATI Radeon,
 and Matrox G400 (in dual-head mode).  The list below
 includes only those failures that appear to be from the
 Xinerama layer, and does not include failures listed in
@@ -1235,7 +1275,7 @@ have been fixed in the XFree86 4.2.99.x CVS repository.
 
 <P>Running the X Test Suite on Xdmx does not produce any
 failures that cannot be accounted for by the underlying
-Xinerama subsystem used by the front end or by the
+Xinerama subsystem used by the front-end or by the
 low-level device-driver code running on the back-end X
 servers.  The Xdmx server therefore is as ``correct'' as
 possible with respect to the standard set of X Test Suite
@@ -1248,15 +1288,63 @@ expected behavior of DMX.
 <P>
 <H3>Fonts</H3>
 
-<P>Font results
+<P>In phase I, fonts are handled directly by both the front-end and the
+back-end servers, which is required since we must treat each back-end
+server during this phase a a "black box".  What this requires is that
+<B>the front- and back-end servers must share the exact same font
+path</B>.  There are two ways to help make sure that all servers share the
+same font path:
+<P>
+<OL>
+<LI>First, each server can be configured to use the same font
+server.  The font server, xfs, can be configured to serve fonts to
+multiple X servers via TCP.
+</LI>
+<LI>Second, each server can be configured to use the same font
+path and either those font paths can be copied to each back-end
+machine or they can be mounted (e.g., via NFS) on each back-end
+machine.</LI>
+</OL>
+<P>
+<P>One additional concern is that a client program can set its own font
+path, and if it does so, then that font path must be available on each
+back-end machine.
+<P>
+<P>The -fontpath command line option was added to allow users to
+initialize the font path of the front end server.  This font path is
+propogated to each back-end server when the default font is loaded.  If
+there are any problems, an error message is printed, which will describe
+the problem and list the current font path.  For more information about
+setting the font path, see the -fontpath option description in the man
+page.
 <P>
 <H3>Performance</H3>
 
-<P>Performance
+<P>Phase I of development was not intended to optimize performance.  Its
+focus was on completely and correctly handling the base X11 protocol in
+the Xdmx server.  However, several insights were gained during phase I,
+which are listed here for reference during the next phase of
+development.
+<P>
+<OL>
+<LI>Calls to XSync() can slow down rendering since it requires a
+complete round trip to and from a back-end server.  This is
+especially propblematic when communicating over long haul networks.</LI>
+<LI>Sending drawing requests to only the screens that they overlap
+should improve performance.</LI>
+</OL>
 <P>
 <H3>Pixmaps</H3>
 
-<P>Pixmaps
+<P>Pixmaps were originally expected to be handled entirely in the
+front-end X server; however, it was found that this overly complicated
+the rendering code and would have required sending potentially large
+images to each back server that required them when copying from pixmap
+to screen.  Thus, pixmap state is mirrored in the back-end server just
+as it is with regular window state.  With this implementation, the same
+rendering code that draws to windows can be used to draw to pixmaps on
+the back-end server, and no large image transfers are required to copy
+from pixmap to window.
 <P>
 <H2><A NAME="s5">5. Current issues</A></H2>
 
@@ -1273,14 +1361,7 @@ different fonts (e.g., Netscape).  Initially, the font server (xfs) will
 be used to provide the fonts to both the front-end and back-end servers.
 Other possibilities will be investigated during development.
 <P>
-<H2>5.2 Pixmaps</H2>
-
-<P>Is it more efficient to handle pixmaps in the front-end or the
-back-end?  During our initial development, rendering to pixmaps will be
-handled in the front end and transfer the data to the back-end servers
-as necessary.  Alternatives will be investigated during development.
-<P>
-<H2>5.3 Zero width rendering primitives</H2>
+<H2>5.2 Zero width rendering primitives</H2>
 
 <P>To allow pixmap and on-screen rendering to be pixel perfect, all
 back-end servers must render zero width primitives exactly the same as
@@ -1289,14 +1370,7 @@ servers that do not exactly match, zero width primitives will be
 automatically converted to one width primitives.  This can be handled in
 the front-end server via the GC state.
 <P>
-<H2>5.4 Properties, resources and GC state</H2>
-
-<P>Properties, resources and GC state will handled in the front-end
-server and duplicate the state in each back-end server.  During the
-development cycle, other alternatives and optimizations will be
-investigated.
-<P>
-<H2>5.5 DMX extension</H2>
+<H2>5.3 DMX extension</H2>
 
 <P>The DMX extension will provide DMX-aware X clients with the screen
 information (clipping rectangle for each screen relative to the virtual
@@ -1304,7 +1378,7 @@ screen) and window information (window IDs for each back-end window that
 corresponds to each DMX window).  Allowing clients to access this
 information will permit them to directly render to those windows.
 <P>
-<H2>5.6 GLX support</H2>
+<H2>5.4 GLX support</H2>
 
 <P>The utility of the software rendered OpenGL support for non-local
 back-end servers is questionable.  On modern graphics accelerators, it
@@ -1319,7 +1393,7 @@ primitives will be left unsupported and will either return errors or be
 turned into no-ops.  If useful, then the software rendered OpenGL in the
 front-end server will not be implemented.
 <P>
-<H2>5.7 Output scaling</H2>
+<H2>5.5 Output scaling</H2>
 
 <P>With very large tiled displays, it might be difficult to read the
 information on the standard X desktop.  In particular, the cursor can be
@@ -1329,7 +1403,7 @@ scaling the cursor and providing a set of alternate pre-scaled fonts to
 replace the standard fonts that many applications use (e.g., fixed).
 Other options for automatic scaling will also be investigated.
 <P>
-<H2>5.8 Per-screen colormaps</H2>
+<H2>5.6 Per-screen colormaps</H2>
 
 <P>Each screen in the set of back-end X servers should be able to be
 adjusted via the configuration utility.  This support is required to
