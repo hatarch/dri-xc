@@ -30,17 +30,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/glx/indirect_init.h,v 1.2 1999/04/05 05:24:32 martin Exp $
  */
 
 #ifndef _INDIRECT_INIT_H_
 #define _INDIRECT_INIT_H_
 
-#ifdef GLX_DIRECT_RENDERING
-
 #include "glxclient.h"
 
 extern __GLapi *__glXNewIndirectAPI(void);
 
-#endif
 #endif /* _INDIRECT_INIT_H_ */

@@ -32,8 +32,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Brian Paul <brian@precisioninsight.com>
  */
 
-#ifdef GLX_DIRECT_RENDERING
-
 #include "indirect_init.h"
 #include "indirect.h"
 #include "glapi.h"
@@ -404,5 +402,3 @@ __GLapi *__glXNewIndirectAPI(void)
 
     return glAPI;
 }
-
-#endif
