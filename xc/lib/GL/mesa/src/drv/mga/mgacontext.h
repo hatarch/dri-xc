@@ -36,13 +36,9 @@
 #include "types.h"
 
 #include "drm.h"
-#include "mgacommon.h"
 #include "mm.h"
-#include "mgalog.h"
-#include "mgatex.h"
 #include "mgavb.h"
-
-#include "mga_xmesa.h"
+#include "mem.h"
 
 
 #define MGA_SET_FIELD(reg,mask,val)  reg = ((reg) & (mask)) | ((val) & ~(mask))
@@ -61,6 +57,7 @@
 #define MGA_FALLBACK_TEXTURE   0x1
 #define MGA_FALLBACK_BUFFER    0x2
 #define MGA_FALLBACK_LOGICOP   0x4
+#define MGA_FALLBACK_STENCIL   0x8
 
 
 /* For mgaCtx->new_state.
@@ -73,7 +70,8 @@
 #define MGA_NEW_TEXTURE 0x20
 #define MGA_NEW_CULL    0x40
 #define MGA_NEW_WARP    0x80
-#define MGA_NEW_CONTEXT 0x100
+#define MGA_NEW_STENCIL 0x100
+#define MGA_NEW_CONTEXT 0x200
 
 
 typedef void (*mga_interp_func)( GLfloat t, 
@@ -84,15 +82,6 @@ typedef void (*mga_interp_func)( GLfloat t,
 
 
 
-/* if type == MGA_COLORBUFFER */
-#define MGA_PF_MASK  0xf0
-#define MGA_PF_INDEX 0
-#define MGA_PF_565   (1 << 4)
-#define MGA_PF_555   (9 << 4)
-#define MGA_PF_888   (3 << 4)
-#define MGA_PF_8888  (10 << 4)
-#define MGA_PF_HASALPHA (8 << 4)
-
 
 
 /* Reasons why the GL_BLEND fallback mightn't work:
@@ -100,21 +89,29 @@ typedef void (*mga_interp_func)( GLfloat t,
 #define MGA_BLEND_ENV_COLOR 0x1
 #define MGA_BLEND_MULTITEX  0x2
 
-struct mga_elt_tab {
-   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
+struct mga_elt_tab;
+struct mga_texture_object_s;
+struct mga_screen_private_s;
 
-   void (*build_tri_verts)( mgaContextPtr mmesa, 
-			    struct vertex_buffer *VB, 
-			    GLfloat *O, GLuint *elt );
+#define MGA_TEX_MAXLEVELS 5
 
-   void (*interp)( GLfloat t, GLfloat *O, 
-		   const GLfloat *I, const GLfloat *J );
-
-   void (*project_and_emit_verts)( mgaContextPtr mmesa,
-				   const GLfloat *verts,
-				   GLuint *elts,
-				   int nr );
-};
+typedef struct mga_texture_object_s 
+{
+	struct mga_texture_object_s *next;	
+	struct mga_texture_object_s *prev;	
+	struct gl_texture_object *tObj;
+        struct mga_context_t *ctx;
+	PMemBlock	MemBlock;               
+	GLuint		offsets[MGA_TEX_MAXLEVELS];
+        int             lastLevel;
+        GLuint         dirty_images;
+	GLuint		totalSize;		
+	int		texelBytes;
+	GLuint 	age;
+        int             bound;
+        int             heap;	/* agp or card */
+        int             Setup[MGA_TEX_SETUP_SIZE];
+} mgaTextureObject_t;
 
 struct mga_context_t {
 
@@ -135,14 +132,15 @@ struct mga_context_t {
 
    /* Map GL texture units onto hardware.
     */
-   mgaUI32 multitex;
-   mgaUI32 tmu_source[2];
-   mgaUI32 tex_dest[2];
-
+   GLuint multitex;
+   GLuint tmu_source[2];
+   GLuint tex_dest[2];
+   
+   GLboolean default32BitTextures;
 
    /* Manage fallbacks 
     */
-   mgaUI32 IndirectTriangles;
+   GLuint IndirectTriangles;
    int Fallback;  
 
 
@@ -178,9 +176,14 @@ struct mga_context_t {
    GLuint        vertsize;
    GLushort      MonoColor;
    GLushort      ClearColor;
+   GLuint        ClearDepth;
    GLuint        poly_stipple;
    GLfloat       depth_scale;
    
+   GLuint        depth_clear_mask;
+   GLuint        stencil_clear_mask;
+   GLuint        hw_stencil;
+
    /* Dma buffers
     */
    drmBufPtr  vertex_dma_buffer;
@@ -201,6 +204,8 @@ struct mga_context_t {
    XF86DRIClipRectRec draw_rect;
    drm_clip_rect_t scissor_rect;
    int scissor;
+   
+   XF86DRIClipRectRec tmp_boxes[2][MGA_NR_SAREA_CLIPRECTS];
 
 
    /* Texture aging and DMA based aging.
@@ -220,7 +225,7 @@ struct mga_context_t {
    Display *display;
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
-   mgaScreenPrivate *mgaScreen; 
+   struct mga_screen_private_s *mgaScreen; 
    drm_mga_sarea_t *sarea;
 
 
@@ -235,34 +240,6 @@ struct mga_context_t {
    GLfloat device_matrix[16];
 };
 
-
-
-
-typedef struct {
-
-	/* dma stuff */
-        mgaUI32         systemTexture;
-
-        mgaUI32         default32BitTextures;
-        
-	/* options */
-	mgaUI32		nullprims;  /* skip all primitive generation */
-        mgaUI32         noFallback;
- 	
-	/* performance counters */	
-	mgaUI32		c_textureUtilization;
-	mgaUI32		c_textureSwaps;
-	mgaUI32		c_setupPointers;
-	mgaUI32		c_triangles;
-	mgaUI32		c_points;
-	mgaUI32		c_lines;
-	mgaUI32		c_drawWaits;
-	mgaUI32		c_dmaFlush;
-	mgaUI32		c_overflows;
-
-} mgaGlx_t;
-
-extern mgaGlx_t	mgaglx;
 
 
 #define MGAPACKCOLOR555(r,g,b,a) \
@@ -294,9 +271,9 @@ extern int MGA_DEBUG;
 #define DEBUG_VERBOSE_IOCTL  0x10
 #define DEBUG_VERBOSE_2D     0x20
 
-static __inline__ mgaUI32 mgaPackColor(mgaUI32 cpp,
-				       mgaUI8 r, mgaUI8 g, 
-				       mgaUI8 b, mgaUI8 a)
+static __inline__ GLuint mgaPackColor(GLuint cpp,
+				      GLubyte r, GLubyte g, 
+				      GLubyte b, GLubyte a)
 {
   switch (cpp) {
   case 2:
@@ -315,5 +292,24 @@ static __inline__ mgaUI32 mgaPackColor(mgaUI32 cpp,
 #define SUBPIXEL_X (-0.5F)
 #define SUBPIXEL_Y (-0.5F + 0.125)
 
+
+typedef struct mga_context_t mgaContext;
+typedef struct mga_context_t *mgaContextPtr;
+
+struct mga_elt_tab {
+   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
+
+   void (*build_tri_verts)( mgaContextPtr mmesa, 
+			    struct vertex_buffer *VB, 
+			    GLfloat *O, GLuint *elt );
+
+   void (*interp)( GLfloat t, GLfloat *O, 
+		   const GLfloat *I, const GLfloat *J );
+
+   void (*project_and_emit_verts)( mgaContextPtr mmesa,
+				   const GLfloat *verts,
+				   GLuint *elts,
+				   int nr );
+};
 
 #endif
