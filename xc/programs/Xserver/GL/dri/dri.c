@@ -417,16 +417,13 @@ void
 DRICloseScreen(ScreenPtr pScreen)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    DRIInfoPtr       pDRIInfo;
     drmContextPtr    reserved;
     int              reserved_count;
 
     if (pDRIPriv && pDRIPriv->directRenderingSupport) {
 
-	if (pDRIPriv->wrap.AdjustFrame) {
-	    ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
-	    pScrn->AdjustFrame         = pDRIPriv->wrap.AdjustFrame;
-	    pDRIPriv->wrap.AdjustFrame = NULL;
-	}
+        pDRIInfo = pDRIPriv->pDriverInfo;
 
 	if (pDRIPriv->pDriverInfo->driverSwapMethod != DRI_KERNEL_SWAP) {
 	    if (!drmRemoveSIGIOHandler(pDRIPriv->drmFD)) {
@@ -476,6 +473,27 @@ DRICloseScreen(ScreenPtr pScreen)
 	}
 
 	drmClose(pDRIPriv->drmFD);
+
+	/* Unwrap DRI Functions */
+	if (pDRIInfo->wrap.ValidateTree) {
+    	    pScreen->ValidateTree = pDRIPriv->wrap.ValidateTree;
+       	}
+	if (pDRIInfo->wrap.PostValidateTree) {
+	    pScreen->PostValidateTree = pDRIPriv->wrap.PostValidateTree;
+	}
+	if (pDRIInfo->wrap.WindowExposures) {
+	    pScreen->WindowExposures = pDRIPriv->wrap.WindowExposures;
+	}
+	if (pDRIInfo->wrap.CopyWindow) {
+	    pScreen->CopyWindow = pDRIPriv->wrap.CopyWindow;
+	}
+	if (pDRIInfo->wrap.ClipNotify) {
+	    pScreen->ClipNotify = pDRIPriv->wrap.ClipNotify;
+	}
+	if (pDRIInfo->wrap.AdjustFrame) {
+	    ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
+	    pScrn->AdjustFrame         = pDRIPriv->wrap.AdjustFrame;
+	}
 
 	xfree(pDRIPriv);
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
