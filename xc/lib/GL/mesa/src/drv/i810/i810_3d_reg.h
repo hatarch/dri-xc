@@ -75,7 +75,8 @@
  *     4: DR4_*
  */
 #define GFX_OP_DRAWRECT_INFO   ((0x3<<29)|(0x1d<<24)|(0x80<<16)|(0x3))
-#define DR1_RECT_CLIP_ENABLE   (0x1<<31)
+#define DR1_RECT_CLIP_ENABLE   (0x0<<31)
+#define DR1_RECT_CLIP_DISABLE  (0x1<<31)
 #define DR1_X_DITHER_BIAS_MASK (0x3<<26)
 #define DR1_X_DITHER_BIAS_SHIFT      26
 #define DR1_Y_DITHER_BIAS_MASK (0x3<<24)
@@ -628,6 +629,31 @@ typedef struct {
 #define DV_PF_565           (0x2<<8)
 
 
+
+
+#define GFX_OP_ANTIALIAS         ((0x3<<29)|(0x6<<24))
+#define AA_UPDATE_EDGEFLAG       (1<<13)
+#define AA_ENABLE_EDGEFLAG       (1<<12)
+#define AA_UPDATE_POLYWIDTH      (1<<11)
+#define AA_POLYWIDTH_05          (1<<9)
+#define AA_POLYWIDTH_10          (2<<9)
+#define AA_POLYWIDTH_20          (3<<9)
+#define AA_POLYWIDTH_40          (4<<9)
+#define AA_UPDATE_LINEWIDTH      (1<<8)
+#define AA_LINEWIDTH_05          (1<<6)
+#define AA_LINEWIDTH_10          (2<<6)
+#define AA_LINEWIDTH_20          (3<<6)
+#define AA_LINEWIDTH_40          (4<<6)
+#define AA_UPDATE_BB_EXPANSION   (1<<5)
+#define AA_BB_EXPANSION_SHIFT    2
+#define AA_UPDATE_AA_ENABLE      (1<<1)
+#define AA_ENABLE                (1<<0)
+
+#define GFX_OP_STIPPLE           ((0x3<<29)|(0x1d<<23)|(0x83<<16))
+#define ST1_ENABLE               (1<<16)
+#define ST1_MASK                 (0xffff)
+
+
 /* Indices into buf.Setup where various bits of state are mirrored per
  * context and per buffer.  These can be fired at the card as a unit,
  * or in a piecewise fashion as required.
@@ -675,7 +701,7 @@ typedef struct {
 #define I810_CTXREG_PV    15	/* GFX_OP_PV_RULE -- Invarient! */
 #define I810_CTXREG_ZA    16	/* GFX_OP_ZBIAS_ALPHAFUNC */
 
-#define I810_CTX_SETUP_SIZE (16) /* pad to qword */
+#define I810_CTX_SETUP_SIZE (18) /* pad to qword */
 
 
 /* Cliprect state - keep seperate from context as it is used for

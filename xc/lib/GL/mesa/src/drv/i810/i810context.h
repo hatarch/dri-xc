@@ -42,8 +42,10 @@ typedef struct i810_context_t *i810ContextPtr;
 #include "i810vb.h"
 
 
-/* Hmmm */
-#define FALLBACK_TEXTURE   1
+
+#define I810_FALLBACK_TEXTURE   0x1
+#define I810_FALLBACK_BUFFER    0x2
+
 
 
 /* for i810ctx.new_state - manage GL->driver state changes
@@ -116,17 +118,13 @@ struct i810_context_t {
    /* DRI stuff
     */
    GLframebuffer *glBuffer;
-
-
    
+   int drawOffset;
+
+   GLuint Fallback;
+
    GLuint needClip;
-   GLuint clipMinX;
-   GLuint clipMaxX;
-   GLuint clipMinY;
-   GLuint clipMaxY;
 
-   GLboolean haveDoubleBuffer;
-   
    drmContext hHWContext;
 
    __DRIdrawablePrivate *driDrawable;
@@ -138,18 +136,15 @@ struct i810_context_t {
 /* To remove all debugging, make sure I810_DEBUG is defined as a
  * preprocessor symbol, and equal to zero.  
  */
-/*  #define I810_DEBUG 0    */
+#define I810_DEBUG 0   
 #ifndef I810_DEBUG
 /*  #warning "Debugging enabled - expect reduced performance" */
 extern int I810_DEBUG;
 #endif
 
-#define DEBUG_VERBOSE_ACCEL  0x1
-#define DEBUG_VERBOSE_SYNC   0x2
-#define DEBUG_VERBOSE_VGA    0x4
+#define DEBUG_VERBOSE_2D     0x1
 #define DEBUG_VERBOSE_RING   0x8
 #define DEBUG_VERBOSE_OUTREG 0x10
-#define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_ALWAYS_SYNC    0x40
 #define DEBUG_VERBOSE_MSG    0x80
 #define DEBUG_NO_OUTRING     0x100

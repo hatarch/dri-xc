@@ -151,7 +151,7 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
     stamp=dPriv->lastStamp;						\
     XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
     if (*(dPriv->pStamp)!=stamp) __ret=2;				\
-    if (__ret) ;  i810XMesaUpdateState(gCC, __ret==2);			\
+    if (__ret) i810XMesaUpdateState(gCC, __ret==2);			\
     /*  if (i810Ctx->dirty && upd) */ i810EmitHwStateLocked( i810Ctx );	\
     DEBUG_LOCK();							\
   } while (0)
@@ -171,26 +171,25 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
 #define BEGIN_BOARD_LOCK(x) LOCK_HARDWARE(x)
 #define END_BOARD_LOCK() UNLOCK_HARDWARE()
 
-extern void i810EmitScissorValues( i810ContextPtr imesa );
+extern void i810EmitScissorValues( i810ContextPtr imesa, 
+				   XF86DRIClipRectPtr box,
+				   int emit );
+
 
 /*
   This pair of macros makes a loop over the drawing operations
   so it is not self contained and doesn't have the nice single 
   statement semantics of most macros
 */
-#define BEGIN_CLIP_LOOP(x)	\
-  do {				\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
-    int _nc = dPriv->numClipRects; \
-    LOCK_HARDWARE(x); \
-    while (_nc--) { \
-      if (i810Ctx->needClip) { \
-        i810Ctx->clipMinX=dPriv->pClipRects[_nc].x1; \
-        i810Ctx->clipMaxX=dPriv->pClipRects[_nc].x2; \
-        i810Ctx->clipMinY=dPriv->pClipRects[_nc].y1; \
-        i810Ctx->clipMaxY=dPriv->pClipRects[_nc].y2; \
-        i810EmitScissorValues(i810Ctx); \
-      }
+#define BEGIN_CLIP_LOOP(x)						\
+  do {									\
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
+    int _nc = dPriv->numClipRects;					\
+    LOCK_HARDWARE(x);							\
+    while (_nc--) {							\
+      if (x && i810Ctx->needClip) 					\
+        i810EmitScissorValues(i810Ctx, &(dPriv->pClipRects[_nc]), 1);	\
+
 
 #define END_CLIP_LOOP() \
     } \

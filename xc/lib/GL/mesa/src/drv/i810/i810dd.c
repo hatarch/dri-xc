@@ -105,6 +105,9 @@ void i810DDExtensionsInit( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
 
 
+   if (0) gl_extensions_disable( ctx, "GL_ARB_multitexture" );
+
+
    /* We do support tex_env_add, however
     */
    gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );

@@ -92,7 +92,7 @@ typedef struct i810_batch_buffer {
 #define OUT_BATCH(val) {					\
    *(volatile unsigned int *)(virt + outbatch) = val;		\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)				\
-      fprintf(stderr, "OUT_BATCH %x: %x\n", outbatch/4, (int)(val));	\
+      fprintf(stderr, "OUT_BATCH %x: %x\n", (int)(outbatch/4), (int)(val));	\
    outbatch += 4;						\
 }
    
@@ -136,7 +136,7 @@ extern int _I810Sync( void );
 
 #define OUT_RING(n) {					\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
-      fprintf(stderr, "OUT_RING %x: %x\n", outring, n);	\
+      fprintf(stderr, "OUT_RING %x: %x\n", outring, (int)(n));	\
    if (!(I810_DEBUG & DEBUG_NO_OUTRING)) {		\
       *(volatile unsigned int *)(virt + outring) = n;	\
       outring += 4;					\
@@ -156,17 +156,21 @@ extern int _I810Sync( void );
    if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);		\
    i810glx.LpRing.space -= n*4;						\
    if (I810_DEBUG & DEBUG_VERBOSE_RING) {				\
-      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
       fprintf(stderr, "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);	\
-      if (tail != i810glx.LpRing.tail) {				\
-	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
-		    tail, i810glx.LpRing.tail);				\
-         exit(1);							\
-      }									\
    }									\
+   i810glx.LpRing.synced = 0;						\
    outring = i810glx.LpRing.tail;					\
    ringmask = i810glx.LpRing.tail_mask;					\
    virt = i810glx.LpRing.virtual_start;			
+
+
+#define EXTRAAA \
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      if (tail != i810glx.LpRing.tail) {				\
+	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
+		    (int) tail, (int) i810glx.LpRing.tail);				\
+         exit(1);							\
+      }									\
 
 #define INREG(addr)         *(volatile CARD32 *)(i810glx.MMIOBase + (addr))
 #define INREG16(addr)       *(volatile CARD16 *)(i810glx.MMIOBase + (addr))
@@ -180,7 +184,7 @@ extern int _I810Sync( void );
 } while (0)
 
 
-
+extern void i810FinishPrim( void );
 
 /* Need some work to be able to do primitives this way.
  */
@@ -188,6 +192,7 @@ extern int _I810Sync( void );
 #define ADVANCE_BATCH() ADVANCE_LP_RING()
 #define OUT_BATCH(val) OUT_RING(val)
 #define FINISH_PRIM() OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail)
+/*  #define FINISH_PRIM() i810FinishPrim */
 
 #endif
 

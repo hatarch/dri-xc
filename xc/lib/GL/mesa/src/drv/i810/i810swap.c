@@ -49,8 +49,9 @@ static int i810BackToFront( i810ContextPtr imesa )
 	 int start = ofs + pbox->x1*i810Screen->cpp + pbox->y1*pitch;
 	 int dst = pbox->x1*i810Screen->cpp + pbox->y1*i810Screen->fbStride;
 	 
-	 fprintf(stderr, "i810BackToFront %d,%d-%dx%d\n",
-		 pbox->x1,pbox->y1,w,h);
+	 if (I810_DEBUG&DEBUG_VERBOSE_2D) 
+	    fprintf(stderr, "i810BackToFront %d,%d-%dx%d\n",
+		    pbox->x1,pbox->y1,w,h);
 
 	 {
 	    BEGIN_BATCH( 6 );
@@ -91,7 +92,7 @@ static void ClearBox( i810ContextPtr imesa,
       int x2 = x1 + cw;
       int y2 = y1 + ch;
 
-      if (i810Ctx->needClip) {
+      if (imesa->needClip) {
 	 int rx1 = dPriv->pClipRects[_nc].x1;
 	 int ry1 = dPriv->pClipRects[_nc].y1;
 	 int rx2 = dPriv->pClipRects[_nc].x2;
@@ -125,7 +126,7 @@ static void ClearBox( i810ContextPtr imesa,
 	 OUT_BATCH( i810PackColor( i810Screen->fbFormat, r, g, b, 0 ) );
 	 OUT_BATCH( 0 );
 
-	 if (1) 
+	 if (I810_DEBUG&DEBUG_VERBOSE_2D) 
 	    fprintf(stderr, "box %d,%x %d,%d col %x (%d,%d,%d)\n", 
 		    (int)x1,(int)y1, (int)x2,(int)y2,
 		    (int)i810PackColor( i810Screen->fbFormat, r, g, b, 0 ), 
@@ -215,18 +216,14 @@ static void i810SendDmaFlush( void )
 
 void i810SwapBuffers( i810ContextPtr imesa )
 {
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, "i810SwapBuffers()\n");
+
    LOCK_HARDWARE(0);
-
    i810SendDmaFlush();
-
-/*     if ( i810glx.boxes )  */
+   if ( i810glx.boxes )  
       i810PerformanceBoxes( imesa );
-
    i810BackToFront( imesa );
-
-/*     i810DmaFlush(); */
-
-   _I810Sync();			/* why not... */
-
+/*     _I810Sync();		 */
    UNLOCK_HARDWARE();
 }

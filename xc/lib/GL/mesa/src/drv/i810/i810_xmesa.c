@@ -224,7 +224,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->glBuffer = gl_create_framebuffer(v->gl_visual);
 
 
-   imesa->haveDoubleBuffer=GL_TRUE; /* Bogus??? */
    imesa->needClip=1;
 
    /* Utah stuff
@@ -325,12 +324,7 @@ void XMesaSwapBuffers(XMesaBuffer bogus)
    i810ContextPtr imesa = i810Ctx; 
 
    FLUSH_VB( imesa->glCtx, "swap buffers" );
-
-   if (imesa->haveDoubleBuffer) {
-      i810SwapBuffers(imesa);
-   } else {
-      fprintf(stderr, "No double buffer\n");
-   }
+   i810SwapBuffers(imesa);
 }
 
 
@@ -340,11 +334,8 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
    int x0, x1, y0, y1;
+   XF86DRIClipRectRec box;
 
-   /* Need to set up the drawing rectangle here: 
-    */
-   
-   
    /* Single onscreen drawing rectangle, normally the window clipped
     * to screen dimensions, but might also include the single scissor
     * rect from GL:
@@ -353,10 +344,11 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
    y0 = dPriv->y;
    x1 = x0 + dPriv->w;
    y1 = y0 + dPriv->h;
-   
-   fprintf(stderr, "Emit (win moved) dpriv %d,%d %dx%d\n",
-	   dPriv->x, dPriv->y,
-	   dPriv->w, dPriv->h);
+
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, "Emit (win moved) dpriv %d,%d %dx%d\n",
+	      dPriv->x, dPriv->y,
+	      dPriv->w, dPriv->h);
 
    if (x0 < 0) x0 = 0;
    if (y0 < 0) y0 = 0;
@@ -370,28 +362,32 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
 
    /* Real origin of the window - may be offscreen
     */
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, "origin %d,%d\n", dPriv->x, dPriv->y);
+
    imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | 
 					   (((unsigned int)dPriv->x)&0xFFFF));
 
    switch (dPriv->numClipRects) {
    case 0:
-      imesa->clipMinX=dPriv->x;
-      imesa->clipMaxX=dPriv->x+dPriv->w;
-      imesa->clipMinY=dPriv->y;
-      imesa->clipMaxY=dPriv->y+dPriv->h;
+      box.x1 = 0;		/* bogus values */
+      box.y1 = 0;
+      box.x2 = 1;
+      box.y2 = 1;
       imesa->needClip=0;
+      i810EmitScissorValues( imesa, &box, 0 );
       break;
    case 1:
-      imesa->clipMinX=dPriv->pClipRects[0].x1;
-      imesa->clipMaxX=dPriv->pClipRects[0].x2;
-      imesa->clipMinY=dPriv->pClipRects[0].y1;
-      imesa->clipMaxY=dPriv->pClipRects[0].y2;
       imesa->needClip=0;
+      i810EmitScissorValues( imesa, &dPriv->pClipRects[0], 0 );
       break;
    default:
       imesa->needClip=1;
+      i810EmitScissorValues( imesa, &dPriv->pClipRects[0], 0 );
+      break;
    }
-   imesa->dirty |= (I810_UPLOAD_BUFFERS | I810_EMIT_CLIPRECT);
+
+   imesa->dirty |= I810_UPLOAD_BUFFERS | I810_EMIT_CLIPRECT;
 }
 
 
@@ -410,17 +406,13 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
       gCC     = c;
       i810Ctx = (i810ContextPtr)c->private;
 
-      fprintf(stderr, "Make current\n");
+      gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
 
       i810Ctx->driDrawable = dPriv;
-
-      gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
       i810Ctx->dirty = ~0;
    
       i810XMesaWindowMoved( gCC );
-      
-      /* Why is this here???
-       */
+
       if (!i810Ctx->glCtx->Viewport.Width)
 	 gl_Viewport(i810Ctx->glCtx, 0, 0, dPriv->w, dPriv->h);
 
@@ -442,14 +434,21 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
 					  sizeof(XF86DRISAREARec));
    int me = dPriv->driContextPriv->hHWContext;
 
-   if (saPriv->ringOwner != me ||
-       saPriv->ctxOwner != me || 
-       saPriv->texOwner != me || 
-       windowMoved)
-      fprintf(stderr, 
-	      "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
-	      windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
-	      saPriv->texOwner);
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, ".");
+
+
+   i810glx.LpRing.synced = 0;
+
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      if (saPriv->ringOwner != me ||
+	  saPriv->ctxOwner != me || 
+	  saPriv->texOwner != me || 
+	  windowMoved)       
+	 fprintf(stderr, 
+		 "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
+		 windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
+		 saPriv->texOwner);
 
    /* If another client has touched the ringbuffer, need to update 
     * where we think the pointers are:

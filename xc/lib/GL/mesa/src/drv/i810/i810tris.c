@@ -196,7 +196,6 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
 #else
 
-
 /* Hardware lock is held.
  */
 GLuint *i810AllocPrimitiveVerts( int dwords ) 
@@ -216,7 +215,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_RING)
 	    fprintf(stderr, "\n\nwrap case in i810AllocPrimitiveVerts\n\n");
-
+	 
 	 for (i = 0 ; i < dwords ; i++)
 	    OUT_RING( 0 );
 	 ADVANCE_LP_RING();
@@ -224,15 +223,27 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
       else 
       {
 	 i810glx.LpRing.tail = outring + dwords * 4;
-
+	 
 	 if ((orig_dwords & 1) == 0)
 	    OUT_RING(0);
-
+	 
 	 OUT_RING( GFX_OP_PRIMITIVE | PR_TRIANGLES | (orig_dwords-1) );
 	 return (GLuint *)(virt + outring);
       }
    }
 }
+
+#if 0
+void i810FinishPrim( void )
+{
+   char *virt = i810glx.LpRing.virtual_start;
+
+   for (i = i810glx.LpRing.head ; i != i810glx.LpRing.tail ; i += 4) 
+      fprintf(stderr, "prim %x (%f)", *(virt + i), *(float *)(virt + i));
+
+   OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail);
+}
+#endif 
 #endif
 
 

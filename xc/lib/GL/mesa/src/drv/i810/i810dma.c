@@ -58,17 +58,13 @@ GLuint i810ActiveDmaBuffer = 0;
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
 /*     		  | DEBUG_ALWAYS_SYNC  */
-/*    		  | DEBUG_VERBOSE_ACCEL  */
-/*  		  | DEBUG_VERBOSE_SYNC */
-/*  		  | DEBUG_VERBOSE_VGA */
 /*  		  | DEBUG_VERBOSE_RING    */
 /*  		  | DEBUG_VERBOSE_OUTREG  */
-/*  		  | DEBUG_VERBOSE_MEMORY */
-/*  		  | DEBUG_ALWAYS_SYNC */
 /*  		  | DEBUG_VERBOSE_MSG */
 /*  		  | DEBUG_NO_OUTRING */
 /*  		  | DEBUG_NO_OUTREG */
 /*  		  | DEBUG_VERBOSE_API */
+/*  		  | DEBUG_VERBOSE_2D */
 		  );
 #endif
 
@@ -130,6 +126,7 @@ void i810DmaFinish( void ) {
 	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 #else
+	fprintf(stderr, "i810DmaFinish\n");
 	_I810Sync();
 #endif
 }
@@ -267,7 +264,7 @@ _I810WaitLpRing( int n, int timeout_usec )
 	if (timeout_usec == 0)
 		timeout_usec = 3000000;
 
-	if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
+	if (I810_DEBUG & DEBUG_VERBOSE_API)
 		fprintf(stderr, "I810WaitLpRing %d\n", n);
 
 	while (ring->space < n) 
@@ -302,7 +299,7 @@ _I810WaitLpRing( int n, int timeout_usec )
 int
 _I810Sync( void ) 
 {
-   if (I810_DEBUG & (DEBUG_VERBOSE_ACCEL|DEBUG_VERBOSE_SYNC))
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "I810Sync\n");
    
    /* Send a flush instruction and then wait till the ring is empty.
@@ -315,6 +312,8 @@ _I810Sync( void )
       OUT_RING( 0 );		/* pad to quadword */
       ADVANCE_LP_RING();
    }
+
+   i810glx.LpRing.synced = 1;
 
    return _I810WaitLpRing( i810glx.LpRing.mem.Size - 8, 0 );	
 }

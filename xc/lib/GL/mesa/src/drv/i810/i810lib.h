@@ -48,6 +48,7 @@ struct i810_ring_buffer {
    int head;
    int tail;
    int space;
+   int synced;
 };
 
 typedef struct {

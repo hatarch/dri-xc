@@ -36,14 +36,15 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    static GLushort ccol = 0;
 
 
-   
-   if (!ccol) {
-      srand((int)getpid());
-      ccol = 1+(int) (65535.0*rand()/(RAND_MAX+1.0));
-   }
+   if (0)
+      if (!ccol) {
+	 srand((int)getpid());
+	 ccol = 1+(int) (65535.0*rand()/(RAND_MAX+1.0));
+      }
 
-   i810Msg(10, "i810Clear( %i, %i, %i, %i, %i )\n",
-	   mask, x, y, width, height );
+   if (I810_DEBUG&DEBUG_VERBOSE_API)
+      fprintf(stderr, "i810Clear( %d, %d, %d, %d, %d )\n",
+	      (int)mask, (int)cx, (int)cy, (int)cwidth, (int)cheight );
 	
    c = imesa->ClearColor;
    c = ccol;
@@ -56,12 +57,13 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       int _nc = dPriv->numClipRects;
       
       /* The cliprects have window origin or screen origin???
-      cx += dPriv->x;
-      cy += dPriv->y;
        */
 
       /* flip top to bottom */
       cy = dPriv->h-cy-cheight;
+
+      cx += dPriv->x;
+      cy += dPriv->y;
    
       
       LOCK_HARDWARE(0);
@@ -75,19 +77,10 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       }
 
       while (_nc--) {	 
-	 GLint x, y, width, height;
-
-	 if (i810Ctx->needClip) {
-	    x = dPriv->pClipRects[_nc].x1;
-	    width = dPriv->pClipRects[_nc].x2 - x;
-	    y = dPriv->pClipRects[_nc].y1;
-	    height = dPriv->pClipRects[_nc].y2 - y;
-	 } else {
-	    x = dPriv->x;
-	    width = dPriv->w;
-	    y = dPriv->y;
-	    height = dPriv->h;
-	 }
+	 GLint x = dPriv->pClipRects[_nc].x1;
+	 GLint width = dPriv->pClipRects[_nc].x2 - x;
+	 GLint y = dPriv->pClipRects[_nc].y1;
+	 GLint height = dPriv->pClipRects[_nc].y2 - y;
 
 	 /* Need to intersect cliprect with rectangle supplied by
 	  * calling function.
@@ -98,21 +91,28 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    if ( x + width > cx + cwidth ) width = cx + cwidth - x;
 	    if ( y + height > cy + cheight ) height = cy + cheight - y;
 
-	    fprintf(stderr, "clear clipped rect %d,%d %dx%d\n", 
-		    x,y,width,height);
+	    if (I810_DEBUG&DEBUG_VERBOSE_2D) 
+	       fprintf(stderr, "clear clipped rect %d,%d %dx%d\n", 
+		       (int) x, (int) y, (int) width, (int) height);
 
 	    if (width <= 0 || height <= 0)
 	       continue;
 
 	 }
-	 else
-	    fprintf(stderr, "clear rect %d,%d %dx%d\n", x,y,width,height);
+	 else if (I810_DEBUG&DEBUG_VERBOSE_2D) 
+	    fprintf(stderr, "clear rect %d,%d %dx%d\n", 
+		       (int) x, (int) y, (int) width, (int) height);
 
-	    
+
+	 if (0) {
+	    fprintf(stderr, "clear whole 640x480 screen\n");
+	    x = 0; y = 0; width = 640; height = 480; _nc = 0;
+	 }
+
 	 /* color buffer */
 	 if (mask & GL_COLOR_BUFFER_BIT) 
 	 {
-	    int start = (i810Screen->backOffset +  
+	    int start = (imesa->drawOffset +  
 			 y * i810Screen->auxPitch + 
 			 x * i810Screen->cpp);
 	    

@@ -278,6 +278,7 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
    ReplicateMesaTexState(t,tObj);
    tObj->DriverData = t;
    insert_at_head(&imesa->SwappedOut, t);
+/*     imesa->new_state |= I810_NEW_TEXTURE; */
    return t;
 }
 
@@ -303,18 +304,6 @@ int i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 }
 
 
-static void i810SwapOutTexObj( i810ContextPtr imesa, i810TextureObjectPtr t )
-{
-   if (t->MemBlock) {
-      imesa->dirty |= I810_REQUIRE_QUIESCENT;
-      mmFreeMem(t->MemBlock);
-      t->MemBlock = 0;      
-   }
-
-   t->dirty_images = ~0;
-   move_to_tail(&imesa->SwappedOut, t);
-}
-
 
 /* Card memory management
  */
@@ -322,7 +311,8 @@ static void i810SwapOutOldestTexObj( i810ContextPtr imesa )
 {
    i810TextureObjectPtr t = imesa->TexObjList.prev;
 
-   fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
 	   (int) t->age, (int) i810glx.dma_buffer_age);
 
 /*     if (t->age > i810glx.dma_buffer_age) */
@@ -371,11 +361,13 @@ static int i810SwapInTexObj( i810ContextPtr imesa, i810TextureObjectPtr t)
 		    (1<<I810_TEXREG_MI2) |
 		    (1<<I810_TEXREG_MI3));
 
-   fprintf(stderr, 
-	   "i810SwapInTexObj, textureOffset %x textureVirtual %x ofs %x\n",
-	   imesa->i810Screen->textureOffset, 
-	   i810glx.texVirtual,
-	   t->MemBlock->ofs);
+
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, 
+	      "i810SwapInTexObj, textureOffset %x textureVirtual %p ofs %x\n",
+	      imesa->i810Screen->textureOffset, 
+	      i810glx.texVirtual,
+	      t->MemBlock->ofs);
 
    /* Moved to active texture list in calling function.
     */
@@ -389,8 +381,9 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
 
-   fprintf(stderr, "i810UploadTexLevel %d, BufAddr %x offset %x\n",
-	   level, t->BufAddr, t->image[level].offset);
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
+      fprintf(stderr, "i810UploadTexLevel %d, BufAddr %p offset %x\n",
+	      level, t->BufAddr, t->image[level].offset);
 
    /* Need triangle (rather than pixel) fallbacks to simulate this using
     * normal textured triangles.
@@ -553,7 +546,6 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if ( tObj != ctx->Texture.Unit[0].CurrentD[2] ) 
       tObj = 0;
 
-   if (!(ctx->Texture.Enabled & 0xf) || !tObj || !tObj->Complete) {
 
       imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 					MC_STAGE_0 |
@@ -577,6 +569,8 @@ static void i810UpdateTex0State( GLcontext *ctx )
     
       imesa->reg_dirty |= ((1<<I810_CTXREG_MA0) |
 			   (1<<I810_CTXREG_MC0));
+
+   if (!(ctx->Texture.Enabled & 0xf) || !tObj || !tObj->Complete) {
       return;
    }
 
@@ -778,7 +772,6 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if ( tObj != ctx->Texture.Unit[1].CurrentD[2] ) 
       tObj = 0;
 
-   if (!(ctx->Texture.Enabled & 0xf0) || !tObj || !tObj->Complete) {
 
       imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
 					MC_STAGE_1 |
@@ -808,6 +801,9 @@ static void i810UpdateTex1State( GLcontext *ctx )
 
       imesa->reg_dirty |= ((1<<I810_CTXREG_MA1) |
 			   (1<<I810_CTXREG_MC1));
+
+
+   if (!(ctx->Texture.Enabled & 0xf0) || !tObj || !tObj->Complete) {
       return;
    }
 
@@ -818,9 +814,6 @@ static void i810UpdateTex1State( GLcontext *ctx )
       if (!t) return;
    }
     
-   if (t->dirty_images) 
-      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
-
    if (t->current_unit != 1)
       i810TexSetUnit( t, 1 );
 
@@ -829,10 +822,15 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if (!t->MemBlock)
       i810SwapInTexObj( imesa, t );
 
+   if (t->dirty_images) 
+      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
+
+
    t->age = ++i810glx.current_texture_age;
    move_to_head(&imesa->TexObjList, t);
    imesa->CurrentTexObj[1] = t;
-   
+
+
    switch (ctx->Texture.Unit[1].EnvMode) {
    case GL_REPLACE:
       imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
@@ -1018,12 +1016,14 @@ void i810TexturesGone( i810ContextPtr imesa ) {
 
 	foreach ( t, &imesa->TexObjList ) 
 	   t->dirty_images = ~0;
+
+	imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE);
 }
 
 
 
 /*****************************************
- * Driver functions
+ * DRIVER functions
  *****************************************/
 
 static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
