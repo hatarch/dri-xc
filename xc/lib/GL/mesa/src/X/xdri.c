@@ -12,7 +12,7 @@
 #include "context.h"
 #include "macros.h"
 #include "matrix.h"
-#include "types.h"
+#include "mtypes.h"
 
 /* Direct rendering includes
  */

@@ -25,15 +25,15 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include <GL/gl.h>
+#include "glheader.h"
+#include "mtypes.h"
+#include "simple_list.h"
+#include "enums.h"
 
 #include "mm.h"
 #include "i810context.h"
 #include "i810tex.h"
-#include "i810log.h"
 #include "i810ioctl.h"
-#include "simple_list.h"
-#include "enums.h"
 
 static void i810SetTexWrapping(i810TextureObjectPtr tex, GLenum s, GLenum t)
 {
@@ -105,7 +105,7 @@ static void i810SetTexFilter(i810ContextPtr imesa,
       }
       break;
    default:
-      i810Error("i810SetTexFilter(): not supported min. filter %d\n",(int)minf);
+      fprintf(stderr, "i810SetTexFilter(): not supported min. filter %d\n",(int)minf);
       break;
    }
 
@@ -119,7 +119,7 @@ static void i810SetTexFilter(i810ContextPtr imesa,
 		     MF_MAG_MASK,MF_MAG_LINEAR);
       break;
    default:
-      i810Error("i810SetTexFilter(): not supported mag. filter %d\n",(int)magf);
+      fprintf(stderr, "i810SetTexFilter(): not supported mag. filter %d\n",(int)magf);
       break;
    }  
 
@@ -209,7 +209,7 @@ static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
       t->texelBytes = 1;
       break;
    default:
-      i810Error( "i810CreateTexObj: bad image->Format\n" );
+      fprintf(stderr, "i810CreateTexObj: bad image->Format\n" );
       free( t );      
       return 0;	
    }
@@ -345,17 +345,13 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
 
-   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-      fprintf(stderr, "i810UploadTexLevel %d, BufAddr %p offset %x\n",
-	      level, t->BufAddr, t->image[level].offset);
-
    /* Need triangle (rather than pixel) fallbacks to simulate this using
     * normal textured triangles.
     *
     * DO THIS IN DRIVER STATE MANAGMENT, not hardware state.
     *
    if (image->Border != 0) 
-      i810Error("Not supported texture border %d.\n", (int) image->Border);
+      fprintf(stderr, "Not supported texture border %d.\n", (int) image->Border);
     */
 
    switch (t->image[level].internalFormat) {
@@ -363,7 +359,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      i810Msg(10,"  CopyRGB: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -378,7 +373,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      i810Msg(10,"  CopyRGBA: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -393,7 +387,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      i810Msg(10,"  CopyL: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -409,7 +402,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
       int i;
-      i810Msg(10,"  CopyI: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -424,7 +416,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      i810Msg(10,"  CopyLA: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -439,7 +430,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    {
       GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      i810Msg(10,"  CopyA: %p %p\n", dst, src);      
 
       for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
 	 for (i = 0 ; i < image->Width ; i++) {
@@ -456,7 +446,6 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
       {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[level].offset);
 	 GLubyte *src = (GLubyte *)image->Data;
-	 i810Msg(10,"  CopyIndex: %p %p\n", dst, src);      
 
 	 for (j = 0 ; j < image->Height ; j++, dst += t->Pitch) {
 	    for (i = 0 ; i < image->Width ; i++) {
@@ -468,7 +457,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
    break;
       
    default:
-      i810Error("Not supported texture format %s\n",
+      fprintf(stderr, "Not supported texture format %s\n",
 		gl_lookup_enum_by_nr(image->Format));
    }
 }
@@ -661,18 +650,11 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
     */
    i810UpdateTexLRU( imesa, t );
 
-   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-      fprintf(stderr, "dispatch age: %d age freed memory: %d\n",
-	      GET_DISPATCH_AGE(imesa), imesa->dirtyAge);
-
    if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa)) 
       i810WaitAgeLocked( imesa, imesa->dirtyAge );
    
 
    if (t->dirty_images) {
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-	 fprintf(stderr, "*");
-
       for (i = t->min_level ; i <= t->max_level ; i++)
 	 if (t->dirty_images & (1<<i)) 
 	    i810UploadTexLevel( t, i );
@@ -706,12 +688,10 @@ static void i810UpdateTex0State( GLcontext *ctx )
    i810TextureObjectPtr t;
    int ma_modulate_op;
 
+   tObj = ctx->Texture.Unit[0]._Current;
 
-   tObj = ctx->Texture.Unit[0].Current;
-
-   if ( tObj != ctx->Texture.Unit[0].CurrentD[2] ) 
+   if ( tObj != ctx->Texture.Unit[0].Current2D ) 
       tObj = 0;
-
 
    imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 				     MC_STAGE_0 |
@@ -734,7 +714,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
 				     MA_OP_ARG1 );
     
 
-   if (!(ctx->Texture.ReallyEnabled & 0xf) || !tObj || !tObj->Complete) {
+   if (!(ctx->Texture._ReallyEnabled & 0xf) || !tObj || !tObj->Complete) {
       return;
    }
 
@@ -945,9 +925,9 @@ static void i810UpdateTex1State( GLcontext *ctx )
    int ma_modulate_op;
 
 
-   tObj = ctx->Texture.Unit[1].Current;
+   tObj = ctx->Texture.Unit[1]._Current;
 
-   if ( tObj != ctx->Texture.Unit[1].CurrentD[2] ) 
+   if ( tObj != ctx->Texture.Unit[1].Current2D ) 
       tObj = 0;
 
 
@@ -977,7 +957,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 				     MA_UPDATE_OP |
 				     MA_OP_ARG1 );
 
-   if (!(ctx->Texture.ReallyEnabled & 0xf0) || !tObj || !tObj->Complete) {
+   if (!(ctx->Texture._ReallyEnabled & 0xf0) || !tObj || !tObj->Complete) {
       return;
    }
 
@@ -1187,12 +1167,7 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
-   if (pname == GL_TEXTURE_ENV_MODE) {
-
-      FLUSH_BATCH(imesa);	
-      imesa->new_state |= I810_NEW_TEXTURE;
-
-   } else if (pname == GL_TEXTURE_ENV_COLOR) {
+   if (pname == GL_TEXTURE_ENV_COLOR) {
 
       struct gl_texture_unit *texUnit = 
 	 &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
@@ -1212,59 +1187,54 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
    } 
 }
 
-static void i810TexImage( GLcontext *ctx, 
-			  GLenum target,
-			  struct gl_texture_object *tObj, 
-			  GLint level,
-			  GLint internalFormat,
-			  const struct gl_texture_image *image )
+static GLboolean i810TexImage2D( GLcontext *ctx, GLenum target, GLint level,
+				 GLenum format, GLenum type, 
+				 const GLvoid *pixels,
+				 const struct gl_pixelstore_attrib *packing,
+				 struct gl_texture_object *texObj,
+				 struct gl_texture_image *texImage,
+				 GLboolean *retainInternalCopy )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   i810TextureObjectPtr t;
-
-   i810Msg(10,"i810TexImage(%d): level %d internalFormat %x\n", 
-	   tObj->Name, level, internalFormat);
-
-   if (target != GL_TEXTURE_2D)
-      return;
-
-   if (level >= I810_TEX_MAXLEVELS)
-      return;
-
-   t = (i810TextureObjectPtr) tObj->DriverData;
+   i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
    if (t) {
       if (t->bound) FLUSH_BATCH(imesa);
-      /* if this is the current object, it will force an update */
       i810DestroyTexObj( imesa, t );
-      tObj->DriverData = 0;
-      imesa->new_state |= I810_NEW_TEXTURE;
+      texObj->DriverData = 0;
    }
+
+   *retainInternalCopy = GL_TRUE;
+   return GL_TRUE;
 }
 
-static void i810TexSubImage( GLcontext *ctx, GLenum target,
-			     struct gl_texture_object *tObj, GLint level,
-			     GLint xoffset, GLint yoffset,
-			     GLsizei width, GLsizei height,
-			     GLint internalFormat,
-			     const struct gl_texture_image *image ) 
+static GLboolean i810TexSubImage2D( GLcontext *ctx, 
+				    GLenum target,
+				    GLint level,	
+				    GLint xoffset, GLint yoffset,
+				    GLsizei width, GLsizei height,
+				    GLenum format, GLenum type,
+				    const GLvoid *pixels,
+				    const struct gl_pixelstore_attrib *packing,
+				    struct gl_texture_object *texObj,
+				    struct gl_texture_image *texImage )
 {
+#if 0
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   i810TextureObjectPtr t;
-   i810Msg(10,"i810TexSubImage():\n");
-   i810Msg(10,"  Size: %d,%d of %d,%d; Level %d\n",
-	   width, height, image->Width,image->Height,
-	   level);
-
-   if ( target != GL_TEXTURE_2D ) 
-      return;
-   
-   t = (i810TextureObjectPtr) tObj->DriverData;
+   i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
    if (t) {
       if (t->bound) FLUSH_BATCH( imesa );
       i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
-      imesa->new_state |= I810_NEW_TEXTURE;
    }
+#endif    
+   /* Mesa semantics for this call are broken.  What the driver needs
+    * is for mesa to update the local copy of the teximage and recall
+    * this function.  Instead it updates the local copy and calls
+    * i810TexImage(), so we can never download partial textures.  
+    *
+    * Need an internal call to do the partial update?
+    */
+   return GL_FALSE;
 }
 
 static void i810TexParameter( GLcontext *ctx, GLenum target,
@@ -1298,8 +1268,6 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
    default:
       return;
    }
-
-   imesa->new_state |= I810_NEW_TEXTURE;
 }
 
 static void i810BindTexture( GLcontext *ctx, GLenum target,
@@ -1313,8 +1281,6 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
       imesa->CurrentTexObj[ctx->Texture.CurrentUnit]->bound = 0;
       imesa->CurrentTexObj[ctx->Texture.CurrentUnit] = 0;  
    }
-
-   imesa->new_state |= I810_NEW_TEXTURE;
 }
 
 static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
@@ -1327,7 +1293,6 @@ static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
       if (t->bound) {
 	 FLUSH_BATCH(imesa);
 	 imesa->CurrentTexObj[t->bound-1] = 0;
-	 imesa->new_state |= I810_NEW_TEXTURE;
       }
 
       i810DestroyTexObj(imesa,t);
@@ -1351,8 +1316,8 @@ static GLboolean i810IsTextureResident( GLcontext *ctx,
 void i810DDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = i810TexEnv;
-   ctx->Driver.TexImage = i810TexImage;
-   ctx->Driver.TexSubImage = i810TexSubImage;
+   ctx->Driver.TexImage2D = i810TexImage2D;
+   ctx->Driver.TexSubImage2D = i810TexSubImage2D;
    ctx->Driver.BindTexture = i810BindTexture;
    ctx->Driver.DeleteTexture = i810DeleteTexture;
    ctx->Driver.TexParameter = i810TexParameter;

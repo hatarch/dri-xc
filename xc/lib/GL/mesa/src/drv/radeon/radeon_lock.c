@@ -57,7 +57,6 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
    __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
    __DRIscreenPrivate *sPriv = rmesa->driScreen;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
-   int stamp = dPriv->lastStamp;
    int i;
 
    drmGetLock( rmesa->driFd, rmesa->hHWContext, flags );
@@ -72,9 +71,10 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
     */
    XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
-   if ( stamp != dPriv->lastStamp ) {
+   if ( rmesa->lastStamp != dPriv->lastStamp ) {
       rmesa->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
       rmesa->SetupDone = 0;
+      rmesa->lastStamp = dPriv->lastStamp;
    }
 
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_CLIPRECTS;

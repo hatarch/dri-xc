@@ -39,7 +39,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glxclient.h"
 #include "dri_mesa.h"
-#include "../src/types.h"
+#include "../src/mtypes.h"
 
 
 extern GLboolean XMesaInitDriver( __DRIscreenPrivate *driScrnPriv );

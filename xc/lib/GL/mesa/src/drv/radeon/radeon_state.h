@@ -44,10 +44,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void radeonDDInitState( radeonContextPtr rmesa );
 extern void radeonDDInitStateFuncs( GLcontext *ctx );
 
-extern void radeonDDUpdateState( GLcontext *ctx );
+extern void radeonDDUpdateState( GLcontext *ctx, GLuint new_state );
 extern void radeonDDUpdateHWState( GLcontext *ctx );
 
 extern void radeonUpdateWindow( GLcontext *ctx );
+extern void radeonDDRasterPrimitiveChange( GLcontext *ctx, GLenum prim );
 
 extern void radeonEmitHwStateLocked( radeonContextPtr rmesa );
 

@@ -47,7 +47,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"
 
-#include "types.h"
+#include "mtypes.h"
 
 #include "radeon_sarea.h"
 #include "radeon_reg.h"
@@ -81,26 +81,64 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
 #define RADEON_FALLBACK_LOGICOP		0x0040
 
-typedef void (*radeon_interp_func)( GLfloat t,
-				    GLfloat *result,
-				    const GLfloat *in,
-				    const GLfloat *out );
+#define _RADEON_NEW_FALLBACK (_NEW_TEXTURE |	\
+			      _NEW_BUFFERS |	\
+			      _NEW_STENCIL | 	\
+			      _NEW_RENDERMODE |	\
+			      _NEW_COLOR) 
 
-struct radeon_elt_tab {
-   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
 
-   void (*build_tri_verts)( radeonContextPtr rmesa,
-			    struct vertex_buffer *VB,
-			    GLfloat *O, GLuint *elt );
+/* FIXME: This is endian-specific */
+typedef struct {
+   GLubyte	red;
+   GLubyte	green;
+   GLubyte	blue;
+   GLubyte	alpha;
+} radeon_color_t;
 
-   void (*interp)( GLfloat t, GLfloat *O,
-		   const GLfloat *I, const GLfloat *J );
+/* The vertex structure.  The final tu1/tv1 values are only used in
+ * multitexture modes, and the rhw2 value is currently never used.
+ */
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   GLfloat rhw;				/* Reciprocal homogeneous w */
+   radeon_color_t color;		/* Diffuse color */
+   radeon_color_t specular;		/* Specular color (alpha is fog) */
+   GLfloat tu0, tv0;			/* Texture 0 coordinates */
+   GLfloat tu1, tv1;			/* Texture 1 coordinates */
+   GLfloat rhw2;			/* Reciprocal homogeneous w2 */
+} radeon_vertex;
 
-   void (*project_and_emit_verts)( radeonContextPtr rmesa,
-				   const GLfloat *verts,
-				   GLuint *elts,
-				   GLuint nr );
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   radeon_color_t color;		/* Diffuse color */
+} radeon_tiny_vertex;
+
+/* The size of this union is no longer of relevence:
+ */
+union radeon_vertex_t {
+   radeon_vertex v;
+   radeon_tiny_vertex tv;
+   GLfloat f[16];
+   GLuint ui[16];
 };
+
+typedef union radeon_vertex_t radeonVertex;
+typedef union radeon_vertex_t *radeonVertexPtr;
+
+
+typedef void (*radeon_tri_func)( radeonContextPtr, 
+				 radeonVertex *,
+				 radeonVertex *,
+				 radeonVertex * );
+
+typedef void (*radeon_line_func)( radeonContextPtr, 
+				  radeonVertex *,
+				  radeonVertex * );
+
+typedef void (*radeon_point_func)( radeonContextPtr,
+				   radeonVertex * );
+
 
 struct radeon_context {
    GLcontext *glCtx;			/* Mesa context */
@@ -111,14 +149,10 @@ struct radeon_context {
    GLuint dirty;			/* Hardware state to be updated */
    radeon_context_regs_t setup;
 
-   GLuint vertsize;
-   GLuint vc_format;
-   GLfloat depth_scale;
-
-   CARD32 Color;			/* Current draw color */
    CARD32 ClearColor;			/* Color used to clear color buffer */
    CARD32 ClearDepth;			/* Value used to clear depth buffer */
    CARD32 ClearStencil;			/* Value used to clear stencil */
+   GLfloat depth_scale;
 
    /* Map GL texture units onto hardware
     */
@@ -139,41 +173,30 @@ struct radeon_context {
    GLint lastTexAge[RADEON_NR_TEX_HEAPS];
    GLint lastTexHeap;
 
-   /* Current rendering state, fallbacks
+   /* Fallback rasterization functions 
     */
-   points_func   PointsFunc;
-   line_func     LineFunc;
-   triangle_func TriangleFunc;
-   quad_func     QuadFunc;
+   radeon_point_func draw_point;
+   radeon_line_func draw_line;
+   radeon_tri_func draw_tri;
 
-   GLuint IndirectTriangles;
+   /* Rasterization and vertex state:
+    */ 
    GLuint Fallback;
-
-   /* Fast path
-    */
    GLuint SetupIndex;
    GLuint SetupDone;
    GLuint RenderIndex;
-   GLuint OnFastPath;
-   radeon_interp_func interp;
-   GLfloat *tmp_matrix;
+   GLuint vertsize;
+   GLuint vertex_stride_shift;
+   GLuint vc_format;
+   radeonVertex *verts;		
 
    /* Vertex buffers
     */
    drmBufPtr vert_buf;
    GLuint vert_prim;
    GLuint num_verts;
+   GLenum reduced_primitive;
 
-   /* Elt path
-    */
-   drmBufPtr elt_buf, retained_buf;
-   GLushort *first_elt, *next_elt;
-   GLfloat *next_vert, *vert_heap;
-   GLushort next_vert_index;
-   GLushort first_vert_index;
-   GLuint elt_vertsize;
-   struct radeon_elt_tab *elt_tab;
-   GLfloat device_matrix[16];
 
    /* Page flipping
     */
@@ -188,6 +211,7 @@ struct radeon_context {
 
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
+   GLuint lastStamp;
 
    GLuint scissor;
    XF86DRIClipRectRec scissor_rect;	/* Current software scissor */

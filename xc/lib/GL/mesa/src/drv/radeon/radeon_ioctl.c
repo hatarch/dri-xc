@@ -39,9 +39,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 
 #include "mem.h"
+#include "macros.h"
 
 #define RADEON_TIMEOUT             2048
-#define USE_IN_MEMORY_SCRATCH_REGS 0
+#define USE_IN_MEMORY_SCRATCH_REGS 1
 
 
 /* =============================================================
@@ -191,107 +192,6 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
 
 
 
-/* ================================================================
- * Indexed vertex buffer handling
- */
-
-void radeonGetEltBufLocked( radeonContextPtr rmesa )
-{
-   rmesa->elt_buf = radeonGetBufferLocked( rmesa );
-}
-
-void radeonFireEltsLocked( radeonContextPtr rmesa,
-			   GLuint start, GLuint end,
-			   GLuint discard )
-{
-   XF86DRIClipRectPtr pbox = rmesa->pClipRects;
-   int nbox = rmesa->numClipRects;
-   drmBufPtr buffer = rmesa->elt_buf;
-   int prim = RADEON_TRIANGLES;
-   int fd = rmesa->driScreen->fd;
-   int i;
-
-   if ( !buffer )
-      return;
-
-   if ( rmesa->dirty & ~RADEON_UPLOAD_CLIPRECTS )
-      radeonEmitHwStateLocked( rmesa );
-
-   if ( !nbox )
-      end = start;
-
-   if ( nbox >= RADEON_NR_SAREA_CLIPRECTS )
-      rmesa->dirty |= RADEON_UPLOAD_CLIPRECTS;
-
-   if ( start == end || !(rmesa->dirty & RADEON_UPLOAD_CLIPRECTS) )
-   {
-      if ( nbox == 1 ) {
-	 rmesa->sarea->nbox = 0;
-      } else {
-	 rmesa->sarea->nbox = nbox;
-      }
-
-      drmRadeonFlushIndices( fd, prim, buffer->idx, start, end, discard );
-   }
-   else
-   {
-      for ( i = 0 ; i < nbox ; ) {
-	 int nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, nbox );
-	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
-	 int d = 0;
-
-	 if ( rmesa->scissor ) {
-	    rmesa->sarea->nbox = 0;
-
-	    for ( ; i < nr ; i++ ) {
-	       *b = pbox[i];
-	       if ( intersect_rect( b, b, &rmesa->scissor_rect ) ) {
-		  rmesa->sarea->nbox++;
-		  b++;
-	       }
-	    }
-
-	    /* Culled?
-	     */
-	    if ( !rmesa->sarea->nbox ) {
-	       if ( nr < nbox ) continue;
-	       end = start;
-	    }
-	 } else {
-	    rmesa->sarea->nbox = nr - i;
-	    for ( ; i < nr ; i++) {
-	       *b++ = pbox[i];
-	    }
-	 }
-
-	 /* Finished with the buffer?
-	  */
-	 if ( nr == nbox ) {
-	    d = discard;
-	 }
-
-	 rmesa->sarea->dirty |= RADEON_UPLOAD_CLIPRECTS;
-	 drmRadeonFlushIndices( fd, prim, buffer->idx, start, end, discard );
-      }
-   }
-
-   rmesa->dirty &= ~RADEON_UPLOAD_CLIPRECTS;
-}
-
-void radeonFlushEltsLocked( radeonContextPtr rmesa )
-{
-   if ( rmesa->first_elt != rmesa->next_elt ) {
-      radeonFireEltsLocked( rmesa,
-			    ((GLuint)rmesa->first_elt -
-			     (GLuint)rmesa->elt_buf->address),
-			    ((GLuint)rmesa->next_elt -
-			     (GLuint)rmesa->elt_buf->address),
-			    0 );
-
-      ALIGN_NEXT_ELT( rmesa );
-      rmesa->first_elt = rmesa->next_elt;
-   }
-}
 
 void radeonReleaseBufLocked( radeonContextPtr rmesa, drmBufPtr buffer )
 {

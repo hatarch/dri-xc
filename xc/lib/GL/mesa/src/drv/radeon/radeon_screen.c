@@ -40,7 +40,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 #include "radeon_tris.h"
 #include "radeon_vb.h"
-#include "radeon_pipeline.h"
 
 #include "mem.h"
 
@@ -193,11 +192,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    radeonScreen->driScreen = sPriv;
 
-   radeonDDSetupInit();
    radeonDDTriangleFuncsInit();
-   radeonDDFastPathInit();
-   radeonDDEltPathInit();
-
    return radeonScreen;
 }
 

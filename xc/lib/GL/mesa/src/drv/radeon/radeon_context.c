@@ -38,16 +38,21 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
-#include "radeon_dd.h"
 #include "radeon_state.h"
 #include "radeon_span.h"
 #include "radeon_tex.h"
 #include "radeon_vb.h"
-#include "radeon_pipeline.h"
 
 #include "context.h"
 #include "simple_list.h"
 #include "mem.h"
+
+#include "extensions.h"
+#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#include "X86/common_x86_asm.h"
+#endif
+
+#define RADEON_DATE	"20010105"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0
@@ -60,6 +65,157 @@ int RADEON_DEBUG = (0
 /*		    | DEBUG_VERBOSE_2D */
    );
 #endif
+
+
+/* Return the width and height of the current color buffer.
+ */
+static void radeonDDGetBufferSize( GLcontext *ctx,
+				   GLuint *width, GLuint *height )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   LOCK_HARDWARE( rmesa );
+   *width  = rmesa->driDrawable->w;
+   *height = rmesa->driDrawable->h;
+   UNLOCK_HARDWARE( rmesa );
+}
+
+/* Return various strings for glGetString().
+ */
+static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   static GLubyte buffer[128];
+
+   switch ( name ) {
+   case GL_VENDOR:
+      return "VA Linux Systems, Inc.";
+
+   case GL_RENDERER:
+      sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE );
+
+      /* Append any chipset-specific information.  None yet.
+       */
+
+      /* Append any AGP-specific information.
+       */
+      switch ( rmesa->radeonScreen->AGPMode ) {
+      case 1:
+	 strncat( buffer, " AGP 1x", 7 );
+	 break;
+      case 2:
+	 strncat( buffer, " AGP 2x", 7 );
+	 break;
+      case 4:
+	 strncat( buffer, " AGP 4x", 7 );
+	 break;
+      }
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( gl_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( cpu_has_3dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_KATMAI_ASM
+      if ( cpu_has_xmm ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
+      return buffer;
+
+   default:
+      return NULL;
+   }
+}
+
+/* Send all commands to the hardware.  If vertex buffers or indirect
+ * buffers are in use, then we need to make sure they are sent to the
+ * hardware.  All commands that are normally sent to the ring are
+ * already considered `flushed'.
+ */
+static void radeonDDFlush( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   FLUSH_BATCH( rmesa );
+
+#if ENABLE_PERF_BOXES
+   if ( rmesa->boxes ) {
+      LOCK_HARDWARE( rmesa );
+      radeonPerformanceBoxesLocked( rmesa );
+      UNLOCK_HARDWARE( rmesa );
+   }
+
+   /* Log the performance counters if necessary */
+   radeonPerformanceCounters( rmesa );
+#endif
+}
+
+/* Make sure all commands have been sent to the hardware and have
+ * completed processing.
+ */
+static void radeonDDFinish( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+#if ENABLE_PERF_BOXES
+   /* Bump the performance counter */
+   rmesa->c_drawWaits++;
+#endif
+
+   radeonDDFlush( ctx );
+   radeonWaitForIdle( rmesa );
+}
+
+
+/* Initialize the extensions supported by this driver.
+ */
+static void radeonDDInitExtensions( GLcontext *ctx )
+{
+   gl_extensions_disable( ctx, "GL_ARB_imaging" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
+
+   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
+   gl_extensions_disable( ctx, "GL_EXT_convolution" );
+   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
+   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
+   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
+   gl_extensions_enable(  ctx, "GL_EXT_texture_env_combine" );
+   gl_extensions_enable(  ctx, "GL_EXT_texture_env_dot3" );
+
+   gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
+
+   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+
+   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );
+   gl_extensions_disable( ctx, "GL_SGI_color_table" );
+   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
+}
+
+/* Initialize the driver's misc functions.
+ */
+static void radeonDDInitDriverFuncs( GLcontext *ctx )
+{
+    ctx->Driver.GetBufferSize		= radeonDDGetBufferSize;
+    ctx->Driver.GetString		= radeonDDGetString;
+    ctx->Driver.Finish			= radeonDDFinish;
+    ctx->Driver.Flush			= radeonDDFlush;
+
+    ctx->Driver.Error			= NULL;
+    ctx->Driver.DrawPixels		= NULL;
+    ctx->Driver.Bitmap			= NULL;
+}
 
 /* Create the device specific context.
  */
@@ -91,11 +247,6 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
 
-   rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
-   if ( !rmesa->tmp_matrix ) {
-      FREE( rmesa );
-      return GL_FALSE;
-   }
 
    make_empty_list( &rmesa->SwappedOut );
 
@@ -108,14 +259,9 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->lastTexHeap = radeonScreen->numTexHeaps;
 
    rmesa->RenderIndex = -1;		/* Impossible value */
-   rmesa->OnFastPath = 0;
 
    rmesa->vert_buf = NULL;
    rmesa->num_verts = 0;
-
-   rmesa->elt_buf = NULL;
-   rmesa->retained_buf = NULL;
-   rmesa->vert_heap = radeonScreen->buffers->list->address;
 
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
@@ -152,26 +298,6 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    radeonDDInitStateFuncs( ctx );
    radeonDDInitSpanFuncs( ctx );
    radeonDDInitTextureFuncs( ctx );
-
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
-			       DD_TRI_LIGHT_TWOSIDE |
-			       DD_TRI_STIPPLE |
-			       DD_TRI_OFFSET);
-
-   /* Ask Mesa to clip fog coordinates for us.
-    */
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
-   if ( ctx->VB )
-      radeonDDRegisterVB( ctx->VB );
-
-   if ( ctx->NrPipelineStages ) {
-      ctx->NrPipelineStages =
-	 radeonDDRegisterPipelineStages( ctx->PipelineStage,
-					 ctx->PipelineStage,
-					 ctx->NrPipelineStages );
-   }
-
    radeonDDInitState( rmesa );
 
    driContextPriv->driverPrivate = (void *)rmesa;
@@ -198,7 +324,6 @@ void radeonDestroyContext( radeonContextPtr rmesa )
 	 radeonDestroyTexObj( rmesa, t );
       }
 
-      ALIGN_FREE( rmesa->tmp_matrix );
       FREE( rmesa );
    }
 

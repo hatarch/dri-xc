@@ -1,17 +1,20 @@
 XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes Exp $
 
+#include <Threads.tmpl>
+
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-LinkSourceFile(xmesa1.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesa2.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesa3.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesa4.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesaP.h, $(MESASRCDIR)/src/X)
 LinkSourceFile(glxheader.h, $(MESASRCDIR)/src/X)
+LinkSourceFile(xm_api.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xm_dd.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xm_line.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xm_span.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xm_tri.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xmesaP.h, $(MESASRCDIR)/src/X)
 
 
 #if Malloc0ReturnsNull
@@ -29,8 +32,9 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
-         SRCS = xmesa1.c xmesa2.c xmesa3.c xmesa4.c xdri.c
-         OBJS = xmesa1.o xmesa2.o xmesa3.o xmesa4.o xdri.o
+         SRCS = xm_api.c xm_dd.c xm_line.c xm_span.c xm_tri.c
+         SRCS = xm_api.o xm_dd.o xm_line.o xm_span.o xm_tri.o
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

@@ -29,6 +29,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri \
 		-I../../../../glx \
+		-I../../../../include \
 		-I../../../dri \
 		-I$(TOP)/include \
 		-I$(TOP)/include/GL \
@@ -49,12 +50,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
    RADEONSRCS = radeon_context.c \
-		radeon_dd.c \
-		radeon_fastpath.c \
-		radeon_eltpath.c \
 		radeon_ioctl.c \
 		radeon_lock.c \
-		radeon_pipeline.c \
                 radeon_screen.c \
 		radeon_span.c \
 		radeon_state.c \
@@ -64,12 +61,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		radeon_xmesa.c
 
    RADEONOBJS = radeon_context.o \
-		radeon_dd.o \
-		radeon_fastpath.o \
-		radeon_eltpath.o \
 		radeon_ioctl.o \
 		radeon_lock.o \
-		radeon_pipeline.o \
                 radeon_screen.o \
 		radeon_span.o \
 		radeon_state.o \
@@ -97,12 +90,14 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../../../dri/drm/xf86drmSL.o \
 		../../../../dri/drm/xf86drmRadeon.o
 
-     MESASRCS = ../../aatriangle.c \
-		../../accum.c \
+     MESASRCS = ../../accum.c \
 		../../alpha.c \
-		../../alphabuf.c \
+		../../api_loopback.c \
+		../../api_noop.c \
+		../../api_validate.c \
+		../../array_cache/ac_context.c \
+		../../array_cache/ac_import.c \
 		../../attrib.c \
-		../../bbox.c \
 		../../bitmap.c \
 		../../blend.c \
 		../../buffers.c \
@@ -110,10 +105,11 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../colortab.c \
 		../../config.c \
 		../../context.c \
+		../../convolve.c \
 		../../copypix.c \
-		../../cva.c \
-		../../debug_xform.c \
+		../../debug.c \
 		../../depth.c \
+		../../dispatch.c \
 		../../dlist.c \
 		../../drawpix.c \
 		../../enable.c \
@@ -127,57 +123,104 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../glapinoop.c \
 		../../glthread.c \
 		../../hash.c \
+		../../hint.c \
+		../../histogram.c \
 		../../image.c \
-		../../imaging.c \
+		../../imports.c \
 		../../light.c \
 		../../lines.c \
 		../../logic.c \
 		../../masking.c \
+		../../math/m_debug_xform.c \
+		../../math/m_eval.c \
+		../../math/m_matrix.c \
+		../../math/m_translate.c \
+		../../math/m_vector.c \
+		../../math/m_vertices.c \
+		../../math/m_xform.c \
 		../../matrix.c \
 		../../mem.c \
 		../../mmath.c \
-		../../pb.c \
-		../../pipeline.c \
 		../../pixel.c \
 		../../pixeltex.c \
 		../../points.c \
 		../../polygon.c \
-		../../quads.c \
 		../../rastpos.c \
 		../../readpix.c \
-		../../rect.c \
 		../../scissor.c \
-		../../shade.c \
-		../../span.c \
-		../../stages.c \
 		../../state.c \
 		../../stencil.c \
+		../../swrast/s_aaline.c \
+		../../swrast/s_aatriangle.c \
+		../../swrast/s_accum.c \
+		../../swrast/s_alpha.c \
+		../../swrast/s_alphabuf.c \
+		../../swrast/s_bitmap.c \
+		../../swrast/s_blend.c \
+		../../swrast/s_buffers.c \
+		../../swrast/s_context.c \
+		../../swrast/s_copypix.c \
+		../../swrast/s_depth.c \
+		../../swrast/s_drawpix.c \
+		../../swrast/s_feedback.c \
+		../../swrast/s_fog.c \
+		../../swrast/s_histogram.c \
+		../../swrast/s_lines.c \
+		../../swrast/s_logic.c \
+		../../swrast/s_masking.c \
+		../../swrast/s_pb.c \
+		../../swrast/s_pixeltex.c \
+		../../swrast/s_points.c \
+		../../swrast/s_quads.c \
+		../../swrast/s_readpix.c \
+		../../swrast/s_scissor.c \
+		../../swrast/s_span.c \
+		../../swrast/s_stencil.c \
+		../../swrast/s_texture.c \
+		../../swrast/s_triangle.c \
+		../../swrast/s_zoom.c \
+		../../swrast_setup/ss_context.c \
+		../../swrast_setup/ss_triangle.c \
+		../../swrast_setup/ss_vb.c \
 		../../teximage.c \
 		../../texobj.c \
 		../../texstate.c \
 		../../texture.c \
 		../../texutil.c \
-		../../translate.c \
-		../../triangle.c \
+		../../tnl/t_array_api.c \
+		../../tnl/t_array_import.c \
+		../../tnl/t_context.c \
+		../../tnl/t_eval_api.c \
+		../../tnl/t_imm_alloc.c \
+		../../tnl/t_imm_api.c \
+		../../tnl/t_imm_debug.c \
+		../../tnl/t_imm_dlist.c \
+		../../tnl/t_imm_elt.c \
+		../../tnl/t_imm_eval.c \
+		../../tnl/t_imm_exec.c \
+		../../tnl/t_imm_fixup.c \
+		../../tnl/t_pipeline.c \
+		../../tnl/t_vb_fog.c \
+		../../tnl/t_vb_light.c \
+		../../tnl/t_vb_material.c \
+		../../tnl/t_vb_normals.c \
+		../../tnl/t_vb_points.c \
+		../../tnl/t_vb_render.c \
+		../../tnl/t_vb_texgen.c \
+		../../tnl/t_vb_texmat.c \
+		../../tnl/t_vb_vertex.c \
 		../../varray.c \
-		../../vb.c \
-		../../vbcull.c \
-		../../vbfill.c \
-		../../vbindirect.c \
-		../../vbrender.c \
-		../../vbxform.c \
-		../../vector.c \
-		../../vertices.c \
-		../../winpos.c \
-		../../xform.c \
-		../../zoom.c
+		../../vtxfmt.c \
+		../../winpos.c 
 
-     MESAOBJS = ../../aatriangle.o \
-		../../accum.o \
+     MESAOBJS = ../../accum.o \
 		../../alpha.o \
-		../../alphabuf.o \
+		../../api_loopback.o \
+		../../api_noop.o \
+		../../api_validate.o \
+		../../array_cache/ac_context.o \
+		../../array_cache/ac_import.o \
 		../../attrib.o \
-		../../bbox.o \
 		../../bitmap.o \
 		../../blend.o \
 		../../buffers.o \
@@ -185,10 +228,11 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../colortab.o \
 		../../config.o \
 		../../context.o \
+		../../convolve.o \
 		../../copypix.o \
-		../../cva.o \
-		../../debug_xform.o \
+		../../debug.o \
 		../../depth.o \
+		../../dispatch.o \
 		../../dlist.o \
 		../../drawpix.o \
 		../../enable.o \
@@ -198,52 +242,99 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../feedback.o \
 		../../fog.o \
 		../../get.o \
+		../../glapi.o \
+		../../glapinoop.o \
+		../../glthread.o \
 		../../hash.o \
 		../../hint.o \
+		../../histogram.o \
 		../../image.o \
-		../../imaging.o \
+		../../imports.o \
 		../../light.o \
 		../../lines.o \
 		../../logic.o \
 		../../masking.o \
+		../../math/m_debug_xform.o \
+		../../math/m_eval.o \
+		../../math/m_matrix.o \
+		../../math/m_translate.o \
+		../../math/m_vector.o \
+		../../math/m_vertices.o \
+		../../math/m_xform.o \
 		../../matrix.o \
 		../../mem.o \
 		../../mmath.o \
-		../../pb.o \
-		../../pipeline.o \
 		../../pixel.o \
 		../../pixeltex.o \
 		../../points.o \
 		../../polygon.o \
-		../../quads.o \
 		../../rastpos.o \
 		../../readpix.o \
-		../../rect.o \
 		../../scissor.o \
-		../../shade.o \
-		../../span.o \
-		../../stages.o \
 		../../state.o \
 		../../stencil.o \
+		../../swrast/s_aaline.o \
+		../../swrast/s_aatriangle.o \
+		../../swrast/s_accum.o \
+		../../swrast/s_alpha.o \
+		../../swrast/s_alphabuf.o \
+		../../swrast/s_bitmap.o \
+		../../swrast/s_blend.o \
+		../../swrast/s_buffers.o \
+		../../swrast/s_context.o \
+		../../swrast/s_copypix.o \
+		../../swrast/s_depth.o \
+		../../swrast/s_drawpix.o \
+		../../swrast/s_feedback.o \
+		../../swrast/s_fog.o \
+		../../swrast/s_histogram.o \
+		../../swrast/s_lines.o \
+		../../swrast/s_logic.o \
+		../../swrast/s_masking.o \
+		../../swrast/s_pb.o \
+		../../swrast/s_pixeltex.o \
+		../../swrast/s_points.o \
+		../../swrast/s_quads.o \
+		../../swrast/s_readpix.o \
+		../../swrast/s_scissor.o \
+		../../swrast/s_span.o \
+		../../swrast/s_stencil.o \
+		../../swrast/s_texture.o \
+		../../swrast/s_triangle.o \
+		../../swrast/s_zoom.o \
+		../../swrast_setup/ss_context.o \
+		../../swrast_setup/ss_triangle.o \
+		../../swrast_setup/ss_vb.o \
 		../../teximage.o \
 		../../texobj.o \
 		../../texstate.o \
 		../../texture.o \
 		../../texutil.o \
-		../../translate.o \
-		../../triangle.o \
+		../../tnl/t_array_api.o \
+		../../tnl/t_array_import.o \
+		../../tnl/t_context.o \
+		../../tnl/t_eval_api.o \
+		../../tnl/t_imm_alloc.o \
+		../../tnl/t_imm_api.o \
+		../../tnl/t_imm_debug.o \
+		../../tnl/t_imm_dlist.o \
+		../../tnl/t_imm_elt.o \
+		../../tnl/t_imm_eval.o \
+		../../tnl/t_imm_exec.o \
+		../../tnl/t_imm_fixup.o \
+		../../tnl/t_pipeline.o \
+		../../tnl/t_vb_fog.o \
+		../../tnl/t_vb_light.o \
+		../../tnl/t_vb_material.o \
+		../../tnl/t_vb_normals.o \
+		../../tnl/t_vb_points.o \
+		../../tnl/t_vb_render.o \
+		../../tnl/t_vb_texgen.o \
+		../../tnl/t_vb_texmat.o \
+		../../tnl/t_vb_vertex.o \
 		../../varray.o \
-		../../vb.o \
-		../../vbcull.o \
-		../../vbfill.o \
-		../../vbindirect.o \
-		../../vbrender.o \
-		../../vbxform.o \
-		../../vector.o \
-		../../vertices.o \
-		../../winpos.o \
-		../../xform.o \
-		../../zoom.o
+		../../vtxfmt.o \
+		../../winpos.o 
 
 #ifdef i386Architecture
      X86_SRCS = ../../X86/common_x86.c \

@@ -53,7 +53,13 @@ NormalLintTarget($(PROFSRC))
      DRMPOBJS = dri/drm/profiled/?*.o
      DRMDONES = dri/drm/DONE
 
-     MESAOBJS = mesa/src/?*.o
+     MESAOBJS = mesa/src/?*.o \
+		mesa/src/tnl/?*.o \
+		mesa/src/swrast/?*.o \
+		mesa/src/swrast_setup/?*.o \
+		mesa/src/array_cache/?*.o \
+		mesa/src/math/?*.o 
+
 #ifdef i386Architecture
 ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
 		mesa/src/X86/x86_cliptest.o \

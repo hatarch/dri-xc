@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 #include "radeon_state.h"
 #include "radeon_span.h"
+#include "radeon_tex.h"
 
 #define DBG 0
 
@@ -73,7 +74,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
 
-#define INIT_MONO_PIXEL( p )	p = rmesa->Color
 
 #define CLIPPIXEL( _x, _y )						\
    ((_x >= minx) && (_x < maxx) && (_y >= miny) && (_y < maxy))
@@ -124,6 +124,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 16 bit, RGB565 color spanline and pixel functions
  */
+#define INIT_MONO_PIXEL(p, color) \
+  p = RADEONPACKCOLOR565( color[0], color[1], color[2] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
@@ -149,6 +152,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 32 bit, ARGB8888 color spanline and pixel functions
  */
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = RADEONPACKCOLOR8888( color[0], color[1], color[2], color[3] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -312,7 +319,7 @@ void radeonDDInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( rmesa->glCtx->Visual->DepthBits ) {
+   switch ( rmesa->glCtx->Visual.DepthBits ) {
    case 16:
       ctx->Driver.ReadDepthSpan		= radeonReadDepthSpan_16;
       ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_16;

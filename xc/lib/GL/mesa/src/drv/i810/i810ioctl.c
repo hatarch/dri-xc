@@ -3,13 +3,13 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include "types.h"
-#include "pb.h"
+#include "glheader.h"
+#include "mtypes.h"
+#include "macros.h"
 #include "dd.h"
 
 #include "mm.h"
 #include "i810context.h"
-#include "i810log.h"
 #include "i810ioctl.h"
 
 #include "drm.h"
@@ -19,28 +19,20 @@ drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 {
    drm_i810_dma_t dma;
    drmBufPtr buf;
-   int retcode;
+   int retcode, i = 0;
    
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr,  "Getting dma buffer\n");
-
    while (1) {
       retcode = ioctl(imesa->driFd, DRM_IOCTL_I810_GETBUF, &dma);
 
       if (dma.granted == 1 && retcode == 0) 
 	 break;
-
-      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "Retcode : %d, granted : %d\n", retcode, dma.granted);
-
-      ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
+      
+      if (++i > 1000) {
+	 fprintf(stderr, "*");      
+	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
+	 i = 0;
+      }
    }
-
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, 
-	      "imesa->i810Screen->bufs->list : %p, "
-	      "dma.request_idx : %d\n", 
-	      imesa->i810Screen->bufs->list, dma.request_idx);
 
    buf = &(imesa->i810Screen->bufs->list[dma.request_idx]);
    buf->idx = dma.request_idx;
@@ -56,8 +48,8 @@ drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 
 #define DEPTH_SCALE ((1<<16)-1)
 
-GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		      GLint cx, GLint cy, GLint cw, GLint ch ) 
+static GLbitfield i810DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+			       GLint cx, GLint cy, GLint cw, GLint ch ) 
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
@@ -95,10 +87,6 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    cy = dPriv->h-cy-ch;
    cx += imesa->drawX;
    cy += imesa->drawY;
-
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "Clear, bufs %x nbox %d\n", 
-	      (int)clear.flags, (int)imesa->numClipRects);
 
    for (i = 0 ; i < imesa->numClipRects ; ) 
    { 	 
@@ -201,9 +189,6 @@ void i810DmaFinish( i810ContextPtr imesa  )
 
    if (imesa->sarea->last_quiescent != imesa->sarea->last_enqueue) {
      
-      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) 
-	 fprintf(stderr, "i810DmaFinish\n");
-
       LOCK_HARDWARE( imesa );
       i810RegetLockQuiescent( imesa );
       UNLOCK_HARDWARE( imesa );
@@ -215,9 +200,6 @@ void i810DmaFinish( i810ContextPtr imesa  )
 void i810RegetLockQuiescent( i810ContextPtr imesa  ) 
 {
    if (imesa->sarea->last_quiescent != imesa->sarea->last_enqueue) {
-      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "i810RegetLockQuiescent\n");
-
       drmUnlock(imesa->driFd, imesa->hHWContext);
       i810GetLock( imesa, DRM_LOCK_QUIESCENT ); 
       imesa->sarea->last_quiescent = imesa->sarea->last_enqueue;
@@ -234,7 +216,7 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
    }
 
    if (GET_DISPATCH_AGE(imesa) < age) {
-      if (0)
+/*        if (0) */
 	 fprintf(stderr, "wait locked %d %d\n", age, GET_DISPATCH_AGE(imesa));
       ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
@@ -255,6 +237,7 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
    i = 0;
    while (++i < 1000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
+      fprintf(stderr, ".");
       usleep(1000);
    }
    
@@ -262,10 +245,10 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
     * particularly the X server which regularly needs quiescence to
     * touch the framebuffer, we really need to sleep *beyond* the
     * point where our last buffer clears the hardware.  
-    */
    if (imesa->any_contend) {
       usleep(3000); 
    }
+    */
 
    imesa->any_contend = 0;
 
@@ -318,25 +301,19 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
    drm_i810_vertex_t vertex;
    int i;
 
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "i810FlushVerticesLocked, buf->used %d\n", 
-	      buffer->used);
-
    if (!buffer)
       return;
 
    if (imesa->dirty & ~I810_UPLOAD_CLIPRECTS)
       i810EmitHwStateLocked( imesa );
 
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "i810FlushVerticesLocked, used %d\n",
-	      buffer->used);
-   
    imesa->vertex_dma_buffer = 0;
 
    vertex.idx = buffer->idx;
    vertex.used = buffer->used;
    vertex.discard = 0;
+
+/*     fprintf(stderr, "%d\n", vertex.used); */
 
    if (!nbox)
       vertex.used = 0;
@@ -354,7 +331,7 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
    }
 
 
-   imesa->sarea->vertex_prim = imesa->vertex_prim;
+   imesa->sarea->vertex_prim = imesa->hw_primitive;
 
    if (!nbox || !(imesa->dirty & I810_UPLOAD_CLIPRECTS)) 
    {
@@ -362,10 +339,6 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
 	 imesa->sarea->nbox = 0;
       else
 	 imesa->sarea->nbox = nbox;
-
-      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "DRM_IOCTL_I810_VERTEX CASE1 nbox %d used %d\n", 
-		 nbox, vertex.used);
 
       vertex.discard = 1;
       ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
@@ -414,18 +387,12 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
 	 if (nr == nbox) 
 	    vertex.discard = 1;
 
-     	 if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-	    fprintf(stderr, "DRM_IOCTL_I810_VERTEX nbox %d used %d\n", 
-		    nbox, vertex.used);
-
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
 	 age_imesa(imesa, imesa->sarea->last_enqueue);
       }
    }
 
    imesa->dirty = 0;
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "finished i810FlushVerticesLocked\n");
 }
 
 
@@ -475,5 +442,6 @@ static void i810DDFinish( GLcontext *ctx  )
 void i810DDInitIoctlFuncs( GLcontext *ctx )
 {
    ctx->Driver.Flush = i810DDFlush;
+   ctx->Driver.Clear = i810DDClear;
    ctx->Driver.Finish = i810DDFinish;
 }

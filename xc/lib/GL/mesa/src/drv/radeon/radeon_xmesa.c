@@ -46,6 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "simple_list.h"
 #include "mmath.h"
+#include "matrix.h"
 
 extern void __driRegisterExtensions( void );
 
@@ -125,11 +126,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 					__DRIdrawablePrivate *driDrawPriv,
 					GLvisual *mesaVis )
 {
-   return gl_create_framebuffer( mesaVis,
-				 GL_FALSE, /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
-				 GL_FALSE  /* software alpha buffer? */ );
+   return _mesa_create_framebuffer( mesaVis,
+				    GL_FALSE, /* software depth buffer? */
+				    mesaVis->StencilBits > 0,
+				    mesaVis->AccumRedBits > 0,
+				    GL_FALSE  /* software alpha buffer? */ );
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
@@ -167,8 +168,8 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 
    /* Only swap buffers when a back buffer exists.
      */
-   if ( radeonCtx->glCtx->Visual->DBflag ) {
-      FLUSH_VB( radeonCtx->glCtx, "swap buffers" );
+   if ( radeonCtx->glCtx->Visual.DBflag ) {
+      _mesa_swapbuffers( radeonCtx->glCtx );
       if ( !radeonCtx->doPageFlip ) {
 	 radeonSwapBuffers( radeonCtx );
       } else {
@@ -189,9 +190,9 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
       radeonCtx = radeonMakeCurrent( radeonCtx, rmesa, driDrawPriv );
 
-      gl_make_current2( radeonCtx->glCtx,
-			driDrawPriv->mesaBuffer,
-			driReadPriv->mesaBuffer );
+      _mesa_make_current2( radeonCtx->glCtx,
+			   driDrawPriv->mesaBuffer,
+			   driReadPriv->mesaBuffer );
 
       if ( radeonCtx->driDrawable != driDrawPriv ) {
 	 radeonCtx->driDrawable = driDrawPriv;
@@ -207,7 +208,7 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 gl_Viewport( radeonCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
       }
    } else {
-      gl_make_current( 0, 0 );
+      _mesa_make_current( 0, 0 );
       radeonCtx = NULL;
    }
 
@@ -238,7 +239,7 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* FIXME: Do we need to check this?
     */
-   if ( !radeonCtx->glCtx->Visual->DBflag )
+   if ( !radeonCtx->glCtx->Visual.DBflag )
       return GL_TRUE;
 
    LOCK_HARDWARE( rmesa );

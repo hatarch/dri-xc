@@ -1,6 +1,5 @@
-#include "types.h"
-#include "i810dd.h"
-#include "i810log.h"
+#include "glheader.h"
+#include "mtypes.h"
 #include "i810span.h"
 #include "i810ioctl.h"
 
@@ -12,13 +11,13 @@
    i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
    GLuint pitch = i810Screen->backPitch;		\
    GLuint height = dPriv->h;				\
+   GLushort p;						\
    char *buf = (char *)(imesa->drawMap +		\
 			dPriv->x * 2 +			\
 			dPriv->y * pitch);		\
    char *read_buf = (char *)(imesa->readMap +		\
 			     dPriv->x * 2 +		\
-			     dPriv->y * pitch); 	\
-   GLushort p = I810_CONTEXT( ctx )->MonoColor;         \
+			     dPriv->y * pitch);		\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS				\
@@ -30,7 +29,8 @@
 			dPriv->x * 2 +			\
 			dPriv->y * pitch)
 
-#define INIT_MONO_PIXEL(p) 
+#define INIT_MONO_PIXEL(p, color) \
+  p = I810PACKCOLOR565( color[0], color[1], color[2] )
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)

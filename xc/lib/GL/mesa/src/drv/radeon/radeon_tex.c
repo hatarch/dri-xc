@@ -40,7 +40,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_tex.h"
 
+#include "colormac.h"
 #include "mmath.h"
+#include "macros.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "mem.h"
@@ -1547,7 +1549,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit );
    }
 
-   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = (ctx->Texture._ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
       return;
 
@@ -1555,12 +1557,12 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
     * complete and enabled.
     */
    texUnit = &ctx->Texture.Unit[source];
-   tObj = texUnit->Current;
+   tObj = texUnit->_Current;
    if ( !tObj || !tObj->Complete )
       return;
 
-   if ( ( tObj != texUnit->CurrentD[2] ) &&
-	( tObj != texUnit->CurrentD[1] ) )
+   if ( ( tObj != texUnit->Current2D ) &&
+	( tObj != texUnit->Current1D ) )
       return;
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -1866,7 +1868,9 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
 	 color_combine |= (texUnit->CombineScaleShiftRGB << 21);
 	 alpha_combine |= (texUnit->CombineScaleShiftA << 21);
-      } else {
+      } 
+      else
+      {
 	 color_combine |= RADEON_SCALE_4X;
 	 alpha_combine |= RADEON_SCALE_4X;
       }
@@ -1896,7 +1900,7 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit );
    }
 
-   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = (ctx->Texture._ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
       if ( enabled )
 	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
@@ -1906,12 +1910,12 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    /* Only update the hardware texture state if the texture is current,
     * complete and enabled.
     */
-   tObj = ctx->Texture.Unit[source].Current;
+   tObj = ctx->Texture.Unit[source]._Current;
    if ( !tObj || !tObj->Complete )
       return;
 
-   if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
-	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
+   if ( ( tObj != ctx->Texture.Unit[source].Current2D ) &&
+	( tObj != ctx->Texture.Unit[source].Current1D ) )
       return;
 
    if ( !tObj->DriverData ) {
@@ -1964,7 +1968,7 @@ void radeonUpdateTextureState( GLcontext *ctx )
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p ) en=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture.ReallyEnabled );
+	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
    }
 
    /* Clear any texturing fallbacks */
@@ -1976,7 +1980,7 @@ void radeonUpdateTextureState( GLcontext *ctx )
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
-   if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
+   if ( ctx->Texture._ReallyEnabled & (TEXTURE0_3D|TEXTURE1_3D) )
       rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
 
    /* Disable all texturing until it is known to be good */
@@ -2029,7 +2033,7 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_ENV_COLOR:
       source = rmesa->tmu_source[ctx->Texture.CurrentUnit];
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      FLOAT_RGBA_TO_UBYTE_RGBA( c, texUnit->EnvColor );
+      UNCLAMPED_FLOAT_TO_RGB_CHAN( c, texUnit->EnvColor );
       col = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
       if ( rmesa->env_color[source] != col ) {
 	 FLUSH_BATCH( rmesa );
@@ -2067,61 +2071,98 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
    }
 }
 
-static void radeonDDTexImage( GLcontext *ctx, GLenum target,
-			      struct gl_texture_object *tObj, GLint level,
-			      GLint internalFormat,
-			      const struct gl_texture_image *image )
+
+static GLboolean radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
+				     GLenum format, GLenum type, 
+				     const GLvoid *pixels,
+				     const struct gl_pixelstore_attrib *pack,
+				     struct gl_texture_object *texObj,
+				     struct gl_texture_image *texImage,
+				     GLboolean *retainInternalCopy )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t;
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   if ( t ) {
+      if ( t->bound ) FLUSH_BATCH( rmesa );
+      radeonDestroyTexObj( rmesa, t );
+      texObj->DriverData = 0;
+      rmesa->new_state |= RADEON_NEW_TEXTURE;
+   }
+   *retainInternalCopy = GL_TRUE;
+   return GL_TRUE;
+}
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p, level %d )\n", __FUNCTION__, tObj, level );
-
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
-
-   if ( level >= RADEON_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (radeonTexObjPtr)tObj->DriverData;
+static GLboolean radeonDDTexSubImage1D( GLcontext *ctx, 
+					GLenum target,
+					GLint level,	
+					GLint xoffset,
+					GLsizei width,
+					GLenum format, GLenum type,
+					const GLvoid *pixels,
+					const struct gl_pixelstore_attrib *pack,
+					struct gl_texture_object *texObj,
+					struct gl_texture_image *texImage )
+{
+#if 0
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    if ( t ) {
       if ( t->bound ) FLUSH_BATCH( rmesa );
 
-      /* Destroy the old texture, and upload a new one.  The actual
-       * uploading of the texture image occurs in the UploadSubImage
-       * function.
-       */
-      radeonDestroyTexObj( rmesa, t );
+      LOCK_HARDWARE( rmesa );
+      radeonUploadSubImage( rmesa, t, level,
+			    xoffset, yoffset, width, height );
+      UNLOCK_HARDWARE( rmesa );
+
+      /* Update the context state */
       rmesa->new_state |= RADEON_NEW_TEXTURE;
    }
+#endif 
+   /* Mesa semantics for this call are broken.  What the driver needs
+    * is for mesa to update the local copy of the teximage and recall
+    * this function.  Instead it updates the local copy and calls
+    * radeonTexImage(), so we can never download partial textures.  
+    *
+    * Need an internal call to do the partial update?
+    */
+   return GL_FALSE;
 }
 
-static void radeonDDTexSubImage( GLcontext *ctx, GLenum target,
-				 struct gl_texture_object *tObj, GLint level,
-				 GLint xoffset, GLint yoffset,
-				 GLsizei width, GLsizei height,
-				 GLint internalFormat,
-				 const struct gl_texture_image *image )
+static GLboolean radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
+				     GLenum format, GLenum type, 
+				     const GLvoid *pixels,
+				     const struct gl_pixelstore_attrib *pack,
+				     struct gl_texture_object *texObj,
+				     struct gl_texture_image *texImage,
+				     GLboolean *retainInternalCopy )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, level %d ) size: %d,%d of %d,%d\n",
-	       __FUNCTION__, tObj, level, width, height,
-	       image->Width, image->Height );
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   if ( t ) {
+      if ( t->bound ) FLUSH_BATCH( rmesa );
+      radeonDestroyTexObj( rmesa, t );
+      texObj->DriverData = 0;
+      rmesa->new_state |= RADEON_NEW_TEXTURE;
    }
 
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
+   *retainInternalCopy = GL_TRUE;
+   return GL_TRUE;
+}
 
-   if ( level >= RADEON_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (radeonTexObjPtr)tObj->DriverData;
+static GLboolean radeonDDTexSubImage2D( GLcontext *ctx, 
+					GLenum target,
+					GLint level,	
+					GLint xoffset, GLint yoffset,
+					GLsizei width, GLsizei height,
+					GLenum format, GLenum type,
+					const GLvoid *pixels,
+					const struct gl_pixelstore_attrib *pack,
+					struct gl_texture_object *texObj,
+					struct gl_texture_image *texImage )
+{
+#if 0
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    if ( t ) {
       if ( t->bound ) FLUSH_BATCH( rmesa );
 
@@ -2138,6 +2179,15 @@ static void radeonDDTexSubImage( GLcontext *ctx, GLenum target,
       /* Update the context state */
       rmesa->new_state |= RADEON_NEW_TEXTURE;
    }
+#endif 
+   /* Mesa semantics for this call are broken.  What the driver needs
+    * is for mesa to update the local copy of the teximage and recall
+    * this function.  Instead it updates the local copy and calls
+    * radeonTexImage(), so we can never download partial textures.  
+    *
+    * Need an internal call to do the partial update?
+    */
+   return GL_FALSE;
 }
 
 static void radeonDDTexParameter( GLcontext *ctx, GLenum target,
@@ -2241,8 +2291,10 @@ static GLboolean radeonDDIsTextureResident( GLcontext *ctx,
 void radeonDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv			= radeonDDTexEnv;
-   ctx->Driver.TexImage			= radeonDDTexImage;
-   ctx->Driver.TexSubImage		= radeonDDTexSubImage;
+   ctx->Driver.TexImage1D		= radeonDDTexImage1D;
+   ctx->Driver.TexImage2D		= radeonDDTexImage2D;
+   ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
+   ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
    ctx->Driver.TexParameter		= radeonDDTexParameter;
    ctx->Driver.BindTexture		= radeonDDBindTexture;
    ctx->Driver.DeleteTexture		= radeonDDDeleteTexture;

@@ -1,68 +1,33 @@
-/* $XFree86$ */
-/**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+#if (IND & RADEON_FALLBACK_BIT)
+#define POINT(a) rmesa->draw_point( rmesa, a )
+#define LINE(a,b) rmesa->draw_line( rmesa, a, b )
+#define TRI(a,b,c) rmesa->draw_tri( rmesa, a, b, c )
+#define QUAD(a,b,c,d) TRI(a,b,d); TRI(b,c,d)
+#else
+#define POINT(a) radeon_draw_point( rmesa, a )
+#define LINE(a,b) radeon_draw_line( rmesa, a, b )
+#define TRI(a,b,c) radeon_draw_triangle( rmesa, a, b, c )
+#define QUAD(a,b,c,d) radeon_draw_quad( rmesa, a, b, c, d )
+#endif
 
-All Rights Reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
-
-/*
- * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- *
- */
-
-static __inline void TAG(triangle)( GLcontext *ctx,
-				    GLuint e0, GLuint e1, GLuint e2,
-				    GLuint pv )
+static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = ctx->VB;
-   radeonVertexPtr verts = RADEON_DRIVER_DATA(VB)->verts;
-   radeonVertexPtr v[3];
-
-#if (IND & RADEON_OFFSET_BIT)
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   radeonVertex *v[3];
    GLfloat offset;
    GLfloat z[3];
-#endif
+   GLenum mode = GL_FILL;
+   GLuint facing;
+   const GLubyte *ef = VB->EdgeFlag;
 
-#if (IND & RADEON_TWOSIDE_BIT)
-   GLuint c[3];
-#endif
+   v[0] = (radeonVertex *)(radeonverts + (e0 << rmesa->vertex_stride_shift));
+   v[1] = (radeonVertex *)(radeonverts + (e1 << rmesa->vertex_stride_shift));
+   v[2] = (radeonVertex *)(radeonverts + (e2 << rmesa->vertex_stride_shift));
 
-   v[0] = &verts[e0];
-   v[1] = &verts[e1];
-   v[2] = &verts[e2];
-
-#if (IND & RADEON_TWOSIDE_BIT)
-   c[0] = v[0]->ui[4];
-   c[1] = v[1]->ui[4];
-   c[2] = v[2]->ui[4];
-#endif
-
-#if (IND & (RADEON_TWOSIDE_BIT | RADEON_OFFSET_BIT))
+   if (IND & (RADEON_TWOSIDE_BIT | RADEON_OFFSET_BIT | RADEON_UNFILLED_BIT))
    {
       GLfloat ex = v[0]->v.x - v[2]->v.x;
       GLfloat ey = v[0]->v.y - v[2]->v.y;
@@ -70,254 +35,328 @@ static __inline void TAG(triangle)( GLcontext *ctx,
       GLfloat fy = v[1]->v.y - v[2]->v.y;
       GLfloat cc = ex*fy - ey*fx;
 
-#if (IND & RADEON_TWOSIDE_BIT)
+      if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
-	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
-	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
-	 if ( IND & RADEON_FLAT_BIT ) {
-	    RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
-	    v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
-	 } else {
-	    RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
-	    RADEON_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
-	    RADEON_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
+	 /* Use opposite sign to software rasterizer as y is flipped:
+	  */
+	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+
+	 if (IND & RADEON_UNFILLED_BIT) {
+	    if (facing) {
+	       mode = ctx->Polygon.BackMode;
+	       if (ctx->Polygon.CullFlag && 
+		   ctx->Polygon.CullFaceMode != GL_FRONT) {
+		  return;
+	       }
+	    } else {
+	       mode = ctx->Polygon.FrontMode;
+	       if (ctx->Polygon.CullFlag &&
+		   ctx->Polygon.CullFaceMode != GL_BACK) {
+		  return;
+	       }
+	    }
+	 }
+
+	 if ((IND & RADEON_TWOSIDE_BIT) && facing == 1)
+	 {
+	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
+	    ASSERT(VB->ColorPtr[1]->stride == 4*sizeof(GLubyte));
+
+	    RADEON_COLOR( v[0], vbcolor[e0] );
+	    RADEON_COLOR( v[1], vbcolor[e1] );
+	    RADEON_COLOR( v[2], vbcolor[e2] );
+
+	    if (VB->SecondaryColorPtr[1]) {
+	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
+	       ASSERT(VB->SecondaryColorPtr[1]->stride == 4*sizeof(GLubyte));
+
+	       RADEON_SPEC( v[0], vbspec[e0] );
+	       RADEON_SPEC( v[1], vbspec[e1] );
+	       RADEON_SPEC( v[2], vbspec[e2] );
+	    }
 	 }
       }
-#endif
 
-#if (IND & RADEON_OFFSET_BIT)
+
+      if (IND & RADEON_OFFSET_BIT)
       {
-	 offset = ctx->Polygon.OffsetUnits * rmesa->depth_scale;
+	 offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
 	 z[0] = v[0]->v.z;
 	 z[1] = v[1]->v.z;
 	 z[2] = v[2]->v.z;
-	 if ( cc * cc > 1e-16 ) {
-	    GLfloat ez = z[0] - z[2];
-	    GLfloat fz = z[1] - z[2];
-	    GLfloat a  = ey*fz - ez*fy;
-	    GLfloat b  = ez*fx - ex*fz;
-	    GLfloat ic = 1.0 / cc;
-	    GLfloat ac = a * ic;
-	    GLfloat bc = b * ic;
+	 if (cc * cc > 1e-16) {
+	    GLfloat ez	= z[0] - z[2];
+	    GLfloat fz	= z[1] - z[2];
+	    GLfloat a	= ey*fz - ez*fy;
+	    GLfloat b	= ez*fx - ex*fz;
+	    GLfloat ic	= 1.0 / cc;
+	    GLfloat ac	= a * ic;
+	    GLfloat bc	= b * ic;
 	    if ( ac < 0.0f ) ac = -ac;
 	    if ( bc < 0.0f ) bc = -bc;
 	    offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor;
 	 }
+      }
+   }
+
+   if (mode == GL_POINT) {
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetPoint) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
       }
-#endif
+      if (rmesa->reduced_primitive != GL_POINTS)
+	 radeonDDRasterPrimitiveChange( ctx, GL_POINTS );
+      if (ef[e0]) POINT( (v[0]) );
+      if (ef[e1]) POINT( (v[1]) );
+      if (ef[e2]) POINT( (v[2]) );
+   } else if (mode == GL_LINE) {
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+      }
+      if (rmesa->reduced_primitive != GL_LINES)
+	 radeonDDRasterPrimitiveChange( ctx, GL_LINES );
+      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
+      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
+      if (ef[e2]) LINE( (v[2]), (v[0]) ); 
+   } else {
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+      }
+      if (IND & RADEON_UNFILLED_BIT)
+	 if (rmesa->reduced_primitive != GL_TRIANGLES)
+	    radeonDDRasterPrimitiveChange( ctx, GL_TRIANGLES );
+      TRI( (v[0]), (v[1]), (v[2]) ); 
    }
-#endif
 
-   radeon_draw_triangle( rmesa, v[0], v[1], v[2] );
+   if (IND & RADEON_OFFSET_BIT)
+   {
+      v[0]->v.z = z[0];
+      v[1]->v.z = z[1];
+      v[2]->v.z = z[2];
+   }
 
-#if (IND & RADEON_OFFSET_BIT)
-   v[0]->v.z = z[0];
-   v[1]->v.z = z[1];
-   v[2]->v.z = z[2];
-#endif
+   if ((IND & RADEON_TWOSIDE_BIT) && facing == 1)
+   {
+      GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
+      ASSERT(VB->ColorPtr[0]->stride == 4*sizeof(GLubyte));
 
-#if (IND & RADEON_TWOSIDE_BIT)
-   v[0]->ui[4] = c[0];
-   v[1]->ui[4] = c[1];
-   v[2]->ui[4] = c[2];
-#endif
+      RADEON_COLOR( v[0], vbcolor[e0] );
+      RADEON_COLOR( v[1], vbcolor[e1] );
+      RADEON_COLOR( v[2], vbcolor[e2] );
+	    
+      if (VB->SecondaryColorPtr[0]) {
+	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;
+	 ASSERT(VB->SecondaryColorPtr[0]->stride == 4*sizeof(GLubyte));
+
+	 RADEON_SPEC( v[0], vbspec[e0] );
+	 RADEON_SPEC( v[1], vbspec[e1] );
+	 RADEON_SPEC( v[2], vbspec[e2] );
+      }
+   }
 }
 
-
 static void TAG(quad)( GLcontext *ctx,
-		       GLuint e0, GLuint e1, GLuint e2, GLuint e3,
-		       GLuint pv )
+		       GLuint e0, GLuint e1, GLuint e2, GLuint e3 )
 {
-#if 0
-   TAG(triangle)( ctx, e0, e1, e3, pv );
-   TAG(triangle)( ctx, e1, e2, e3, pv );
-#else
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = ctx->VB;
-   radeonVertexPtr verts = RADEON_DRIVER_DATA(VB)->verts;
-   radeonVertexPtr v[4];
-
-#if (IND & RADEON_OFFSET_BIT)
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   radeonVertex *v[4];
    GLfloat offset;
    GLfloat z[4];
-#endif
+   GLenum mode = GL_FILL;
+   GLuint facing;
+   const GLubyte *ef = VB->EdgeFlag;
 
-#if (IND & RADEON_TWOSIDE_BIT)
-   int c[4];
-#endif
+   v[0] = (radeonVertex *)(radeonverts + (e0 << rmesa->vertex_stride_shift));
+   v[1] = (radeonVertex *)(radeonverts + (e1 << rmesa->vertex_stride_shift));
+   v[2] = (radeonVertex *)(radeonverts + (e2 << rmesa->vertex_stride_shift));
+   v[3] = (radeonVertex *)(radeonverts + (e3 << rmesa->vertex_stride_shift));
 
-   v[0] = &verts[e0];
-   v[1] = &verts[e1];
-   v[2] = &verts[e2];
-   v[3] = &verts[e3];
-
-#if (IND & RADEON_TWOSIDE_BIT)
-   c[0] = v[0]->ui[4];
-   c[1] = v[1]->ui[4];
-   c[2] = v[2]->ui[4];
-   c[3] = v[3]->ui[4];
-#endif
-
-#if (IND & (RADEON_TWOSIDE_BIT | RADEON_OFFSET_BIT))
+   if (IND & (RADEON_TWOSIDE_BIT | RADEON_OFFSET_BIT | RADEON_UNFILLED_BIT))
    {
-      GLfloat ex = v[0]->v.x - v[2]->v.x;
-      GLfloat ey = v[0]->v.y - v[2]->v.y;
-      GLfloat fx = v[1]->v.x - v[2]->v.x;
-      GLfloat fy = v[1]->v.y - v[2]->v.y;
+      GLfloat ex = v[2]->v.x - v[0]->v.x;
+      GLfloat ey = v[2]->v.y - v[0]->v.y;
+      GLfloat fx = v[3]->v.x - v[1]->v.x;
+      GLfloat fy = v[3]->v.y - v[1]->v.y;
       GLfloat cc = ex*fy - ey*fx;
 
-#if (IND & RADEON_TWOSIDE_BIT)
+      if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
-	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
-	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
-	 if ( IND & RADEON_FLAT_BIT ) {
-	    RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
-	    v[3]->ui[4] = v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
-	 } else {
-	    RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
-	    RADEON_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
-	    RADEON_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
-	    RADEON_COLOR( (char *)&v[3]->ui[4], vbcolor[e3] );
+	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+
+	 if (IND & RADEON_UNFILLED_BIT) {
+	    if (facing) {
+	       mode = ctx->Polygon.BackMode;
+	       if (ctx->Polygon.CullFlag && 
+		   ctx->Polygon.CullFaceMode != GL_FRONT) {
+		  return;
+	       }
+	    } else {
+	       mode = ctx->Polygon.FrontMode;
+	       if (ctx->Polygon.CullFlag &&
+		   ctx->Polygon.CullFaceMode != GL_BACK) {
+		  return;
+	       }
+	    }
+	 }
+
+	 if ((IND & RADEON_TWOSIDE_BIT) && facing == 1)
+	 {
+	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
+
+	    RADEON_COLOR( v[0], vbcolor[e0] );
+	    RADEON_COLOR( v[1], vbcolor[e1] );
+	    RADEON_COLOR( v[2], vbcolor[e2] );
+	    RADEON_COLOR( v[3], vbcolor[e3] );
+
+	    if (VB->SecondaryColorPtr[facing]) {
+	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
+	       ASSERT(VB->SecondaryColorPtr[1]->stride == 4*sizeof(GLubyte));
+
+	       RADEON_SPEC( v[0], vbspec[e0] );
+	       RADEON_SPEC( v[1], vbspec[e1] );
+	       RADEON_SPEC( v[2], vbspec[e2] );
+	       RADEON_SPEC( v[3], vbspec[e3] );
+	    }
 	 }
       }
-#endif
 
-#if (IND & RADEON_OFFSET_BIT)
+
+      if (IND & RADEON_OFFSET_BIT)
       {
-	 offset = ctx->Polygon.OffsetUnits * rmesa->depth_scale;
+	 offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
 	 z[0] = v[0]->v.z;
 	 z[1] = v[1]->v.z;
 	 z[2] = v[2]->v.z;
 	 z[3] = v[3]->v.z;
-	 if ( cc * cc > 1e-16 ) {
-	    GLfloat ez = z[0] - z[2];
-	    GLfloat fz = z[1] - z[2];
-	    GLfloat a  = ey*fz - ez*fy;
-	    GLfloat b  = ez*fx - ex*fz;
-	    GLfloat ic = 1.0 / cc;
-	    GLfloat ac = a * ic;
-	    GLfloat bc = b * ic;
+	 if (cc * cc > 1e-16) {
+	    GLfloat ez = v[2]->v.z - v[0]->v.z;
+	    GLfloat fz = v[3]->v.z - v[1]->v.z;
+	    GLfloat a	= ey*fz - ez*fy;
+	    GLfloat b	= ez*fx - ex*fz;
+	    GLfloat ic	= 1.0 / cc;
+	    GLfloat ac	= a * ic;
+	    GLfloat bc	= b * ic;
 	    if ( ac < 0.0f ) ac = -ac;
 	    if ( bc < 0.0f ) bc = -bc;
 	    offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor;
 	 }
+      }
+   }
+
+   if (mode == GL_POINT) {
+      GLuint *tmp = VB->Elts;
+      VB->Elts = 0;
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetPoint) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
 	 v[3]->v.z += offset;
       }
-#endif
+      if (rmesa->reduced_primitive != GL_POINTS)
+	 radeonDDRasterPrimitiveChange( ctx, GL_POINTS );
+      if (ef[e0]) POINT( (v[0]) );
+      if (ef[e1]) POINT( (v[1]) );
+      if (ef[e2]) POINT( (v[2]) );
+      if (ef[e3]) POINT( (v[3]) );
+      VB->Elts = tmp;
+   } else if (mode == GL_LINE) {
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+	 v[3]->v.z += offset;
+      }
+      if (rmesa->reduced_primitive != GL_LINES)
+	 radeonDDRenderPrimitive( ctx, GL_LINES );
+      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
+      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
+      if (ef[e2]) LINE( (v[2]), (v[3]) ); 
+      if (ef[e3]) LINE( (v[3]), (v[0]) ); 
+   } else {
+      if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+	 v[3]->v.z += offset;
+      }
+      if (IND & RADEON_UNFILLED_BIT)
+	 if (rmesa->reduced_primitive != GL_TRIANGLES)
+	    radeonDDRenderPrimitive( ctx, GL_TRIANGLES );
+      QUAD( (v[0]), (v[1]), (v[2]), (v[3]) ); 
    }
-#endif
 
-   radeon_draw_quad( rmesa, v[0], v[1], v[2], v[3] );
-
-#if (IND & RADEON_OFFSET_BIT)
-   v[0]->v.z = z[0];
-   v[1]->v.z = z[1];
-   v[2]->v.z = z[2];
-   v[3]->v.z = z[3];
-#endif
-
-#if (IND & RADEON_TWOSIDE_BIT)
-   v[0]->ui[4] = c[0];
-   v[1]->ui[4] = c[1];
-   v[2]->ui[4] = c[2];
-   v[3]->ui[4] = c[3];
-#endif
-#endif
-}
-
-
-static void TAG(line)( GLcontext *ctx,
-		       GLuint e0, GLuint e1,
-		       GLuint pv )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = ctx->VB;
-   radeonVertexPtr verts = RADEON_DRIVER_DATA(VB)->verts;
-   GLfloat width = ctx->Line.Width;
-   radeonVertexPtr v[2];
-
-#if (IND & RADEON_OFFSET_BIT)
-   GLfloat offset;
-   GLfloat z[2];
-#endif
-#if (IND & RADEON_TWOSIDE_BIT)
-   int c[2];
-#endif
-
-   v[0] = &verts[e0];
-   v[1] = &verts[e1];
-
-#if (IND & RADEON_TWOSIDE_BIT)
-   c[0] = v[0]->ui[4];
-   c[1] = v[1]->ui[4];
-#endif
-
-#if (IND & RADEON_TWOSIDE_BIT)
+   if (IND & RADEON_OFFSET_BIT)
    {
-      GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
-      if ( IND & RADEON_FLAT_BIT ) {
-	 RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
-	 v[1]->ui[4] = v[0]->ui[4];
-      } else {
-	 RADEON_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
-	 RADEON_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
+      v[0]->v.z = z[0];
+      v[1]->v.z = z[1];
+      v[2]->v.z = z[2];
+      v[3]->v.z = z[3];
+   }   
+
+   if ((IND & RADEON_TWOSIDE_BIT) && facing == 1)
+   {
+      GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
+
+      RADEON_COLOR( v[0], vbcolor[e0] );
+      RADEON_COLOR( v[1], vbcolor[e1] );
+      RADEON_COLOR( v[2], vbcolor[e2] );
+      RADEON_COLOR( v[3], vbcolor[e3] );
+
+      if (VB->SecondaryColorPtr[facing]) {
+	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;
+	 ASSERT(VB->SecondaryColorPtr[0]->stride == 4*sizeof(GLubyte));
+
+	 RADEON_SPEC( v[0], vbspec[e0] );
+	 RADEON_SPEC( v[1], vbspec[e1] );
+	 RADEON_SPEC( v[2], vbspec[e2] );
+	 RADEON_SPEC( v[3], vbspec[e3] );
       }
    }
-#endif
-
-#if (IND & RADEON_OFFSET_BIT)
-   offset = ctx->LineZoffset * rmesa->depth_scale;
-   z[0] = v[0]->v.z;
-   z[1] = v[1]->v.z;
-   v[0]->v.z += offset;
-   v[1]->v.z += offset;
-#endif
-
-   radeon_draw_line( rmesa, v[0], v[1], width );
-
-#if (IND & RADEON_OFFSET_BIT)
-   v[0]->v.z = z[0];
-   v[1]->v.z = z[1];
-#endif
-
-#if (IND & RADEON_TWOSIDE_BIT)
-   v[0]->ui[4] = c[0];
-   v[1]->ui[4] = c[1];
-#endif
 }
 
 
-static void TAG(points)( GLcontext *ctx,
-			 GLuint first, GLuint last )
+static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1 )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = ctx->VB;
-   radeonVertexPtr verts = RADEON_DRIVER_DATA(VB)->verts;
-   GLfloat size = ctx->Point.Size * 0.5;
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   radeonVertex *v[2];
+
+   v[0] = (radeonVertex *)(radeonverts + (v0 << rmesa->vertex_stride_shift));
+   v[1] = (radeonVertex *)(radeonverts + (v1 << rmesa->vertex_stride_shift));
+
+   LINE( v[0], v[1] );
+}
+
+
+static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   const GLuint shift = rmesa->vertex_stride_shift;
+
    int i;
 
-   for ( i = first ; i < last ; i++ ) {
-      if ( VB->ClipMask[i] == 0 ) {
-	 if ( IND & (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT) ) {
-	    radeonVertex tmp0 = verts[i];
-
-	    if ( IND & RADEON_TWOSIDE_BIT ) {
-	       GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
-	       RADEON_COLOR( (char *)&tmp0.v.color, vbcolor[i] );
-	    }
-	    if ( IND & RADEON_OFFSET_BIT ) {
-	       GLfloat offset = ctx->PointZoffset * rmesa->depth_scale;
-	       tmp0.v.z += offset;
-	    }
-	    radeon_draw_point( rmesa, &tmp0, size );
-	 } else {
-	    radeon_draw_point( rmesa, &verts[i], size );
+   if (VB->Elts == 0) {
+      for ( i = first ; i <= last ; i++ ) {
+	 if ( VB->ClipMask[i] == 0 ) {
+	    radeonVertex *v = (radeonVertex *)(radeonverts + (i << shift));
+	    POINT( v );
+	 }
+      }
+   } else {
+      for ( i = first ; i <= last ; i++ ) {
+	 GLuint e = VB->Elts[i];
+	 if ( VB->ClipMask[e] == 0 ) {
+	    radeonVertex *v = (radeonVertex *)(radeonverts + (e << shift));
+	    POINT( v );
 	 }
       }
    }
@@ -326,11 +365,15 @@ static void TAG(points)( GLcontext *ctx,
 
 static void TAG(init)( void )
 {
-   rast_tab[IND].points		= TAG(points);
-   rast_tab[IND].line		= TAG(line);
-   rast_tab[IND].triangle	= TAG(triangle);
-   rast_tab[IND].quad		= TAG(quad);
+   rast_tab[IND].triangle	 = TAG(triangle);
+   rast_tab[IND].quad		 = TAG(quad);
+   rast_tab[IND].line    	 = TAG(line);
+   rast_tab[IND].points		 = TAG(points);
 }
 
+#undef QUAD
+#undef TRI
+#undef LINE
+#undef POINT
 #undef IND
 #undef TAG

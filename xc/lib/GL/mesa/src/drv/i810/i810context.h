@@ -35,18 +35,16 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
 
-#include "types.h"
-#include "i810_init.h"
+#include "mtypes.h"
 #include "drm.h"
 #include "mm.h"
-#include "i810log.h"
 
+#include "i810screen.h"
 #include "i810tex.h"
 #include "i810vb.h"
 
 
-/* Reasons to fallback on all primitives.  (see also
- * imesa->IndirectTriangles).  
+/* Reasons to disable hardware rasterization. 
  */
 #define I810_FALLBACK_TEXTURE        0x1
 #define I810_FALLBACK_DRAW_BUFFER    0x2
@@ -55,19 +53,20 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define I810_FALLBACK_STIPPLE        0x10  
 #define I810_FALLBACK_SPECULAR       0x20 
 #define I810_FALLBACK_LOGICOP        0x40
+#define I810_FALLBACK_RENDERMODE     0x80
+#define I810_FALLBACK_STENCIL        0x100
 
 
-
-/* for i810ctx.new_state - manage GL->driver state changes
+/* Maybe we want a bit for driver state in ctx->NewState after all?
  */
-#define I810_NEW_TEXTURE 0x1
+#define _I810_NEW_FALLBACK  (_NEW_TEXTURE |	\
+			     _NEW_BUFFERS |	\
+			     _NEW_COLOR |	\
+			     _NEW_LINE |	\
+			     _NEW_LIGHT |	\
+			     _NEW_RENDERMODE)	
 
-
-typedef void (*i810_interp_func)( GLfloat t, 
-				  GLfloat *result,
-				  const GLfloat *in,
-				  const GLfloat *out );
-
+			  
 #ifndef PCI_CHIP_I810				 
 #define PCI_CHIP_I810              0x7121
 #define PCI_CHIP_I810_DC100        0x7123
@@ -81,46 +80,87 @@ typedef void (*i810_interp_func)( GLfloat t,
 #define IS_I815(imesa) (imesa->i810Screen->deviceID == PCI_CHIP_I815)
 
 
-struct i810_context_t {
-   GLint refcount;
+typedef struct {
+  GLubyte	blue;
+  GLubyte       green;
+  GLubyte       red;
+  GLubyte       alpha;
+} i810_color;
 
+
+typedef struct {
+   GLfloat x,y,z;	        /* coordinates in screen space*/
+   GLfloat oow;			/* reciprocal homogeneous w */
+   i810_color color;		/* vertex color */
+   i810_color specular;		/* specular color, alpha is fog */
+   GLfloat tu0,tv0;		/* texture 0 */
+   GLfloat tu1,tv1;		/* texture 1 */
+} i810_vertex;
+
+typedef struct {
+   GLfloat x,y,z;	        /* coordinates in screen space*/
+   i810_color color;		/* vertex color */
+} i810_tiny_vertex;
+
+
+/* Unfortunately only have assembly for 16-stride vertices.
+ */
+typedef union 
+{
+   i810_vertex v;
+   i810_tiny_vertex tv;
+   float f[16];
+   GLuint ui[16];
+} i810Vertex, *i810VertexPtr;
+
+
+
+typedef void (*i810_tri_func)( i810ContextPtr, i810Vertex *, i810Vertex *,
+			       i810Vertex * );
+typedef void (*i810_line_func)( i810ContextPtr, i810Vertex *, i810Vertex * );
+typedef void (*i810_point_func)( i810ContextPtr, i810Vertex * );
+
+struct i810_context_t {
+   GLint refcount;   
    GLcontext *glCtx;
 
+   /* Textures
+    */
    i810TextureObjectPtr CurrentTexObj[2];
-
    struct i810_texture_object_t TexObjList;
    struct i810_texture_object_t SwappedOut; 
-
    int TextureMode;
+   memHeap_t *texHeap;
 
-   /* Hardware state
+   /* Bit flag to keep track of fallbacks.
     */
-   GLuint Setup[I810_CTX_SETUP_SIZE];
-   GLuint BufferSetup[I810_DEST_SETUP_SIZE];
-   int vertsize;
-   
+   GLuint Fallback;
 
-   /* Support for CVA and the fast paths.
+   /* State for i810vb.c and i810tris.c.
     */
    GLuint setupdone;
    GLuint setupindex;
    GLuint renderindex;
-   GLuint using_fast_path;
-   i810_interp_func interp;
+   GLmatrix ViewportMatrix;
+   GLenum reduced_primitive;
+   GLenum dma_primitive;
+   i810Vertex *verts;
 
-   /* Shortcircuit some state changes.
+   /* Fallback rasterization functions 
     */
-   points_func PointsFunc;
-   line_func LineFunc;
-   triangle_func TriangleFunc;
-   quad_func QuadFunc;
+   i810_point_func draw_point;
+   i810_line_func draw_line;
+   i810_tri_func draw_tri;
 
-   /* Manage our own state */
-   GLuint new_state; 
-
-   /* Manage hardware state */
+   /* Hardware state 
+    */
    GLuint dirty;
-   memHeap_t *texHeap;
+   GLuint Setup[I810_CTX_SETUP_SIZE];
+   GLuint BufferSetup[I810_DEST_SETUP_SIZE];
+   int vertsize;
+   int vertex_stride_shift;
+   GLint lastStamp;
+   GLboolean stipple_in_hw;
 
    /* One of the few bits of hardware state that can't be calculated
     * completely on the fly:
@@ -129,23 +169,16 @@ struct i810_context_t {
 
    /* Funny mesa mirrors
     */
-   GLushort MonoColor;
    GLushort ClearColor;
 
    /* DRI stuff
     */
    drmBufPtr  vertex_dma_buffer;
-   GLuint vertex_prim;
+   GLuint hw_primitive;
+   GLuint needClip;
 
    GLframebuffer *glBuffer;
    
-   /* Two flags to keep track of fallbacks.
-    */
-   GLuint IndirectTriangles;
-   GLuint Fallback;
-
-
-   GLuint needClip;
 
    /* These refer to the current draw (front vs. back) buffer:
     */
@@ -179,36 +212,48 @@ struct i810_context_t {
 };
 
 
-/* To remove all debugging, make sure I810_DEBUG is defined as a
- * preprocessor symbol, and equal to zero.  
+#define I810_CONTEXT(ctx)    ((i810ContextPtr)(ctx->DriverCtx))
+
+#define GET_DISPATCH_AGE( imesa ) imesa->sarea->last_dispatch
+#define GET_ENQUEUE_AGE( imesa ) imesa->sarea->last_enqueue
+
+
+/* Lock the hardware and validate our state.  
  */
-#define I810_DEBUG 0   
-#ifndef I810_DEBUG
-#warning "Debugging enabled - expect reduced performance"
-extern int I810_DEBUG;
-#endif
-
-#define DEBUG_VERBOSE_2D     0x1
-#define DEBUG_VERBOSE_RING   0x8
-#define DEBUG_VERBOSE_OUTREG 0x10
-#define DEBUG_ALWAYS_SYNC    0x40
-#define DEBUG_VERBOSE_MSG    0x80
-#define DEBUG_NO_OUTRING     0x100
-#define DEBUG_NO_OUTREG      0x200
-#define DEBUG_VERBOSE_API    0x400
-#define DEBUG_VALIDATE_RING  0x800
-#define DEBUG_VERBOSE_LRU    0x1000
-#define DEBUG_VERBOSE_DRI    0x2000
-#define DEBUG_VERBOSE_IOCTL  0x4000
+#define LOCK_HARDWARE( imesa )				\
+  do {							\
+    char __ret=0;					\
+    DRM_CAS(imesa->driHwLock, imesa->hHWContext,	\
+	    (DRM_LOCK_HELD|imesa->hHWContext), __ret);	\
+    if (__ret)						\
+        i810GetLock( imesa, 0 );			\
+  } while (0)
 
 
 
-extern GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
-					   const struct gl_pipeline_stage *in,
-					   GLuint nr );
+/* Release the kernel lock.
+ */
+#define UNLOCK_HARDWARE(imesa)					\
+    DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	
 
-extern GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx );
 
+/* This is the wrong way to do it, I'm sure.  Otherwise the drm
+ * bitches that I've already got the heavyweight lock.  At worst,
+ * this is 3 ioctls.  The best solution probably only gets me down 
+ * to 2 ioctls in the worst case.
+ */
+#define LOCK_HARDWARE_QUIESCENT( imesa ) do {	\
+   LOCK_HARDWARE( imesa );			\
+   i810RegetLockQuiescent( imesa );		\
+} while(0)
+
+
+extern void i810GetLock( i810ContextPtr imesa, GLuint flags );
+extern void i810EmitHwStateLocked( i810ContextPtr imesa );
+extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
+extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
+extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
+extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
 
 
 #endif

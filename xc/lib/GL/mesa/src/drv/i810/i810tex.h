@@ -26,7 +26,7 @@
 #ifndef I810TEX_INC
 #define I810TEX_INC
 
-#include "types.h"
+#include "mtypes.h"
 #include "mmath.h"
 #include "mm.h"
 

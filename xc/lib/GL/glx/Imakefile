@@ -110,6 +110,7 @@ LinkSourceFile(assyntax.h, $(MESASRCDIR)/src/X86)
 		-I$(TOP)/include/GL \
 		-I$(INCLUDESRC) \
 		-I../mesa/src \
+		-I../include \
 		$(DRI_INCS)
 
 #include <Library.tmpl>

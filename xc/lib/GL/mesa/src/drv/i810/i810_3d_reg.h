@@ -656,6 +656,17 @@ typedef struct {
   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
 
 
+#define I810_VFMT_TINY (GFX_OP_VERTEX_FMT |	\
+		        VF_TEXCOORD_COUNT_0 |	\
+		        VF_RGBA_ENABLE |	\
+		        VF_XYZ)
+
+#define I810_VFMT_NOTEX (GFX_OP_VERTEX_FMT |	\
+		         VF_TEXCOORD_COUNT_0 |	\
+		         VF_SPEC_FOG_ENABLE |	\
+		         VF_RGBA_ENABLE |		\
+		         VF_XYZW)
+
 #define I810_VFMT_T0 (GFX_OP_VERTEX_FMT |	\
 		      VF_TEXCOORD_COUNT_1 |	\
 		      VF_SPEC_FOG_ENABLE |	\

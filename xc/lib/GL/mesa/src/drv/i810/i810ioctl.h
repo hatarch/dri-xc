@@ -31,8 +31,6 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		      GLint cx, GLint cy, GLint cw, GLint ch );
 
 #define FLUSH_BATCH(imesa) do {						\
-        if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)  				\
-              fprintf(stderr, "FLUSH_BATCH in %s\n", __FUNCTION__);	\
 	if (imesa->vertex_dma_buffer) i810FlushVertices(imesa);		\
 } while (0)
 

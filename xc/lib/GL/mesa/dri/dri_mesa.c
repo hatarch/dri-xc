@@ -603,7 +603,7 @@ static void driMesaDestroyDrawable(Display *dpy, void *private)
     int scrn = psp->myNum;
 
     if (pdp) {
-        gl_destroy_framebuffer(pdp->mesaBuffer);
+        _mesa_destroy_framebuffer(pdp->mesaBuffer);
 	if (__driMesaWindowExists(dpy, pdp->draw))
 	    (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
 	if (pdp->pClipRects)
@@ -667,7 +667,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
         if (psp->visuals[i].vid == vis->visualid) {
             GLvisual *mesaVis = psp->visuals[i].mesaVisual;
             GLcontext *sharedMesaCtx = pshare ? pshare->mesaContext : NULL;
-            pcp->mesaContext = gl_create_context(mesaVis,
+            pcp->mesaContext = _mesa_create_context(mesaVis,
                                                  sharedMesaCtx,
                                                  NULL, /* set below */
                                                  GL_TRUE);
@@ -677,7 +677,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
                     pcp->mesaContext->DriverCtx = pcp->driverPrivate;
                 }
                 else {
-                    gl_destroy_context(pcp->mesaContext);
+                    _mesa_destroy_context(pcp->mesaContext);
                     pcp->mesaContext = NULL;
                     pcp->driverPrivate = NULL;
                 }
@@ -718,7 +718,7 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 	__driMesaGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
-        gl_destroy_context(pcp->mesaContext);
+        _mesa_destroy_context(pcp->mesaContext);
 	Xfree(pcp);
     }
 }

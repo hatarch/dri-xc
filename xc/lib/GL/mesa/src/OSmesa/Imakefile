@@ -15,160 +15,20 @@ LinkSourceFile(osmesa.c, $(MESASRCDIR)/src/OSmesa)
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include -I../../../../../include
+MESA_INCLUDES = -I. -I.. -I../../include -I../../../include \
+		-I../../../../../include
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
-     MESASRCS = ../aatriangle.c \
-		../accum.c \
-		../alpha.c \
-		../alphabuf.c \
-		../attrib.c \
-		../bbox.c \
-		../bitmap.c \
-		../blend.c \
-		../buffers.c \
-		../clip.c \
-		../colortab.c \
-		../config.c \
-		../context.c \
-		../copypix.c \
-		../cva.c \
-		../debug_xform.c \
-		../depth.c \
-		../dlist.c \
-		../drawpix.c \
-		../enable.c \
-		../enums.c \
-		../eval.c \
-		../extensions.c \
-		../feedback.c \
-		../fog.c \
-		../get.c \
-		../glapi.c \
-		../glapinoop.c \
-		../glthread.c \
-		../hash.c \
-		../image.c \
-		../imaging.c \
-		../light.c \
-		../lines.c \
-		../logic.c \
-		../masking.c \
-		../matrix.c \
-		../mem.c \
-		../mmath.c \
-		../pb.c \
-		../pipeline.c \
-		../pixel.c \
-		../pixeltex.c \
-		../points.c \
-		../polygon.c \
-		../quads.c \
-		../rastpos.c \
-		../readpix.c \
-		../rect.c \
-		../scissor.c \
-		../shade.c \
-		../span.c \
-		../stages.c \
-		../state.c \
-		../stencil.c \
-		../teximage.c \
-		../texobj.c \
-		../texstate.c \
-		../texture.c \
-		../texutil.c \
-		../translate.c \
-		../triangle.c \
-		../varray.c \
-		../vb.c \
-		../vbcull.c \
-		../vbfill.c \
-		../vbindirect.c \
-		../vbrender.c \
-		../vbxform.c \
-		../vector.c \
-		../vertices.c \
-		../winpos.c \
-		../xform.c \
-		../zoom.c \
-		osmesa.c
+     MESASRCS = osmesa.c
 
-     MESAOBJS = ../aatriangle.o \
-		../accum.o \
-		../alpha.o \
-		../alphabuf.o \
-		../attrib.o \
-		../bbox.o \
-		../bitmap.o \
-		../blend.o \
-		../buffers.o \
-		../clip.o \
-		../colortab.o \
-		../config.o \
-		../context.o \
-		../copypix.o \
-		../cva.o \
-		../debug_xform.o \
-		../depth.o \
-		../dlist.o \
-		../drawpix.o \
-		../enable.o \
-		../enums.o \
-		../eval.o \
-		../extensions.o \
-		../feedback.o \
-		../fog.o \
-		../get.o \
-		../hash.o \
-		../hint.o \
-		../image.o \
-		../imaging.o \
-		../light.o \
-		../lines.o \
-		../logic.o \
-		../masking.o \
-		../matrix.o \
-		../mem.o \
-		../mmath.o \
-		../pb.o \
-		../pipeline.o \
-		../pixel.o \
-		../pixeltex.o \
-		../points.o \
-		../polygon.o \
-		../quads.o \
-		../rastpos.o \
-		../readpix.o \
-		../rect.o \
-		../scissor.o \
-		../shade.o \
-		../span.o \
-		../stages.o \
-		../state.o \
-		../stencil.o \
-		../teximage.o \
-		../texobj.o \
-		../texstate.o \
-		../texture.o \
-		../texutil.o \
-		../translate.o \
-		../triangle.o \
-		../varray.o \
-		../vb.o \
-		../vbcull.o \
-		../vbfill.o \
-		../vbindirect.o \
-		../vbrender.o \
-		../vbxform.o \
-		../vector.o \
-		../vertices.o \
-		../winpos.o \
-		../xform.o \
-		../zoom.o \
-		osmesa.o
+     MESAOBJS = ../?*.o \
+		../swrast/?*.o \
+		../swrast_setup/?*.o \
+		../tnl/?*.o \
+		../array_cache/?*.o \
+	 	osmesa.o
 
 #ifdef i386Architecture
      X86_SRCS = ../X86/common_x86.c \

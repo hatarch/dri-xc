@@ -71,9 +71,11 @@ static __inline CARD32 *radeonAllocVerticesInline( radeonContextPtr rmesa,
    if ( !rmesa->vert_buf ) {
       LOCK_HARDWARE( rmesa );
 
+#if 0
       if ( rmesa->first_elt != rmesa->next_elt ) {
 	 radeonFlushEltsLocked( rmesa );
       }
+#endif
 
       rmesa->vert_buf = radeonGetBufferLocked( rmesa );
 
@@ -114,6 +116,7 @@ extern void radeonDDInitIoctlFuncs( GLcontext *ctx );
  * Helper macros:
  */
 
+#if 0
 #define FLUSH_BATCH( rmesa )						\
 do {									\
    if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
@@ -124,6 +127,16 @@ do {									\
       radeonFlushElts( rmesa );						\
    }									\
 } while (0)
+#else
+#define FLUSH_BATCH( rmesa )						\
+do {									\
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
+      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
+   if ( rmesa->vert_buf ) {						\
+      radeonFlushVertices( rmesa );					\
+   }									\
+} while (0)
+#endif
 
 /* 64-bit align the next element address, and then make room for the
  * next indexed prim packet header.

@@ -39,19 +39,26 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "radeon_context.h"
+#include "radeon_ioctl.h"
 #include "radeon_vb.h"
 
 extern void radeonDDChooseRenderState( GLcontext *ctx );
 extern void radeonDDTriangleFuncsInit( void );
 
-#define RADEON_ANTIALIAS_BIT	0x00	/* GH: Do we need this? */
-#define RADEON_FLAT_BIT		0x01
-#define RADEON_OFFSET_BIT	0x02
-#define RADEON_TWOSIDE_BIT	0x04
-#define RADEON_NODRAW_BIT	0x08
-#define RADEON_FALLBACK_BIT	0x10
-#define RADEON_MAX_TRIFUNC	0x20
+#define RADEON_OFFSET_BIT	0x01
+#define RADEON_TWOSIDE_BIT	0x02
+#define RADEON_UNFILLED_BIT	0x04
+#define RADEON_FALLBACK_BIT	0x08
+#define RADEON_MAX_TRIFUNC	0x10
 
+#define _RADEON_NEW_RENDER_STATE (_RADEON_NEW_FALLBACK |	\
+			          _DD_NEW_LINE_STIPPLE |	\
+			          _DD_NEW_TRI_UNFILLED |	\
+			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			          _DD_NEW_TRI_OFFSET |		\
+			          _DD_NEW_TRI_STIPPLE |		\
+			          _NEW_POLYGONSTIPPLE)
 
 static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
 					   radeonVertexPtr v0,
@@ -69,17 +76,17 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
     * to manually take care of incrementing it.
     */
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
+			 : "=%c" (j), "=D" (vb)
 			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
-			 : "memory" );
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v1)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v1)
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v2)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v2)
+			 : "esi" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
       vb[j] = v0->ui[j];
@@ -111,29 +118,29 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
     * to manually take care of incrementing it.
     */
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
+			 : "=%c" (j), "=D" (vb)
 			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
-			 : "memory" );
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v1)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v1)
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v3)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v3)
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v1)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v1)
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v2)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v2)
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v3)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v3)
+			 : "esi" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
       vb[j] = v0->ui[j];
@@ -162,9 +169,9 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
 
 static __inline void radeon_draw_line( radeonContextPtr rmesa,
 				       radeonVertexPtr tmp0,
-				       radeonVertexPtr tmp1,
-				       GLfloat width )
+				       radeonVertexPtr tmp1 )
 {
+   GLfloat width = rmesa->glCtx->Line._Width;
 #if 1
    GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
@@ -229,13 +236,13 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
     * to manually take care of incrementing it.
     */
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
+			 : "=%c" (j), "=D" (vb)
 			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp0)
-			 : "memory" );
+			 : "esi" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)tmp1)
-			 : "memory" );
+			 : "=%c" (j), "=D" (vb)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp1)
+			 : "esi" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
       vb[j] = tmp0->ui[j];
@@ -248,8 +255,9 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 }
 
 static __inline void radeon_draw_point( radeonContextPtr rmesa,
-					radeonVertexPtr tmp, GLfloat sz )
+					radeonVertexPtr tmp )
 {
+   GLfloat sz = rmesa->glCtx->Point._Size * .5;
 #if 1
    GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
@@ -302,9 +310,9 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
     * to manually take care of incrementing it.
     */
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
+			 : "=%c" (j), "=D" (vb)
 			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp)
-			 : "memory" );
+			 : "esi" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
       vb[j] = tmp->ui[j];

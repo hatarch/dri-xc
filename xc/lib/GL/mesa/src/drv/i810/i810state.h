@@ -3,10 +3,9 @@
 
 #include "i810context.h"
 
-extern void i810DDUpdateHwState( GLcontext *ctx );
-extern void i810DDUpdateState( GLcontext *ctx );
-extern void i810DDInitState( i810ContextPtr imesa );
+extern void i810DDInitState( GLcontext *ctx );
 extern void i810DDInitStateFuncs( GLcontext *ctx );
+extern void i810DDRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 
 #endif
