@@ -741,6 +741,9 @@ static Bool R128DRIPciInit(R128InfoPtr info, ScreenPtr pScreen)
 	      R128_BM_PM4_RD_FORCE_TO_PCI |
 	      R128_BM_GLOBAL_FORCE_TO_PCI);
     OUTREG(R128_BM_CHUNK_0_VAL, chunk);
+
+    if (info->IsPCI)
+    	OUTREG(R128_PCI_GART_PAGE, 0); /* Ensure PCI Gart is used */
 #endif
 
 #endif
