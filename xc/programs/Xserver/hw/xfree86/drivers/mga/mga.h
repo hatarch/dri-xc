@@ -263,6 +263,7 @@ typedef struct {
     int			expandHeight;
     int			expandY;
 #ifdef XF86DRI
+    int 		agp_mode;
     Bool		have_quiescense;
     Bool 		directRenderingEnabled;
     DRIInfoPtr 		pDRIInfo;
