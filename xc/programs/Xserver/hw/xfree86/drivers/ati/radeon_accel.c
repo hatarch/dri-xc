@@ -841,7 +841,11 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 
 /* Subsequent XAA indirect CPU-to-screen color expansion.  This is only
    called once for each rectangle. */
+#ifdef XF86DRI
+static void RADEONMMIOSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
+#else
 static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
+#endif
 							       pScrn,
 							       int x, int y,
 							       int w, int h,
@@ -882,7 +886,11 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
 }
 
 /* This is called once for each scanline for color expansion or image writes. */
+#ifdef XF86DRI
+static void RADEONMMIOSubsequentScanline(ScrnInfoPtr pScrn, int bufno)
+#else
 static void RADEONSubsequentScanline(ScrnInfoPtr pScrn, int bufno)
+#endif
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
     unsigned char   *RADEONMMIO = info->MMIO;
@@ -978,7 +986,11 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 
 /* Subsequent XAA indirect image write. This is only called once for each
    rectangle. */
+#ifdef XF86DRI
+static void RADEONMMIOSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
+#else
 static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
+#endif
 						   int x, int y,
 						   int w, int h,
 						   int skipleft)
@@ -1063,7 +1075,7 @@ static void RADEONCPScanlinePacket(ScrnInfoPtr pScrn, int bufno)
 #define BUFSIZE ( info->indirectBuffer->total/4-9 )
 
 /* These are only called once for each rectangle. */
-static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 							       int x, int y,
 							       int w, int h,
 							       int skipleft)
@@ -1072,7 +1084,7 @@ static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pSc
 
 #ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
-	RADEONSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h, skipleft);
+	RADEONMMIOSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h, skipleft);
 	return;
     }
 #endif
@@ -1098,7 +1110,7 @@ static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pSc
     RADEONCPScanlinePacket(pScrn, 0);
 }
 
-static void RADEONCPSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
+static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 						   int x, int y,
 						   int w, int h,
 						   int skipleft)
@@ -1108,7 +1120,7 @@ static void RADEONCPSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 
 #ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
-	RADEONSubsequentScanlineImageWriteRect(pScrn, x, y, w, h, skipleft);
+	RADEONMMIOSubsequentScanlineImageWriteRect(pScrn, x, y, w, h, skipleft);
 	return;
     }
 #endif
@@ -1138,14 +1150,14 @@ static void RADEONCPSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 }
 
 /* This is called once for each scanline. */
-static void RADEONCPSubsequentScanline(ScrnInfoPtr pScrn,
+static void RADEONSubsequentScanline(ScrnInfoPtr pScrn,
 				       int bufno)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
 #ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
-	RADEONSubsequentScanline(pScrn, bufno);
+	RADEONMMIOSubsequentScanline(pScrn, bufno);
 	return;
     }
 #endif
@@ -1629,16 +1641,16 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
     a->SetupForScanlineCPUToScreenColorExpandFill
 	= RADEONSetupForScanlineCPUToScreenColorExpandFill;
     a->SubsequentScanlineCPUToScreenColorExpandFill
-	= RADEONCPSubsequentScanlineCPUToScreenColorExpandFill;
-    a->SubsequentColorExpandScanline    = RADEONCPSubsequentScanline;
+	= RADEONSubsequentScanlineCPUToScreenColorExpandFill;
+    a->SubsequentColorExpandScanline    = RADEONSubsequentScanline;
 
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers     = 1;
     a->ScanlineImageWriteBuffers        = info->scratch_buffer;
     a->SetupForScanlineImageWrite       = RADEONSetupForScanlineImageWrite;
     a->SubsequentScanlineImageWriteRect
-	= RADEONCPSubsequentScanlineImageWriteRect;
-    a->SubsequentImageWriteScanline     = RADEONCPSubsequentScanline;
+	= RADEONSubsequentScanlineImageWriteRect;
+    a->SubsequentImageWriteScanline     = RADEONSubsequentScanline;
     a->ScanlineImageWriteFlags          = CPU_TRANSFER_PAD_DWORD
 		/* RADEON gets upset, when using HOST provided data
 		 * without a source rop. To show run 'xtest's ptimg */
