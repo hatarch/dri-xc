@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.117 2001/02/15 11:03:56 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.119 2001/02/26 21:47:51 alanh Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -189,7 +189,8 @@ typedef enum {
     OPTION_FIREGL3000,
     OPTION_OVERLAY,
     OPTION_SHADOW_FB,
-    OPTION_FBDEV
+    OPTION_FBDEV,
+    OPTION_FLATPANEL
 } GLINTOpts;
 
 static OptionInfoRec GLINTOptions[] = {
@@ -201,6 +202,7 @@ static OptionInfoRec GLINTOptions[] = {
     { OPTION_OVERLAY,		"Overlay",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_SHADOW_FB,		"ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_FBDEV,		"UseFBDev",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_FLATPANEL,		"UseFlatPanel",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -689,13 +691,29 @@ GLINTProbe(DriverPtr drv, int flags)
     } else  if (checkusedPci) {
 	
 	if (flags & PROBE_DETECT) {
-	   /* HACK, Currently when -configuring, we only return VGA
-	    * based chips. Manual configuring is necessary to poke
-	    * at the other chips */
+	   /* Currently when -configuring, we need to probe for gamma first,
+	    * then, 300sx/500tx/mx chips, if we still don't find any we
+	    * then return the VGA based GLINT's.
+  	    */
+#if 0
 	   numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
+			GLINTNONVGADRIChipsets, GLINTNONVGADRIPciChipsets,
+			devSections,
+			numDevSections, drv, &usedChips);
+	   if (numUsed == 0) {
+	   	numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
+				GLINTNONVGAChipsets, GLINTNONVGAPciChipsets,
+				devSections,
+				numDevSections, drv, &usedChips);
+	   	if (numUsed == 0)
+#endif
+	   		numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
 				GLINTVGAChipsets, GLINTVGAPciChipsets,
 				devSections,
 				numDevSections, drv, &usedChips);
+#if 0
+	   }
+#endif
 	} else {
 	   numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
 				GLINTChipsets, GLINTPciChipsets, devSections,
@@ -1028,8 +1046,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     if (flags & PROBE_DETECT) {
-	GLINTProbeDDC(pScrn, pGlint->pEnt->index);
-	return TRUE;
+	EntityInfoPtr pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
+	pciVideoPtr pPci = xf86GetPciInfoForEntity(pEnt->index);
+
+        if (!(pPci->chipType == PCI_CHIP_GAMMA)) {
+	    GLINTProbeDDC(pScrn, pGlint->pEnt->index);
+	    return TRUE;
+	} else 
+	    return FALSE;
     }
 
     xf86SetOperatingState(resVgaMemShared, pGlint->pEnt->index, ResDisableOpr);
@@ -1146,6 +1170,10 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
 		pGlint->HWCursor ? "HW" : "SW");
+    if (xf86ReturnOptValBool(GLINTOptions, OPTION_FLATPANEL, FALSE)) {
+	pGlint->UseFlatPanel = TRUE;
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using Flat Panel Interface\n");
+    }
     if (xf86ReturnOptValBool(GLINTOptions, OPTION_NOACCEL, FALSE)) {
 	pGlint->NoAccel = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
@@ -1369,6 +1397,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     {
 	/* We have to boot some multiple head type boards here */
         GLINTMapMem(pScrn);
+ErrorF("0x%x\n",GLINT_READ_REG(PM3FifoControl));
 	switch (pGlint->Chipset) {
             case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 		Permedia3PreInit(pScrn);
@@ -1707,6 +1736,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     	pGlint->VGAcore = FALSE;
 
     if (pGlint->VGAcore) {
+#if 0
     	/* Initialize the card through int10 interface if needed */
     	if ( xf86LoadSubModule(pScrn, "int10")){
             	xf86Int10InfoPtr pInt;
@@ -1716,6 +1746,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
             pInt = xf86InitInt10(pGlint->pEnt->index);
             xf86FreeInt10(pInt);
 	}
+#endif
 
     	/* The vgahw module should be loaded here when needed */
     	if (!xf86LoadSubModule(pScrn, "vgahw"))
@@ -2608,15 +2639,17 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     /* DDC */
     {
+	int i;
 	xf86MonPtr pMon = NULL;
 	
 	if (pGlint->DDCBus)
 	    pMon = xf86DoEDID_DDC2(pScrn->scrnIndex, pGlint->DDCBus);
-	    
-	if (!pMon)
+
+	if (!pMon) 
 	    /* Try DDC1 */;
 	    
 	xf86SetDDCproperties(pScrn,xf86PrintEDID(pMon));
+
     }
 
     /* Initialise the first mode */
@@ -2925,6 +2958,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* Enable the screen */
     GLINTSaveScreen(pScreen, SCREEN_SAVER_OFF);
 #endif
+
 
     /* Done */
     TRACE_EXIT("GLINTScreenInit");

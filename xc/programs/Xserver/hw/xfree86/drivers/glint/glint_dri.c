@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.20 2001/01/31 16:14:54 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.23 2001/03/21 17:18:27 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -408,6 +408,7 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
 
    mode |= 0x01; /* Gamma only supports AGP 1x */
 
+#if 0
    /* Now enable AGP only on the specified BusID */
    if ( drmAgpEnable( pGlint->drmSubFD, mode, pGlint->PciInfo->bus,
 		      pGlint->PciInfo->device, pGlint->PciInfo->func) < 0 ) {
@@ -415,6 +416,7 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
       drmAgpRelease( pGlint->drmSubFD );
       return FALSE;
    }
+#endif
 
    ret = drmAgpAlloc( pGlint->drmSubFD, pGlint->agp.size, 0, NULL, 
 		      &pGlint->agp.handle);
@@ -545,9 +547,9 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     {
        int major, minor, patch;
        DRIQueryVersion(&major, &minor, &patch);
-       if (major != 3 || minor != 0 || patch < 0) {
+       if (major != 4 || minor < 0) {
           xf86DrvMsg(pScreen->myNum, X_ERROR,
-                     "GLINTDRIScreenInit failed (DRI version = %d.%d.%d, expected 3.0.x).  Disabling DRI.\n",
+                     "GLINTDRIScreenInit failed (DRI version = %d.%d.%d, expected 4.0.x).  Disabling DRI.\n",
                      major, minor, patch);
           return FALSE;
        }
@@ -630,8 +632,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
         drmVersionPtr version = drmGetVersion(pGlint->drmSubFD);
         if (version) {
             if (version->version_major != 1 ||
-                version->version_minor != 0 ||
-                version->version_patchlevel < 0) {
+                version->version_minor < 0) {
                 /* incompatible drm version */
                 xf86DrvMsg(pScreen->myNum, X_ERROR,
                            "GLINTDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",

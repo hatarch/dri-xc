@@ -26,7 +26,7 @@
  * this work is sponsored by Appian Graphics.
  * 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.17 2001/02/02 14:15:42 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.21 2001/03/20 15:49:36 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -165,7 +165,12 @@ Permedia3PreInit(ScrnInfoPtr pScrn)
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
     TRACE_ENTER("Permedia3PreInit");
+
+#if 0
     if (IS_J2000) {
+#else
+	{
+#endif
     	unsigned char m,n,p;
     	unsigned long clockused;
 
@@ -282,7 +287,7 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 	    STOREREG(PM3ByAperture2Mode, PM3ByApertureMode_PIXELSIZE_32BIT |
 					 PM3ByApertureMode_BYTESWAP_DCBA);
 #endif
-	    STOREREG(PMVideoControl,	 1 | (1 << 3) | (1 << 5) | (2 << 19));
+	    STOREREG(PMVideoControl, 	 1 | (1 << 3) | (1 << 5) | (2 << 19));
 	    break;
     }
 
@@ -305,21 +310,22 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 
     temp1 = 0;
     temp2 = 0;
-#if 0 /* Currently commented out while testing Flat Panel support */
-    temp1 |= 0x40;
-    temp2 |= 0x01;
-    STOREREG(VSConfiguration, 
-			(GLINT_READ_REG(VSConfiguration) & 0xFFFFFFF8) | 0x06));
-    STOREREG(VSBBase, 1<<14);
-#endif
-    if (mode->Flags & V_PHSYNC) temp1 |= 0x01; /* invert hsync */
-    if (mode->Flags & V_PVSYNC) temp1 |= 0x08; /* invert vsync */
-
-    STOREDAC(PM2VDACRDIndexControl, 0x00);
-    STOREDAC(PM2VDACRDSyncControl, temp1);
-    STOREDAC(PM2VDACRDDACControl, 0x00);
-
     temp3 = 0;
+
+    if (pGlint->UseFlatPanel) {
+    	temp2 |= PM3RD_DACControl_BLANK_PEDESTAL_ENABLE;
+    	temp3 |= PM3RD_MiscControl_VSB_OUTPUT_ENABLE;
+    	STOREREG(VSConfiguration, 0x06); 
+    	STOREREG(VSBBase, 1<<14);
+    }
+
+    if (mode->Flags & V_PHSYNC) temp1 |= PM3RD_SyncControl_HSYNC_ACTIVE_HIGH;
+    if (mode->Flags & V_PVSYNC) temp1 |= PM3RD_SyncControl_VSYNC_ACTIVE_HIGH;
+
+    STOREREG(PM2VDACRDIndexControl, 0x00);
+    STOREDAC(PM2VDACRDSyncControl, temp1);
+    STOREDAC(PM2VDACRDDACControl, temp2);
+
     if (pScrn->rgbBits == 8)
 	temp3 |= 0x01; /* 8bit DAC */
 
@@ -352,6 +358,8 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
     }
     STOREDAC(PM2VDACRDMiscControl, temp3);
 
+    STOREREG(PM3FifoControl, 0x905); /* Lower the default fifo threshold */
+
     return(TRUE);
 }
 
@@ -383,6 +391,7 @@ Permedia3Save(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     SAVEREG(ChipConfig);
     SAVEREG(Aperture0);
     SAVEREG(Aperture1);
+    SAVEREG(PM3FifoControl);
 
     if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA)
    	SAVEREG(DFIFODis);
@@ -400,17 +409,17 @@ Permedia3Save(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     SAVEREG(PMScreenBase);
     SAVEREG(PMVideoControl);
     SAVEREG(VClkCtl);
-#if 0 /* Currently commented out while testing Flat Panel support */
-    SAVEREG(VSConfiguration);
-    SAVEREG(VSBBase);
-#endif
+    if (pGlint->UseFlatPanel) {
+    	SAVEREG(VSConfiguration);
+    	SAVEREG(VSBBase);
+    }
 
     for (i=0;i<768;i++) {
     	Permedia2ReadAddress(pScrn, i);
 	pReg->cmap[i] = Permedia2ReadData(pScrn);
     }
 
-    P2VIN(PM2VDACRDIndexControl);
+    SAVEREG(PM2VDACRDIndexControl);
     P2VIN(PM2VDACRDOverlayKey);
     P2VIN(PM2VDACRDSyncControl);
     P2VIN(PM2VDACRDMiscControl);
@@ -452,6 +461,7 @@ Permedia3Restore(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     RESTOREREG(ChipConfig);
     RESTOREREG(Aperture0);
     RESTOREREG(Aperture1);
+    RESTOREREG(PM3FifoControl);
     if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA)
     	RESTOREREG(DFIFODis);
     RESTOREREG(FIFODis);
@@ -469,12 +479,12 @@ Permedia3Restore(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     RESTOREREG(PMVsStart);
     RESTOREREG(PMVsEnd);
 
-#if 0 /* Currently commented out while testing Flat Panel support */
-    RESTOREREG(VSConfiguration);
-    RESTOREREG(VSBBase);
-#endif
+    if (pGlint->UseFlatPanel) {
+    	RESTOREREG(VSConfiguration);
+    	RESTOREREG(VSBBase);
+    }
 
-    P2VOUT(PM2VDACRDIndexControl);
+    RESTOREREG(PM2VDACRDIndexControl);
     P2VOUT(PM2VDACRDOverlayKey);
     P2VOUT(PM2VDACRDSyncControl);
     P2VOUT(PM2VDACRDMiscControl);

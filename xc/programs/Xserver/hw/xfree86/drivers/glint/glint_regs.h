@@ -1214,11 +1214,9 @@ do{								\
 #define GLINT_SLOW_WRITE_REG(v,r)				\
 do{								\
 	mem_barrier();						\
-	GLINTDACDelay(5); \
+	GLINT_WAIT(1);			     			\
 	mem_barrier();						\
         GLINT_WRITE_REG(v,r);					\
-	mem_barrier();						\
-	GLINTDACDelay(5); \
 }while(0)
 
 #define GLINT_SET_INDEX(index)					\

@@ -334,9 +334,9 @@ TXSave(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     SAVEREG(VTGHGateEnd);
 
     if (IS_GMX2000) {
+    	SAVEREG(FBMemoryCtl);
     	SAVEREG(LBMemoryEDO);
     	SAVEREG(LBMemoryCtl);
-    	SAVEREG(FBMemoryCtl);
     }
 }
 
@@ -383,8 +383,8 @@ TXRestore(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
     RESTOREREG(VTGHGateEnd);
 
     if (IS_GMX2000) {
+    	RESTOREREG(FBMemoryCtl);
     	RESTOREREG(LBMemoryEDO);
     	RESTOREREG(LBMemoryCtl);
-    	RESTOREREG(FBMemoryCtl);
     }
 }
