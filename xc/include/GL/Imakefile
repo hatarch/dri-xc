@@ -6,7 +6,7 @@ LinkSourceFile(glext.h, ../../extras/Mesa/include/GL)
 LinkSourceFile(osmesa.h, ../../extras/Mesa/include/GL)
 
 #if BuildGLXLibrary
-GLXHEADERS = gl.h glext.h glx.h glxint.h glxmd.h glxproto.h glxtokens.h osmesa.h
+GLXHEADERS = gl.h glext.h glx.h glxtokens.h osmesa.h
 #endif
 
 HEADERS = $(GLXHEADERS)
