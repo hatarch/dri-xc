@@ -52,7 +52,7 @@
  * This server does not yet support these XFree86 4.0 features:
  * !!!! FIXME !!!!
  *   DDC1 & DDC2
- *   shadowfb
+ *   shadowfb (Note: dri uses shadow for another purpose in radeon_dri.c)
  *   overlay planes
  *
  * Modified by Marc Aurele La France (tsi@xfree86.org) for ATI driver merge.
@@ -126,10 +126,12 @@ typedef enum {
     OPTION_NO_SECURITY,
     OPTION_USEC_TIMEOUT,
     OPTION_AGP_MODE,
+    OPTION_AGP_FW,
     OPTION_AGP_SIZE,
     OPTION_RING_SIZE,
     OPTION_BUFFER_SIZE,
     OPTION_DEPTH_MOVE,
+    OPTION_PAGE_FLIP,
 #endif
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
@@ -146,10 +148,12 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_CP_PIO,       "CPPIOMode",        OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_USEC_TIMEOUT, "CPusecTimeout",    OPTV_INTEGER, {0}, FALSE },
     { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
+    { OPTION_AGP_FW,       "AGPFastWrite",     OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_PAGE_FLIP, "EnablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
 #endif
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
@@ -260,19 +264,16 @@ static const char *drmSymbols[] = {
     "drmAgpRelease",
     "drmAgpUnbind",
     "drmAgpVendorId",
+    "drmCommandNone",
+    "drmCommandRead",
+    "drmCommandWrite",
+    "drmCommandWriteRead",
     "drmDMA",
     "drmFreeVersion",
+    "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
-    "drmRadeonCleanupCP",
-    "drmRadeonClear",
-    "drmRadeonFlushIndirectBuffer",
-    "drmRadeonInitCP",
-    "drmRadeonResetCP",
-    "drmRadeonStartCP",
-    "drmRadeonStopCP",
-    "drmRadeonWaitForIdleCP",
     "drmScatterGatherFree"
     "drmUnmap",
     "drmUnmapBufs",
@@ -291,6 +292,11 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIUnlock",
     "GlxSetVisualConfigs",
+    NULL
+};
+
+static const char *driShadowSymbols[] = {
+    "shadowInit",
     NULL
 };
 #endif
@@ -1895,6 +1901,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     info->ringSize      = RADEON_DEFAULT_RING_SIZE;
     info->bufSize       = RADEON_DEFAULT_BUFFER_SIZE;
     info->agpTexSize    = RADEON_DEFAULT_AGP_TEX_SIZE;
+    info->agpFastWrite  = RADEON_DEFAULT_AGP_FAST_WRITE;
 
     info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
@@ -1909,6 +1916,14 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Using AGP %dx mode\n", info->agpMode);
 	}
+
+    	if ((info->agpFastWrite = xf86ReturnOptValBool(info->Options,
+						 OPTION_AGP_FW, FALSE))) {
+    	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling AGP Fast Write\n");
+    	} else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		"AGP Fast Write disabled by default\n");
+        }
 
 	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
@@ -1979,6 +1994,24 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Depth moves disabled by default\n");
     }
+
+
+    if (!xf86LoadSubModule(pScrn, "shadow")) {
+       info->allowPageFlip = 0;
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+    }
+    else {
+       xf86LoaderReqSymLists(driShadowSymbols, NULL);
+
+       if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						       OPTION_PAGE_FLIP, 
+						       FALSE))) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping enabled\n");
+       } else {
+	  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Disabling page flipping\n");
+       }
+    }
+
 
     return TRUE;
 }
@@ -2507,10 +2540,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       (pScrn->displayWidth * pScrn->virtualY *
 			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
-	} else if (info->IsR200) {
-	    info->directRenderingEnabled = FALSE;
-	    xf86DrvMsg(scrnIndex, X_WARNING,
-		       "Direct rendering not yet supported on Radeon 8500\n");
 	} else {
             if(info->IsSecondary)
                 info->directRenderingEnabled = FALSE;
@@ -2637,7 +2666,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	 * pixmap cache.  Should be enough for a fullscreen background
 	 * image plus some leftovers.
 	 */
-	info->textureSize = info->FbMapSize - 6 * bufferSize;
+	info->textureSize = info->FbMapSize - 4 * bufferSize;
 
 	/* If that gives us less than half the available memory, let's
 	 * be greedy and grab some more.  Sorry, I care more about 3D
@@ -2700,6 +2729,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	scanlines = info->backOffset / width_bytes - 1;
 	if (scanlines > 8191) scanlines = 8191;
+
+	info->backY = scanlines;
+	info->backX = (info->backOffset - (scanlines * width_bytes - 1)) / cpp;
 
 	MemBox.x1 = 0;
 	MemBox.y1 = 0;
@@ -4422,7 +4454,14 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	RADEONEngineRestore(pScrn);
 
 #ifdef XF86DRI
-    if (RADEONPTR(pScrn)->directRenderingEnabled) {
+    if (info->directRenderingEnabled) {
+	/* This seems to fix that !@#$ irritating switch to VT and back X-freeze
+	 * that has been plaguing some DRI users.  It seems that bus mastering
+	 * is turned off on the video card when one switches to a VT and this
+	 * needs to be reactivated when we get back, else things just stop. :)
+	 * Charl P. Botha <http://cpbotha.net/> */
+	xf86EnablePciBusMaster(info->PciInfo, TRUE);
+
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
@@ -4445,6 +4484,14 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
 	DRILock(pScrn->pScreen, 0);
 	RADEONCP_STOP(pScrn, info);
+    }
+#endif
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    {
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
     }
 #endif
 
@@ -4476,6 +4523,11 @@ static Bool RADEONCloseScreen(int scrnIndex, ScreenPtr pScreen)
 
     if (pScrn->vtSema) 
     {	
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
 	RADEONRestore(pScrn);
 	RADEONUnmapMem(pScrn);
     }

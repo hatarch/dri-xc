@@ -101,6 +101,7 @@ SOFTWARE.
 #endif
 
 extern Bool permitOldBugs;
+extern Bool blackRoot;
 
 #if defined(NEED_SCREEN_REGIONS)
 #define REGION_PTR(pScreen,pWin) \
@@ -344,6 +345,9 @@ MakeRootTile(pWin)
    for (i = 4; i > 0; i--, from++)
 	for (j = len; j > 0; j--)
 	    *to++ = *from;
+
+   if (blackRoot)
+       bzero(back, sizeof(back));
 
    (*pGC->ops->PutImage)((DrawablePtr)pWin->background.pixmap, pGC, 1,
 		    0, 0, len, 4, 0, XYBitmap, (char *)back);
