@@ -688,7 +688,8 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 }
 
 int
-TRANS(SmtInit) (XtransConnInfo ciptr, int size, int id, void *client)
+TRANS(SmtInit) (XtransConnInfo ciptr, int size, int shmid,
+		XID xid, void *client)
 {
     int                i;
     
@@ -704,7 +705,8 @@ TRANS(SmtInit) (XtransConnInfo ciptr, int size, int id, void *client)
     ciptr->smt_slot = i;
     if (i + 1 > SmtClientCount) SmtClientCount = i + 1;
 
-    ciptr->smt_id               = id;
+    ciptr->smt_shmid            = shmid;
+    ciptr->smt_xid              = xid;
     ciptr->smt_server           = XF86SmtServerArea;
     ciptr->smt_server->sleeping = 0;
     ciptr->smt_pending          = 0;
@@ -738,8 +740,6 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
     ciptr->transptr            = ciptr->smt_orig;
     ciptr->smt_orig            = NULL;
     ciptr->smt_buf             = NULL;
-    ciptr->smt_id              = -1;
-    ciptr->smt_size            = 0;
     SmtClient[ciptr->smt_slot] = NULL;
 
 #if XF86SMT_STATS
@@ -778,16 +778,10 @@ TRANS(SmtOpen) (XtransConnInfo ciptr, char *buf)
     return 0;
 }
 
-int
+XID
 TRANS(SmtGetClientId) (XtransConnInfo ciptr)
 {
-    return ciptr->smt_id;
-}
-
-char *
-TRANS(SmtGetClientBuf) (XtransConnInfo ciptr)
-{
-    return (char *)ciptr->smt_buf;
+    return ciptr->smt_xid;
 }
 
 #endif /* TRANS_SERVER */

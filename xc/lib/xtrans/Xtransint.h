@@ -69,7 +69,7 @@ from The Open Group.
  */
 
 #ifndef __EMX__
-#  define XTRANSDEBUG 2
+#  define XTRANSDEBUG 1
 #else
 #define XTRANSDEBUG 1
 #endif
@@ -236,7 +236,8 @@ struct _XtransConnInfo {
     int                  smt_counter; /* FIXME: just for debugging */
     int                  smt_rp; /* server-side notion of read pointer */
     int                  smt_slot; /* FIXME?  needed? */
-    int                  smt_id; /* id of client shared-memory buffer */
+    int                  smt_shmid; /* id of client shared-memory buffer */
+    XID                  smt_xid;   /* XID of client's segment */
 #if XF86SMT_STATS
     unsigned long        smt_stats_events_sent;
 #endif /* XF86SMT_STATS */

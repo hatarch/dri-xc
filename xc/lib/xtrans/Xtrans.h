@@ -522,7 +522,8 @@ int
 TRANS(SmtInit)(
     XtransConnInfo	/* ciptr */,
     int			/* size */,
-    int                 /* id */,
+    int                 /* shmid */,
+    XID                 /* xid */,
     void *              /* client */
 );
 
@@ -537,13 +538,8 @@ TRANS(SmtClient)(
     XtransConnInfo      /* ciptr */
 );
 
-int
+XID
 TRANS(SmtGetClientId)(
-    XtransConnInfo      /* ciptr */
-);
-
-char *
-TRANS(SmtGetClientBuf)(
     XtransConnInfo      /* ciptr */
 );
 
