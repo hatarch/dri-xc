@@ -636,7 +636,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   ClockRangePtr clockRanges;
   int i;
   MessageType from;
-  char *mod=0, *reqSym=0;
   int flags24;
   rgb defaultWeight = {0, 0, 0};
   pciVideoPtr match;
@@ -1195,7 +1194,10 @@ CalcPLL(int freq, int *f_out, int isBanshee) {
     maxm=24;
   } else {
     minm=1;
-    maxm=64;
+    maxm=57; /* This used to be 64, alas it seems the last 8 (funny that ?)
+              * values cause jittering at lower resolutions. I've not done
+              * any calculations to what the adjustment affects clock ranges,
+              * but I can still run at 1600x1200@75Hz */
   }
   for (n=1; n<256; n++) {
     f_cur=REFFREQ*(n+2);
