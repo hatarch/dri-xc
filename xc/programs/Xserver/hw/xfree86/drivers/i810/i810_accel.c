@@ -116,7 +116,6 @@ I810AccelInit( ScreenPtr pScreen )
    XAAInfoRecPtr infoPtr;
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    I810Ptr pI810 = I810PTR(pScrn);
-   I810MemRange scratch;	/* push into pI810 */
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
       ErrorF( "I810AccelInit\n");
@@ -181,15 +180,12 @@ I810AccelInit( ScreenPtr pScreen )
    /* Scanline color expansion - Use the same scheme as the 3.3 driver.  
     *
     */
-   if ( I810AllocLow( &scratch, &(pI810->SysMem), 64*1024 ) || 
-	I810AllocLow( &scratch, &(pI810->SysMem), 16*1024 ) )
-   {
+   if(pI810->Scratch.Size != 0) {
       int i;
       int width = ((pScrn->displayWidth + 31) & ~31) / 8; 
-      int nr_buffers = scratch.Size / width;
-      unsigned char *ptr = pI810->FbBase + scratch.Start;
+      int nr_buffers = pI810->Scratch.Size / width;
+      unsigned char *ptr = pI810->FbBase + pI810->Scratch.Start;
       
-
       pI810->NumScanlineColorExpandBuffers = nr_buffers;
       pI810->ScanlineColorExpandBuffers = (unsigned char **) 
 	 xnfcalloc( nr_buffers,  sizeof (unsigned char *) );
@@ -219,8 +215,7 @@ I810AccelInit( ScreenPtr pScreen )
 	 I810SubsequentScanlineCPUToScreenColorExpandFill;
        
       infoPtr->SubsequentColorExpandScanline = 
-	 I810SubsequentColorExpandScanline;
-	  
+	 I810SubsequentColorExpandScanline;	  
    }
 
    /* Possible todo: Image writes w/ non-GXCOPY rop.

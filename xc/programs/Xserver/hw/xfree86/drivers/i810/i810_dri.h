@@ -12,6 +12,14 @@ typedef struct {
    drmHandle regs;
    drmSize regsSize;
    drmAddress regsMap;
+   drmSize backbufferSize;
+   drmHandle backbuffer;
+   drmSize depthbufferSize;
+   drmHandle depthbuffer;
+   drmHandle textures;
+   drmHandle agp_buffers;
+   drmSize agp_buf_size;
+   
    int deviceID;
    int width;
    int height;
