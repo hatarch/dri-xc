@@ -47,7 +47,7 @@
  * In the worst case, we force the compiler to use a memory access to
  * truncate the float, by specifying the 'volatile' keyword.
  */
-#if defined(__linux__) && defined(__i386__) 
+#if defined(__linux__) && defined(__i386__)
 #include <fpu_control.h>
 
 #if !defined(_FPU_SETCW)
@@ -232,7 +232,7 @@ do {						\
  * GLubyte b = FloatToInt(CLAMP(f, 0, 1) * 255)
  */
 
-#if defined(__i386__) || defined(__sparc__)
+#if defined(__i386__) || defined(__sparc__) || defined(__alpha__)
 #define USE_IEEE
 #define IEEE_ONE 0x3f7f0000
 #endif
