@@ -14,22 +14,15 @@
 #include "stages.h"
 #include "mem.h"
 
-#define TEX0								\
+
+#define COORD								\
 do {									\
-   GLfloat oow = VB->Win.data[i][3];					\
-   v->v.tu0 = tc0[i][0] * sScale0 * oow;				\
-   v->v.tv0 = tc0[i][1] * tScale0 * oow;				\
+   v->v.x   = winCoord[0] + xoffset;					\
+   v->v.y   = winCoord[1] + yoffset;					\
+   v->v.z   = winCoord[2];						\
+   v->v.rhw = w;							\
 } while (0)
 
-#define TEX1								\
-do {									\
-   GLfloat oow = VB->Win.data[i][3];					\
-   v->v.tu1 = tc1[i][0] * sScale1 * oow;				\
-   v->v.tv1 = tc1[i][1] * tScale1 * oow;				\
-} while (0)
-
-
-#define FOG
 
 /* The assembly is slower...
  */
@@ -48,38 +41,50 @@ do {									\
 #else
 #define COL								\
 do {									\
-   v->v.color.blue  = color[2];					\
-   v->v.color.green = color[1];					\
-   v->v.color.red   = color[0];					\
-   v->v.color.alpha = color[3];					\
+   v->v.color.blue  = color[2];						\
+   v->v.color.green = color[1];						\
+   v->v.color.red   = color[0];						\
+   v->v.color.alpha = color[3];						\
 } while (0)
 #endif
 
-#define TEX0_4								\
+
+#define TEX0								\
 do {									\
-   if ( VB->TexCoordPtr[0]->size == 4 ) {				\
-      GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;			\
-      v = &(TDFX_DRIVER_DATA(VB)->verts[start]);			\
-      for ( i = start ; i < end ; i++, v++ )   {			\
-	 float oow = 1.0 / tc[i][3];					\
-	 v->v.rhw *= tc[i][3];						\
-	 /*v->v.tu0 *= oow*/;						\
-	 /*v->v.tv0 *= oow*/;						\
-	 v->v.tq0 = oow;						\
-      }									\
-   }									\
+   v->v.tu0 = tc0[i][0] * sScale0 * w;					\
+   v->v.tv0 = tc0[i][1] * tScale0 * w;					\
 } while (0)
 
-#define TEX1_4
-
-#define COORD								\
+#define TEX1								\
 do {									\
-   GLfloat *win = VB->Win.data[i];					\
-   v->v.x =   win[0] + xoffset;						\
-   v->v.y =   win[1] + yoffset;						\
-   v->v.z =   win[2];							\
-   v->v.rhw = win[3];							\
-} while (0)								\
+   v->v.tu1 = tc1[i][0] * sScale1 * w;					\
+   v->v.tv1 = tc1[i][1] * tScale1 * w;					\
+} while (0)
+
+
+#define TEX0_4								\
+   if ( VB->TexCoordPtr[0]->size == 4 ) {				\
+      GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;			\
+      winCoord = VB->Win.data[start];					\
+      v = &(TDFX_DRIVER_DATA(VB)->verts[start]);			\
+      for ( i = start ; i < end ; i++, v++, winCoord+=4 )  {		\
+	 v->v.tq0 = tc[i][3] * winCoord[3];				\
+      }									\
+   }
+
+#define TEX1_4								\
+   if ( VB->TexCoordPtr[1]->size == 4 ) {				\
+      GLfloat (*tc)[4] = VB->TexCoordPtr[1]->data;			\
+      winCoord = VB->Win.data[start];					\
+      v = &(TDFX_DRIVER_DATA(VB)->verts[start]);			\
+      for ( i = start ; i < end ; i++, v++, winCoord+=4 )  {		\
+	 v->v.tq1 = tc[i][3] * winCoord[3];				\
+      }									\
+   }
+
+
+#define FOG
+
 
 #define NOP
 
@@ -90,6 +95,7 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 {									\
    tdfxContextPtr fxMesa = TDFX_CONTEXT(VB->ctx);			\
    tdfxVertexPtr v;							\
+   const GLfloat *winCoord;						\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
    const GLfloat xoffset = fxMesa->x_offset + TRI_X_OFFSET;		\
@@ -98,8 +104,9 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    const GLfloat tScale0 = fxMesa->tScale0;				\
    const GLfloat sScale1 = fxMesa->sScale1;				\
    const GLfloat tScale1 = fxMesa->tScale1;				\
-   GLubyte *color;							\
+   const GLubyte *color;						\
    int i;								\
+									\
    (void) xoffset; (void) yoffset;					\
    (void) sScale0; (void) tScale0;					\
    (void) sScale1; (void) tScale1;					\
@@ -114,20 +121,25 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    tc0 = VB->TexCoordPtr[fxMesa->tmu_source[0]]->data;			\
    tc1 = VB->TexCoordPtr[fxMesa->tmu_source[1]]->data;			\
    color = VB->Color[0]->data[start];					\
+   winCoord = VB->Win.data[start];					\
 									\
    v = &(TDFX_DRIVER_DATA(VB)->verts[start]);				\
 									\
    if ( VB->ClipOrMask == 0 ) {						\
-      for ( i = start ; i < end ; i++, v++, color+=4 ) {		\
+      for ( i = start ; i < end ; i++, v++, color+=4, winCoord+=4 ) {	\
+         const GLfloat w = winCoord[3];					\
+         (void) w;							\
 	 win;								\
 	 col;								\
 	 fog;								\
-	 tex0;								\
-	 tex1;								\
+         tex0;								\
+         tex1;								\
       }									\
    } else {								\
-      for ( i = start ; i < end ; i++, v++, color+=4 ) {		\
+      for ( i = start ; i < end ; i++, v++, color+=4, winCoord+=4 ) {	\
 	 if ( VB->ClipMask[i] == 0 ) {					\
+            const GLfloat w = winCoord[3];				\
+	    (void) w;							\
 	    win;							\
 	    fog;							\
 	    tex0;							\
@@ -139,7 +151,6 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    tex0_4;								\
    tex1_4;								\
 }
-
 
 
 SETUPFUNC(rs_wt0,	COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP)
@@ -239,7 +250,7 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
    fxMesa->tmu_source[1] = 1;
    fxMesa->tex_dest[0] = TDFX_TEX0_BIT;
    fxMesa->tex_dest[1] = TDFX_TEX1_BIT;
-   fxMesa->vertexFormat = 0;
+   fxMesa->vertexFormat = TDFX_LAYOUT_SINGLE;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
       index |= TDFX_TEX0_BIT;
@@ -247,7 +258,7 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX1 ) {
       if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
-	 fxMesa->vertexFormat = 1;
+	 fxMesa->vertexFormat = TDFX_LAYOUT_MULTI;
 	 fxMesa->vertsize = 10;
 	 index |= TDFX_TEX1_BIT;
       } else {
@@ -259,8 +270,11 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
       }
    }
 
-   if ( fxMesa->vertexFormat != vertexFormat ) {
-      fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
+   if (ctx->Texture.ReallyEnabled & (ENABLE_TEX0 | ENABLE_TEX1)) {
+      if ((ctx->VB->TexCoordPtr[0] && ctx->VB->TexCoordPtr[0]->size == 4) ||
+          (ctx->VB->TexCoordPtr[1] && ctx->VB->TexCoordPtr[1]->size == 4)) {
+         fxMesa->vertexFormat = TDFX_LAYOUT_PROJECT;
+      }
    }
 
    if ( ctx->Fog.Enabled )
@@ -268,6 +282,10 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
 
    fxMesa->SetupIndex = index;
    ctx->Driver.RasterSetup = setup_func[index];
+
+   if ( fxMesa->vertexFormat != vertexFormat ) {
+      fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
+   }
 
    if (0) {
       tdfxPrintSetupFlags( "full setup function", index );
