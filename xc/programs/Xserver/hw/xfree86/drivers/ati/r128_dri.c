@@ -435,7 +435,6 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
 	return FALSE;
     }
 
-    info->agp.size *= 1024 * 1024;
     info->agp.offset = 0;
 
     if ((ret = drmAgpAlloc(info->drmFD, info->agp.size, 0, NULL,
@@ -457,12 +456,10 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
 
 				/* Initialize the CCE ring buffer data */
     info->ring.offset = info->agp.offset;
-    info->ring.size *= 1024 * 1024;
     info->ringSizeLog2QW = R128MinBits( info->ring.size / 8 ) - 1;
 
 				/* Reserve space for vertex/indirect buffers */
     info->buffers.offset = info->ring.offset + info->ring.size;
-    info->buffers.size *= 1024 * 1024;
 
 				/* Reserve the rest for AGP textures */
     info->agpTextures.offset = info->buffers.offset + info->buffers.size;

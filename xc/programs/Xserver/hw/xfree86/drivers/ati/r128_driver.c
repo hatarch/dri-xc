@@ -1273,6 +1273,12 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	/* This option checked by the R128 DRM kernel module */
     }
 
+    /* Convert sizes from MB to bytes */
+    info->agp.size *= 0x100000;
+    info->ring.size *= 0x100000;
+    info->buffers.size *= 0x100000;
+    info->agpTextures.size *= 0x100000;
+
     return TRUE;
 }
 #endif
