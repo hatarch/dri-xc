@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPaintWin.c,v 1.8 1999/08/28 09:01:18 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPaintWin.c,v 1.9 2000/03/28 01:21:05 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -112,6 +112,7 @@ XAAPaintWindow(
 		pPriv->offscreenArea->box.x2 - pCache->x;
 	    pCache->h = pCache->orig_h = 
 		pPriv->offscreenArea->box.y2 - pCache->y;
+	    pCache->trans_color = -1;
 	     
 	    (*infoRec->FillCacheBltRects)(infoRec->pScrn, GXcopy, ~0,
 				nBox, pBox, xorg, yorg, pCache);

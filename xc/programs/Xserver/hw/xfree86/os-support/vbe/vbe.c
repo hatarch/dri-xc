@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.4 2000/02/08 13:13:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.9 2000/05/31 09:39:45 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_ansic.h"
@@ -192,15 +192,34 @@ vbeProbeDDC(vbeInfoPtr pVbe)
     return TRUE; 
 }
 
+typedef enum {
+    VBEOPT_NOVBE
+} VBEOpts;
+
+static OptionInfoRec VBEOptions[] = {
+    { VBEOPT_NOVBE,	"NoVBE",	OPTV_BOOLEAN,	{0},	FALSE },
+    { -1,		NULL,		OPTV_NONE,	{0},	FALSE },
+};
+
+#define nVBEOptions (sizeof(VBEOptions) / sizeof(VBEOptions[0]))
+
 static unsigned char *
 vbeReadEDID(vbeInfoPtr pVbe)
 {
     int RealOff = pVbe->real_mode_base;
     pointer page = pVbe->memory;
     unsigned char *tmp = NULL;
+    Bool novbe = FALSE;
     int screen = pVbe->pInt10->scrnIndex;
+    OptionInfoRec options[nVBEOptions];
 
     if (!page) return NULL;
+
+    (void)memcpy(options, VBEOptions, sizeof(VBEOptions));
+    xf86ProcessOptions(screen, xf86Screens[screen]->options, options);
+    xf86GetOptValBool(options, VBEOPT_NOVBE, &novbe);
+    if (novbe) return NULL;
+    
     if (!vbeProbeDDC(pVbe)) goto error;
     
     pVbe->pInt10->ax = 0x4F15;
@@ -232,24 +251,33 @@ vbeReadEDID(vbeInfoPtr pVbe)
 }
 
 xf86MonPtr
-vbeDoEDID(vbeInfoPtr pVbe)
+vbeDoEDID(vbeInfoPtr pVbe, pointer pDDCModule)
 {
+    xf86MonPtr    pMonitor;
+    pointer       pModule;
     unsigned char *DDC_data = NULL;
     
     if (!pVbe) return NULL;
     if (pVbe->version < 0x200)
 	return NULL;
+
+    if (!(pModule = pDDCModule)) {
+	pModule =
+	    xf86LoadSubModule(xf86Screens[pVbe->pInt10->scrnIndex], "ddc");
+	if (!pModule)
+	    return NULL;
+
+	xf86LoaderReqSymLists(ddcSymbols, NULL);
+    }
         
     DDC_data = vbeReadEDID(pVbe);
 
     if (!DDC_data) 
 	return NULL;
     
-    if (!xf86LoadSubModule(xf86Screens[pVbe->pInt10->scrnIndex], "ddc"))
-  	return NULL;
-    xf86LoaderReqSymLists(ddcSymbols, NULL);
+    pMonitor = xf86InterpretEDID(pVbe->pInt10->scrnIndex, DDC_data);
 
-    return xf86InterpretEDID(DDC_data);
+    if (!pDDCModule)
+        xf86UnloadSubModule(pModule);
+    return pMonitor;
 }
-
-

@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Xinput.c,v 3.54 1999/12/13 23:38:11 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Xinput.c,v 3.60 2000/06/30 19:06:56 keithp Exp $ */
 
 #include "Xfuncproto.h"
 #include "Xmd.h"
@@ -164,6 +164,8 @@ xf86XInputSetSendCoreEvents(LocalDevicePtr local, Bool always)
     }
 }
 
+static int xf86CoreButtonState;
+
 /***********************************************************************
  *
  * xf86CheckButton --
@@ -177,13 +179,21 @@ Bool
 xf86CheckButton(int	button,
 		int	down)
 {
-    int	state = (inputInfo.pointer->button->state & 0x1f00) >> 8;
-    int	check = (state & (1 << (button - 1)));
+    int	check;
+    int bit = (1 << (button - 1));
+
+    check = xf86CoreButtonState & bit;
     
-    if ((check && down) && (!check && !down)) {
+    DBG(5, ErrorF("xf86CheckButton "
+		  "button=%d down=%d state=%d check=%d returns ",
+		   button, down, state, check));
+    if ((check && down) || (!check && !down)) {
+	DBG(5, ErrorF("FALSE\n"));
 	return FALSE;
     }
+    xf86CoreButtonState ^= bit;
 
+    DBG(5, ErrorF("TRUE\n"));
     return TRUE;
 }
 
@@ -898,7 +908,7 @@ xf86PostMotionEvent(DeviceIntPtr	device,
     int				dx, dy;
     float			mult;
 #ifdef XFreeXDGA
-    int				xdelta = 0, ydelta = 0;
+    int				rawx = 0, rawy = 0;
 #endif
     
     DBG(5, ErrorF("xf86PostMotionEvent BEGIN 0x%x(%s) switch=0x%x is_core=%s is_shared=%s is_absolute=%s\n",
@@ -942,6 +952,18 @@ xf86PostMotionEvent(DeviceIntPtr	device,
 
 	    DBG(5, ErrorF("xf86PostMotionEvent v0=%d v1=%d\n", xv->valuator0, xv->valuator1));
 	    
+#ifdef XFreeXDGA
+	    /*
+	     * DGA wants raw dx/dy (or at least, I think it does -keithp)
+	     */
+	    rawx = xv->valuator0;
+	    rawy = xv->valuator1;
+	    if (is_absolute)
+	    {
+		rawx -= local->old_x;
+		rawy -= local->old_y;
+	    }
+#endif
 	    if (loop == 1 && !is_absolute && device->ptrfeed && device->ptrfeed->ctrl.num) {
 		/* modeled from xf86Events.c */
 		if (device->ptrfeed->ctrl.threshold) {
@@ -996,15 +1018,6 @@ xf86PostMotionEvent(DeviceIntPtr	device,
 		    DBG(5, ErrorF("xf86PostMotionEvent(mr) x1=%d y1=%d\n", x1,y1));
 		}
             }
-#ifdef XFreeXDGA
-            /* We need to save this for DGA so we can undo it 
-               to get relative motion again */
-            if(!is_absolute) {
-		xdelta = axisvals[loop+first_valuator-1];
-		ydelta = axisvals[loop+first_valuator];
-	    } else 
-		xdelta = ydelta = 0;
-#endif
 	    RELATIVE_CHECK(xv->valuator0, loop+first_valuator-1);
 	    RELATIVE_CHECK(xv->valuator1, loop+first_valuator);
 	    break;
@@ -1081,7 +1094,8 @@ xf86PostMotionEvent(DeviceIntPtr	device,
 		 */
 
 #ifdef XFreeXDGA
-		if (!DGAStealMouseEvent(xf86EventQueue.pEnqueueScreen->myNum, xE, x - xdelta, y - ydelta )) {
+		xev->type = MotionNotify;
+		if (!DGAStealMouseEvent(xf86EventQueue.pEnqueueScreen->myNum, xE, rawx, rawy )) {
 #endif
 		    miPointerAbsoluteCursor(x, y, xf86Info.lastEventTime); 
 
@@ -1262,7 +1276,9 @@ xf86PostButtonEvent(DeviceIntPtr	device,
     /* Check the core pointer button state not to send an inconsistent
      * event. This can happen with the AlwaysCore feature.
      */
-    if ((is_core || is_shared) && !xf86CheckButton(button, is_down)) {
+    if ((is_core || is_shared) && 
+	!xf86CheckButton(device->button->map[button], is_down)) 
+    {
 	return;
     }
     

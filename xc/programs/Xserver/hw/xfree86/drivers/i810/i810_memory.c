@@ -1,4 +1,4 @@
-
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_memory.c,v 1.9 2000/06/20 05:08:46 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -32,21 +32,23 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-
-#include "X.h"
-#include "input.h"
-#include "screenint.h"
-#include "compiler.h"
+#ifndef XFree86LOADER
 #include "xf86.h"
-#include "xf86Priv.h"
-#include "xf86_OSlib.h"
+#include "xf86_ansic.h"
+#endif
 
-/*  #include "xf86_ansic.h" */
+#ifdef linux
+#include <asm/ioctl.h>
+#include <linux/agpgart.h>
+#endif
+
+#ifdef XFree86LOADER
+#include "xf86.h"
+#include "xf86_ansic.h"
+#endif
 
 #include "i810.h"
 #include "i810_reg.h"
-
-#include <linux/agpgart.h>
 
 int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
 {
@@ -72,17 +74,9 @@ int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
 }
 
 
-#define XCONFIG_PROBED "()"
-#define NAME "i810"
-
-extern int xf86open(const char *path, int flags, ...);
-extern int xf86close(int fd );
-extern int xf86ioctl(int fd, unsigned long request, pointer argp);
-extern int xf86errno;
-
-
 int I810AllocateGARTMemory( ScrnInfoPtr pScrn ) 
 {
+#ifdef linux
    struct _agp_info agpinf;
    struct _agp_bind bind;
    struct _agp_allocate alloc;
@@ -91,16 +85,16 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    long tom = 0;
    int gartfd = -1;
 
-   gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
+   gartfd = open("/dev/agpgart", O_RDWR, 0);
 
    if (gartfd == -1) {	
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "unable to open /dev/agpgart\n");
       return FALSE;
    }
 
-   if (xf86ioctl(gartfd, AGPIOC_ACQUIRE, 0) != 0) {
+   if (ioctl(gartfd, AGPIOC_ACQUIRE, 0) != 0) {
       if(pI810->agpAcquired2d == TRUE) {
-	 xf86close(gartfd);
+	 close(gartfd);
 	 return TRUE;
       }
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "AGPIOC_ACQUIRE failed\n"); 
@@ -111,9 +105,9 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    pI810->agpAcquired2d = TRUE;
    pI810->gartfd = gartfd;
    
-   if (xf86ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
+   if (ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		 "error doing xf86ioctl(AGPIOC_INFO)\n");
+		 "error doing ioctl(AGPIOC_INFO)\n");
       return FALSE;
    }
    
@@ -132,7 +126,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    alloc.pg_count = pages;
    alloc.type = 0;
 
-   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
+   if (ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		 "AGPGART: allocation of %d pages failed\n", pages);
       return FALSE;
@@ -141,7 +135,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    bind.pg_start = 0;
    bind.key = alloc.key;
 
-   if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+   if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		 "GART: allocation of %d pages failed\n", pages);
       return FALSE;
@@ -172,11 +166,11 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    tom += 0x7ffff;
    tom &= ~0x7ffff;
 
-   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) == 0) {
+   if (ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) == 0) {
       bind.pg_start = tom / 4096;
       bind.key = alloc.key;
 
-      if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+      if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: allocation of %d DCACHE pages failed\n", 
 		    alloc.pg_count);
@@ -197,7 +191,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    alloc.type = 2;
 
 
-   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
+   if (ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: No physical memory available for mouse\n", 
 		    alloc.pg_count);
@@ -205,7 +199,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
       bind.pg_start = tom / 4096;
       bind.key = alloc.key;
 
-      if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+      if (ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: allocation of %d physical pages failed\n", 
 		    alloc.pg_count);
@@ -220,18 +214,23 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 
 
    return TRUE;
+#else
+   return FALSE;
+#endif
 }
 
 
 
 void I810FreeGARTMemory( ScrnInfoPtr pScrn ) 
 {
+#ifdef linux
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (pI810->gartfd != -1) {
-      xf86close( pI810->gartfd );
+      close( pI810->gartfd );
       pI810->gartfd = -1;
    }
+#endif
 }
 
 

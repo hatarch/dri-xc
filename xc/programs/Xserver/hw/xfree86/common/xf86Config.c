@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.214 2000/03/08 05:38:36 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.226 2000/06/20 05:08:43 dawes Exp $ */
 
 
 /*
@@ -13,6 +13,11 @@
  *
  * Author: Dirk Hohndel <hohndel@XFree86.Org>
  */
+
+#ifdef XF86DRI
+#include <sys/types.h>
+#include <grp.h>
+#endif
 
 #include "xf86.h"
 #include "xf86Parser.h"
@@ -38,6 +43,16 @@ extern DeviceAssocRec mouse_assoc;
     (defined(__FreeBSD__) || defined(__NetBSD__) || defined(linux) || \
      (defined(SVR4) && !defined(sun)))
 #define SUPPORT_PC98
+#endif
+
+#ifdef __EMX__
+#define ROOT_CONFIGPATH	"%A," "%R," \
+			"%E," \
+			"%D/%X," \
+			"%&/XFree86/lib/X11/%X-%M," "%&/XFree86/lib/X11/%X," "%&XFree86/lib/X11/%X," \
+			"%P/etc/X11/%X.%H," "%P/etc/X11/%X-%M," \
+			"%P/etc/X11/%X,"
+#define USER_CONFIGPATH ROOT_CONFIGPATH
 #endif
 
 /*
@@ -256,6 +271,7 @@ char **
 xf86DriverlistFromConfig()
 {
     int count = 0;
+    int j;
     char **modulearray;
     screenLayoutPtr slp;
     
@@ -273,8 +289,6 @@ xf86DriverlistFromConfig()
      * Walk the list of driver lines in active "Device" sections to
      * determine now many implicitly loaded modules there are.
      *
-     * XXX The set of inactive "Device" sections needs to be handled too,
-     * when the rest of the supporting code is done.
      */
     if (xf86ConfigLayout.screens) {
         slp = xf86ConfigLayout.screens;
@@ -282,6 +296,13 @@ xf86DriverlistFromConfig()
 	    count++;
         }
     }
+
+    /*
+     * Handle the set of inactive "Device" sections.
+     */
+    j = 0;
+    while (xf86ConfigLayout.inactives[j++].identifier)
+	count++;
 
     if (count == 0)
 	return NULL;
@@ -297,6 +318,12 @@ xf86DriverlistFromConfig()
 	count++;
 	slp++;
     }
+
+    j = 0;
+
+    while (xf86ConfigLayout.inactives[j].identifier) 
+	modulearray[count++] = xf86ConfigLayout.inactives[j++].driver;
+
     modulearray[count] = NULL;
 
     /* Remove duplicates */
@@ -466,10 +493,9 @@ GenerateDriverlist(char * dirname, char * drivernames)
             }
         }
 
-        driverlist[count++] = NULL;
+        driverlist[count] = NULL;
         xfree(clist);
         xfree(dlist);
-        driverlist = xnfrealloc(driverlist, count * sizeof(char *));
     }
 #endif /* XFree86LOADER */
 
@@ -658,6 +684,7 @@ typedef enum {
     FLAG_PCIPROBE2,
     FLAG_PCIFORCECONFIG1,
     FLAG_PCIFORCECONFIG2,
+    FLAG_PCIOSCONFIG,
     FLAG_SAVER_BLANKTIME,
     FLAG_DPMS_STANDBYTIME,
     FLAG_DPMS_SUSPENDTIME,
@@ -696,6 +723,8 @@ static OptionInfoRec FlagOptions[] = {
   { FLAG_PCIFORCECONFIG1,	"PciForceConfig1",		OPTV_BOOLEAN,
 	{0}, FALSE },
   { FLAG_PCIFORCECONFIG2,	"PciForceConfig2",		OPTV_BOOLEAN,
+	{0}, FALSE },
+  { FLAG_PCIOSCONFIG,	        "PciOsConfig",   		OPTV_BOOLEAN,
 	{0}, FALSE },
   { FLAG_SAVER_BLANKTIME,	"BlankTime"		,	OPTV_INTEGER,
 	{0}, FALSE },
@@ -807,6 +836,8 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
 	xf86Info.pciFlags = PCIForceConfig1;
     if (xf86IsOptionSet(FlagOptions, FLAG_PCIFORCECONFIG2))
 	xf86Info.pciFlags = PCIForceConfig2;
+    if (xf86IsOptionSet(FlagOptions, FLAG_PCIOSCONFIG))
+	xf86Info.pciFlags = PCIOsConfig;
     /*
      * XXX This should be handled like a proper boolean option -- see further
      * above for examples.
@@ -1470,7 +1501,7 @@ configImpliedLayout(serverLayoutPtr servlayoutp, XF86ConfScreenPtr conf_screen)
 	return FALSE;
     servlayoutp->id = "(implicit)";
     servlayoutp->screens = slp;
-    servlayoutp->inactives = NULL;
+    servlayoutp->inactives = xnfcalloc(1, sizeof(GDevRec));
     servlayoutp->options = NULL;
     /* Set up an empty input device list, then look for some core devices. */
     indp = xnfalloc(sizeof(IDevRec));
@@ -1819,6 +1850,7 @@ configDevice(GDevPtr devicep, XF86ConfDevicePtr conf_device, Bool active)
     devicep->chipRev = conf_device->dev_chiprev;
     devicep->options = conf_device->dev_option_lst;
     devicep->irq = conf_device->dev_irq;
+    devicep->screen = conf_device->dev_screen;
 
     for (i = 0; i < MAXDACSPEEDS; i++) {
 	if (i < CONF_MAXDACSPEEDS)
@@ -1844,13 +1876,22 @@ configDRI(XF86ConfDRIPtr drip)
     int                count = 0;
     XF86ConfBuffersPtr bufs;
     int                i;
+    struct group       *grp;
 
-    xf86ConfigDRI.group      = drip ? drip->dri_group : NULL;
-    xf86ConfigDRI.mode       = drip ? drip->dri_mode  : NULL;
+    xf86ConfigDRI.group      = -1;
+    xf86ConfigDRI.mode       = 0;
     xf86ConfigDRI.bufs_count = 0;
     xf86ConfigDRI.bufs       = NULL;
 
     if (drip) {
+	if (drip->dri_group_name) {
+	    if ((grp = getgrnam(drip->dri_group_name)))
+		xf86ConfigDRI.group = grp->gr_gid;
+	} else {
+	    if (drip->dri_group >= 0)
+		xf86ConfigDRI.group = drip->dri_group;
+	}
+	xf86ConfigDRI.mode = drip->dri_mode;
 	for (bufs = drip->dri_buffers_lst; bufs; bufs = bufs->list.next)
 	    ++count;
 	

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/edid.h,v 1.4 1999/11/19 13:54:24 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/edid.h,v 1.7 2000/04/20 21:28:26 tsi Exp $ */
 
 /* edid.h: defines to parse an EDID block 
  *
@@ -9,6 +9,10 @@
  *
  * Copyright 1998 by Egbert Eich <Egbert.Eich@Physik.TU-Darmstadt.DE>
  */
+
+#ifndef _EDID_H_
+#define _EDID_H_ 1
+
 #include "vdif.h"
 
 /* read complete EDID record */
@@ -403,6 +407,7 @@ struct detailed_monitor_section {
 };
 
 typedef struct {
+  int scrnIndex;
   struct vendor vendor;
   struct edid_version ver;
   struct disp_features features;
@@ -414,5 +419,6 @@ typedef struct {
   Uchar *rawData;
 } xf86Monitor, *xf86MonPtr;
 
+extern xf86MonPtr ConfiguredMonitor;
 
-
+#endif /* _EDID_H_ */

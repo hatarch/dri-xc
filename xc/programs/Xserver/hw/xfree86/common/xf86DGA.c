@@ -3,7 +3,7 @@
 
    Written by Mark Vojkovich
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DGA.c,v 1.32 2000/01/21 01:12:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DGA.c,v 1.37 2000/06/30 19:06:56 keithp Exp $ */
 
 #include "xf86.h"
 #include "xf86str.h"
@@ -74,6 +74,8 @@ typedef struct {
    FakedVisualList	*fakedVisuals;
    ColormapPtr 		dgaColormap;
    ColormapPtr		savedColormap;
+   Bool			grabMouse;
+   Bool			grabKeyboard;
 } DGAScreenRec, *DGAScreenPtr;
 
 
@@ -88,11 +90,10 @@ DGAInit(
     DGAScreenPtr pScreenPriv;
     int i;
 
-    if(!funcs->Sync || !funcs->SetMode || !funcs->SetViewport ||
-	!funcs->GetViewport || !funcs->OpenFramebuffer)
+    if(!funcs->SetMode || !funcs->OpenFramebuffer)
 	return FALSE;
 
-    if(!modes || !num)
+    if(!modes || num <= 0)
 	return FALSE;
 
     if(DGAGeneration != serverGeneration) {
@@ -107,13 +108,16 @@ DGAInit(
     pScreenPriv->pScrn = pScrn;
     pScreenPriv->numModes = num;
     pScreenPriv->modes = modes;
-    pScreenPriv->current = NULL;
+    pScreenPriv->current = NULL;    
+    
     pScreenPriv->funcs = funcs;
     pScreenPriv->input = 0;
     pScreenPriv->client = NULL;
     pScreenPriv->fakedVisuals = NULL;
     pScreenPriv->dgaColormap = NULL;
     pScreenPriv->savedColormap = NULL;
+    pScreenPriv->grabMouse = FALSE;
+    pScreenPriv->grabKeyboard = FALSE;
     
     for(i = 0; i < num; i++)
 	modes[i].num = i + 1;
@@ -271,6 +275,10 @@ DGASetDGAMode(
 
 	    FreeMarkedVisuals(pScreen);
 	}
+      
+        pScreenPriv->grabMouse = FALSE;
+        pScreenPriv->grabKeyboard = FALSE;
+
 	return Success;
    }
 
@@ -333,13 +341,28 @@ DGASetDGAMode(
    devRet->pPix = device->pPix = pPix;
    pScreenPriv->current = device;
    pScreenPriv->pixmapMode = FALSE;
-
+   pScreenPriv->grabMouse = TRUE;
+   pScreenPriv->grabKeyboard = TRUE;
+   
    return Success;
 }
 
 
+
 /*********** exported ones ***************/
 
+void
+DGASetInputMode(int index, Bool keyboard, Bool mouse)
+{
+   ScreenPtr pScreen = screenInfo.screens[index];
+   DGAScreenPtr pScreenPriv = DGA_GET_SCREEN_PRIV(pScreen);
+
+   if (pScreenPriv)
+   {
+      pScreenPriv->grabMouse = mouse;
+      pScreenPriv->grabKeyboard = keyboard;
+   }
+}
 
 Bool
 DGAChangePixmapMode(int index, int *x, int *y, int mode)
@@ -402,8 +425,8 @@ DGAAvailable(int index)
    if(DGAScreenIndex < 0)
 	return FALSE;
    
-   if (!xf86NoSharedMem(((ScrnInfoPtr)screenInfo.screens[index]->
-			 devPrivates[xf86ScreenIndex].ptr)->scrnIndex))
+   if (!xf86NoSharedResources(((ScrnInfoPtr)screenInfo.screens[index]->
+			 devPrivates[xf86ScreenIndex].ptr)->scrnIndex,MEM))
        return FALSE;
    
    if(DGA_GET_SCREEN_PRIV(screenInfo.screens[index]))
@@ -508,7 +531,10 @@ DGAGetViewportStatus(int index)
 
    /* We rely on the extension to check that DGA is active */ 
 
-   return((*pScreenPriv->funcs->GetViewport)(pScreenPriv->pScrn));
+   if (!pScreenPriv->funcs->GetViewport)
+      return 0;
+
+   return (*pScreenPriv->funcs->GetViewport)(pScreenPriv->pScrn);
 }
 
 int
@@ -519,7 +545,8 @@ DGASetViewport(
 ){
    DGAScreenPtr pScreenPriv = DGA_GET_SCREEN_PRIV(screenInfo.screens[index]);
 
-   (*pScreenPriv->funcs->SetViewport)(pScreenPriv->pScrn, x, y, mode);
+   if (pScreenPriv->funcs->SetViewport)
+      (*pScreenPriv->funcs->SetViewport)(pScreenPriv->pScrn, x, y, mode);
    return Success;
 }
 
@@ -629,7 +656,8 @@ DGASync(int index)
    
    /* We rely on the extension to check that DGA is active */
 
-   (*pScreenPriv->funcs->Sync)(pScreenPriv->pScrn);
+   if (pScreenPriv->funcs->Sync)
+      (*pScreenPriv->funcs->Sync)(pScreenPriv->pScrn);
 
    return Success;
 }
@@ -734,8 +762,8 @@ DGACopyModeInfo(
 
    xmode->num = mode->num;
    xmode->name = dmode->name;
-   xmode->VSync_num = dmode->Clock * 1000.0; 
-   xmode->VSync_den = dmode->HTotal * dmode->VTotal;
+   xmode->VSync_num = (int)(dmode->VRefresh * 1000.0); 
+   xmode->VSync_den = 1000;
    xmode->flags = mode->flags;
    xmode->imageWidth = mode->imageWidth;
    xmode->imageHeight = mode->imageHeight;
@@ -801,7 +829,7 @@ DGAStealKeyEvent(int index, xEvent *e)
 
    pScreenPriv = DGA_GET_SCREEN_PRIV(screenInfo.screens[index]);
 
-   if(!pScreenPriv || !pScreenPriv->current) /* no direct mode */
+   if(!pScreenPriv || !pScreenPriv->grabKeyboard) /* no direct mode */
 	return FALSE;
 
     de.u.u.type = e->u.u.type + *XDGAEventBase;
@@ -811,6 +839,7 @@ DGAStealKeyEvent(int index, xEvent *e)
    return TRUE;
 }
 
+static int  DGAMouseX, DGAMouseY;
 
 Bool
 DGAStealMouseEvent(int index, xEvent *e, int dx, int dy)
@@ -823,17 +852,26 @@ DGAStealMouseEvent(int index, xEvent *e, int dx, int dy)
 
    pScreenPriv = DGA_GET_SCREEN_PRIV(screenInfo.screens[index]);
 
-   if(!pScreenPriv || !pScreenPriv->current) /* no direct mode */
+   if(!pScreenPriv || !pScreenPriv->grabMouse) /* no direct mode */
 	return FALSE;
     
-    if (!dx && !dy)
-	de.u.u.type = e->u.u.type + *XDGAEventBase;
-    else
-	de.u.u.type = MotionNotify + *XDGAEventBase;
+    DGAMouseX += dx;
+    if (DGAMouseX < 0)
+	DGAMouseX = 0;
+    else if (DGAMouseX > screenInfo.screens[index]->width)
+	DGAMouseX = screenInfo.screens[index]->width;
+    DGAMouseY += dy;
+    if (DGAMouseY < 0)
+	DGAMouseY = 0;
+    else if (DGAMouseY > screenInfo.screens[index]->height)
+	DGAMouseY = screenInfo.screens[index]->height;
+    de.u.u.type = e->u.u.type + *XDGAEventBase;
     de.u.u.detail = e->u.u.detail;
     de.u.event.time = e->u.keyButtonPointer.time;
     de.u.event.dx = dx;
     de.u.event.dy = dy;
+    de.u.event.pad1 = DGAMouseX;
+    de.u.event.pad2 = DGAMouseY;
     xf86eqEnqueue ((xEvent *) &de);
     return TRUE;
 }
@@ -842,7 +880,7 @@ Bool
 DGAIsDgaEvent (xEvent *e)
 {
     int	    coreEquiv;
-    if (DGAScreenIndex < 0)
+    if (DGAScreenIndex < 0 || XDGAEventBase == 0)
 	return FALSE;
     coreEquiv = e->u.u.type - *XDGAEventBase;
     if (KeyPress <= coreEquiv && coreEquiv <= MotionNotify)
@@ -1039,7 +1077,7 @@ DGADeliverEvent (ScreenPtr pScreen, xEvent *e)
     int		    coreEquiv;
 
     /* no DGA */
-    if (DGAScreenIndex < 0)
+    if (DGAScreenIndex < 0 || XDGAEventBase == 0)
 	return FALSE;
     pScreenPriv = DGA_GET_SCREEN_PRIV(pScreen);
     

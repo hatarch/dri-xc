@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/xf86overlay.c,v 1.6 1999/09/25 14:38:19 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/xf86overlay.c,v 1.8 2000/03/25 20:14:43 mvojkovi Exp $ */
 
 /*
    Copyright (C) 1998.  The XFree86 Project Inc.
@@ -21,6 +21,9 @@
 #include "pixmapstr.h"
 #include "colormapst.h"
 #include "cfb8_32.h"
+
+#define IS_DIRTY 	1
+#define IS_SHARED	2
 
 /** Screen Functions **/
 
@@ -177,7 +180,7 @@ typedef struct {
 
 typedef struct {
    PixmapPtr		pix32;
-   Bool			dirty;
+   CARD32		dirty;
 } OverlayPixmapRec, *OverlayPixmapPtr;
 
 
@@ -251,7 +254,7 @@ static unsigned long OverlayGeneration = 0;
     pGCPriv->wrapOps = pGC->ops;\
     pGC->funcs = &OverlayGCFuncs;\
     pGC->ops = &PixmapGCOps;\
-    pPixPriv->dirty = TRUE
+    pPixPriv->dirty |= IS_DIRTY
     
 
 Bool
@@ -359,7 +362,9 @@ OverlayCreatePixmap(ScreenPtr pScreen, int w, int h, int depth)
     if(pPix) {
 	OverlayPixmapPtr pPriv = OVERLAY_GET_PIXMAP_PRIVATE(pPix);
         pPriv->pix32 = NULL;
-        pPriv->dirty = TRUE;
+        pPriv->dirty = IS_DIRTY;
+	if(!w || !h)
+	   pPriv->dirty |= IS_SHARED;
     }
 
     return pPix;
@@ -455,6 +460,11 @@ OverlayPaintWindow(
 	   if(pWin->backgroundState == BackgroundPixmap) {
 		oldPix = pWin->background.pixmap;
 		pixPriv = OVERLAY_GET_PIXMAP_PRIVATE(oldPix);
+		/* have to do this here because alot of applications
+		   incorrectly assume changes to a pixmap that is
+		   a window background go into effect immediatedly */
+		if(pixPriv->dirty & IS_DIRTY)
+		    OverlayRefreshPixmap(pWin->background.pixmap);
 		pWin->background.pixmap = pixPriv->pix32;
 	   }
 	}
@@ -469,6 +479,8 @@ OverlayPaintWindow(
 	if((pWin->drawable.depth == 8) && !pWin->borderIsPixel) {
 	   oldPix = pWin->border.pixmap;
 	   pixPriv = OVERLAY_GET_PIXMAP_PRIVATE(oldPix);
+	   if(pixPriv->dirty & IS_DIRTY)
+		OverlayRefreshPixmap(pWin->border.pixmap);
 	   pWin->border.pixmap = pixPriv->pix32;
         }
 
@@ -498,7 +510,6 @@ OverlayRefreshPixmap(PixmapPtr pix8)
 		pix8->drawable.height, 24);
 	newPix->drawable.depth = 8;  /* Bad Mark! Bad Mark! */
         pixPriv->pix32 = newPix;
-        pixPriv->dirty = TRUE;
     }
 
     if(pixPriv->dirty) {
@@ -515,7 +526,7 @@ OverlayRefreshPixmap(PixmapPtr pix8)
 	pScreenPriv->LockPrivate--;
 	FreeScratchGC(pGC);
 
-	pixPriv->dirty = FALSE;
+	pixPriv->dirty &= ~IS_DIRTY;
 	pixPriv->pix32->drawable.serialNumber = NEXT_SERIAL_NUMBER;    
     }
 

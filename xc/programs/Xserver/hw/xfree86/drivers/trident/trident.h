@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.20 2000/02/06 20:04:46 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.24 2000/06/13 02:28:34 dawes Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
@@ -39,7 +39,7 @@ typedef struct {
 	unsigned char tridentRegs3CE[0x100];
 	unsigned char tridentRegs3C4[0x100];
 	unsigned char tridentRegsDAC[0x01];
-	unsigned char tridentRegsClock[0x03];
+        unsigned char tridentRegsClock[0x03];
 	unsigned char DacRegs[0x300];
 } TRIDENTRegRec, *TRIDENTRegPtr;
 
@@ -67,6 +67,7 @@ typedef struct {
     Bool		NoAccel;
     Bool		HWCursor;
     Bool		UsePCIRetry;
+    Bool		UsePCIBurst;
     Bool		UseGERetry;
     Bool		NewClockCode;
     Bool		Clipping;
@@ -75,8 +76,13 @@ typedef struct {
     Bool		HasSGRAM;
     Bool		MUX;
     Bool		IsCyber;
+#if 0
+    /* obsolete */
+    Bool		CyberShadowSet;
+#endif
     Bool		CyberShadow;
     Bool		NoMMIO;
+    Bool                MMIOonly;
     Bool		ShadowFB;
     Bool		Linear;
     DGAModePtr		DGAModes;
@@ -97,6 +103,7 @@ typedef struct {
     int			MCLK;
     int			dwords;
     int			height;
+    int                 lcdMode;
     TRIDENTRegRec	SavedReg;
     TRIDENTRegRec	ModeReg;
     I2CBusPtr		DDC;
@@ -110,10 +117,33 @@ typedef struct {
     xf86Int10InfoPtr	Int10;
     XAAInfoRecPtr	AccelInfoRec;
     CloseScreenProcPtr	CloseScreen;
+    int                 panelWidth;
+    int                 panelHeight;
     unsigned int	(*ddc1Read)(ScrnInfoPtr);
     CARD8*		XAAScanlineColorExpandBuffers[2];
     CARD8*		XAAImageScanlineBuffer[1];
 } TRIDENTRec, *TRIDENTPtr;
+
+typedef struct {
+    CARD8 mode;
+    char* display;
+    int clock;
+    int shadow_0;
+    int shadow_3;
+    int shadow_4;
+    int shadow_5;
+    int shadow_6;
+    int shadow_7;
+    int shadow_10;
+    int shadow_11;
+    int shadow_16;
+} tridentLCD;
+
+typedef struct {
+    int x_res;
+    int y_res;
+    int mode;
+} biosMode;
 
 /* Prototypes */
 
@@ -192,7 +222,8 @@ typedef enum {
     BLADE3D,
     CYBERBLADEI7,
     CYBERBLADEI7D,
-    CYBERBLADEI1
+    CYBERBLADEI1,
+    CYBERBLADEI1D
 } TRIDENTType;
 
 #define UseMMIO		(pTrident->NoMMIO == FALSE)
@@ -215,6 +246,7 @@ typedef enum {
 			 (pTrident->Chipset == CYBERBLADEI7)  || \
 			 (pTrident->Chipset == CYBERBLADEI7D)  || \
 			 (pTrident->Chipset == CYBERBLADEI1)  || \
+			 (pTrident->Chipset == CYBERBLADEI1D)  || \
 			 (pTrident->Chipset == BLADE3D))
 
 /*

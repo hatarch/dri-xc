@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_warp.c,v 1.3 2000/06/17 18:23:23 dawes Exp $ */
+
 #include "xf86.h"
 #include "xf86_OSproc.h"
 #include "xf86Resources.h"
@@ -18,6 +20,8 @@ Bool mgaConfigureWarp(ScrnInfoPtr pScrn)
    MGAPtr pMga = MGAPTR(pScrn);
    int wmisc;
    
+   CHECK_DMA_QUIESCENT( pMga, pScrn );
+
    WAITFIFO(3);
    
    switch(pMga->Chipset) {
@@ -108,7 +112,7 @@ static unsigned int mgaG400InstallMicrocode(MGAPtr pMGA, int agp_offset)
    unsigned int microcode_size = 0;
 
    memset(pMGADRIServer->WarpIndex, 0, 
-	  sizeof(mgaWarpIndex) * MGA_MAX_WARP_PIPES);
+	  sizeof(drmMgaWarpIndex) * MGA_MAX_WARP_PIPES);
    microcode_size = mgaG400GetMicrocodeSize(pMGA);
 
    mgaWarpInstallCode(tgz,     MGA_WARP_TGZ);
@@ -150,7 +154,7 @@ static unsigned int mgaG200InstallMicrocode(MGAPtr pMGA, int agp_offset)
    unsigned int microcode_size = 0;
 
    memset(pMGADRIServer->WarpIndex, 0, 
-	  sizeof(mgaWarpIndex) * MGA_MAX_WARP_PIPES);
+	  sizeof(drmMgaWarpIndex) * MGA_MAX_WARP_PIPES);
 
    microcode_size = mgaG400GetMicrocodeSize(pMGA);   
    mgaWarpInstallCode(tgz,    MGA_WARP_TGZ);

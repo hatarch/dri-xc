@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/vga.h,v 1.3 2000/02/23 20:29:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/vga.h,v 1.4 2000/05/24 23:57:56 keithp Exp $ */
 
 #ifndef _VGA_H_
 #define _VGA_H_
@@ -57,7 +57,7 @@ typedef struct _vgaValue {
 
 typedef enum _vgaAccess {
     VgaAccessMem, VgaAccessIo, VgaAccessIndMem, VgaAccessIndIo,
-    VgaAccessDone,
+    VgaAccessDone
 } VgaAccess;
 
 typedef struct _vgaMap {

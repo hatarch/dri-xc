@@ -3,16 +3,17 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/28 05:13:04 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.61 2000/03/08 05:38:42 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.64 2000/06/17 02:16:49 dawes Exp $
 
 #include <Server.tmpl>
 #include <lnxdoc.rules>
 
 SGMLDEPENDS = defs.ent
+MANSGMLDEPENDS = mdefs.ent
   INDEXLIST = README.sgml RELNOTES.sgml Status.sgml LICENSE.sgml Install.sgml \
 	      DESIGN.sgml \
-	      mouse.sgml fonts.sgml DRI.sgml \
-	      isc.sgml LynxOS.sgml NetBSD.sgml OpenBSD.sgml \
+	      mouse.sgml fonts.sgml DRI.sgml DRIcomp.sgml \
+	      isc.sgml LynxOS.sgml NetBSD.sgml OpenBSD.sgml OS2note.sgml \
               apm.sgml ati.sgml chips.sgml cyrix.sgml DECtga.sgml \
 	      i740.sgml i810.sgml \
 	      r128.sgml rendition.sgml s3virge.sgml SiS.sgml
@@ -33,7 +34,9 @@ LinuxDocReadmeTarget(NetBSD)
 LinuxDocReadmeTarget(OpenBSD)
 #ifdef OUTOFDATE
 LinuxDocReadmeTarget(OS2)
+#endif
 LinuxDocTargetLong(OS2note.sgml,OS2.Notes,OS2Notes)
+#ifdef OUTOFDATE
 LinuxDocReadmeTarget(SCO)
 LinuxDocReadmeTarget(SOLX86)
 LinuxDocReadmeTarget(SVR4)
@@ -108,9 +111,21 @@ LinuxDocTargetLong(VidModes.sgml,VideoModes.doc,VideoModes)
 LinuxDocTarget(xinput)
 #endif
 LinuxDocReadmeTarget(DRI)
+LinuxDocReadmeTarget(DRIcomp)
+
+SGMLMANDEFS=-D__drivermansuffix__='"$(DRIVERMANSUFFIX)"' \
+	    -D__filemansuffix__='"$(FILEMANSUFFIX)"' \
+	    -D__miscmansuffix__='"$(MISCMANSUFFIX)"'
+
+#if BuildHtmlManPages
+HTMLMANDEFS=-DHTML_MANPAGES
+#endif
+
+AllTarget(mdefs.ent)
+CppRawFileTarget(mdefs.ent,mdefs.cpp,$(SGMLMANDEFS) $(HTMLMANDEFS),NullParameter)
 
 /* Generate the documentation index */
-index.sgml: $(INDEXLIST) index.pre index.post add.sh Imakefile $(SGMLDEPENDS)
+index.sgml: $(INDEXLIST) index.pre index.post add.sh Imakefile $(SGMLDEPENDS) $(MANSGMLDEPENDS)
 	RemoveFile(index.sgml)
 	cat index.pre > index.sgml
 	echo "<!-- This file is auto-generated.  Do not edit! -->" >> index.sgml

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/TIPriv.h,v 1.1 1999/06/14 07:32:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/TIPriv.h,v 1.2 2000/03/21 21:15:28 alanh Exp $ */
 
 #include "TI.h"
 
@@ -10,7 +10,8 @@ extern xf86TIramdacInfo TIramdacDeviceInfo[];
 
 #ifdef INIT_TI_RAMDAC_INFO
 xf86TIramdacInfo TIramdacDeviceInfo[] = {
-	{"TI TVP3030"}
+	{"TI TVP3030"},
+	{"TI TVP3026"}
 };
 #endif
 

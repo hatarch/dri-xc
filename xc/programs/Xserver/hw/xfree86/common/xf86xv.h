@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86xv.h,v 1.13 2000/03/08 01:14:00 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86xv.h,v 1.17 2000/06/09 22:41:06 mvojkovi Exp $ */
 
 #ifndef _XVDIX_H_
 #define _XVDIX_H_
@@ -151,8 +151,8 @@ typedef struct {
 		  short drw_w, short drw_h,
 		  RegionPtr clipBoxes);
   int (*stop)    (XF86SurfacePtr surface);
-  int (*getAttribute) (XF86SurfacePtr surface, Atom attr, INT32 *value);
-  int (*setAttribute) (XF86SurfacePtr surface, Atom attr, INT32 value);
+  int (*getAttribute) (ScrnInfoPtr pScrn, Atom attr, INT32 *value);
+  int (*setAttribute) (ScrnInfoPtr pScrn, Atom attr, INT32 value);
   int max_width;
   int max_height;
   int num_attributes;
@@ -193,6 +193,9 @@ xf86XVQueryOffscreenImages(
    int *num
 );
    
+XF86VideoAdaptorPtr xf86XVAllocateVideoAdaptorRec(ScrnInfoPtr pScrn);
+
+void xf86XVFreeVideoAdaptorRec(XF86VideoAdaptorPtr ptr);
 
 /*** These are DDX layer privates ***/
 
@@ -201,6 +204,7 @@ typedef struct {
    CreateWindowProcPtr		CreateWindow;
    DestroyWindowProcPtr		DestroyWindow;
    ClipNotifyProcPtr		ClipNotify;
+   WindowExposuresProcPtr	WindowExposures;
    void                         (*AdjustFrame)(int, int, int, int);
    Bool                         (*EnterVT)(int, int);
    void                         (*LeaveVT)(int, int);
@@ -232,6 +236,7 @@ typedef struct {
    Bool FreeCompositeClip;
    XvAdaptorRecPrivatePtr AdaptorRec;
    Bool isOn;
+   Bool moved;
    int vid_x, vid_y, vid_w, vid_h;
    int drw_x, drw_y, drw_w, drw_h;
    DevUnion DevPriv;
@@ -239,7 +244,7 @@ typedef struct {
 
 typedef struct _XF86XVWindowRec{
    XvPortRecPrivatePtr PortRec;
-   struct _XF86XVWindowRec *next; 
+   struct _XF86XVWindowRec *next;
 } XF86XVWindowRec, *XF86XVWindowPtr;
 
 #endif  /* _XVDIX_H_ */

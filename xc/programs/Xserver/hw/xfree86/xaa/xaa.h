@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.28 2000/02/18 12:20:08 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.30 2000/06/20 05:08:49 dawes Exp $ */
 
 #ifndef _XAA_H
 #define _XAA_H
@@ -237,6 +237,17 @@ typedef struct _XAAInfoRec {
    int Flags;
 
    void (*Sync)(
+	ScrnInfoPtr pScrn
+   );
+   
+   /* Restore Accel State is a driver callback that is used
+    * when another screen on the same device has been active.
+    * This allows multihead on a single device to work.
+    * If The entityProp has IS_SHARED_ACCEL defined then this
+    * function is required.
+    */
+   
+   void (*RestoreAccelState)(
 	ScrnInfoPtr pScrn
    );
 
@@ -498,7 +509,7 @@ typedef struct _XAAInfoRec {
    int NumScanlineImageWriteBuffers;
    unsigned char **ScanlineImageWriteBuffers;
 
-  /* Image Reads */
+  /* Image Reads - OBSOLETE AND NOT USED */
 
    void (*SetupForImageRead) (
 	ScrnInfoPtr pScrn,

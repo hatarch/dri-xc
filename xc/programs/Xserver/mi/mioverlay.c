@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/mioverlay.c,v 3.4 2000/02/29 00:16:03 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/mioverlay.c,v 3.8 2000/06/07 22:03:15 tsi Exp $ */
 
 #include "X.h"
 #include "scrnintstr.h"
@@ -391,7 +391,9 @@ miOverlayMarkOverlappedWindows(
 	}
 	if(overMarked)
 	    MARK_OVERLAY(pWin->parent);
-    } else if(doUnderlay) {
+    } 
+
+    if(doUnderlay && !pTree) {
 	if(!(pTree = MIOVERLAY_GET_WINDOW_TREE(pWin))) {
  	    pChild = pWin->lastChild;
 	    while(1) {
@@ -718,8 +720,10 @@ miOverlayMarkUnrealizedWindow(
             (* pChild->drawable.pScreen->ClipNotify)(pChild, 0, 0);
         REGION_EMPTY(pChild->drawable.pScreen, &pChild->borderClip);
 	if((pTree = MIOVERLAY_GET_WINDOW_TREE(pChild))) {
-	    REGION_EMPTY(pChild->drawable.pScreen, &pTree->clipList);
-            REGION_EMPTY(pChild->drawable.pScreen, &pTree->borderClip);
+	    if(pTree->valdata != (miOverlayValDataPtr)UnmapValData) {
+		REGION_EMPTY(pChild->drawable.pScreen, &pTree->clipList);
+		REGION_EMPTY(pChild->drawable.pScreen, &pTree->borderClip);
+	    }
 	}
     }
 }
@@ -1208,7 +1212,7 @@ miOverlayResizeWindow(
 		        REGION_UNION(pScreen, gravitate2[g],
 				   gravitate2[g], &tChild->borderClip);
 		    } else 
-			CollectUnderlayChildrenRegions(pChild, gravitate[g]);
+			CollectUnderlayChildrenRegions(pChild, gravitate2[g]);
 		}
 	    } else {
 		UnmapWindow(pChild, TRUE);

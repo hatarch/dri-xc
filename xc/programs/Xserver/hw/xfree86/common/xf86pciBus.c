@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.13 2000/03/05 23:47:48 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.18 2000/06/20 05:08:45 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -36,6 +36,8 @@
 pciConfigPtr *xf86PciInfo = NULL;		/* Full PCI probe info */
 pciVideoPtr *xf86PciVideoInfo = NULL;		/* PCI probe for video hw */
 pciAccPtr * xf86PciAccInfo = NULL;              /* PCI access related */
+
+static resPtr pciAvoidRes = NULL;
 
 /* PCI buses */
 static PciBusPtr xf86PciBus = NULL;
@@ -470,10 +472,6 @@ pciIoAccessEnable(void* arg)
     ErrorF("pciIoAccessEnable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl |= SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
-			 SETBITS, SETBITS);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -485,9 +483,6 @@ pciIoAccessDisable(void* arg)
     ErrorF("pciIoAccessDisable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl &= ~SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG, SETBITS, 0);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -501,10 +496,6 @@ pciIo_MemAccessEnable(void* arg)
     ErrorF("pciIo_MemAccessEnable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl |= SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
-			 SETBITS, SETBITS);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -516,9 +507,6 @@ pciIo_MemAccessDisable(void* arg)
     ErrorF("pciIo_MemAccessDisable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl &= ~SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG, SETBITS, 0);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -532,10 +520,6 @@ pciMemAccessEnable(void* arg)
     ErrorF("pciMemAccessEnable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl |= SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
-			 SETBITS, SETBITS);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -547,9 +531,6 @@ pciMemAccessDisable(void* arg)
     ErrorF("pciMemAccessDisable: 0x%05lx\n", *(PCITAG *)arg);
 #endif
     ((pciArg*)arg)->ctrl &= ~SETBITS;
-#ifdef notanymore
-    ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,SETBITS, 0);
-#endif
     ((pciArg*)arg)->func(((pciArg*)arg)->tag, PCI_CMD_STAT_REG,
 			 ((pciArg*)arg)->ctrl);
 }
@@ -599,17 +580,19 @@ pciSetBusAccess(BusAccPtr ptr)
     }
 }
 
+/* move to OS layer */
 static void
 savePciState(PCITAG tag, pciSavePtr ptr)
 {
     int i;
-    
+     
     ptr->command = pciReadLong(tag,PCI_CMD_STAT_REG);
     for (i=0; i < 6; i++) 
         ptr->base[i] = pciReadLong(tag,PCI_CMD_BASE_REG + i*4 );
     ptr->biosBase = pciReadLong(tag,PCI_CMD_BIOS_REG);
 }
 
+/* move to OS layer */
 static void
 restorePciState(PCITAG tag, pciSavePtr ptr)
 {
@@ -624,6 +607,7 @@ restorePciState(PCITAG tag, pciSavePtr ptr)
     pciWriteLong(tag,PCI_CMD_STAT_REG,ptr->command);
 }
 
+/* move to OS layer */
 static void
 savePciBusState(BusAccPtr ptr)
 {
@@ -637,6 +621,7 @@ savePciBusState(BusAccPtr ptr)
 		pciReadByte(ptr->busdep.pci.acc,PCI_PCI_BRIDGE_CONTROL_REG);
 }
 
+/* move to OS layer */
 static void
 restorePciBusState(BusAccPtr ptr)
 {
@@ -657,6 +642,7 @@ disablePciBios(PCITAG tag)
     pciSetBitsLong(tag, PCI_CMD_BIOS_REG, PCI_CMD_BIOS_ENABLE, 0);
 }
 
+/* ????? */
 static void
 correctPciSize(memType base, int oldsize, int newsize, long type)
 {
@@ -717,6 +703,7 @@ correctPciSize(memType base, int oldsize, int newsize, long type)
 	}
 }
 
+/* ????? */
 static void
 removeOverlapsWithBridges(int busIndex, resPtr target)
 {
@@ -747,6 +734,7 @@ removeOverlapsWithBridges(int busIndex, resPtr target)
     xf86FreeResList(bridgeRes);
 }
     
+/* ????? */
 static void
 xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
 {
@@ -949,7 +937,7 @@ ResourceBrokerInitPci(resPtr *osRes)
      * Adjust OS-reported resource ranges based on the assumption that there
      * are no overlaps with the PCI base allocations.  This should be a good
      * assumption because writes to PCI address space won't be routed directly
-     * host memory.
+     * to host memory.
      */
 
     for (tmp = *osRes; tmp; tmp = tmp->next) 
@@ -959,6 +947,12 @@ ResourceBrokerInitPci(resPtr *osRes)
 		" overlaps with PCI:\n");
     xf86PrintResList(3, *osRes);
 
+    pciAvoidRes = xf86AddRangesToList(pciAvoidRes,PciAvoid,-1);
+    for (tmp = pciAvoidRes; tmp; tmp = tmp->next) 
+	RemoveOverlaps(tmp, activeRes, FALSE);
+    tmp = xf86DupResList(*osRes);
+    pciAvoidRes = xf86JoinResLists(pciAvoidRes,tmp);
+    
     return (xf86JoinResLists(activeRes,inactiveRes));
 }
 
@@ -1022,7 +1016,7 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
     type |= ResBlock;
     
     /* setup avoid: PciAvoid is bus range: convert later */
-    avoid = xf86AddRangesToList(avoid,PciAvoid,-1);
+    avoid = xf86DupResList(pciAvoidRes);
 
     while (pbp) {
 	if (pbp->secondary == pvp->bus) {
@@ -1064,7 +1058,8 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
     }
     
     /* convert bus based entries in avoid list to host base */
-    xf86ConvertListToHost(xf86GetEntityForPciInfo(pvp),avoid);
+    xf86ConvertListToHost(
+	xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
     
     if (!w)
 	w = xf86DupResList(ResRange);
@@ -1323,7 +1318,7 @@ getValidBIOSBase(PCITAG tag, int num)
     alignment = (1 << biosSize) - 1;
     if (biosSize > 24)
 	biosSize = 24;
-    avoid = NULL;
+    avoid = xf86DupResList(pciAvoidRes);
 
     pbp = pbp1 = xf86PciBus;
     while (pbp) {
@@ -1349,6 +1344,8 @@ getValidBIOSBase(PCITAG tag, int num)
 	}	
 	pbp = pbp->next;
     }	
+    xf86ConvertListToHost(
+	xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
 
     if (pvp->biosBase) { /* try biosBase first */
 	P_M_RANGE(range, TAG(pvp),pvp->biosBase,biosSize,ResExcMemBlock);
@@ -1426,6 +1423,7 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
     PciBusPtr *pnPciBus = &PciBusBase;
     int MaxBus = 0;
     int i;
+    memType base, limit;
     
     if (pciInfo == NULL) return NULL;
     
@@ -1457,38 +1455,50 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->brfunc = pcrp->funcnum;
 		PciBus->subclass = sub_class;
 		PciBus->brcontrol = pcrp->pci_bridge_control;
-		if (pcrp->pci_io_base <= pcrp->pci_io_limit
-		    && (pcrp->pci_command & PCI_CMD_IO_ENABLE)) {
-		    PCI_I_RANGE(range,pcrp->tag,pcrp->pci_io_base << 8 
-				| (pcrp->pci_upper_io_base << 16),
-				(pcrp->pci_io_limit << 8) 
-				| (pcrp->pci_upper_io_limit << 16) | 0xfff,
+		if (pcrp->pci_command & PCI_CMD_IO_ENABLE) {
+		    base = (pcrp->pci_upper_io_base << 16) |
+			((pcrp->pci_io_base & 0xf0u) << 8);
+		    limit = (pcrp->pci_upper_io_limit << 16) |
+			((pcrp->pci_io_limit & 0xf0u) << 8) | 0x0fff;
+		    /*
+		     * Deal with bridge ISA mode (256 wide ranges spaced 1K
+		     * apart, but only in the first 64K).
+		     */
+		    if (pcrp->pci_bridge_control & PCI_PCI_BRIDGE_ISA_EN) {
+			while ((base <= (CARD16)(-1)) && (base <= limit)) {
+			    PCI_I_RANGE(range, pcrp->tag,
+				base, base + (CARD8)(-1),
 				ResIo | ResBlock | ResExclusive);
-		    PciBus->io = xf86AddResToList(NULL, &range, -1);
+			    PciBus->io = xf86AddResToList(PciBus->io,
+				&range, -1);
+			    base += 0x0400;
+			}
+		    }
+		    if (base <= limit) {
+			PCI_I_RANGE(range, pcrp->tag, base, limit,
+			    ResIo | ResBlock | ResExclusive);
+			PciBus->io = xf86AddResToList(PciBus->io, &range, -1);
+		    }
 		}
 		if  (pcrp->pci_command & PCI_CMD_MEM_ENABLE) {
-		    if (pcrp->pci_mem_base <= pcrp->pci_mem_limit) {
-			PCI_M_RANGE(range,pcrp->tag,pcrp->pci_mem_base << 16,
-				    (pcrp->pci_mem_limit << 16) | 0xfffff,
+                    base = pcrp->pci_mem_base & 0xfff0u;
+                    limit = pcrp->pci_mem_limit & 0xfff0u;
+		    if (base <= limit) {
+			PCI_M_RANGE(range, pcrp->tag,
+				    base << 16, (limit << 16) | 0x0fffff,
 				    ResMem | ResBlock | ResExclusive);
 			PciBus->mem = xf86AddResToList(NULL, &range, -1);
 		    }
-		    if (pcrp->pci_prefetch_mem_base
-			<= pcrp->pci_prefetch_mem_limit) {
-#if !defined(LONG64) && !defined(WORD64)		    
-			PCI_M_RANGE(range,pcrp->tag,
-				    pcrp->pci_prefetch_mem_base << 16, 
-				    (pcrp->pci_prefetch_mem_limit << 16)
-				    | 0xfffff,
-				    ResMem | ResBlock | ResExclusive);
-#else
-			PCI_M_RANGE(range, pcrp->tag,
-				    pcrp->pci_prefetch_mem_base << 16 
-				    | ((memType)pcrp->pci_prefetch_upper_mem_base << 32),
-				    (pcrp->pci_prefetch_mem_limit << 16) | 0xfffff 
-				    | ((memType)pcrp->pci_prefetch_upper_mem_limit << 32),
-				    ResMem | ResBlock | ResExclusive);
+                    base = pcrp->pci_prefetch_mem_base & 0xfff0u;
+                    limit = pcrp->pci_prefetch_mem_limit & 0xfff0u;
+#if defined(LONG64) || defined(WORD64)
+		    base |= (memType)pcrp->pci_prefetch_upper_mem_base << 16;
+		    limit |= (memType)pcrp->pci_prefetch_upper_mem_limit << 16;
 #endif
+		    if (base <= limit) {
+			PCI_M_RANGE(range, pcrp->tag,
+				    base << 16, (limit << 16) | 0xfffff,
+				    ResMem | ResBlock | ResExclusive);
 			PciBus->pmem = xf86AddResToList(NULL, &range, -1);
 		    }
 		}
@@ -1712,8 +1722,9 @@ ValidatePci(void)
 	resPtr res_mp = NULL, res_m_io = NULL;
 	resPtr NonSys = NULL;
 	resPtr tmp, avoid = NULL;
-    
+
 	if (!pvp->validate) continue;
+	avoid = xf86DupResList(pciAvoidRes);    
 	NonSys = xf86DupResList(Sys);
 	m = n;
 	while ((pvp1 = xf86PciVideoInfo[m++])) {
@@ -1762,6 +1773,10 @@ ValidatePci(void)
 	}
 	if (res_m_io == NULL)
 	   res_m_io = xf86DupResList(ResRange);
+
+	xf86ConvertListToHost(
+	    xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
+
 #ifdef DEBUG
 	xf86MsgVerb(X_INFO, 3,"avoid:\n");
 	xf86PrintResList(3,avoid);
@@ -1904,9 +1919,6 @@ initPciState(void)
  	    pcaccp->funcnum = pvp->func;
  	    pcaccp->arg.tag = pciTag(pvp->bus, pvp->device, pvp->func);
  	    pcaccp->arg.func =
-#ifdef notanymore
-		(SetBitsProcPtr)pciLongFunc(pcaccp->arg.tag,SET_BITS);
-#endif
 	        (WriteProcPtr)pciLongFunc(pcaccp->arg.tag,WRITE);
   	    pcaccp->ioAccess.AccessDisable = pciIoAccessDisable;
   	    pcaccp->ioAccess.AccessEnable = pciIoAccessEnable;
@@ -2146,12 +2158,12 @@ xf86ClaimPciSlot(int bus, int device, int func, DriverPtr drvp,
 	p->driver = drvp;
 	p->chipset = chipset;
 	p->busType = BUS_PCI;
- 	p->device = dev;
 	p->pciBusId.bus = bus;
 	p->pciBusId.device = device;
 	p->pciBusId.func = func;
 	p->active = active;
 	p->inUse = FALSE;
+        xf86AddDevToEntity(num, dev);
 	/* Here we initialize the access structure */
 	p->access = xnfcalloc(1,sizeof(EntityAccessRec));
 	while (ppaccp && *ppaccp) {
@@ -2462,7 +2474,7 @@ xf86GetPciInfoForEntity(int entityIndex)
 }
 
 int
-xf86GetEntityForPciInfo(pciVideoPtr pvp)
+xf86GetPciEntity(int bus, int dev, int func)
 {
     int i;
     
@@ -2470,9 +2482,9 @@ xf86GetEntityForPciInfo(pciVideoPtr pvp)
 	EntityPtr p = xf86Entities[i];
 	if (p->busType != BUS_PCI) continue;
 	
-	if (p->pciBusId.bus == pvp->bus &&
-	    p->pciBusId.device == pvp->device &&
-	    p->pciBusId.func == pvp->func) 
+	if (p->pciBusId.bus == bus &&
+	    p->pciBusId.device == dev &&
+	    p->pciBusId.func == func) 
 	    return i;
     }
     return -1;
@@ -2601,13 +2613,13 @@ xf86FindPciClass(CARD8 intf, CARD8 subClass, CARD16 class,
 }
 
 /*
- * This attempts to detect a multi-device card and set up a list
+ * This attempts to detect a multi-device card and sets up a list
  * of pci tags of the devices of this card. On some of these
  * cards the BIOS is not visible from all chipsets. We therefore
- * need to us the bios from a chipset where it is visible.
+ * need to use the BIOS from a chipset where it is visible.
  * We do the following heuristics:
  * If we detect only identical pci devices on a bus we assume it's
- * a multi-device card. This assumption isn't true alwaus, however.
+ * a multi-device card. This assumption isn't true always, however.
  * One might just use identical cards on a bus. We therefore don't
  * detect this situation when we set up the PCI video info. Instead
  * we wait until an attempt to read the BIOS fails.
@@ -2641,23 +2653,23 @@ pciTestMultiDeviceCard(int bus, int dev, int func, PCITAG** pTag)
     }
 
     if (!pcrp) return 0;
+
     /* 
      * we check all functions here: since multifunc devices need
      * to implement func 0 we catch all devices on the bus when
      * i = 0
      */
-    if (pcrp->pci_header_type &0x80)
-      multifunc = TRUE;
-
-    ppcrp = xf86PciInfo;    
-
+    if (pcrp->pci_header_type &0x80) 
+	multifunc = TRUE;
+    
+    j = 0;
+    
     while (ppcrp[j]) {
       if (ppcrp[j]->busnum == bus && ppcrp[j]->funcnum == i
 	  && ppcrp[j]->devnum != pcrp->devnum) {
 	/* don't test subsys ID here. It might be set by POST 
-	   - however some cars might not have been POSTed */
+	   - however some cards might not have been POSTed */
 	if (ppcrp[j]->pci_device_vendor != pcrp->pci_device_vendor 
-	    || ppcrp[j]->pci_class_revision != pcrp->pci_class_revision 
 	    || ppcrp[j]->pci_header_type != pcrp->pci_header_type ) 
 	  return 0;
 	else

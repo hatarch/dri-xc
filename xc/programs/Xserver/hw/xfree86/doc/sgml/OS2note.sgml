@@ -3,7 +3,7 @@
 
 <title>Notes on Rebuilding XFree86/OS2 from Scratch
 <author>Holger Veit
-<date>Last modified August 1st, 1999
+<date>Last modified March 8th, 2000
 
 <toc>
 
@@ -20,16 +20,16 @@ from scratch under OS/2.
 Please also read <htmlurl name=README.OS2 url=OS2.html> for end-user
 information, and set at least the environment variables described there.
 <p>
-At the current time, the most recent version available is XFree86-3.3.5.
+At the current time, the most recent version available is XFree86-4.0.
 This is a full and unrestricted version which comes with complete source 
-code. 3.3.5 is not only a bugfix release, but also supports new hardware,
-some of which might not even supported by OS/2 itself. See the RELEASE NOTES
-document for details.
+code. 4.0 is a highly experimental release, so many features that might
+have worked in earlier versions, may now no longer work, or work differently.
+Be aware that for OS/2, XFree86-4.0 is considered to be alpha software.
 
 If you want to join the XFree86 developer team, e.g. to add support for
 certain hardware, please send a request to BOD@XFree86.org. Please
 think about such a step carefully before, though, since much work is 
-involved. Please use the XFree86-3.3.5 source code as a test example how
+involved. Please use the XFree86-4.0 source code as a test example how
 to compile the system. The ability to manage that is a basic requirement
 for becoming a developer.
 
@@ -59,6 +59,7 @@ via anonymous FTP. The following shopping list shows what you will need:
 <item>make	GNU make 3.71/3.72 (use the one from Xprog.zip!)
 <item>flex	GNU flex
 <item>bison	GNU bison
+<item>m4	GNU m4
 <item>find	GNU find    (attention: incompatible tool with the same name in OS/2)
 </itemize>
 
@@ -68,7 +69,7 @@ which might still be available from some archives is NOT compatible.
 
 Furthermore, you need the XFree86 sources. These are available from 
 the common XFree86 repositories. Look into a directory which is 
-often named /pub/XFree86/3.3.5/source.
+often named /pub/XFree86/4.0/source.
 
 <sect>Compiling and Installing
 <p>
@@ -201,7 +202,7 @@ Well, you see, this was quite easy :-)
 
 
 <verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OS2note.sgml,v 3.6 1999/08/23 06:38:50 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OS2note.sgml,v 3.7 2000/04/05 18:13:46 dawes Exp $
 
 
 

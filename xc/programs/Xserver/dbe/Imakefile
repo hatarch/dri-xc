@@ -3,30 +3,34 @@ XCOMM $XConsortium: Imakefile /main/2 1996/09/28 17:06:40 rws $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/dbe/Imakefile,v 3.7 1999/08/14 10:49:27 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/dbe/Imakefile,v 3.9 2000/04/06 14:47:46 dawes Exp $
 
-#define IHaveModules
+#if DoLoadableServer
+#define IHaveSubdirs
+#endif
+
 #include <Server.tmpl>
 
 #if DoLoadableServer
-      MSRCS = dbemodule.c
-      MOBJS = dbemodule.o
+    SUBDIRS = module
 #endif
 
-       SRCS = dbe.c midbe.c $(MSRCS)
-       OBJS = dbe.o midbe.o $(MOBJS)
-   INCLUDES = -I../include -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(EXTRAINCLUDES)
+       SRCS = dbe.c midbe.c 
+       OBJS = dbe.o midbe.o 
+   INCLUDES = -I$(SERVERSRC)/include -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(EXTRAINCLUDES)
    LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln
 
-ModuleObjectRule()
+NormalLibraryObjectRule()
 
-LibraryModuleTarget(dbe,$(OBJS))
+NormalLibraryTarget(dbe,$(OBJS))
 
 LintLibraryTarget(dbe,$(SRCS))
 NormalLintTarget($(SRCS))
 
-InstallLibraryModule(dbe,$(MODULEDIR),extensions)
+#if DoLoadableServer
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
+#endif
 
 DependTarget()
 
-InstallDriverSDKLibraryModule(dbe,$(DRIVERSDKMODULEDIR),extensions)

@@ -3,20 +3,17 @@
 
 <title> Information for Trident Chipset Users
 <author> The XFree86 Project, Inc.
-<date> June 25 1999
+<date> March 7th 2000
 <toc>
 
 <sect> Supported chipsets <p>
-The Trident driver has undergone some slight work for XFree86 3.3.3.
-Because of this work, all of the Trident SVGA chipsets, except
-the very first one, are supported by both the color and monochrome servers.
+The Trident driver has the following list of chipsets supported for &relvers;
+
 <quote><bf>
-8800CS 8200LX
-8900B 8900C 8900CL/D 9000 9000i 9100B
-9200CXr 9320LCD 9400CXi 9420 9420DGi 9430DGi 9440AGi 9660XGi 9680
-ProVidia9682 ProVidia9685 Cyber9382 Cyber9385 Cyber9385-1 Cyber9388
-Cyber9397 Cyber9520 Cyber9525 3DImage975(PCI) 3DImage975(AGP) 
-3DImage985(AGP) Blade3D CyberBlade
+8900CL/D 9440AGi 9660XGi 9680 ProVidia9682 Pro-Vidia9685
+Cyber9382 Cyber9385 Cyber9385-1 Cyber9388 Cyber9397
+Cyber9520 Cyber9525 Cyber9540 3DImage975(PCI) 3DImage975(AGP)
+3DImage985(AGP) Blade3D CyberBlade/i7 CyberBlade/i1 CyberBlade/e4/128
 </bf></quote>
 It must be noted that the 9000i chipset is treated as a 9000 by the server.
 Additionally the 9100B is treated 
@@ -157,7 +154,7 @@ in the <tt>XF86Config</tt> file, these lockups are overcome. But it may
 be worth checking wait states etc. on the card and in the BIOS setup.
 
 <verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/trident.sgml,v 3.24 1999/08/23 06:38:54 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/trident.sgml,v 3.25 2000/03/19 16:43:51 dawes Exp $
 
 
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.27 2000/03/05 23:47:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.32 2000/06/20 05:08:44 dawes Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -125,6 +125,12 @@ xf86ModeStatusToString(ModeStatus status)
 	return "exceeds panel dimensions";
     case MODE_INTERLACE_WIDTH:
 	return "width too large for interlaced mode";
+    case MODE_ONE_WIDTH:
+        return "all modes must have the same width";
+    case MODE_ONE_HEIGHT:
+        return "all modes must have the same height";
+    case MODE_ONE_SIZE:
+        return "all modes must have the same resolution";
     case MODE_BAD:
 	return "unknown reason";
     case MODE_ERROR:
@@ -151,8 +157,24 @@ xf86ShowClockRanges(ScrnInfoPtr scrp, ClockRangePtr clockRanges)
 	DivFactor = max(1, cp->ClockDivFactor);
 	MulFactor = max(1, cp->ClockMulFactor);
 	if (scrp->progClock) {
-	    xf86DrvMsg(scrp->scrnIndex, X_INFO, "clock range: %6.2f to %6.2f MHz\n",
-		(double)cp->minClock / 1000.0, (double)cp->maxClock / 1000);
+	    if (cp->minClock) {
+		if (cp->maxClock) {
+		    xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			"Clock range: %6.2f to %6.2f MHz\n",
+			(double)cp->minClock / 1000.0,
+			(double)cp->maxClock / 1000.0);
+		} else {
+		    xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			"Minimum clock: %6.2f MHz\n",
+			(double)cp->minClock / 1000.0);
+		}
+	    } else {
+		if (cp->maxClock) {
+		    xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			"Maximum clock: %6.2f MHz\n",
+			(double)cp->maxClock / 1000.0);
+		}
+	    }
 	} else if (DivFactor > 1 || MulFactor > 1) {
 	    j = 0;
 	    for (i = 0; i < scrp->numClocks; i++) {
@@ -370,7 +392,6 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 	    if (p->type & M_T_BUILTIN) 
 		return xf86HandleBuiltinMode(scrp, p,modep, clockRanges,
 					     allowDiv2);
-
 	    /* Skip over previously rejected modes */
 	    if (p->status != MODE_OK) {
 		if (!found)
@@ -1112,6 +1133,19 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    scrp->monitor->hsync[0].lo = 28;
 	    scrp->monitor->hsync[0].hi = 33;
 	    scrp->monitor->nHsync = 1;
+	} else {
+	  for (i = 0; i < scrp->monitor->nHsync; i++)
+	    if (scrp->monitor->hsync[i].lo == scrp->monitor->hsync[i].hi)
+	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			 "%s: Using hsync value of %6.2f kHz\n",
+			 scrp->monitor->id,
+			 scrp->monitor->hsync[i].lo);
+	    else
+	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			 "%s: Using hsync range of %6.2f-%6.2f kHz\n",
+			 scrp->monitor->id,
+			 scrp->monitor->hsync[i].lo,
+			 scrp->monitor->hsync[i].hi);
 	}
 	if (scrp->monitor->nVrefresh <= 0) {
 	    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
@@ -1120,6 +1154,19 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    scrp->monitor->vrefresh[0].lo = 43;
 	    scrp->monitor->vrefresh[0].hi = 72;
 	    scrp->monitor->nVrefresh = 1;
+	} else {
+	  for (i = 0; i < scrp->monitor->nVrefresh; i++)
+	    if (scrp->monitor->vrefresh[i].lo == scrp->monitor->vrefresh[i].hi)
+	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			 "%s: Using vrefresh value of %6.2f Hz\n",
+			 scrp->monitor->id,
+			 scrp->monitor->vrefresh[i].lo);
+	    else
+	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
+			 "%s: Using vrefresh range of %6.2f-%6.2f Hz\n",
+			 scrp->monitor->id,
+			 scrp->monitor->vrefresh[i].lo,
+			 scrp->monitor->vrefresh[i].hi);
 	}
     }
 
@@ -1299,7 +1346,6 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    endp = &new->next;
 	}
     }
-
     /* Lookup each mode */
     for (p = scrp->modes; ; p = p->next) {
 	/*
@@ -1307,6 +1353,7 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	 * unconsidered modePool members until one survives validation.  This
 	 * is done in decreasing order by mode pixel area.
 	 */
+
 	if (p == NULL) {
 	    if (numModes > 0)
 		break;
@@ -1346,8 +1393,10 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    *endp = last = p;
 	    endp = &p->next;
 	}
+
     lookupNext:
 	status = xf86LookupMode(scrp, p, clockRanges, strategy);
+
 	if (status == MODE_ERROR) {
 	    ErrorF("xf86ValidateModes: "
 		   "unexpected result from xf86LookupMode()\n");
@@ -1425,8 +1474,18 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    scrp->displayWidth = newLinePitch;
 	    p->status = (scrp->ValidMode)(scrp->scrnIndex, p, FALSE,
 					  MODECHECK_FINAL);
-	    if (p->status != MODE_OK)
-		goto lookupNext;
+
+	   if (p->status != MODE_OK) {
+	        if (p->type & M_T_BUILTIN)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(p->status));
+	        else
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(p->status));
+	        goto lookupNext;
+	    }
 	}
 
 	/* Mode has passed all the tests */

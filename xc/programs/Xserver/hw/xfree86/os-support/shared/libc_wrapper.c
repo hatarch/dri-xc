@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.60 2000/02/09 15:47:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.65 2000/06/17 00:03:42 martin Exp $ */
 /*
  * Copyright 1997 by The XFree86 Project, Inc.
  *
@@ -32,10 +32,6 @@
 #undef _ANSI_SOURCE
 #endif
 #include <sys/time.h>
-#if defined(__bsdi__)
-#define _POSIX_SOURCE
-#define _ANSI_SOURCE
-#endif
 #include <math.h>
 #include <stdarg.h>
 #include <fcntl.h>
@@ -50,6 +46,7 @@
 #include <sys/ioctl.h>
 #ifdef __EMX__
 #define NO_MMAP
+#include <sys/param.h>
 #endif
 #ifdef HAS_SVR3_MMAPDRV
 #define NO_MMAP
@@ -1088,7 +1085,7 @@ xf86usleep(usec)
 }
 
 void
-xf86getsecs(CARD32 * secs, CARD32 * usecs)
+xf86getsecs(long * secs, long * usecs)
 {
 	struct timeval tv;
 
@@ -1323,7 +1320,9 @@ xfToOsChmodMode(xf86mode_t xfmode)
 
     if (xfmode & XF86_S_ISUID) mode |= S_ISUID;
     if (xfmode & XF86_S_ISGID) mode |= S_ISGID;
+#ifndef __EMX__
     if (xfmode & XF86_S_ISVTX) mode |= S_ISVTX;
+#endif
     if (xfmode & XF86_S_IRUSR) mode |= S_IRUSR;
     if (xfmode & XF86_S_IWUSR) mode |= S_IWUSR;
     if (xfmode & XF86_S_IXUSR) mode |= S_IXUSR;
@@ -1350,7 +1349,11 @@ xf86chmod(const char *path, xf86mode_t xfmode)
 int
 xf86chown(const char *path, xf86uid_t owner, xf86gid_t group)
 {
+#ifndef __EMX__
     int rc = chown(path, owner, group);
+#else
+    int rc = 0;
+#endif
     xf86errno = xf86GetErrno();
     return rc;
 }
@@ -1361,6 +1364,18 @@ xf86geteuid(void)
     return geteuid();
 }
 
+xf86gid_t
+xf86getegid(void)
+{
+    return getegid();
+}
+
+int
+xf86getpid(void)
+{
+    return getpid();
+}
+
 static mode_t
 xfToOsMknodMode(xf86mode_t xfmode)
 {
@@ -1368,7 +1383,9 @@ xfToOsMknodMode(xf86mode_t xfmode)
 
     if (xfmode & XF86_S_IFREG) mode |= S_IFREG;
     if (xfmode & XF86_S_IFCHR) mode |= S_IFCHR;
+#ifndef __EMX__
     if (xfmode & XF86_S_IFBLK) mode |= S_IFBLK;
+#endif
     if (xfmode & XF86_S_IFIFO) mode |= S_IFIFO;
 
     return mode;
@@ -1377,8 +1394,11 @@ xfToOsMknodMode(xf86mode_t xfmode)
 int xf86mknod(const char *pathname, xf86mode_t xfmode, xf86dev_t dev)
 {
     mode_t mode = xfToOsMknodMode(xfmode);
+#ifndef __EMX__
     int rc      = mknod(pathname, mode, dev);
-    
+#else
+    int rc = 0;
+#endif    
     xf86errno   = xf86GetErrno();
     return rc;
 }
@@ -1783,7 +1803,7 @@ xf86GetErrno ()
 int
 xf86shmget(xf86key_t key, int size, int xf86shmflg)
 {
-    int shmflg = 0;
+    int shmflg = xf86shmflg & 0777;
 
     if (key == XF86IPC_PRIVATE) key = IPC_PRIVATE;
     

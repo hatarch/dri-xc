@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.18 2000/03/06 23:54:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.29 2000/06/30 17:15:12 dawes Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -36,13 +36,13 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  *   1998, 1999 by Egbert Eich (Egbert.Eich@Physik.TU-Darmstadt.DE)
  */
 
-/* Everything using inb/outb, etc needs "compiler.h" */
-#include "compiler.h"
-
 /* All drivers should typically include these */
 #include "xf86.h"
 #include "xf86_OSproc.h"
 #include "xf86_ansic.h"
+
+/* Everything using inb/outb, etc needs "compiler.h" */
+#include "compiler.h"
 
 #include "xf86Resources.h"
 
@@ -85,6 +85,10 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 /* Needed by the Shadow Framebuffer */
 #include "shadowfb.h"
 
+/* int10 */
+#include "xf86int10.h"
+#include "vbe.h"
+
 /* Needed for Device Data Channel (DDC) support */
 #include "xf86DDC.h"
 
@@ -114,9 +118,6 @@ static Bool     NEOProbe(DriverPtr drv, int flags);
 static Bool     NEOPreInit(ScrnInfoPtr pScrn, int flags);
 static Bool     NEOScreenInit(int Index, ScreenPtr pScreen, int argc,
                                   char **argv);
-static Bool     NEOSwitchMode(int scrnIndex, DisplayModePtr mode,
-                                  int flags);
-static void     NEOAdjustFrame(int scrnIndex, int x, int y, int flags);
 static Bool     NEOEnterVT(int scrnIndex, int flags);
 static void     NEOLeaveVT(int scrnIndex, int flags);
 static Bool     NEOCloseScreen(int scrnIndex, ScreenPtr pScreen);
@@ -183,6 +184,8 @@ static SymTabRec NEOChipsets[] = {
     { NM2097,   "neo2097" },
     { NM2160,   "neo2160" },
     { NM2200,   "neo2200" },
+    { NM2360,   "neo2360" },
+    { NM2380,   "neo2380" },
     { -1,		 NULL }
 };
 
@@ -194,6 +197,8 @@ static PciChipsets NEOPCIchipsets[] = {
     { NM2097,  PCI_CHIP_NM2097,  RES_SHARED_VGA },
     { NM2160,  PCI_CHIP_NM2160,  RES_SHARED_VGA },
     { NM2200,  PCI_CHIP_NM2200,  RES_SHARED_VGA },
+    { NM2360,  PCI_CHIP_NM2360,  RES_SHARED_VGA },
+    { NM2380,  PCI_CHIP_NM2380,  RES_SHARED_VGA },
     { -1,	     -1,	     RES_UNDEFINED}
 };
 
@@ -322,6 +327,11 @@ static const char *ddcSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    NULL
+};
+
 static const char *i2cSymbols[] = {
     "xf86CreateI2CBusRec",
     "xf86I2CBusInit",
@@ -372,7 +382,7 @@ neoSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
 			  ramdacSymbols, shadowSymbols,
-			  ddcSymbols, i2cSymbols, NULL);
+			  ddcSymbols, vbeSymbols, i2cSymbols, NULL);
 	/*
 	 * The return value must be non-NULL on success even though there
 	 * is no TearDownProc.
@@ -461,12 +471,46 @@ NEOProbe(DriverPtr drv, int flags)
 					drv, &usedChips);
 
 	if (numUsed > 0) {
-	  if (flags & PROBE_DETECT)
-	    foundScreen = TRUE;
-	  else for (i = 0; i < numUsed; i++) {
-	    ScrnInfoPtr pScrn;
-	    /* Allocate a ScrnInfoRec and claim the slot */
-	    pScrn = xf86AllocateScreen(drv,0);
+	    if (flags & PROBE_DETECT)
+		foundScreen = TRUE;
+	    else for (i = 0; i < numUsed; i++) {
+		ScrnInfoPtr pScrn = NULL;
+		/* Allocate a ScrnInfoRec and claim the slot */
+		if ((pScrn = xf86ConfigPciEntity(pScrn, 0, usedChips[i],
+						       NEOPCIchipsets,NULL, NULL,
+						       NULL, NULL, NULL))) {
+		    pScrn->driverVersion = VERSION;
+		    pScrn->driverName    = NEO_DRIVER_NAME;
+		    pScrn->name          = NEO_NAME;
+		    pScrn->Probe         = NEOProbe;
+		    pScrn->PreInit       = NEOPreInit;
+		    pScrn->ScreenInit    = NEOScreenInit;
+		    pScrn->SwitchMode    = NEOSwitchMode;
+		    pScrn->AdjustFrame   = NEOAdjustFrame;
+		    pScrn->EnterVT       = NEOEnterVT;
+		    pScrn->LeaveVT       = NEOLeaveVT;
+		    pScrn->FreeScreen    = NEOFreeScreen;
+		    pScrn->ValidMode     = NEOValidMode;
+		    foundScreen = TRUE;
+		}
+	    }
+	    xfree(usedChips);
+	}
+    }
+    
+    /* Isa Bus */
+
+    numUsed = xf86MatchIsaInstances(NEO_NAME,NEOChipsets,NEOISAchipsets,
+				     drv,neoFindIsaDevice,devSections,
+				     numDevSections,&usedChips);
+    if (numUsed > 0) {
+      if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+      else for (i = 0; i < numUsed; i++) {
+	ScrnInfoPtr pScrn = NULL;
+	if ((pScrn = xf86ConfigIsaEntity(pScrn, 0, usedChips[i],
+					 NEOISAchipsets, NULL, NULL,
+					 NULL, NULL, NULL))) {
 	    pScrn->driverVersion = VERSION;
 	    pScrn->driverName    = NEO_DRIVER_NAME;
 	    pScrn->name          = NEO_NAME;
@@ -480,39 +524,7 @@ NEOProbe(DriverPtr drv, int flags)
 	    pScrn->FreeScreen    = NEOFreeScreen;
 	    pScrn->ValidMode     = NEOValidMode;
 	    foundScreen = TRUE;
-	    xf86ConfigActivePciEntity(pScrn, usedChips[i], NEOPCIchipsets,
-				      NULL, NULL, NULL, NULL, NULL);
-	  }
-	  xfree(usedChips);
 	}
-    }
-    /* Isa Bus */
-
-    numUsed = xf86MatchIsaInstances(NEO_NAME,NEOChipsets,NEOISAchipsets,
-				     drv,neoFindIsaDevice,devSections,
-				     numDevSections,&usedChips);
-    if (numUsed > 0) {
-      if (flags & PROBE_DETECT)
-	foundScreen = TRUE;
-      else for (i = 0; i < numUsed; i++) {
-	ScrnInfoPtr pScrn;
-
-	pScrn = xf86AllocateScreen(drv,0);
-	pScrn->driverVersion = VERSION;
-	pScrn->driverName    = NEO_DRIVER_NAME;
-	pScrn->name          = NEO_NAME;
-	pScrn->Probe         = NEOProbe;
-	pScrn->PreInit       = NEOPreInit;
-	pScrn->ScreenInit    = NEOScreenInit;
-	pScrn->SwitchMode    = NEOSwitchMode;
-	pScrn->AdjustFrame   = NEOAdjustFrame;
-	pScrn->EnterVT       = NEOEnterVT;
-	pScrn->LeaveVT       = NEOLeaveVT;
-	pScrn->FreeScreen    = NEOFreeScreen;
-	pScrn->ValidMode     = NEOValidMode;
-	foundScreen = TRUE;
-	xf86ConfigActiveIsaEntity(pScrn, usedChips[i], NEOISAchipsets,
-				  NULL, NULL, NULL, NULL, NULL);
       }
       xfree(usedChips);
     }
@@ -524,7 +536,7 @@ NEOProbe(DriverPtr drv, int flags)
 static int
 neoFindIsaDevice(GDevPtr dev)
 {
-    unsigned char vgaIOBase;
+    unsigned int vgaIOBase;
     unsigned char id;
     
     vgaIOBase = (inb(0x3CC) & 0x01) ? 0x3D0 : 0x3B0;
@@ -570,7 +582,8 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     int w;
     int apertureSize;
     char *s;
-
+    Bool ddc_done = FALSE;
+    
     if (flags & PROBE_DETECT) return FALSE;
     
     /* The vgahw module should be loaded here when needed */
@@ -622,25 +635,35 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Chipset is a ");
     switch(nPtr->NeoChipset){
     case NM2070:
-	ErrorF("MagicGraph 128 (NM2070)");
+	xf86ErrorF("MagicGraph 128 (NM2070)");
 	break;
     case NM2090 :
-	ErrorF("MagicGraph 128V (NM2090)");
+	xf86ErrorF("MagicGraph 128V (NM2090)");
 	break;
     case NM2093 :
-	ErrorF("MagicGraph 128ZV (NM2093)");
+	xf86ErrorF("MagicGraph 128ZV (NM2093)");
 	break;
     case NM2097 :
-	ErrorF("MagicGraph 128ZV+ (NM2097)");
+	xf86ErrorF("MagicGraph 128ZV+ (NM2097)");
 	break;
     case NM2160 :
-	ErrorF("MagicGraph 128XD (NM2160)");
+	xf86ErrorF("MagicGraph 128XD (NM2160)");
 	break;
     case NM2200 :
-        ErrorF("MagicMedia 256AV (NM2200)");
+        xf86ErrorF("MagicMedia 256AV (NM2200)");
+	break;
+    case NM2360 :
+        xf86ErrorF("MagicMedia 256ZX (NM2360)");
+	break;
+    case NM2380 :
+        xf86ErrorF("MagicMedia 256XL+ (NM2380)");
 	break;
     }
-    ErrorF("\n");
+    xf86ErrorF("\n");
+
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	nPtr->pVbe =  VBEInit(NULL,nPtr->pEnt->index);
+    }
     
     vgaHWGetIOBase(hwp);
     nPtr->vgaIOBase = hwp->IOBase;
@@ -674,7 +697,8 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	nPtr->NeoPanelHeight = 1024;
 	break;
 #else
-	ErrorF("\nOnly 640x480,\n"
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		     "Only 640x480,\n"
                      "     800x600,\n"
                      " and 1024x768 panels are currently supported\n");
 	return FALSE;
@@ -741,6 +765,26 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	linearSize = 4096;
 	maxWidth   = 1280;
 	break;
+    case NM2360:
+	bppSupport = Support24bppFb | Support32bppFb |
+	    SupportConvert32to24 | PreferConvert32to24;
+	videoRam   = 4096;
+	maxClock   = 110000;
+	CursorMem  = 1024;
+	CursorOff  = 0x1000;
+	linearSize = 4096;
+	maxWidth   = 1280;
+	break;
+    case NM2380:
+	bppSupport = Support24bppFb | Support32bppFb |
+	    SupportConvert32to24 | PreferConvert32to24;
+	videoRam   = 6144;
+	maxClock   = 110000;
+	CursorMem  = 1024;
+	CursorOff  = 0x1000;
+	linearSize = 4096;
+	maxWidth   = 1280;
+	break;
     }
 
     pScrn->monitor = pScrn->confScreen->monitor;
@@ -760,8 +804,18 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
 
     VGAwGR(0x09,0x26);
-    xf86SetDDCproperties(
-	pScrn,xf86PrintEDID(xf86DoEDID_DDC2(pScrn->scrnIndex,nPtr->I2C)));
+
+    if (nPtr->pVbe) {
+	xf86MonPtr pMon;
+	if ((pMon = xf86PrintEDID(vbeDoEDID(nPtr->pVbe,NULL))) != NULL)
+	    ddc_done = TRUE;
+	xf86SetDDCproperties(pScrn,pMon);
+    }
+
+    if (ddc_done)
+	xf86SetDDCproperties(
+	    pScrn,xf86PrintEDID(xf86DoEDID_DDC2(pScrn->scrnIndex,nPtr->I2C)));
+    
     VGAwGR(0x09,0x00);
 
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, bppSupport ))
@@ -875,11 +929,6 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
       }
     }
 
-    if (nPtr->shadowFB)
-	ErrorF("shadow\n");
-    else
-	ErrorF("no shadow\n");
-    
     if (nPtr->internDisp && nPtr->externDisp)
 	xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,
 		   "Simultaneous LCD/CRT display mode\n");
@@ -981,6 +1030,8 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	    case NM2160:
 	    case NM2097:
 	    case NM2200:
+	    case NM2360:
+	    case NM2380:
 		nPtr->NeoMMIOAddr = nPtr->PciInfo->memBase[1];
 		break;
 	    }
@@ -1034,7 +1085,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Max Clock: %d kHz\n",
 		   maxClock);
     } else {
-	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Max Clock: %d kByte\n",
+	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Max Clock: %d kHz\n",
 		   maxClock);
     }
 
@@ -1043,7 +1094,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
      * Setup the ClockRanges, which describe what clock ranges are available,
      * and what sort of modes they can be used for.
      */
-    clockRanges = (ClockRangePtr)xnfalloc(sizeof(ClockRange));
+    clockRanges = (ClockRangePtr)xnfcalloc(sizeof(ClockRange), 1);
     clockRanges->next = NULL;
     clockRanges->ClockMulFactor = 1;
     clockRanges->minClock = 11000;   /* guessed §§§ */
@@ -1361,6 +1412,9 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
     
     xf86SetBlackWhitePixels(pScreen);
+
+    if (!nPtr->shadowFB)
+	NEODGAInit(pScreen);
     
     nPtr->NeoHWCursorShown = FALSE;
     nPtr->NeoHWCursorInitialized = FALSE;
@@ -1451,6 +1505,8 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		Neo2097AccelInit(pScreen);
 		break;
 	    case NM2200 :
+	    case NM2360 :
+	    case NM2380 :
 	        Neo2200AccelInit(pScreen);
 		break;
 	    }
@@ -1531,14 +1587,14 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 }
 
 /* Mandatory */
-static Bool
+Bool
 NEOSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
     return neoModeInit(xf86Screens[scrnIndex], mode);
 }
 
 /* Mandatory */
-static void
+void
 NEOAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr pScrn;
@@ -1818,21 +1874,24 @@ neoSave(ScrnInfoPtr pScrn)
     if (nPtr->NeoChipset == NM2160) {
         save->PanelHorizCenterReg4 = VGArGR(0x36);
     }
-    if (nPtr->NeoChipset == NM2200) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	|| nPtr->NeoChipset == NM2380) {
 	save->PanelHorizCenterReg4 = VGArGR(0x36);
 	save->PanelVertCenterReg5  = VGArGR(0x37);
 	save->PanelHorizCenterReg5 = VGArGR(0x38);
     }
     save->ExtColorModeSelect = VGArGR(0x90);
     save->VCLK3NumeratorLow = VGArGR(0x9B);
-    if (nPtr->NeoChipset == NM2200)
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	|| nPtr->NeoChipset == NM2380)
 	save->VCLK3NumeratorHigh = VGArGR(0x8F);
     save->VCLK3Denominator = VGArGR(0x9F);
 
     if (save->reg == NULL)
         save->reg = (regSavePtr)xnfcalloc(sizeof(regSaveRec), 1);
     else
-        ErrorF("WARNING: Non-NULL reg in NeoSave: reg=0x%08X\n", save->reg);
+        xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "Non-NULL reg in NeoSave: reg=0x%08X\n", save->reg);
 
     save->reg->CR[0x25] = VGArCR(0x25);
     save->reg->CR[0x2F] = VGArCR(0x2F);
@@ -1890,6 +1949,8 @@ neoProgramShadowRegs(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore)
     case NM2097:
     case NM2160:
     case NM2200:
+    case NM2360:
+    case NM2380:
     default:
 	/* Don't program the shadow regs by default */
 	noProgramShadowRegs = TRUE;
@@ -2055,6 +2116,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     case NM2097 :
     case NM2160 :
     case NM2200 :
+    case NM2360 :
+    case NM2380 :
 	temp &= 0x70; /* Save bits 6:4 */
 	temp |= (restore->ExtColorModeSelect & ~0x70);
 	break;
@@ -2104,6 +2167,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	temp |= (restore->PanelDispCntlReg1 & ~0xDC);
 	break;
     case NM2200 :
+    case NM2360 :
+    case NM2380 :
 	temp &= 0x98; /* Save bits 7,4:3 */
 	temp |= (restore->PanelDispCntlReg1 & ~0x98);
 	break;
@@ -2136,7 +2201,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	VGAwGR(0x36, restore->PanelHorizCenterReg4);
     }
 
-    if (nPtr->NeoChipset == NM2200) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	|| nPtr->NeoChipset == NM2380) {
         VGAwGR(0x36, restore->PanelHorizCenterReg4);
         VGAwGR(0x37, restore->PanelVertCenterReg5);
         VGAwGR(0x38, restore->PanelHorizCenterReg5);
@@ -2145,7 +2211,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     /* Program VCLK3 if needed. */
     if (restore->ProgramVCLK) {
 	VGAwGR(0x9B, restore->VCLK3NumeratorLow);
-	if (nPtr->NeoChipset == NM2200) {
+	if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	    || nPtr->NeoChipset == NM2380) {
 	    temp = VGArGR(0x8F);
 	    temp &= 0x0F; /* Save bits 3:0 */
 	    temp |= (restore->VCLK3NumeratorHigh & ~0x0F);
@@ -2177,7 +2244,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	restore->reg = NULL;
     }
     /* Program vertical extension register */
-    if (nPtr->NeoChipset == NM2200) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	|| nPtr->NeoChipset == NM2380) {
 	VGAwCR(0x70, restore->VerticalExt);
     }
 
@@ -2444,7 +2512,8 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
      * case it isn't, warn us and clear it anyway.
      */
     if (NeoNew->reg) {
-	ErrorF("WARNING: Non-NULL reg in NeoInit: reg=0x%08X\n", NeoNew->reg);
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "Non-NULL reg in NeoInit: reg=0x%08X\n", NeoNew->reg);
 	xfree(NeoNew->reg);
 	NeoNew->reg = NULL;
     }
@@ -2498,7 +2567,8 @@ neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
 		}
 	    }
 
-    if (nPtr->NeoChipset == NM2200) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
+	|| nPtr->NeoChipset == NM2380) {
         /* NOT_DONE:  We are trying the full range of the 2200 clock.
            We should be able to try n up to 2047 */
 	nPtr->NeoModeReg.VCLK3NumeratorLow  = n_best;

@@ -21,7 +21,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mutouch/xf86MuTouch.c,v 1.9 1999/12/13 23:38:14 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mutouch/xf86MuTouch.c,v 1.12 2000/06/07 22:03:10 tsi Exp $ */
 
 /*
  *******************************************************************************
@@ -291,14 +291,10 @@ static int      debug_level = 0;
 #undef read
 #undef write
 #undef close
-#undef strdup
-#undef strcmp
 #define SYSCALL(call) call
 #define read(fd, ptr, num) xf86ReadSerial(fd, ptr, num)
 #define write(fd, ptr, num) xf86WriteSerial(fd, ptr, num)
 #define close(fd) xf86CloseSerial(fd)
-#define strdup(str) xf86strdup(str)
-#define strcmp(str1, str2) xf86strcmp(str1, str2)
 #endif
 
 
@@ -1843,7 +1839,7 @@ xf86MuTInit(InputDriverPtr	drv,
 #ifdef XFree86LOADER
 static
 #endif
-InputDriverRec MUT = {
+InputDriverRec MUTOUCH = {
     1,				/* driver version */
     "mutouch",			/* driver name */
     NULL,			/* identify */
@@ -1853,13 +1849,14 @@ InputDriverRec MUT = {
     0				/* ref count */
 };
 
+#ifdef XFree86LOADER
 static pointer
 Plug(pointer	module,
      pointer	options,
      int	*errmaj,
      int	*errmin)
 {
-  xf86AddInputDriver(&MUT, module, 0);
+  xf86AddInputDriver(&MUTOUCH, module, 0);
 
   return module;
 }
@@ -1889,5 +1886,6 @@ static XF86ModuleVersionInfo version_rec = {
  * Do not change it.
  */
 XF86ModuleData mutouchModuleData = { &version_rec, Plug, Unplug };
+#endif
 
 #endif /* XFREE86_V4 */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.h,v 1.5 1999/12/03 19:17:26 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.h,v 1.10 2000/06/07 22:03:09 tsi Exp $ */
 
 /* xf86DDC.h
  *
@@ -16,6 +16,7 @@
 
 #include "edid.h"
 #include "xf86i2c.h"
+#include "xf86str.h"
 
 /* speed up / slow down */
 typedef enum {
@@ -35,11 +36,11 @@ extern xf86MonPtr xf86DoEDID_DDC2(
 );
 
 extern xf86MonPtr xf86PrintEDID(
-    xf86MonPtr 
+    xf86MonPtr monPtr
 );
 
 extern xf86MonPtr xf86InterpretEDID(
-    Uchar *block
+    int screenIndex, Uchar *block
 );
 
 extern xf86vdifPtr xf86InterpretVdif(

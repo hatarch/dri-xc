@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.3 2000/02/13 02:17:19 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.5 2000/04/17 16:30:11 eich Exp $ */
 
 /*
  *                   XFree86 int10 module
@@ -8,6 +8,9 @@
 
 #ifndef _XF86INT10_H
 #define _XF86INT10_H
+
+#include "Xmd.h"
+#include "Xdefs.h"
 
 #define SEG_ADDR(x) ((x>>4) & 0xF000)
 #define SEG_OFF(x) (x & 0xFFFF)
@@ -162,6 +165,8 @@ int setup_system_bios(unsigned long base_addr);
 void reset_int_vect(xf86Int10InfoPtr pInt);
 void set_return_trap(xf86Int10InfoPtr pInt);
 Bool int10skip(ScrnInfoPtr pScrn, int entityIndex);
+Bool int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem);
+
 #ifdef DEBUG
 void dprint(unsigned long start, unsigned long size);
 #endif

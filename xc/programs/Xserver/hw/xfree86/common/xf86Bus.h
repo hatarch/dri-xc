@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.h,v 1.13 2000/03/05 17:04:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.h,v 1.16 2000/06/20 05:08:43 dawes Exp $ */
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
  */
@@ -13,12 +13,15 @@
 #define _XF86_BUS_H
 
 #include "xf86pciBus.h"
+#ifdef __sparc__
+#include "xf86sbusBus.h"
+#endif
 
 typedef struct racInfo {
     xf86AccessPtr mem_new;
     xf86AccessPtr io_new;
     xf86AccessPtr io_mem_new;
-    xf86AccessPtr *old;
+    xf86SetAccessFuncPtr old;
 } AccessFuncRec, *AccessFuncPtr;
 
 
@@ -30,7 +33,6 @@ typedef struct {
     EntityProc                  entityEnter;
     EntityProc                  entityLeave;
     pointer                     private;
-    GDevPtr                     device;
     resPtr                      resources;
     Bool                        active;
     Bool                        inUse;
@@ -38,6 +40,10 @@ typedef struct {
     EntityAccessPtr             access;
     AccessFuncPtr               rac;
     pointer                     busAcc;
+    int                         lastScrnFlag;
+    DevUnion *                  entityPrivates;
+    int                         numInstances;
+    GDevPtr *                   devices;   
 } EntityRec, *EntityPtr;
 
 /* asynchronous event handling */
@@ -57,12 +63,16 @@ typedef struct _AsyncQRec {
 #define NEED_IO  0x0020
 #define NEED_MEM_SHARED 0x0040
 #define NEED_IO_SHARED 0x0080
+#define ACCEL_IS_SHARABLE 0x0100
+#define IS_SHARED_ACCEL 0x0200
+#define SA_PRIM_INIT_DONE 0x0400
 
 #define NEED_SHARED (NEED_MEM_SHARED | NEED_IO_SHARED)
 
 #define busType bus.type
 #define pciBusId bus.id.pci
 #define isaBusId bus.id.isa
+#define sbusBusId bus.id.sbus
 
 struct x_BusAccRec;
 typedef void (*BusAccProcPtr)(struct x_BusAccRec *ptr);

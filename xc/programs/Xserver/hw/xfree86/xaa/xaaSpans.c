@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaSpans.c,v 1.13 1999/10/31 23:52:57 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaSpans.c,v 1.14 2000/03/28 01:21:05 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -365,6 +365,7 @@ XAARenderPixmapCopySpans(
 		pPriv->offscreenArea->box.x2 - pCache->x;
    pCache->h = pCache->orig_h = 
 		pPriv->offscreenArea->box.y2 - pCache->y;
+   pCache->trans_color = -1;
 
    (*infoRec->FillCacheBltSpans) (infoRec->pScrn, 
                 pGC->alu, pGC->planemask, n, ppt, pwidth, fSorted, pCache, 

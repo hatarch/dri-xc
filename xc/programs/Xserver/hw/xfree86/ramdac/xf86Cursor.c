@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.c,v 1.5 1999/10/13 22:33:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.c,v 1.7 2000/04/24 23:40:27 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -101,12 +101,14 @@ xf86InitCursor(
     PointPriv->spriteFuncs = &xf86CursorSpriteFuncs; 
 
     ScreenPriv->SwitchMode = pScrn->SwitchMode;
-    pScrn->SwitchMode = xf86CursorSwitchMode;
     ScreenPriv->EnterVT = pScrn->EnterVT;
-    pScrn->EnterVT = xf86CursorEnterVT; 
     ScreenPriv->LeaveVT = pScrn->LeaveVT;
-    pScrn->LeaveVT = xf86CursorLeaveVT;
     ScreenPriv->SetDGAMode = pScrn->SetDGAMode;
+
+    if(pScrn->SwitchMode)
+	pScrn->SwitchMode = xf86CursorSwitchMode;
+    pScrn->EnterVT = xf86CursorEnterVT; 
+    pScrn->LeaveVT = xf86CursorLeaveVT;
     pScrn->SetDGAMode = xf86SetDGAMode;
 
     return TRUE;
@@ -261,7 +263,7 @@ xf86SetDGAMode(int index, int num, DGADevicePtr devRet)
 
     ret = (*ScreenPriv->SetDGAMode)(index, num, devRet);
 
-    if(!num && ScreenPriv->CurrentCursor) {
+    if(ScreenPriv->CurrentCursor && (!num || (ret != Success))) {
 	xf86CursorSetCursor(pScreen, ScreenPriv->CurrentCursor, 
 			ScreenPriv->x, ScreenPriv->y);
     }

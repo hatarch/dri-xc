@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaFillPoly.c,v 1.11 1999/05/30 03:03:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaFillPoly.c,v 1.13 2000/05/03 00:44:22 tsi Exp $ */
 
 /*
  * Copyright 1996  The XFree86 Project
@@ -723,8 +723,7 @@ XAAFillPolygonStippled(
     yorg = (pDraw->y + pGC->patOrg.y);
 
 
-    if((fg == bg) && (bg != -1) &&
-	infoRec->SubsequentSolidFillRect && infoRec->SetupForSolidFill) {
+    if((fg == bg) && (bg != -1) && infoRec->SetupForSolidFill) {
 
 	(*infoRec->SetupForSolidFill)(infoRec->pScrn, fg,
 				pGC->alu, pGC->planemask);
@@ -923,7 +922,7 @@ XAAFillPolygonTiled(
 	case DO_CACHE_BLT:
             pCache = (*infoRec->CacheTile)(infoRec->pScrn, pGC->tile.pixmap);
 	    (*infoRec->SetupForScreenToScreenCopy)(infoRec->pScrn, 1, 1, 
-		pGC->alu, pGC->planemask, pCache->trans_color);
+		pGC->alu, pGC->planemask, -1);
 
 	    RectFunc = CacheBltRectHelper;
 	    break;
@@ -937,7 +936,7 @@ XAAFillPolygonTiled(
 		pPriv->offscreenArea->box.y2 - pCache->y;
 
 	    (*infoRec->SetupForScreenToScreenCopy)(infoRec->pScrn, 1, 1, 
-		pGC->alu, pGC->planemask, pCache->trans_color);
+		pGC->alu, pGC->planemask, -1);
 
 	    RectFunc = CacheBltRectHelper;
 	    break;
