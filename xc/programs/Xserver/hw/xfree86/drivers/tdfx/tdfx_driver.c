@@ -1865,10 +1865,9 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   vgaHWPtr hwp;
   TDFXPtr pTDFX;
   VisualPtr visual;
-  Bool bppOk = FALSE;
   BoxRec MemBox;
-  int scanlines;
   MessageType driFrom = X_DEFAULT;
+  int scanlines;
 
   TDFXTRACE("TDFXScreenInit start\n");
   pScrn = xf86Screens[pScreen->myNum];
@@ -1884,44 +1883,9 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
 
-  switch (pScrn->bitsPerPixel) {
-  case 16:
-    bppOk = TRUE;
-    break;
-  case 32:
-    if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
-      bppOk = TRUE;
-    }
-    break;
-  }
-  if (!bppOk) {
-    xf86DrvMsg(pScreen->myNum, X_ERROR,
-            "[dri] tdfx DRI not supported in %d bpp mode, disabling DRI.\n",
-            (pScrn->bitsPerPixel));
-    if (pTDFX->ChipType <= PCI_CHIP_VOODOO3) {
-      xf86DrvMsg(pScreen->myNum, X_INFO,
-              "[dri] To use DRI, invoke the server using 16 bpp "
-	      "(-depth 15 or -depth 16).\n");
-    } else {
-      xf86DrvMsg(pScreen->myNum, X_INFO,
-              "[dri] To use DRI, invoke the server using 16 bpp "
-	      "(-depth 15 or -depth 16)\n"
-	      "\tor 32 bpp (-depth 24 -fbbpp 32).\n");
-    }
-  }
-
   /* enough to do DVD */
-  pTDFX->pixmapCacheLinesMin = ((720*480*pTDFX->cpp) + pTDFX->stride - 1)
-								/pTDFX->stride;
-
-  /* then chop it, if we've got a large resolution */
-  if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
-  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 4095)
-		pTDFX->pixmapCacheLinesMin = 4095 - pScrn->virtualY;
-  } else {
-  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 2047)
-		pTDFX->pixmapCacheLinesMin = 2047 - pScrn->virtualY;
-  }
+  pTDFX->pixmapCacheLinesMin = ((720*480*pTDFX->cpp) + 
+					pTDFX->stride - 1)/pTDFX->stride;
 
   allocateMemory(pScrn);
 
@@ -1989,7 +1953,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
-  } else if (pTDFX->texSize < 0 || !bppOk) {
+  } else if (pTDFX->texSize < 0) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_PROBED;
   } else {
@@ -2219,18 +2183,12 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   if (pTDFX->scanlineColorExpandBuffers[1])
     xfree(pTDFX->scanlineColorExpandBuffers[1]);
   pTDFX->scanlineColorExpandBuffers[1]=0;
-
-#if 0
-  if (pTDFX->overlayAdaptor) {
-    xf86XVFreeVideoAdaptorRec(pTDFX->overlayAdaptor);
-    pTDFX->overlayAdaptor = NULL;
-  }
-  
-  if (pTDFX->textureAdaptor) {
-    xf86XVFreeVideoAdaptorRec(pTDFX->textureAdaptor);
-    pTDFX->textureAdaptor = NULL;
-  }
-#endif
+  if (pTDFX->overlayAdaptor)
+    xfree(pTDFX->overlayAdaptor);
+  pTDFX->overlayAdaptor=0;
+  if (pTDFX->textureAdaptor)
+    xfree(pTDFX->textureAdaptor);
+  pTDFX->textureAdaptor=0;
 
   pScrn->vtSema=FALSE;
 

@@ -265,6 +265,33 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
+  Bool bppOk = FALSE;
+
+  switch (pScrn->bitsPerPixel) {
+  case 16:
+    bppOk = TRUE;
+    break;
+  case 32:
+    if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
+      bppOk = TRUE;
+    }
+    break;
+  }
+  if (!bppOk) {
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+            "[dri] tdfx DRI not supported in %d bpp mode, disabling DRI.\n",
+            (pScrn->bitsPerPixel));
+    if (pTDFX->ChipType <= PCI_CHIP_VOODOO3) {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+              "[dri] To use DRI, invoke the server using 16 bpp\n"
+	      "\t(-depth 15 or -depth 16).\n");
+    } else {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+              "[dri] To use DRI, invoke the server using 16 bpp\n"
+	      "\t(-depth 15 or -depth 16) or 32 bpp (-depth 24 -fbbpp 32).\n");
+    }
+    return FALSE;
+  }
 
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
        for canonical symbols in each module. */
