@@ -266,7 +266,12 @@ extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 #else
 #include <byteswap.h>
 #define LE32_OUT( x, y )	do { x = bswap_32( y ); } while (0)
-#define LE32_OUT_FLOAT( x, y )	do { x = bswap_32( *(unsigned int *)&y ); } while (0)
+#define LE32_OUT_FLOAT( x, y )						\
+do {									\
+   GLuint __tmp;							\
+   *(GLfloat *)&__tmp = y;						\
+   x = bswap_32( __tmp );						\
+} while (0)
 #endif
 
 /* ================================================================
