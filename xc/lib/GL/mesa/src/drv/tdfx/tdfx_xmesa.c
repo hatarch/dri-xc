@@ -254,7 +254,7 @@ void XMesaSwapBuffers(XMesaBuffer b)
 
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
-  if (gCCPriv->haveDoubleBuffer) {
+  if (gCC->xm_visual->gl_visual->DBflag) {
 #ifdef STATS
     stalls=grFifoGetStalls();
     if (stalls!=prevStalls) {
@@ -271,8 +271,6 @@ void XMesaSwapBuffers(XMesaBuffer b)
       result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
     } while (result>gCCPriv->maxPendingSwapBuffers);
     gCCPriv->stats.swapBuffer++;
-  } else {
-    fprintf(stderr, "No double buffer\n");
   }
 }
 
