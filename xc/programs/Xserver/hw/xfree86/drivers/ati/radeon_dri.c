@@ -1354,8 +1354,7 @@ RADEONDRICloseFullScreen(ScreenPtr pScreen)
 /* Use callbacks from dri.c to support pageflipping mode for a single
  * 3d context without need for any specific full-screen extension.
  *
- * Also see tdfx driver for example of using these callbacks to
- * allocate and free 3d-specific memory on demand.  
+ * Also use these callbacks to allocate and free 3d-specific memory on demand.
  */
 
 
@@ -1466,6 +1465,59 @@ RADEONDRITransitionTo3d(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    RADEONInfoPtr info = RADEONPTR(pScrn);
+   FBAreaPtr fbarea;
+   int width, height;
+
+   /* reserve offscreen area for back and depth buffers and textures */
+
+   /* If we still have an area for the back buffer reserved, free it first so
+    * we always start with all free offscreen memory, except maybe for Xv
+    */
+   if (info->backArea) {
+      xf86FreeOffscreenArea(info->backArea);
+      info->backArea = NULL;
+   }
+
+   xf86PurgeUnlockedOffscreenAreas(pScreen);
+
+   xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0);
+
+   /* Free Xv linear offscreen memory if necessary */
+   if (height < (info->depthTexLines + info->backLines)) {
+      xf86FreeOffscreenLinear(info->videoLinear);
+      info->videoLinear = NULL;
+      xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0);
+   }
+
+   /* Reserve placeholder area so the other areas will match the pre-calculated
+    * offsets
+    */
+   fbarea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+				      height - info->depthTexLines - info->backLines,
+				      pScrn->displayWidth,
+				      NULL, NULL, NULL);
+   if (!fbarea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve placeholder "
+		 "offscreen area, you might experience screen corruption\n");
+
+   info->backArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+					      info->backLines,
+					      pScrn->displayWidth,
+					      NULL, NULL, NULL);
+   if (!info->backArea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve offscreen area "
+		 "for back buffer, you might experience screen corruption\n");
+
+   info->depthTexArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+						  info->depthTexLines,
+						  pScrn->displayWidth,
+						  NULL, NULL, NULL);
+   if (!info->depthTexArea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve offscreen area "
+		 "for depth buffer and textures, you might experience screen "
+		 "corruption\n");
+
+   xf86FreeOffscreenArea(fbarea);
 
    RADEONEnablePageFlip(pScreen);
 
@@ -1484,12 +1536,16 @@ RADEONDRITransitionTo2d(ScreenPtr pScreen)
     */
    if (pSAREAPriv->pfCurrentPage == 0) {
       RADEONDisablePageFlip(pScreen);
+      xf86FreeOffscreenArea(info->backArea);
+      info->backArea = NULL;
    }
    else {
       xf86DrvMsg(pScreen->myNum, X_WARNING,
 		 "[dri] RADEONDRITransitionTo2d: "
 		 "kernel failed to unflip buffers.\n"); 
    }
+
+   xf86FreeOffscreenArea(info->depthTexArea); 
 
    info->have3DWindows = 0;
 }
