@@ -86,7 +86,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	sPriv->drmMinor != 0 ||
 	sPriv->drmPatch < 0 ) {
       char msg[128];
-      sprintf( msg, "Radeon DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      sprintf( msg, "Radeon DRI driver expected DRM driver version 2.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       __driMesaMessage( msg );
       return NULL;
    }
