@@ -324,7 +324,7 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
    if (getenv("R200_COMPAT") || sPriv->drmMinor < R200_DRM_CURRENT) 
-      rmesa->dri.drmMinor = 4;
+      rmesa->dri.drmMinor = 5;
    else
       rmesa->dri.drmMinor = sPriv->drmMinor;
 

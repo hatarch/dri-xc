@@ -52,7 +52,7 @@ typedef struct {
 #define R200_CHIPSET_R200   1
 #define R200_CHIPSET_MOBILITY 2
 
-#define R200_DRM_CURRENT 4	       /* Current drm minor version */
+#define R200_DRM_CURRENT 5	       /* Current drm minor version */
 
 #define R200_NR_TEX_HEAPS 2
 

@@ -87,8 +87,8 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
     *    -- R200 support added at 1.4.0.
     */
    if ( sPriv->drmMajor != 1 ||
-	sPriv->drmMinor < 4) {
-      __driUtilMessage( "R200 DRI driver expected DRM driver version 1.4.x "
+	sPriv->drmMinor < 5) {
+      __driUtilMessage( "R200 DRI driver expected DRM driver version 1.5.x "
 			"but got version %d.%d.%d", 
 			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
@@ -101,15 +101,6 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
       __driUtilMessage("%s: CALLOC r200Screen struct failed",
 		       __FUNCTION__);
       return NULL;
-   }
-
-   if ( sPriv->drmMinor < R200_DRM_CURRENT ||
-        getenv("R200_COMPAT")) {
-	   fprintf( stderr, "R200 DRI driver:\n\t"
-		    "Compatibility mode for DRM driver version %d.%d.%d\n\t"
-		    "TCL will be disabled, expect reduced performance\n\t"
-		    "(prefer DRM r200.o 1.3.x or newer)\n\t", 
-		    sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch ); 
    }
 
 
@@ -184,7 +175,6 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;      
       break;
    default:
-      fprintf(stderr, "unknown chip id, assuming full r200 support\n");
       r200Screen->chipset = R200_CHIPSET_R200;
       break;
    }
