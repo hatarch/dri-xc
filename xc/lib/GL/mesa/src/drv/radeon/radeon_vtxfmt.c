@@ -622,6 +622,8 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    vb.normalptr = ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
    vb.colorptr = NULL;
    vb.floatcolorptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR0];
+   vb.specptr = NULL;
+   vb.floatspecptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR1];
    vb.texcoordptr[0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0];
    vb.texcoordptr[1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1];
 
