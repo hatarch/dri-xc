@@ -43,6 +43,7 @@
 #include "mgavb.h"
 #include "mga_xmesa.h"
 #include "extensions.h"
+#include "utils.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
