@@ -64,11 +64,22 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
 	 f[3] = dev[3]; 
 
 	 if (TYPE & MGA_RGBA_BIT) {
+#if defined(USE_X86_ASM)
+	    __asm__ (
+	    "movl (%%edx),%%eax   \n"
+	    "bswap %%eax          \n"
+	    "rorl $8,%%eax        \n"
+	    "movl %%eax,16(%%edi) \n"
+	    :
+	    : "d" (color), "D" (f)
+	    : "%eax" );
+#else
 	    GLubyte *b = (GLubyte *)&f[4];
-	    b[CLIP_UBYTE_R] = color[0];
-	    b[CLIP_UBYTE_G] = color[1];
 	    b[CLIP_UBYTE_B] = color[2];
+	    b[CLIP_UBYTE_G] = color[1];
+	    b[CLIP_UBYTE_R] = color[0];
 	    b[CLIP_UBYTE_A] = color[3];
+#endif
 	 }
 
 	 if (TYPE & MGA_TEX0_BIT) {

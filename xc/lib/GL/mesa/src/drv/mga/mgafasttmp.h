@@ -76,19 +76,17 @@ static void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
 #if defined(USE_X86_ASM)
 	    __asm__ (
 	    "movl (%%edx),%%eax   \n"
-	    "movb %%al,18(%%edi)  \n"
-	    "movb %%ah,17(%%edi)  \n"
-	    "shrl $16,%%eax       \n"
-	    "mov %%al,16(%%edi)   \n"
-	    "mov %%ah,19(%%edi)   \n"
+	    "bswap %%eax          \n"
+	    "rorl $8,%%eax        \n"
+	    "movl %%eax,16(%%edi) \n"
 	    :
 	    : "d" (color), "D" (f)
 	    : "%eax" );
 #else
 	    GLubyte *col = color;
 	    GLubyte *b = (GLubyte *)&f[CLIP_UBYTE_COLOR];
-	    b[CLIP_UBYTE_G] = col[2];
-	    b[CLIP_UBYTE_B] = col[1];
+	    b[CLIP_UBYTE_B] = col[2];
+	    b[CLIP_UBYTE_G] = col[1];
 	    b[CLIP_UBYTE_R] = col[0];
 	    b[CLIP_UBYTE_A] = col[3];
 #endif
