@@ -1636,7 +1636,8 @@ static void r128SetTexBorderColor(r128TexObjPtr t, GLubyte c[4])
 }
 
 /* Set the texture environment state */
-static void r128DDTexEnv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+static void r128DDTexEnv(GLcontext *ctx, GLenum target, GLenum pname,
+			 const GLfloat *param)
 {
     r128ContextPtr          r128ctx = R128_CONTEXT(ctx);
     struct gl_texture_unit *texUnit;
@@ -1827,7 +1828,6 @@ void r128DDInitTextureFuncs(GLcontext *ctx)
     ctx->Driver.BindTexture             = r128DDBindTexture;
     ctx->Driver.DeleteTexture           = r128DDDeleteTexture;
     ctx->Driver.UpdateTexturePalette    = NULL;
-    ctx->Driver.UseGlobalTexturePalette = NULL;
     ctx->Driver.ActiveTexture           = NULL;
     ctx->Driver.IsTextureResident       = r128DDIsTextureResident;
     ctx->Driver.PrioritizeTexture       = NULL;

@@ -60,8 +60,8 @@ typedef enum {
 extern int drmR128InitCCE(int fd, drmR128Init *info);
 extern int drmR128CleanupCCE(int fd);
 extern int drmR128EngineReset(int fd);
-extern int drmR128WaitForIdle(int fd);
-extern int drmR128SubmitPackets(int fd, CARD32 *buffer, int count, int flags);
+extern int drmR128CCEWaitForIdle(int fd);
+extern int drmR128SubmitPackets(int fd, CARD32 *buffer, int *count, int flags);
 extern int drmR128GetVertexBuffers(int fd, int count, int *indices,
 				   int *sizes);
 extern int drmR128FlushVertexBuffers(int fd, int count, int *indices,

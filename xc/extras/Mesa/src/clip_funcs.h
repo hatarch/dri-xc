@@ -151,17 +151,23 @@ static GLuint TAG(viewclip_polygon)( struct vertex_buffer *VB,
 
 #define GENERAL_CLIP							\
    if (mask & PLANE) {							\
-      GLuint prevj = inlist[n-1];					\
+      GLuint prevj = inlist[0];						\
       GLuint prevflag = INSIDE(prevj);					\
       GLuint outcount = 0;						\
-      GLuint ef_state = 3;						\
       GLuint i;								\
-									\
-									\
-      for (i = 0; i < n; i++) {						\
+      									\
+      inlist[n] = inlist[0];						\
+      									\
+      for (i = 1; i < n+1; i++) {					\
 	 GLuint j = inlist[i];						\
 	 GLuint flag = INSIDE(j);					\
-									\
+	 								\
+	 if (prevflag) {						\
+	    outlist[outcount++] = prevj;				\
+	 } else {							\
+	    VB->ClipMask[prevj] |= (PLANE&CLIP_ALL_BITS);		\
+	 }								\
+	 								\
 	 if (flag ^ prevflag) {						\
 	    if (flag) {							\
 	       /* Coming back in					\
@@ -171,7 +177,7 @@ static GLuint TAG(viewclip_polygon)( struct vertex_buffer *VB,
 									\
 	       if (IND&CLIP_TAB_EDGEFLAG)				\
 		  VB->EdgeFlagPtr->data[vb_free] =			\
-		     VB->EdgeFlagPtr->data[prevj] & ef_state;		\
+		     VB->EdgeFlagPtr->data[prevj];			\
 									\
 									\
 	    } else {							\
@@ -180,22 +186,25 @@ static GLuint TAG(viewclip_polygon)( struct vertex_buffer *VB,
 	       COMPUTE_INTERSECTION( prevj, j, vb_free );		\
 	       interp( VB, vb_free, t, prevj, j );			\
 									\
-	       if (IND&CLIP_TAB_EDGEFLAG)				\
-		  VB->EdgeFlagPtr->data[vb_free] = 1;			\
+	       if (IND&CLIP_TAB_EDGEFLAG) {				\
+		  VB->EdgeFlagPtr->data[vb_free] = 3;			\
+	       }							\
+	    }								\
+									\
+	    if (IND&CLIP_TAB_EDGEFLAG) {		  		\
+	       /* Demote trailing edge to internal edge.		\
+		*/							\
+	       if (outcount && 						\
+		   (VB->EdgeFlagPtr->data[outlist[outcount-1]] & 0x2))	\
+		  VB->EdgeFlagPtr->data[outlist[outcount-1]] = 1;	\
 	    }								\
 									\
 	    outlist[outcount++] = vb_free;				\
-            VB->ClipMask[vb_free++] = 0;				\
+	    VB->ClipMask[vb_free++] = 0;				\
 	 }								\
 									\
-	 if (flag) {							\
-	    outlist[outcount++] = j;					\
-	 } else {							\
-            VB->ClipMask[j] |= (PLANE&CLIP_ALL_BITS); /* don't setup */	\
-         }								\
 	 prevj = j;							\
 	 prevflag = flag;						\
-	 ef_state = 1;							\
       }									\
 									\
       if (outcount < 3)							\
@@ -340,49 +349,60 @@ static GLuint TAG(userclip_polygon)( struct vertex_buffer *VB,
 	 register float d = ctx->Transform.ClipUserPlane[p][3];
 
 	 /* initialize prev to be last in the input list */
-	 GLuint prevj = inlist[n - 1];
+	 GLuint prevj = inlist[0];
 	 GLfloat dpJ = d*W(prevj) + c*Z(prevj) + b*Y(prevj) + a*X(prevj);
 	 GLuint flagJ = INSIDE(dpJ);
 	 GLuint outcount = 0;
 	 GLuint curri;
 
-         for (curri=0;curri<n;curri++) {
+	 inlist[n] = inlist[0];
+
+
+         for (curri=1;curri<n+1;curri++) {
 	    GLuint currj = inlist[curri];
 	    GLfloat dpI = d*W(currj) + c*Z(currj) + b*Y(currj) + a*X(currj);
             GLuint flagI = INSIDE(dpI);
+
+	    if (flagJ) {
+	       outlist[outcount++] = prevj;
+	    } else {
+	       VB->ClipMask[prevj] |= CLIP_USER_BIT;
+	    }
 
 	    if (flagI ^ flagJ) {
 	       GLfloat t;
 	       GLuint in;
 	       GLuint out;
-
+		  
 	       if (flagI) {
 		  out = prevj;
-                  in = currj;
-                  t = dpI/(dpI-dpJ);
+		  in = currj;
+		  t = dpI/(dpI-dpJ);
 
-		  if (IND&CLIP_TAB_EDGEFLAG)
-		     VB->EdgeFlagPtr->data[vb_free] =
-			VB->EdgeFlagPtr->data[prevj];
+		  if (IND&CLIP_TAB_EDGEFLAG) 
+		     VB->EdgeFlagPtr->data[vb_free] = 
+  			VB->EdgeFlagPtr->data[prevj];		  
 	       } else {
 		  in = prevj;
-                  out = currj;
-                  t = dpJ/(dpJ-dpI);
+		  out = currj;
+		  t = dpJ/(dpJ-dpI);
 
-		  if (IND&CLIP_TAB_EDGEFLAG)
-		     VB->EdgeFlagPtr->data[vb_free] = 1;
+		  if (IND&CLIP_TAB_EDGEFLAG) 
+		     VB->EdgeFlagPtr->data[vb_free] = 3;
 	       }		  
+
+	       if (IND&CLIP_TAB_EDGEFLAG) {		  
+		  /* Demote trailing edge to internal edge.
+		   */
+		  if (outcount && 
+		      (VB->EdgeFlagPtr->data[outlist[outcount-1]] & 0x2))
+		     VB->EdgeFlagPtr->data[outlist[outcount-1]] = 1;
+	       }
 	       
 	       INTERP_SZ( t, coord, vb_free, in, out, SIZE );
 	       interp( VB, vb_free, t, in, out);
 	       outlist[outcount++] = vb_free;
 	       VB->ClipMask[vb_free++] = 0;
-            }
-
-	    if (flagI) {
-	       outlist[outcount++] = currj;
-	    } else {
-	       VB->ClipMask[currj] |= CLIP_USER_BIT;
 	    }
 
 	    prevj = currj;

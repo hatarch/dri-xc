@@ -115,28 +115,33 @@ int drmR128EngineReset(int fd)
     return 0;
 }
 
-int drmR128WaitForIdle(int fd)
+int drmR128CCEWaitForIdle(int fd)
 {
-    if (ioctl(fd, DRM_IOCTL_R128_W4IDLE, NULL)) return -errno;
+    if (ioctl(fd, DRM_IOCTL_R128_CCEIDL, NULL)) return -errno;
 
     return 0;
 }
 
-int drmR128SubmitPackets(int fd, CARD32 *buffer, int count, int flags)
+int drmR128SubmitPackets(int fd, CARD32 *buffer, int *count, int flags)
 {
     drm_r128_packet_t packet;
+    int               ret;
 
     memset(&packet, 0, sizeof(drm_r128_packet_t));
 
-    while (count > 0) {
-	packet.buffer = buffer;
-	packet.count  = count;
-	packet.flags  = flags;
+    packet.count = *count;
+    packet.flags = flags;
 
-	if ((count = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet)) < 0)
+    while (packet.count > 0) {
+	packet.buffer = buffer + (*count - packet.count);
+	ret = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet);
+	if (ret < 0 && ret != -EAGAIN) {
+	    *count = packet.count;
 	    return -errno;
+	}
     }
 
+    *count = 0;
     return 0;
 }
 
@@ -172,7 +177,7 @@ int drmR128FlushVertexBuffers(int fd, int count, int *indices,
     v.request_sizes   = NULL;
     v.granted_count   = 0;
 
-    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v)) return -errno;
+    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v) < 0) return -errno;
 
     return 0;
 }

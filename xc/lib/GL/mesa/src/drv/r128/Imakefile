@@ -39,24 +39,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
-      DRISRCS = ../../../dri/dri_mesa.c \
-		../../../../dri/dri_tmm.c
-
-      DRIOBJS = ../../../dri/dri_mesa.o \
-		../../../../dri/dri_tmm.o
-
-      DRMSRCS = ../../../../dri/drm/xf86drm.c \
-		../../../../dri/drm/xf86drmHash.c \
-		../../../../dri/drm/xf86drmRandom.c \
-		../../../../dri/drm/xf86drmSL.c \
-		../../../../dri/drm/xf86drmR128.c
-
-      DRMOBJS = ../../../../dri/drm/xf86drm.o \
-		../../../../dri/drm/xf86drmHash.o \
-		../../../../dri/drm/xf86drmRandom.o \
-		../../../../dri/drm/xf86drmSL.o \
-		../../../../dri/drm/xf86drmR128.o
-
      R128SRCS = r128_cce.c \
 		r128_clear.c \
 		r128_context.c \
@@ -86,6 +68,25 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		r128_tris.o \
 		r128_vb.o \
 		r128_xmesa.o
+
+#if !GlxUseBuiltInDRIDriver
+      DRISRCS = ../../../dri/dri_mesa.c \
+		../../../../dri/dri_tmm.c
+
+      DRIOBJS = ../../../dri/dri_mesa.o \
+		../../../../dri/dri_tmm.o
+
+      DRMSRCS = ../../../../dri/drm/xf86drm.c \
+		../../../../dri/drm/xf86drmHash.c \
+		../../../../dri/drm/xf86drmRandom.c \
+		../../../../dri/drm/xf86drmSL.c \
+		../../../../dri/drm/xf86drmR128.c
+
+      DRMOBJS = ../../../../dri/drm/xf86drm.o \
+		../../../../dri/drm/xf86drmHash.o \
+		../../../../dri/drm/xf86drmRandom.o \
+		../../../../dri/drm/xf86drmSL.o \
+		../../../../dri/drm/xf86drmR128.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
@@ -274,6 +275,7 @@ XCOMM Disabling 3Dnow code for the time being.
 		../../X86/vertex_3dnow.o
 #endif
 
+#endif
 #endif
 
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)

@@ -281,12 +281,13 @@ void fxDDOptimizePrecalcPipeline( GLcontext *ctx, struct gl_pipeline *pipe )
 
 
 
+/* unused?
 void fxDDOptimizeEltPipeline( GLcontext *ctx, struct gl_pipeline *pipe )
 {
    (void) ctx;
    (void) pipe;
 }
-
+*/
 
 #else
 

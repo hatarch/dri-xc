@@ -189,6 +189,10 @@ typedef struct {
 
 #define TDFX2XCUTOFF 135000
 
+#ifndef PCI_CHIP_VOODOOEXP
+#define PCI_CHIP_VOODOOEXP 9
+#endif
+
 extern Bool TDFXAccelInit(ScreenPtr pScreen);
 extern Bool TDFXCursorInit(ScreenPtr pScreen);
 extern void TDFXSync(ScrnInfoPtr pScrn);

@@ -44,6 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define USE_IOCTLS          0
 #define DO_SECURITY_CHECK   1
+#define R128_TIMEOUT        2000000
 
 #if DEBUG
 static void r128RingStatus(r128ScreenPtr pScrn)

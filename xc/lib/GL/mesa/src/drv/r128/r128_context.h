@@ -194,6 +194,9 @@ typedef struct {
     CARD32               *CCEbuf;	/* buffer to submit to CCE */
     int                   CCEcount;	/* number of dwords in CCEbuf */
 
+    int                   CCEtimeout;   /* number of times to loop
+					   before exiting */
+
     Display              *display;	/* X server display */
 
     __DRIcontextPrivate  *driContext;	/* DRI context */

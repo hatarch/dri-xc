@@ -21,6 +21,8 @@ INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
 
 DEFINES = $(MTRR_DEFINES) $(GLX_DEFINES)
 
+#if DoLoadableServer
+
 ModuleObjectRule()
 LibraryModuleTarget(drm,$(OBJS))
 NormalLintTarget($(SRCS))
@@ -28,6 +30,14 @@ NormalLintTarget($(SRCS))
 #ifdef LinuxArchitecture
 InstallLibraryModule(drm,$(MODULEDIR),linux)
 #endif
+
+#else
+
+SubdirLibraryRule($(OBJS))
+NormalLibraryObjectRule()
+
+#endif
+
 
 #define IHaveSubdirs
 SUBDIRS = kernel

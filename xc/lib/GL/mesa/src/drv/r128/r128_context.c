@@ -32,10 +32,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include <stdlib.h>
+
 #include "r128_init.h"
 #include "r128_mesa.h"
 #include "r128_xmesa.h"
 #include "r128_context.h"
+#include "r128_cce.h"
 #include "r128_dd.h"
 #include "r128_state.h"
 #include "r128_span.h"
@@ -55,6 +58,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ScreenPtr   r128scrn;
     GLcontext      *shareCtx, *glCtx;
     int             i;
+    char           *v;
 
     r128ctx = (r128ContextPtr)Xmalloc(sizeof(*r128ctx));
     if (!r128ctx) return NULL;
@@ -115,6 +119,13 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ctx->CCEbuf           = (CARD32 *)malloc(sizeof(*r128ctx->CCEbuf) *
 						 r128scrn->ringEntries);
     r128ctx->CCEcount         = 0;
+
+    if ((v = getenv("LIBGL_CCE_TIMEOUT")))
+	r128ctx->CCEtimeout   = strtoul(v, NULL, 10);
+    else
+	r128ctx->CCEtimeout   = (R128_DEFAULT_TOTAL_CCE_TIMEOUT /
+				 R128_DEFAULT_CCE_TIMEOUT);
+    if (r128ctx->CCEtimeout <= 0) r128ctx->CCEtimeout = 1;
 
     /* Initialize GLcontext */
     glCtx = r128ctx->glCtx;

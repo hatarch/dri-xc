@@ -69,7 +69,7 @@ static void fxSetupDepthTest(GLcontext *ctx);
 static void fxSetupScissor(GLcontext *ctx);
 static void fxSetupCull(GLcontext *ctx);
 static void gl_print_fx_state_flags( const char *msg, GLuint flags);
-static GLboolean fxMultipassBlend(struct vertex_buffer *, GLuint);
+/*static GLboolean fxMultipassBlend(struct vertex_buffer *, GLuint);*/
 static GLboolean fxMultipassTexture( struct vertex_buffer *, GLuint );
 
 static void fxTexValidate(GLcontext *ctx, struct gl_texture_object *tObj)
@@ -356,8 +356,8 @@ static void fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_obje
     FX_grTexClampMode_NoLock(GR_TMU1,ti->sClamp,ti->tClamp);
     FX_grTexFilterMode_NoLock(GR_TMU0,ti->minFilt,ti->maxFilt);
     FX_grTexFilterMode_NoLock(GR_TMU1,ti->minFilt,ti->maxFilt);
-    FX_grTexMipMapMode_NoLock(GR_TMU0,ti->mmMode,ti->LODblend);
-    FX_grTexMipMapMode_NoLock(GR_TMU1,ti->mmMode,ti->LODblend);
+    FX_grTexMipMapMode_NoLock(GR_TMU0,GR_MIPMAP_NEAREST,FXTRUE);
+    FX_grTexMipMapMode_NoLock(GR_TMU1,GR_MIPMAP_NEAREST,FXTRUE);
 
     FX_grTexSource_NoLock(GR_TMU0,ti->tm[FX_TMU0]->startAddr,
 			  GR_MIPMAPLEVELMASK_ODD,&(ti->info));
@@ -391,7 +391,7 @@ static void fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_obje
 }
 
 static void fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu, 
-					FxBool LODblend)
+					FxBool LODblend, FxBool negate)
 {
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxSelectSingleTMUSrc(%d,%d)\n",tmu,LODblend);
@@ -414,23 +414,45 @@ static void fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu,
   }
   else {
     if (tmu!=FX_TMU1) {
-      FX_grTexCombine_NoLock(GR_TMU0,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     FXFALSE,FXFALSE);
+      if (negate)
+	FX_grTexCombine_NoLock(GR_TMU0,
+			       GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL,
+			       GR_COMBINE_FACTOR_ZERO,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE, FXFALSE);
+      else
+	FX_grTexCombine_NoLock(GR_TMU0,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE,FXFALSE);
       if (fxMesa->haveTwoTMUs) {
         FX_grTexCombine_NoLock(GR_TMU1,
-                               GR_COMBINE_FUNCTION_ZERO, GR_COMBINE_FACTOR_NONE,
-                               GR_COMBINE_FUNCTION_ZERO, GR_COMBINE_FACTOR_NONE,
+                               GR_COMBINE_FUNCTION_ZERO, 
+			       GR_COMBINE_FACTOR_NONE,
+                               GR_COMBINE_FUNCTION_ZERO, 
+			       GR_COMBINE_FACTOR_NONE,
                                FXFALSE,FXFALSE);
       }
       fxMesa->tmuSrc=FX_TMU0;
     }
     else {
-      FX_grTexCombine_NoLock(GR_TMU1,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     FXFALSE,FXFALSE);
+      if (negate)
+	FX_grTexCombine_NoLock(GR_TMU1,
+			       GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL,
+			       GR_COMBINE_FACTOR_ZERO,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE, FXFALSE);
+      else
+	FX_grTexCombine_NoLock(GR_TMU1,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE,FXFALSE);
 
       /* GR_COMBINE_FUNCTION_SCALE_OTHER doesn't work ?!? */
 
@@ -468,8 +490,15 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 
   if (ti->whichTMU==FX_TMU_BOTH) tmu=FX_TMU0;
   else tmu=ti->whichTMU;
-  if (fxMesa->tmuSrc!=tmu)
-    fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend);
+
+  if (fxMesa->tmuSrc!=tmu ||
+      (unitsmode&FX_UM_E0_BLEND !=
+       fxMesa->lastUnitsMode&FX_UM_E0_BLEND)) {
+    if (unitsmode&FX_UM_E0_BLEND)
+      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_FALSE);
+    else
+      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_FALSE);
+  }
 
   if(textureset==0 || !fxMesa->haveTwoTMUs)
     unitsmode=fxGetTexSetConfiguration(ctx,tObj,NULL);
@@ -535,7 +564,6 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       FXFALSE);
     break;
   case GL_BLEND:
-#if 0
     FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
 			     GR_COMBINE_FACTOR_LOCAL,
 			     locala,
@@ -553,12 +581,10 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       localc,
 			       GR_COMBINE_OTHER_TEXTURE,
 			       FXTRUE);
+#if 0
+    /* We're not enabling blending that requires multipass */
     ctx->Driver.MultipassFunc = fxMultipassBlend;
-#else
-#ifndef FX_SILENT
-    fprintf(stderr,"fx Driver: GL_BLEND not yet supported\n");
 #endif
-#endif    
     break;
   case GL_REPLACE:
     if((ifmt==GL_RGB) || (ifmt==GL_LUMINANCE))
@@ -1516,6 +1542,8 @@ void fxSetScissorValues(GLcontext *ctx)
 static void fxSetupScissor(GLcontext *ctx)
 {
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  /* If we're not going to be setting the clip values in the CLIP_LOOP
+     then make a call to it here to set it once */
   if (!fxMesa->needClip) {
     BEGIN_BOARD_LOCK();
     fxSetScissorValues(ctx);
@@ -1615,6 +1643,9 @@ void fxDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
      fxMesa->new_state |= FX_NEW_SCISSOR;
      ctx->Driver.RenderStart = fxSetupFXUnits;
      break;
+  case GL_SHARED_TEXTURE_PALETTE_EXT:
+     fxDDTexUseGlbPalette(ctx, state);
+     break;
   case GL_FOG:
      fxMesa->new_state |= FX_NEW_FOG;
      ctx->Driver.RenderStart = fxSetupFXUnits;
@@ -1624,6 +1655,7 @@ void fxDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
      ctx->Driver.RenderStart = fxSetupFXUnits;
      break;
   case GL_LINE_SMOOTH:
+  case GL_LINE_STIPPLE:
   case GL_POINT_SMOOTH:
   case GL_POLYGON_SMOOTH:
   case GL_TEXTURE_2D:
@@ -1631,7 +1663,7 @@ void fxDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       ctx->Driver.RenderStart = fxSetupFXUnits;
       break;
   default:
-    ;  /* XXX no-op??? */
+    ;  /* XXX no-op? */
   }    
 }
 
@@ -1664,10 +1696,10 @@ static GLboolean fxMultipassBlend(struct vertex_buffer *VB, GLuint pass)
       fxDDDepthMask(ctx, FALSE);
     }
     /* Enable Cc*Ct mode */
-    /* ??? Set the Constant Color ??? */
+    /* XXX Set the Constant Color ? */
     fxDDEnable(ctx, GL_BLEND, GL_TRUE);
-    fxDDBlendFunc(ctx, ???, ???);
-    fxSetupTextureSingleTMU(ctx, ???);
+    fxDDBlendFunc(ctx, XXX, XXX);
+    fxSetupTextureSingleTMU(ctx, XXX);
     fxSetupBlend(ctx);
     fxSetupDepthTest(ctx);
     break;
@@ -1675,8 +1707,8 @@ static GLboolean fxMultipassBlend(struct vertex_buffer *VB, GLuint pass)
   case 2:
     /* Reset everything back to normal */
     fxMesa->unitsState = fxMesa->restoreUnitsState;
-    fxMesa->setupdone &= ???;
-    fxSetupTextureSingleTMU(ctx, ???);
+    fxMesa->setupdone &= XXX;
+    fxSetupTextureSingleTMU(ctx, XXX);
     fxSetupBlend(ctx);
     fxSetupDepthTest(ctx);
     break;

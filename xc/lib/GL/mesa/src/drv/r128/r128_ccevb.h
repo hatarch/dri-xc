@@ -78,15 +78,16 @@ typedef struct {
 #define R128CCE_GET_NEW_VB(r128ctx)                                          \
     do {                                                                     \
 	r128CCEVertBufPtr  vb    = &r128ctx->vb;                             \
+	int                to    = 0;                                        \
+	int                fd    = r128ctx->r128Screen->driScreen->fd;       \
 	int                num;                                              \
 	int                index;                                            \
 	int                size;                                             \
-	int                fd = r128ctx->r128Screen->driScreen->fd;          \
                                                                              \
 	vb->buf = NULL;                                                      \
                                                                              \
 	LOCK_HARDWARE(r128ctx);                                              \
-	while (!vb->buf) {                                                   \
+	while (!vb->buf && to++ < r128ctx->CCEtimeout) {                     \
 	    /* Ask the kernel a new vertex buffer */                         \
 	    num = drmR128GetVertexBuffers(fd, 1, &index, &size);             \
                                                                              \
@@ -102,6 +103,12 @@ typedef struct {
 	    }                                                                \
 	}                                                                    \
 	UNLOCK_HARDWARE(r128ctx);                                            \
+                                                                             \
+	if (!vb->buf) {                                                      \
+	    (void)drmR128EngineReset(fd);                                    \
+	    fprintf(stderr, "Error: Could not get new VB... exiting\n");     \
+	    exit(-1);                                                        \
+	}                                                                    \
     } while (0)
 
 /* Submit a VB to the hardware for processing */
@@ -111,6 +118,8 @@ typedef struct {
 	int       index = r128ctx->vb.index;                                 \
 	int       size  = r128ctx->vb.count;                                 \
 	int       fd    = r128ctx->r128Screen->driScreen->fd;                \
+	int       to    = 0;                                                 \
+	int       ret;                                                       \
 	CARD32    prim;                                                      \
                                                                              \
 	switch (r128ctx->vb.prim) {                                          \
@@ -157,7 +166,15 @@ typedef struct {
 	END_CLIP_LOOP(r128ctx);                                              \
                                                                              \
 	/* Tell the kernel to release the vertex buffer */                   \
-	drmR128FlushVertexBuffers(fd, 1, &index, &size, r128ctx->vb.prim);   \
+	do {                                                                 \
+	    ret = drmR128FlushVertexBuffers(fd, 1, &index, &size,            \
+					    r128ctx->vb.prim);               \
+	} while (ret < 0 && ret == -EBUSY && to++ < r128ctx->CCEtimeout);    \
+	if (ret < 0) {                                                       \
+	    (void)drmR128EngineReset(fd);                                    \
+	    fprintf(stderr, "Error: Could not flush VB... exiting\n");       \
+	    exit(-1);                                                        \
+	}                                                                    \
                                                                              \
 	r128ctx->vb.done = GL_TRUE;                                          \
     } while (0)

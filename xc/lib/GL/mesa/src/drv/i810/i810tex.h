@@ -26,16 +26,31 @@
 #ifndef I810TEX_INC
 #define I810TEX_INC
 
-#include "mesaglx/types.h"
+#include "types.h"
 #include "mmath.h"
+#include "mm.h"
 
-#include "i810common.h"
-#include "i810buf.h"
+#include "i810context.h"
+#include "i810_3d_reg.h"
 
 #define VALID_I810_TEXTURE_OBJECT(tobj)  (tobj) 
 
 #define I810_TEX_MAXLEVELS 10
 
+
+
+/* For shared texture space managment, these texture objects may also
+ * be used as proxies for regions of texture memory containing other
+ * client's textures.  Such proxy textures (not to be confused with GL
+ * proxy textures) are subject to the same LRU aging we use for our
+ * own private textures, and thus we have a mechanism where we can
+ * fairly decide between kicking out our own textures and those of
+ * other clients.
+ *
+ * Non-local texture objects have a valid MemBlock to describe the
+ * region managed by the other client, and can be identified by
+ * 't->globj == 0' 
+ */
 struct i810_texture_object_t {
    struct i810_texture_object_t *next, *prev;
 
@@ -46,11 +61,11 @@ struct i810_texture_object_t {
    int Height;
    int texelBytes;
    int totalSize;
+   int bound;
 
-   PMemBlock MemBlock;
-   
+   PMemBlock MemBlock;   
    char *BufAddr;
-
+   
    GLuint min_level;
    GLuint max_level;
    GLuint dirty_images;
@@ -64,13 +79,8 @@ struct i810_texture_object_t {
 
    /* Support for multitexture.
     */
-   GLuint current_unit;		
-   
+   GLuint current_unit;   
    GLuint Setup[I810_TEX_SETUP_SIZE];
-   GLuint reg_dirty;
-
-   GLushort Palette[256];
-   int UsePalette;
 };		
 
 #define I810_NO_PALETTE        0x0
@@ -80,38 +90,20 @@ struct i810_texture_object_t {
 
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
-i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
-				    struct gl_texture_object *tObj);
-int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t);
-void i810UpdateTextureState(GLcontext *ctx);
+void i810UpdateTextureState( GLcontext *ctx );
+void i810DDInitTextureFuncs( GLcontext *ctx );
+
+void i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
+int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t );
+
+void i810ResetGlobalLRU( i810ContextPtr imesa );
+void i810TexturesGone( i810ContextPtr imesa, 
+		       GLuint start, GLuint end, 
+		       GLuint in_use ); 
+
+void i810PrintLocalLRU( i810ContextPtr imesa );
+void i810PrintGlobalLRU( i810ContextPtr imesa );
 
 
-/* Driver functions */
-
-void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param );
-
-void i810TexImage( GLcontext *ctx, GLenum target,
-		  struct gl_texture_object *tObj, GLint level,
-		  GLint internalFormat,
-		  const struct gl_texture_image *image );
-
-void i810TexSubImage( GLcontext *ctx, GLenum target,
-		  struct gl_texture_object *tObj, GLint level,
-		  GLint xoffset, GLint yoffset,
-		  GLsizei width, GLsizei height,
-		  GLint internalFormat,
-		  const struct gl_texture_image *image );
-
-void i810TexParameter( GLcontext *ctx, GLenum target,
-		      struct gl_texture_object *tObj,
-		      GLenum pname, const GLfloat *params );
-
-void i810BindTexture( GLcontext *ctx, GLenum target,
-		     struct gl_texture_object *tObj );
-
-void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj );
-
-void i810UpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj );
-void i810UseGlobalTexturePalette( GLcontext *ctx, GLboolean state );
 
 #endif

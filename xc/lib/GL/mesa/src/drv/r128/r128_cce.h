@@ -47,7 +47,7 @@ typedef union {
     int   i;
 } floatTOint;
 
-#define R128_TIMEOUT 2000000
+#define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
 
 /* Insert an integer value into the CCE ring buffer. */
 #define R128CCE(v)                                                           \
@@ -80,12 +80,19 @@ typedef union {
 
 #define R128CCE_SUBMIT_PACKETS()                                             \
     do {                                                                     \
-	int _ret = drmR128SubmitPackets(r128ctx->r128Screen->driScreen->fd,  \
-					r128ctx->CCEbuf, r128ctx->CCEcount,  \
-					0);                                  \
-	if (_ret) {                                                          \
-	    (void)drmR128EngineReset(r128ctx->r128Screen->driScreen->fd);    \
-	    fprintf(stderr, "Error: Rage 128 timed out... exiting\n");       \
+	CARD32 *_buf;                                                        \
+	int     _c   = r128ctx->CCEcount;                                    \
+	int     _fd  = r128ctx->r128Screen->driScreen->fd;                   \
+	int     _to  = 0;                                                    \
+	int     _ret;                                                        \
+                                                                             \
+	do {                                                                 \
+	    _buf = r128ctx->CCEbuf + (r128ctx->CCEcount - _c);               \
+	    _ret = drmR128SubmitPackets(_fd, _buf, &_c, 0);                  \
+	} while (_ret < 0 && _ret == -EBUSY && _to++ < r128ctx->CCEtimeout); \
+	if (_ret < 0) {                                                      \
+	    (void)drmR128EngineReset(_fd);                                   \
+	    fprintf(stderr, "Error: Could not submit packet... exiting\n");  \
 	    exit(-1);                                                        \
 	}                                                                    \
 	r128ctx->CCEcount = 0;                                               \
@@ -93,7 +100,15 @@ typedef union {
 
 #define R128CCE_WAIT_FOR_IDLE(r128ctx)                                       \
     do {                                                                     \
-	if (drmR128WaitForIdle(r128ctx->r128Screen->driScreen->fd) < 0) {    \
+	int    _fd  = r128ctx->r128Screen->driScreen->fd;                    \
+	int    _to  = 0;                                                     \
+	int    _ret;                                                         \
+                                                                             \
+	do {                                                                 \
+	    _ret = drmR128CCEWaitForIdle(_fd);                               \
+	} while (_ret < 0 && _ret == -EBUSY && _to++ < r128ctx->CCEtimeout); \
+	if (_ret < 0) {                                                      \
+	    (void)drmR128EngineReset(_fd);                                   \
 	    fprintf(stderr, "Error: Rage 128 timed out... exiting\n");       \
 	    exit(-1);                                                        \
 	}                                                                    \
