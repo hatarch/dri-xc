@@ -453,17 +453,18 @@ static void r200TexEnv( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_LOD_BIAS_EXT: {
       GLfloat bias;
       GLuint b;
+      const int fixed_one = 0x8000000;
 
       /* The R200's LOD bias is a signed 2's complement value with a
        * range of -16.0 <= bias < 16.0. 
        */
       bias = CLAMP( *param, -16.0, 16.0 );
-      b = ((GLuint)(bias * (0xfffe / 16.0))) << R200_LOD_BIAS_SHIFT;
+      b = (int)(bias * fixed_one) & R200_LOD_BIAS_MASK;
       
       if ( (rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] & R200_LOD_BIAS_MASK) != b ) {
 	 R200_STATECHANGE( rmesa, tex[unit] );
 	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] &= ~R200_LOD_BIAS_MASK;
-	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] |= (b & R200_LOD_BIAS_MASK);
+	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] |= b;
       }
       break;
    }
