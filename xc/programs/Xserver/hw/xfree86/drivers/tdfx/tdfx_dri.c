@@ -224,7 +224,9 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       xf86DrvMsg(pScreen->myNum, X_ERROR,
                  "Incorrect initialization of visuals\n");
       return FALSE;
-    } else ErrorF("Created %d visuals\n", numConfigs);
+    } else {
+      ErrorF("Created %d visuals\n", numConfigs);
+    }
     break;
   }
   pTDFX->numVisualConfigs = numConfigs;
@@ -263,12 +265,18 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 
   switch (pScrn->bitsPerPixel) {
   case 8:
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "DRI not supported in 8 bpp mode, disabling.\n");
     return FALSE;
   case 16:
     break;
   case 24:
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "DRI not supported in 24 bpp mode, disabling.\n");
+    return FALSE;
   case 32:
-    if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) return FALSE;
+    if (pTDFX->ChipType<=PCI_CHIP_VOODOO3)
+      return FALSE;
   }
 
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
