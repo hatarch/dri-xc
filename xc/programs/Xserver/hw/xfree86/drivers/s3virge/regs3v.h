@@ -1,0 +1,433 @@
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/regs3v.h,v 1.5 1999/03/21 07:35:16 dawes Exp $ */
+
+/*
+Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FIT-
+NESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+XFREE86 PROJECT BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of the XFree86 Project shall not
+be used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from the XFree86 Project.
+*/
+
+/*
+ * regs3v.h
+ *
+ * Port to 4.0 design level
+ *
+ * S3 ViRGE driver
+ *
+ * Portions based on code containing the following notices:
+ **********************************************************
+ *
+ * Written by Jake Richter Copyright (c) 1989, 1990 Panacea Inc., Londonderry,
+ * NH - All Rights Reserved
+ *
+ * This code may be freely incorporated in any program without royalty, as long
+ * as the copyright notice stays intact.
+ *
+ * Additions by Kevin E. Martin (martin@cs.unc.edu)
+ *
+ * KEVIN E. MARTIN DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+ * INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
+ * EVENT SHALL KEVIN E. MARTIN BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+ * CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF
+ * USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+ * OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+ * PERFORMANCE OF THIS SOFTWARE.
+ *
+ */
+
+/* Taken from accel/s3_virge code */
+/* 23/03/97 S. Marineau: fixed bug with first Doubleword Offset macros 
+ * and added macro CommandWaitIdle to wait for the command FIFO to empty 
+ */
+
+
+#ifndef _REGS3V_H
+#define _REGS3V_H
+
+#if 0
+/* for OUT instructions */
+#include "compiler.h"
+
+/* for new trio64V+ and 968 mmio */
+#include "newmmio.h"
+
+
+/* S3 chipset definitions */
+
+
+#define UNLOCK_SYS_REGS	          do { \
+				   outb(vgaCRIndex, 0x39); \
+				   outb(vgaCRReg, 0xa5); } while (0)
+
+
+#ifndef MetroLink
+#define VerticalRetraceWait() do { \
+   outb(vgaCRIndex, 0x17); \
+   if ( inb(vgaCRReg) & 0x80 ) { \
+       while ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) ; \
+       while ((inb(vgaIOBase + 0x0A) & 0x08) == 0x08) ; \
+       while ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) ; \
+       }\
+} while (0)
+#else
+#define SPIN_LIMIT 1000000
+#define VerticalRetraceWait() do { \
+   outb(vgaCRIndex, 0x17); \
+   if ( inb(vgaCRReg) & 0x80 ) { \
+	volatile unsigned long _spin_me; \
+	for (_spin_me = 0; \
+	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) && _spin_me <= SPIN_LIMIT; \
+	 _spin_me++) ; \
+	if (_spin_me > SPIN_LIMIT) \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+	for (_spin_me = 0; \
+	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x08) && _spin_me <= SPIN_LIMIT; \
+	 _spin_me++) ; \
+	if (_spin_me > SPIN_LIMIT) \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+	for (_spin_me = 0; \
+	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) && _spin_me <= SPIN_LIMIT; \
+	 _spin_me++) ; \
+	if (_spin_me > SPIN_LIMIT) \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+   } \
+} while (0)
+#endif
+
+#endif /* 0 */
+
+
+
+#define S3_ViRGE_SERIES(chip)     ((chip&0xfff0)==0x31e0)
+#define S3_ViRGE_GX2_SERIES(chip) (chip == S3_ViRGE_GX2)
+#define S3_ViRGE_MX_SERIES(chip)  (chip == S3_ViRGE_MX || chip == S3_ViRGE_MXP)
+#define S3_ViRGE_MXP_SERIES(chip) (chip == S3_ViRGE_MXP)
+#define S3_ViRGE_VX_SERIES(chip)  ((chip&0xfff0)==0x3de0)
+
+#if 0
+#define S3_ANY_ViRGE_SERIES(chip) (    S3_ViRGE_SERIES(chip)		\
+				    || S3_ViRGE_VX_SERIES(chip))
+#define S3_ANY_SERIES(chip)       (    S3_ViRGE_SERIES(chip)		\
+				    || S3_ViRGE_VX_SERIES(chip))
+#endif /* 0 */
+
+#if 0
+/* take these from ../../common/xf86PciInfo.h instead */
+/* PCI data */
+#define PCI_S3_VENDOR_ID	0x5333
+#define PCI_ViRGE		0x5631
+#define PCI_ViRGE_VX		0x883D
+#define PCI_ViRGE_DXGX 		0x8A01
+#define PCI_ViRGE_GX2 		0x8A10
+#define PCI_ViRGE_MX		0x8C01
+#define PCI_ViRGE_MXP 		0x8C03
+#endif /* 0 */
+
+/* Chip tags */
+#if 1
+#define PCI_S3_VENDOR_ID	PCI_VENDOR_S3
+#define S3_UNKNOWN		 0
+#define S3_ViRGE		 PCI_CHIP_VIRGE
+#define S3_ViRGE_VX		 PCI_CHIP_VIRGE_VX
+#define S3_ViRGE_DXGX	 PCI_CHIP_VIRGE_DXGX
+#define S3_ViRGE_GX2	 PCI_CHIP_VIRGE_GX2
+#define S3_ViRGE_MX		 PCI_CHIP_VIRGE_MX
+#define S3_ViRGE_MXP	 PCI_CHIP_VIRGE_MXP
+#else
+#define S3_UNKNOWN		 0
+#define S3_ViRGE		 1
+#define S3_ViRGE_VX		 2
+#define S3_ViRGE_DXGX	 3
+#define S3_ViRGE_GX2	 4
+#define S3_ViRGE_MX		 5
+#define S3_ViRGE_MXP	 6
+#endif /* 1 */
+
+#if 0
+
+/* VESA Approved Register Definitions */
+#define	DAC_MASK	0x03c6
+#define	DAC_R_INDEX	0x03c7
+#define	DAC_W_INDEX	0x03c8
+#define	DAC_DATA	0x03c9
+
+#endif /* 0 */
+
+/* Subsystem Control Register */
+#define	GPCTRL_NC	0x0000
+#define	GPCTRL_ENAB	0x4000
+#define	GPCTRL_RESET	0x8000
+
+
+/* Command Register */
+#define	CMD_OP_MSK	(0xf << 27)
+#define	CMD_BITBLT	(0x0 << 27)
+#define	CMD_RECT       ((0x2 << 27) | 0x0100)
+#define	CMD_LINE	(0x3 << 27)
+#define	CMD_POLYFILL	(0x5 << 27)
+#define	CMD_NOP		(0xf << 27)
+
+#define	BYTSEQ		0
+#define	_16BIT		0
+#define	PCDATA		0x80
+#define	INC_Y		CMD_YP
+#define	YMAJAXIS	0
+#define	INC_X		CMD_XP
+#define	DRAW		0x0020
+#define	LINETYPE	0x0008
+#define	LASTPIX		0
+#define	PLANAR		0 /* MIX_MONO_SRC */
+#define	WRTDATA		0
+
+/*
+ * Short Stroke Vector Transfer Register (The angular Defs also apply to the
+ * Command Register
+ */
+#define	VECDIR_000	0x0000
+#define	VECDIR_045	0x0020
+#define	VECDIR_090	0x0040
+#define	VECDIR_135	0x0060
+#define	VECDIR_180	0x0080
+#define	VECDIR_225	0x00a0
+#define	VECDIR_270	0x00c0
+#define	VECDIR_315	0x00e0
+#define	SSVDRAW		0x0010
+
+/* Command AutoExecute */
+#define CMD_AUTOEXEC	0x01
+
+/* Command Hardware Clipping Enable */
+#define CMD_HWCLIP	0x02
+
+/* Destination Color Format */
+#define DST_8BPP	0x00
+#define DST_16BPP	0x04
+#define DST_24BPP	0x08
+
+/* BLT Mix modes */
+#define	MIX_BITBLT	0x0000
+#define	MIX_MONO_SRC	0x0040
+#define	MIX_CPUDATA	0x0080
+#define	MIX_MONO_PATT	0x0100
+#define MIX_COLOR_PATT  0x0000
+#define	MIX_MONO_TRANSP	0x0200
+
+/* Image Transfer Alignments */
+#define CMD_ITA_BYTE	0x0000
+#define CMD_ITA_WORD	0x0400
+#define CMD_ITA_DWORD	0x0800
+
+/* First Doubleword Offset (Image Transfer) */
+#define CMD_FDO_BYTE0	0x00000
+#define CMD_FDO_BYTE1	0x01000
+#define CMD_FDO_BYTE2	0x02000
+#define CMD_FDO_BYTE3	0x03000
+
+/* X Positive, Y Positive (Bit BLT) */
+#define CMD_XP		0x2000000
+#define CMD_YP		0x4000000
+
+/* 2D or 3D Select */
+#define CMD_2D		0x00000000
+#define CMD_3D		0x80000000
+
+/* The Mix ROPs (selected ones, not all 256)  */
+#if 0
+
+#define	ROP_0				(0x00<<17)
+#define	ROP_DSon			(0x11<<17)
+#define	ROP_DSna			(0x22<<17)
+#define	ROP_Sn				(0x33<<17)
+#define	ROP_SDna			(0x44<<17)
+#define	ROP_Dn				(0x55<<17)
+#define	ROP_DSx				(0x66<<17)
+#define	ROP_DSan			(0x77<<17)
+#define	ROP_DSa				(0x88<<17)
+#define	ROP_DSxn			(0x99<<17)
+#define	ROP_D				(0xaa<<17)
+#define	ROP_DSno			(0xbb<<17)
+#define	ROP_S				(0xcc<<17)
+#define	ROP_SDno			(0xdd<<17)
+#define	ROP_DSo				(0xee<<17)
+#define	ROP_1				(0xff<<17)
+
+/* ROP  ->  (ROP & P) | (D & ~P) */
+#define	ROP_0_PaDPnao    /* DPna     */	(0x0a<<17)
+#define	ROP_DSon_PaDPnao /* PDSPaox  */	(0x1a<<17)
+#define	ROP_DSna_PaDPnao /* DPSana   */	(0x2a<<17)
+#define	ROP_Sn_PaDPnao   /* SPDSxox  */	(0x3a<<17)
+#define	ROP_SDna_PaDPnao /* DPSDoax  */	(0x4a<<17)
+#define	ROP_Dn_PaDPnao   /* DPx      */	(0x5a<<17)
+#define	ROP_DSx_PaDPnao  /* DPSax    */	(0x6a<<17)
+#define	ROP_DSan_PaDPnao /* DPSDnoax */	(0x7a<<17)
+#define	ROP_DSa_PaDPnao  /* DSPnoa   */	(0x8a<<17)
+#define	ROP_DSxn_PaDPnao /* DPSnax   */	(0x9a<<17)
+#define	ROP_D_PaDPnao    /* D        */	(0xaa<<17)
+#define	ROP_DSno_PaDPnao /* DPSnao   */	(0xba<<17)
+#define	ROP_S_PaDPnao    /* DPSDxax  */	(0xca<<17)
+#define	ROP_SDno_PaDPnao /* DPSDanax */	(0xda<<17)
+#define	ROP_DSo_PaDPnao  /* DPSao    */ (0xea<<17)
+#define	ROP_1_PaDPnao    /* DPo      */	(0xfa<<17)
+
+
+/* S -> P */
+#define	ROP_DPon			(0x05<<17)
+#define	ROP_DPna			(0x0a<<17)
+#define	ROP_Pn				(0x0f<<17)
+#define	ROP_PDna			(0x50<<17)
+#define	ROP_DPx				(0x5a<<17)
+#define	ROP_DPan			(0x5f<<17)
+#define	ROP_DPa				(0xa0<<17)
+#define	ROP_DPxn			(0xa5<<17)
+#define	ROP_DPno			(0xaf<<17)
+#define	ROP_P				(0xf0<<17)
+#define	ROP_PDno			(0xf5<<17)
+#define	ROP_DPo				(0xfa<<17)
+
+/* ROP -> (ROP & S) | (~ROP & D) */
+#define ROP_DPSDxax			(0xca<<17)
+#define ROP_DSPnoa			(0x8a<<17)
+#define ROP_DPSao			(0xea<<17)
+#define ROP_DPSoa			(0xa8<<17)
+#define ROP_DSa				(0x88<<17)
+#define ROP_SSPxDSxax			(0xe8<<17)
+#define ROP_SDPoa			(0xc8<<17)
+#define ROP_DSPnao			(0xae<<17)
+#define ROP_SSDxPDxax			(0x8e<<17)
+#define ROP_DSo				(0xee<<17)
+#define ROP_SDPnao			(0xce<<17)
+#define ROP_SPDSxax			(0xac<<17)
+#define ROP_SDPnoa			(0x8c<<17)
+#define ROP_SDPao			(0xec<<17)
+
+/* ROP_sp -> (ROP_sp & S) | (D & ~S) */
+#define	ROP_0_SaDSnao    /* DSna     */	(0x22<<17)
+#define	ROP_DPa_SaDSnao  /* DPSnoa   */	(0xa2<<17)
+#define	ROP_PDna_SaDSnao /* DSPDoax  */	(0x62<<17)
+#define	ROP_P_SaDSnao    /* DSPDxax  */	(0xe2<<17)
+#define	ROP_DPna_SaDSnao /* DPSana   */	(0x2a<<17)
+#define	ROP_D_SaDSnao    /* D        */	(0xaa<<17)
+#define	ROP_DPx_SaDSnao  /* DPSax    */	(0x6a<<17)
+#define	ROP_DPo_SaDSnao  /* DPSao    */	(0xea<<17)
+#define	ROP_DPon_SaDSnao /* SDPSaox  */	(0x26<<17)
+#define	ROP_DPxn_SaDSnao /* DSPnax   */	(0xa6<<17)
+#define	ROP_Dn_SaDSnao   /* DSx      */	(0x66<<17)
+#define	ROP_PDno_SaDSnao /* SDPSanax */	(0xe6<<17)
+#define	ROP_Pn_SaDSnao   /* PSDPxox  */	(0x2e<<17)
+#define	ROP_DPno_SaDSnao /* DSPnao   */	(0xae<<17)
+#define	ROP_DPan_SaDSnao /* SDPSnoax */	(0x6e<<17)
+#define	ROP_1_SaDSnao    /* DSo      */	(0xee<<17)
+
+#endif
+
+#if 0
+
+typedef struct {
+   unsigned char r, g, b;
+}
+LUTENTRY;
+
+#endif /* 0 */
+
+#if 0  /* delete me 3.9Nn */
+/* Wait until "v" queue entries are free */
+#define	WaitQueue(v)	 if (ps3v->NoPCIRetry) { do { mem_barrier(); \
+	while (((IN_SUBSYS_STAT()) & 0x1f00) < (((v)+2) << 8)); \
+	} while (0); }
+
+/* Wait until GP is idle and queue is empty */
+#define	WaitIdleEmpty()  do { mem_barrier(); \
+	while ((IN_SUBSYS_STAT() & 0x3f00) != 0x3000); } while (0)
+
+/* Wait until GP is idle */
+#define WaitIdle()       do { mem_barrier(); while (!(IN_SUBSYS_STAT() & 0x2000)); } while (0)
+
+/* Wait until Command FIFO is empty */
+#define WaitCommandEmpty()       do { mem_barrier(); \
+	while (!(((((mmtr)s3vMmioMem)->subsys_regs.regs.adv_func_cntl)) & 0x200)); } while (0)
+
+/* Wait until a DMA transfer is done */ 
+#define WaitDMAEmpty()    do { mem_barrier(); while  ((((mmtr)s3vMmioMem)->dma_regs.regs.cmd.write_pointer) != (((mmtr)s3vMmioMem)->dma_regs.regs.cmd.read_pointer)); } while(0)
+#endif /* 0 */
+
+
+#define MAXLOOP 0xffffff /* timeout value for engine waits, ~6 secs */
+
+/* Wait until "v" queue entries are free */
+#define	WaitQueue(v) \
+  if (ps3v->NoPCIRetry) { \
+    do { int loop=0; mem_barrier(); \
+         while ((((IN_SUBSYS_STAT()) & 0x1f00) < (((v)+2) << 8)) && (loop++<MAXLOOP)); \
+         if (loop >= MAXLOOP) S3VGEReset(pScrn,1,__LINE__,__FILE__); \
+    } while (0); }
+
+/* Wait until GP is idle and queue is empty */
+#define	WaitIdleEmpty()  \
+  do { int loop=0; mem_barrier(); \
+       while (((IN_SUBSYS_STAT() & 0x3f00) != 0x3000) && (loop++<MAXLOOP)); \
+       if (loop >= MAXLOOP) S3VGEReset(pScrn,1,__LINE__,__FILE__); \
+  } while (0)
+
+/* Wait until GP is idle */
+#define WaitIdle() \
+  do { int loop=0; mem_barrier(); \
+       while ((!(IN_SUBSYS_STAT() & 0x2000)) && (loop++<MAXLOOP)); \
+         if (loop >= MAXLOOP) S3VGEReset(pScrn,1,__LINE__,__FILE__); \
+  } while (0)
+
+
+/* Wait until Command FIFO is empty */
+#define WaitCommandEmpty()       do { int loop=0; mem_barrier(); 			\
+	if (ps3v->Chipset == S3_ViRGE_GX2 || ps3v->Chipset == S3_ViRGE_MX || ps3v->Chipset == S3_ViRGE_MXP) 		\
+	     while ((!(((((mmtr)s3vMmioMem)->subsys_regs.regs.adv_func_cntl)) & 0x400)) && (loop++<MAXLOOP));	\
+	  else 										\
+	     while ((!(((((mmtr)s3vMmioMem)->subsys_regs.regs.adv_func_cntl)) & 0x200)) && (loop++<MAXLOOP));	\
+          if (loop >= MAXLOOP) S3VGEReset(pScrn,1,__LINE__,__FILE__); \
+	} while (0)
+
+/* Wait until a DMA transfer is done */ 
+#define WaitDMAEmpty() \
+  do { int loop=0; mem_barrier(); \
+       while  (((((mmtr)s3vMmioMem)->dma_regs.regs.cmd.write_pointer) != (((mmtr)s3vMmioMem)->dma_regs.regs.cmd.read_pointer)) && (loop++<MAXLOOP)); \
+       if (loop >= MAXLOOP) S3VGEReset(pScrn,1,__LINE__,__FILE__); \
+  } while(0)
+
+      
+#if 0
+
+#ifndef NULL
+#define NULL	0
+
+#endif /* NULL */
+
+
+#endif /* 0 */
+
+
+
+
+#define RGB8_PSEUDO      (-1)
+#define RGB16_565         0
+#define RGB16_555         1
+#define RGB32_888         2
+
+#endif /* _REGS3V_H */
+

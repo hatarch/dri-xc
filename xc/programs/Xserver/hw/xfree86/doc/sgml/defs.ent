@@ -1,0 +1,15 @@
+<!-- $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/defs.ent,v 1.4 1999/08/21 14:08:30 dawes Exp $ -->
+
+<!-- shared entity definitions for the XFree86 documentation -->
+
+<!-- XFree86 version string -->
+<!ENTITY relvers CDATA "3.9.16">
+<!ENTITY prevrelvers CDATA "3.9.15">
+<!ENTITY srcvers CDATA "3916">
+<!ENTITY prevsrcvers CDATA "3915">
+
+<!-- Swap these for the next snapshot -->
+<!ENTITY % firstsnap 'IGNORE'>
+<!ENTITY % latersnap 'INCLUDE'>
+
+

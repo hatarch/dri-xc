@@ -1,0 +1,444 @@
+# Dutch messages for FreeType.
+# Copyright (C) 1998 Gertjan de Back
+# Gertjan de Back <Gertjan.de.Back@pi.net>, 1998.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: FreeType 1.0\n"
+"POT-Creation-Date: 1998-10-08 17:57+0000\n"
+"PO-Revision-Date: 1998-01-21\n"
+"Last-Translator: Gertjan de Back <gertjan.de.back@pi.net>\n"
+"Language-Team: Dutch\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=8859-1\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: lib/extend/ftxerr18.c:44
+msgid "Successful function call, no error."
+msgstr "Functieaanroep succesvol."
+
+#: lib/extend/ftxerr18.c:47
+msgid "Invalid face handle."
+msgstr "Ongeldige Face handle."
+
+#: lib/extend/ftxerr18.c:49
+msgid "Invalid instance handle."
+msgstr "Ongeldige Instance handle."
+
+#: lib/extend/ftxerr18.c:51
+msgid "Invalid glyph handle."
+msgstr "Ongeldige Glyph handle."
+
+#: lib/extend/ftxerr18.c:53
+msgid "Invalid charmap handle."
+msgstr "Ongeldige Charmap handle."
+
+#: lib/extend/ftxerr18.c:55
+msgid "Invalid result address."
+msgstr "Ongeldig resultaat adres."
+
+#: lib/extend/ftxerr18.c:57
+msgid "Invalid glyph index."
+msgstr "Ongeldige Glyph index."
+
+#: lib/extend/ftxerr18.c:59
+msgid "Invalid argument."
+msgstr "Ongeldig argument."
+
+#: lib/extend/ftxerr18.c:61
+msgid "Could not open file."
+msgstr "Bestand kon niet geopend worden."
+
+#: lib/extend/ftxerr18.c:63
+msgid "File is not a TrueType collection."
+msgstr "Bestand is geen TrueType collectie."
+
+#: lib/extend/ftxerr18.c:66
+msgid "Mandatory table missing."
+msgstr "Vereiste tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:68
+msgid "Invalid horizontal metrics (hmtx table broken)."
+msgstr "Ongeldige horizontale metriek (hmtx tabel defect)."
+
+#: lib/extend/ftxerr18.c:70
+msgid "Invalid charmap format."
+msgstr "Ongeldig charmap opmaak."
+
+#: lib/extend/ftxerr18.c:73
+msgid "Invalid file format."
+msgstr "Ongeldige bestandsopmaak."
+
+#: lib/extend/ftxerr18.c:76
+msgid "Invalid engine."
+msgstr "Ongeldige FreeType engine."
+
+#: lib/extend/ftxerr18.c:78
+msgid "Too many extensions (max: 8)."
+msgstr "Te veel uitbreidingen (max: 8)."
+
+#: lib/extend/ftxerr18.c:80
+msgid "Extensions unsupported."
+msgstr "Uitbreiding niet ondersteund."
+
+#: lib/extend/ftxerr18.c:82
+msgid "Invalid extension id."
+msgstr "Ongeldige uitbreiding id."
+
+#: lib/extend/ftxerr18.c:85
+msgid "No vertical data in font."
+msgstr ""
+
+#: lib/extend/ftxerr18.c:88
+msgid "Maximum Profile (maxp) table missing."
+msgstr "`Maximum Profile (maxp)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:90
+msgid "Font Header (head) table missing."
+msgstr "`Font Header (head)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:92
+msgid "Horizontal Header (hhea) table missing."
+msgstr "`Horizontal Header (hhead)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:94
+msgid "Index to Location (loca) table missing."
+msgstr "`Index to Location (loca)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:96
+msgid "Naming (name) table missing."
+msgstr "`Naming (name)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:98
+msgid "Character to Glyph Index Mapping (cmap) tables missing."
+msgstr "`Character to Glyph Index Mapping (cmap)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:100
+msgid "Horizontal Metrics (hmtx) table missing."
+msgstr "`Horizontal Metrics (hmtx)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:102
+msgid "OS/2 table missing."
+msgstr "OS/2 tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:104
+msgid "PostScript (post) table missing."
+msgstr "`PostScript (post)' tabel ontbreekt."
+
+#: lib/extend/ftxerr18.c:109
+msgid "Out of memory."
+msgstr "Onvoldoende geheugen."
+
+#: lib/extend/ftxerr18.c:114
+msgid "Invalid file offset."
+msgstr "Bestand positie ongeldig."
+
+#: lib/extend/ftxerr18.c:116
+msgid "Invalid file read."
+msgstr "Lezen van bestand ongeldig."
+
+#: lib/extend/ftxerr18.c:118
+msgid "Invalid frame access."
+msgstr "Toegang tot frame ongeldig."
+
+#: lib/extend/ftxerr18.c:123
+msgid "Too many points."
+msgstr "Te veel punten."
+
+#: lib/extend/ftxerr18.c:125
+msgid "Too many contours."
+msgstr "Te veel contouren."
+
+#: lib/extend/ftxerr18.c:127
+msgid "Invalid composite glyph."
+msgstr "Samengestelde Glyph ongeldig."
+
+#: lib/extend/ftxerr18.c:129
+msgid "Too many instructions."
+msgstr "Te veel instructies."
+
+#: lib/extend/ftxerr18.c:134
+msgid "Invalid opcode."
+msgstr "Ongeldige opcode."
+
+#: lib/extend/ftxerr18.c:136
+msgid "Too few arguments."
+msgstr "Te weinig argumenten."
+
+#: lib/extend/ftxerr18.c:138
+msgid "Stack overflow."
+msgstr "Stack overloop."
+
+#: lib/extend/ftxerr18.c:140
+msgid "Code overflow."
+msgstr "Code overloop."
+
+#: lib/extend/ftxerr18.c:142
+msgid "Bad argument."
+msgstr "Foutief argument."
+
+#: lib/extend/ftxerr18.c:144
+msgid "Divide by zero."
+msgstr "Deling door nul."
+
+#: lib/extend/ftxerr18.c:146
+msgid "Storage overflow."
+msgstr "Opslag overloop."
+
+#: lib/extend/ftxerr18.c:148
+msgid "Control Value (cvt) table overflow."
+msgstr "`Control Value (cvt)' tabel overloop."
+
+#: lib/extend/ftxerr18.c:150
+msgid "Invalid reference."
+msgstr "Ongeldige referentie."
+
+#: lib/extend/ftxerr18.c:152
+msgid "Invalid distance."
+msgstr "Ongeldige afstand."
+
+#: lib/extend/ftxerr18.c:154
+msgid "Interpolate twilight points."
+msgstr "Interpolatie van schemer (twilight) punten."
+
+#: lib/extend/ftxerr18.c:156
+msgid "`DEBUG' opcode found."
+msgstr "`DEBUG'-opcode gevonden."
+
+#: lib/extend/ftxerr18.c:158
+msgid "`ENDF' in byte-code stream."
+msgstr "`ENDF' in bytecode-stroom."
+
+#: lib/extend/ftxerr18.c:160
+msgid "Out of code ranges."
+msgstr "Onvoldoende codegebieden."
+
+#: lib/extend/ftxerr18.c:162
+msgid "Nested function definitions."
+msgstr "Functiedefinities genest."
+
+#: lib/extend/ftxerr18.c:164
+msgid "Invalid code range."
+msgstr "Ongeldig codegebied."
+
+#: lib/extend/ftxerr18.c:166
+msgid "Invalid displacement."
+msgstr "Ongeldige verplaatsing."
+
+#: lib/extend/ftxerr18.c:168
+msgid "Endless loop encountered while executing instructions."
+msgstr ""
+
+#: lib/extend/ftxerr18.c:173
+msgid "Nested frame access."
+msgstr "Frame toegang genest."
+
+#: lib/extend/ftxerr18.c:175
+msgid "Invalid cache list."
+msgstr "Ongeldige cachelijst."
+
+#: lib/extend/ftxerr18.c:177
+msgid "Could not find context."
+msgstr "Context niet gevonden."
+
+#: lib/extend/ftxerr18.c:179
+msgid "Unlisted object."
+msgstr "Object niet aanwezig."
+
+#: lib/extend/ftxerr18.c:184
+msgid "Raster pool overflow."
+msgstr "Overloop van Raster pool."
+
+#: lib/extend/ftxerr18.c:186
+msgid "Raster: negative height encountered."
+msgstr "Raster: negatieve hoogte gevonden."
+
+#: lib/extend/ftxerr18.c:188
+msgid "Raster: invalid value."
+msgstr "Raster: ongeldige waarde."
+
+#: lib/extend/ftxerr18.c:190
+msgid "Raster not initialized."
+msgstr "Raster niet geinitialiseerd."
+
+#: lib/extend/ftxerr18.c:195
+msgid "Invalid kerning (kern) table format."
+msgstr "Ongeldige `Kerning (kern)' tabel opmaak."
+
+#: lib/extend/ftxerr18.c:197
+msgid "Invalid kerning (kern) table."
+msgstr "Ongeldige `Kerning (kern)' tabel."
+
+#: lib/extend/ftxerr18.c:199
+msgid "Invalid PostScript (post) table format."
+msgstr "Ongeldige `PostScript (post)' tabel opmaak."
+
+#: lib/extend/ftxerr18.c:201
+msgid "Invalid PostScript (post) table."
+msgstr "Ongeldige `PostScript (post)' tabel."
+
+#: lib/extend/ftxerr18.c:208
+msgid "Invalid Error Number."
+msgstr "Ongeldig foutnummer."
+
+#: test/fterror.c:59
+msgid "Start of fterror.\n"
+msgstr "Begin van fterror.\n"
+
+#: test/fterror.c:67
+msgid "End of fterror.\n"
+msgstr "Einde van fterror.\n"
+
+#: test/ftdump.c:145 test/ftlint.c:197
+msgid "Could not create glyph container.\n"
+msgstr "Aanmaken Glyph container mislukt.\n"
+
+#: test/ftdump.c:152
+msgid " Could not create instance.\n"
+msgstr "Aanmaken Instance mislukt.\n"
+
+#: test/ftdump.c:158
+msgid "Could not create 2nd instance.\n"
+msgstr "Aanmaken tweede Instance mislukt.\n"
+
+#: test/ftdump.c:162
+msgid "Memory footprint statistics:\n"
+msgstr "Statistieken gheugengebruik:\n"
+
+#. NOTE: In our current implementation, the face's execution
+#. context object is created lazily with the first
+#. instance.  However, all later instances share the
+#. the same context.
+#: test/ftdump.c:170
+msgid "face object"
+msgstr "Face object"
+
+#: test/ftdump.c:171
+msgid "glyph_object"
+msgstr "Glyph object"
+
+#: test/ftdump.c:172
+msgid "instance object"
+msgstr "Instance object"
+
+#: test/ftdump.c:176
+msgid "exec. context object"
+msgstr "uitvoerbare context object"
+
+#: test/ftdump.c:182
+msgid "total memory usage"
+msgstr "totaal geheugengebruik"
+
+#: test/ftdump.c:259
+msgid "font name table entries\n"
+msgstr "namentabel in lettertype\n"
+
+#: test/ftdump.c:288
+msgid "character map encodings\n"
+msgstr "tekencodering tabellen\n"
+
+#: test/ftdump.c:294 test/ftdump.c:435
+msgid "The file doesn't seem to have any encoding table.\n"
+msgstr "Het bestand schijnt geen codering tabellen te bevatten.\n"
+
+#: test/ftdump.c:298 test/ftdump.c:439
+#, c-format
+msgid ""
+"There are %d encodings:\n"
+"\n"
+msgstr ""
+"Er zijn %d coderingen:\n"
+"\n"
+
+#: test/ftdump.c:303
+#, c-format
+msgid "encoding %2d: "
+msgstr "codering %2d: "
+
+#: test/ftdump.c:330 test/ftdump.c:339 test/ftdump.c:402
+#, c-format
+msgid "Unknown %d"
+msgstr "Onbekend %d"
+
+#: test/ftdump.c:409
+msgid "Unknown"
+msgstr "Onbekend"
+
+#: test/ftdump.c:429
+msgid "ftxcmap test\n"
+msgstr ""
+
+#: test/ftdump.c:445
+#, fuzzy, c-format
+msgid "encoding %2d:\n"
+msgstr "codering %2d: "
+
+#: test/ftdump.c:481
+msgid "ftdump: simple TrueType Dumper -- part of the FreeType project\n"
+msgstr ""
+"ftdump: eenvoudige TrueType dumper -- onderdeel van het FreeType project\n"
+
+#: test/ftdump.c:484
+#, c-format
+msgid ""
+"Usage: %s fontname[.ttf|.ttc]\n"
+"\n"
+msgstr ""
+"Gebruik: %s fontname[.ttf|.ttc]\n"
+"\n"
+
+#: test/ftdump.c:515 test/ftlint.c:125
+#, c-format
+msgid "Error while initializing engine: %s\n"
+msgstr "Fout bij het starten van de FreeType engine: %s\n"
+
+#: test/ftdump.c:531
+#, c-format
+msgid "Error while opening %s.\n"
+msgstr "Fout bij het openen van %s.\n"
+
+#: test/ftdump.c:532 test/ftlint.c:182 test/ftlint.c:199 test/ftlint.c:211
+#: test/ftlint.c:225
+#, c-format
+msgid "FreeType error message: %s\n"
+msgstr "FreeType foutmelding: %s\n"
+
+#: test/ftlint.c:87
+msgid ""
+"ftlint: simple TrueType instruction tester -- part of the FreeType project\n"
+msgstr ""
+"ftlint: TrueType instructie tester -- onderdeel van het FreeType project\n"
+
+#: test/ftlint.c:90
+#, c-format
+msgid "Usage: %s ppem fontname[.ttf|.ttc] [fontname2..]\n"
+msgstr ""
+"Gebruik: %s ppem fontname[.ttf|.ttc] [fontname2..]\n"
+"\n"
+
+#: test/ftlint.c:180
+msgid "Could not find or open file.\n"
+msgstr "Bestand niet gevonden of openen mislukt.\n"
+
+#: test/ftlint.c:209
+msgid "Could not create instance.\n"
+msgstr "Aanmaken Instance mislukt.\n"
+
+#: test/ftlint.c:223
+#, c-format
+msgid "Could not set point size to %d.\n"
+msgstr "Instellen puntgrootte %d mislukt.\n"
+
+#: test/ftlint.c:239
+#, c-format
+msgid "glyph %4u: %s\n"
+msgstr "Glyph %4u: %s\n"
+
+#: test/ftlint.c:252
+msgid "1 fail.\n"
+msgstr "1 misser.\n"
+
+#: test/ftlint.c:254
+#, c-format
+msgid "%d fails.\n"
+msgstr "%d missers.\n"

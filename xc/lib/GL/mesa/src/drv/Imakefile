@@ -1,0 +1,26 @@
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.2 1999/06/27 14:07:29 dawes Exp $
+XCOMM $PI: xc/lib/GL/mesa/src/drv/Imakefile,v 1.3 1999/06/14 21:10:41 faith Exp $
+
+#define DoNormalLib NormalLibGlx
+#define DoSharedLib SharedLibGlx
+#define DoExtraLib SharedLibGlx
+#define DoDebugLib DebugLibGlx
+#define DoProfileLib ProfileLibGlx
+
+#define IHaveSubdirs
+#define PassCDebugFlags
+
+#if GlxUseBuiltInDRIDriver
+#if GlxBuiltInGamma
+DRIVER = gamma
+#endif
+
+SUBDIRS = $(DRIVER)
+#else
+SUBDIRS = gamma
+#endif
+
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
+
+DependTarget()

@@ -1,0 +1,92 @@
+                        README for XFree86[tm] 3.9.16
+
+                          The XFree86 Project, Inc
+
+                               31 August 1999
+
+                                  Abstract
+
+     XFree86 is a port of X11R6.4 that supports several UNIX(R) and
+     UNIX-like operating systems on Intel and other platforms.
+
+1.  What is XFree86 3.9.16?
+
+XFree86 3.9.16 is a ``work in progress'' snapshot of the XFree86 4.0 develop-
+ment code.  It is one of in a series of snapshot releases leading up the the
+4.0 release.  The plan is to release a new snapshot every four to six weeks.
+The target audience for this release is developers and others who are com-
+fortable on the bleeding edge.  This release is not targeted at beginners.
+Also, most end users will find life easier using our latest 3.3.x release.
+While we welcome bug reports and feedback about this release, we don't have
+the resources to provide user-level support for it.  If you're not comfort-
+able dealing with those sorts of things yourself, then the snapshot releases
+are probably not for you.
+
+This code is very much work in progress.  Many of the interfaces may change
+without notice between now and the 4.0 release.  The driver design has
+changed significantly compared with the 3.3.x versions, and only a small num-
+ber of drivers have been converted so far.  That means that this release does
+not support a wide range of video hardware.  Some of the drivers and new fea-
+tures are well developed and reasonably stable, while others are not.
+
+Information on this release's features and their status can be found in the
+Release Notes.
+
+2.  Redistribution of the Snapshots
+
+While the XFree86 License doesn't prohibit vendors and others redistributing
+binaries of this release, we don't recommend it.  We ask that if you do dis-
+tribute such binaries, you make it clear that people using then should con-
+tact you for support and not XFree86.
+
+3.  Developers
+
+If you would like to work on the development on XFree86 4.0, then it is rec-
+ommended that you join the XFree86 development team
+<URL:http://www.xfree86.org:/developer.html>.  That way you will have access
+to the latest source and to other developers.
+
+4.  How to get XFree86 3.9.16
+
+XFree86 3.9.16 can be found at the XFree86 ftp server
+<URL:ftp://ftp.xfree86.org/pub/XFree86/snapshots/3.9.16/>, and at mirrors of
+this server.  This snapshot is available primarily in source form.  Binaries
+for some platforms may be made available at a later time.
+
+The source for version 3.9.16 is split into three tarballs: X3916src-1.tgz,
+X3916src-2.tgz, X3916src-3.tgz.  The first contains everything except the
+fonts and general X11 documentation.  It is sufficient for building XFree86
+is you already have a set of fonts.  The second contains the fonts and the
+source for the general X11 documentation.  The third contains the general X11
+documentation in hardcopy format.
+
+A source patch relative to version 3.9.15 is also available.  Because of its
+size, it is split into two parts.  The patch files are 3.9.15-3.9.16.diff1.gz
+and 3.9.15-3.9.16.diff2.gz.  These patches should be applied to a clean
+3.9.15 source tree, working from the directory containing the xc/ directory.
+The patches should be applied by running:
+
+     gunzip < 3.9.15-3.9.16.diff1.gz | patch -p0 -E
+     gunzip < 3.9.15-3.9.16.diff2.gz | patch -p0 -E
+     rm -fr xc/fonts/scaled/Type1/latin2
+
+The contrib part of the distribution can be found in the following tarball:
+X3916contrib.tgz.
+
+To format the XFree86 documentation, the latest version of our doctools pack-
+age.  That is available as doctools-1.1.tgz.
+
+5.  Reporting Bugs
+
+Bugs should be reported to <XFree86@XFree86.org>.  Before reporting bugs,
+please check the X server log file, which can be found at
+/var/log/XFree86.0.log on most platforms.  If you can't resolve the problem
+yourself, send the entire log file with your bug report.  Please don't edit
+out what you think might not be important.  The information contained in the
+log file is there to make it easier for the developers to determine what is
+going wrong when there are problems.
+
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.98 1999/08/31 09:09:56 dawes Exp $
+
+
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.99 1999/08/31 09:11:05 dawes Exp $

@@ -1,0 +1,98 @@
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.9 1999/07/10 07:24:35 dawes Exp $
+XCOMM $PI: xc/lib/GL/Imakefile,v 1.11 1999/06/14 21:10:34 faith Exp $
+
+#define IHaveSubdirs
+#define PassCDebugFlags
+
+#define DoNormalLib NormalLibGlx
+#define DoSharedLib SharedLibGlx
+#define DoExtraLib SharedLibGlx
+#define DoDebugLib DebugLibGlx
+#define DoProfileLib ProfileLibGlx
+
+#if BuildXF86DRI
+DRIDIRS = dri
+MESADIRS = mesa/src
+#endif
+SUBDIRS = glx $(DRIDIRS) $(MESADIRS)
+
+#ifdef SharedGLReqs
+REQUIREDLIBS = SharedGLReqs
+#endif
+
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
+
+     LIBNAME = GL
+     SOREV   = $(SOGLREV)
+
+     GLXOBJS = glx/?*.o
+    GLXUOBJS = glx/unshared/?*.o
+    GLXDOBJS = glx/debugger/?*.o
+    GLXPOBJS = glx/profiled/?*.o
+    GLXDONES = glx/DONE
+
+#if BuildXF86DRI
+     DRIOBJS = dri/?*.o
+    DRIUOBJS = dri/unshared/?*.o
+    DRIDOBJS = dri/debugger/?*.o
+    DRIPOBJS = dri/profiled/?*.o
+    DRIDONES = dri/DONE
+
+     DRMOBJS = dri/drm/?*.o
+    DRMUOBJS = dri/drm/unshared/?*.o
+    DRMDOBJS = dri/drm/debugger/?*.o
+    DRMPOBJS = dri/drm/profiled/?*.o
+    DRMDONES = dri/drm/DONE
+#if !GlxUseSGISI
+#if GlxBuiltInGamma
+     DRVOBJS = mesa/src/drv/gamma/?*.o
+    DRVUOBJS = mesa/src/drv/gamma/unshared/?*.o
+    DRVDOBJS = mesa/src/drv/gamma/debugger/?*.o
+    DRVPOBJS = mesa/src/drv/gamma/profiled/?*.o
+    DRVDONES = mesa/src/drv/gamma/DONE
+#elif GlxBuiltInMesa
+     DRVOBJS = mesa/src/?*.o mesa/src/X/?*.o
+    DRVUOBJS = mesa/src/unshared/?*.o mesa/src/X/unshared/?*.o
+    DRVDOBJS = mesa/src/debugger/?*.o mesa/src/X/debugger/?*.o
+    DRVPOBJS = mesa/src/profiled/?*.o mesa/src/X/profiled/?*.o
+    DRVDONES = mesa/src/DONE mesa/src/X/DONE
+#endif
+#endif
+#endif
+
+#ifdef OS2Architecture
+        OBJS = $(LIBNAME).a
+#else
+        OBJS = $(GLXOBJS)  $(DRIOBJS)  $(DRMOBJS)  $(DRVOBJS)
+#endif
+#if HasSharedLibraries
+       UOBJS = $(GLXUOBJS) $(DRIUOBJS) $(DRMUOBJS) $(DRVUOBJS)
+#else
+       UOBJS = $(OBJS)
+#endif
+       DOBJS = $(GLXDOBJS) $(DRIDOBJS) $(DRMDOBJS) $(DRVDOBJS)
+       POBJS = $(GLXPOBJS) $(DRIPOBJS) $(DRMPOBJS) $(DRVPOBJS)
+       DONES = $(GLXDONES) $(DRIDONES) $(DRMDONES) $(DRVDONES)
+
+#include <Library.tmpl>
+
+#undef _LinkBuildLibrary
+#define _LinkBuildLibrary(lib) LinkBuildLibrary(lib)
+
+#if NormalLibGlx
+NormalDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(UOBJS))
+InstallLibrary($(LIBNAME),$(USRLIBDIR))
+#endif
+#if SharedLibGlx
+SharedDepLibraryTarget($(LIBNAME),$(SOREV),$(SUBDIRS) $(DONES),$(OBJS),.,.)
+InstallSharedLibrary($(LIBNAME),$(SOREV),$(SHLIBDIR))
+#endif
+#if DebugLibGlx
+DebuggedDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(DOBJS))
+InstallLibrary($(LIBNAME)_d,$(USRLIBDIR))
+#endif
+#if ProfileLibGlx
+ProfiledDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(POBJS))
+InstallLibrary($(LIBNAME)_p,$(USRLIBDIR))
+#endif

@@ -1,0 +1,446 @@
+# German messages for FreeType.
+# Copyright (C) 1997-1998 Erwin Dieterich
+# Erwin Dieterich <Erwin.Dieterich.ED@Bayer-AG.de>, 1997-1998.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: FreeType 1.0\n"
+"POT-Creation-Date: 1998-10-08 17:57+0000\n"
+"PO-Revision-Date: 1998-01-21\n"
+"Last-Translator: Erwin Dieterich <Erwin.Dieterich.ED@Bayer-AG.de>\n"
+"Language-Team: German\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=iso-8859-1\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: lib/extend/ftxerr18.c:44
+msgid "Successful function call, no error."
+msgstr "Funktionsaufruf erfolgreich."
+
+#: lib/extend/ftxerr18.c:47
+msgid "Invalid face handle."
+msgstr "Ungültiger Oberflächen-Henkel."
+
+#: lib/extend/ftxerr18.c:49
+msgid "Invalid instance handle."
+msgstr "Ungültiger Instanzen-Henkel."
+
+#: lib/extend/ftxerr18.c:51
+msgid "Invalid glyph handle."
+msgstr "Ungültiger Glyph-Henkel."
+
+#: lib/extend/ftxerr18.c:53
+msgid "Invalid charmap handle."
+msgstr "Ungültiger Charmap-Henkel."
+
+#: lib/extend/ftxerr18.c:55
+msgid "Invalid result address."
+msgstr "Ungültige Ergebnis-Adresse."
+
+#: lib/extend/ftxerr18.c:57
+msgid "Invalid glyph index."
+msgstr "Ungültiger Glyph-Index."
+
+#: lib/extend/ftxerr18.c:59
+msgid "Invalid argument."
+msgstr "Ungültiger Übergabeparameter"
+
+#: lib/extend/ftxerr18.c:61
+msgid "Could not open file."
+msgstr "Datei konnte nicht geöffnet werden."
+
+#: lib/extend/ftxerr18.c:63
+msgid "File is not a TrueType collection."
+msgstr "Datei ist keine TrueType-Collection."
+
+#: lib/extend/ftxerr18.c:66
+msgid "Mandatory table missing."
+msgstr "Eine obligatorische Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:68
+msgid "Invalid horizontal metrics (hmtx table broken)."
+msgstr "Ungültige horizontale Metrik (hmtx-Tabelle defekt)."
+
+#: lib/extend/ftxerr18.c:70
+msgid "Invalid charmap format."
+msgstr "Ungültiges Charmap-Format."
+
+#: lib/extend/ftxerr18.c:73
+msgid "Invalid file format."
+msgstr "Unerlaubtes Dateiformat."
+
+#: lib/extend/ftxerr18.c:76
+msgid "Invalid engine."
+msgstr "Unerlaubte FreeType-Maschine (engine)."
+
+#: lib/extend/ftxerr18.c:78
+msgid "Too many extensions (max: 8)."
+msgstr "Zu viele Erweiterungen (max: 8)."
+
+#: lib/extend/ftxerr18.c:80
+msgid "Extensions unsupported."
+msgstr "Erweiterungen nicht unterstützt."
+
+#: lib/extend/ftxerr18.c:82
+msgid "Invalid extension id."
+msgstr "Unerlaubte ID einer Erweiterung."
+
+#: lib/extend/ftxerr18.c:85
+msgid "No vertical data in font."
+msgstr "Keine vertikale Informationen in der Schrift."
+
+#: lib/extend/ftxerr18.c:88
+msgid "Maximum Profile (maxp) table missing."
+msgstr "`Maximum Profile (maxp)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:90
+msgid "Font Header (head) table missing."
+msgstr "`Font Header (head)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:92
+msgid "Horizontal Header (hhea) table missing."
+msgstr "`Horizontal Header (hhea)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:94
+msgid "Index to Location (loca) table missing."
+msgstr "`Index to Location (loca)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:96
+msgid "Naming (name) table missing."
+msgstr "`Naming (name)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:98
+msgid "Character to Glyph Index Mapping (cmap) tables missing."
+msgstr "`Character to Glyph Index Mapping (cmap)'-Tabellen fehlen."
+
+#: lib/extend/ftxerr18.c:100
+msgid "Horizontal Metrics (hmtx) table missing."
+msgstr "`Horizontal Metrics (hmtx)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:102
+msgid "OS/2 table missing."
+msgstr "OS/2-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:104
+msgid "PostScript (post) table missing."
+msgstr "`PostScript (post)'-Tabelle fehlt."
+
+#: lib/extend/ftxerr18.c:109
+msgid "Out of memory."
+msgstr "Zu wenig Speicher."
+
+#: lib/extend/ftxerr18.c:114
+msgid "Invalid file offset."
+msgstr "Unerlaubter Datei-Abstand."
+
+#: lib/extend/ftxerr18.c:116
+msgid "Invalid file read."
+msgstr "Unerlaubtes Lesen in der Datei."
+
+#: lib/extend/ftxerr18.c:118
+msgid "Invalid frame access."
+msgstr "Unerlaubte Rahmen-Anforderung."
+
+#: lib/extend/ftxerr18.c:123
+msgid "Too many points."
+msgstr "Zu viele Punkte."
+
+#: lib/extend/ftxerr18.c:125
+msgid "Too many contours."
+msgstr "Zu viele Konturen."
+
+#: lib/extend/ftxerr18.c:127
+msgid "Invalid composite glyph."
+msgstr "Ungültiges zusammengesetztes Glyph."
+
+#: lib/extend/ftxerr18.c:129
+msgid "Too many instructions."
+msgstr "Zu viele Anleitungen (instructions)."
+
+#: lib/extend/ftxerr18.c:134
+msgid "Invalid opcode."
+msgstr "Unerlaubter Opcode."
+
+#: lib/extend/ftxerr18.c:136
+msgid "Too few arguments."
+msgstr "Zu wenig Übergabeparameter."
+
+#: lib/extend/ftxerr18.c:138
+msgid "Stack overflow."
+msgstr "Stack-Überlauf."
+
+#: lib/extend/ftxerr18.c:140
+msgid "Code overflow."
+msgstr "Code-Überlauf."
+
+#: lib/extend/ftxerr18.c:142
+msgid "Bad argument."
+msgstr "Falscher Übergabeparameter."
+
+#: lib/extend/ftxerr18.c:144
+msgid "Divide by zero."
+msgstr "Division durch Null."
+
+#: lib/extend/ftxerr18.c:146
+msgid "Storage overflow."
+msgstr "Speicher-Überlauf."
+
+#: lib/extend/ftxerr18.c:148
+msgid "Control Value (cvt) table overflow."
+msgstr "Überlauf der `Control Value (cvt)'-Tabelle."
+
+#: lib/extend/ftxerr18.c:150
+msgid "Invalid reference."
+msgstr "Unerlaubte Referenz."
+
+#: lib/extend/ftxerr18.c:152
+msgid "Invalid distance."
+msgstr "Unerlaubter Abstand."
+
+#: lib/extend/ftxerr18.c:154
+msgid "Interpolate twilight points."
+msgstr "Interpolation von Zwielicht-Punkten. (??)"
+
+#: lib/extend/ftxerr18.c:156
+msgid "`DEBUG' opcode found."
+msgstr "`DEBUG'-Opcode gefunden."
+
+#: lib/extend/ftxerr18.c:158
+msgid "`ENDF' in byte-code stream."
+msgstr "`ENDF' in Byte-Code-Strom."
+
+#: lib/extend/ftxerr18.c:160
+msgid "Out of code ranges."
+msgstr "Außerhalb des Code-Bereichs."
+
+#: lib/extend/ftxerr18.c:162
+msgid "Nested function definitions."
+msgstr "Verschachtelte Funktions-Definitionen."
+
+#: lib/extend/ftxerr18.c:164
+msgid "Invalid code range."
+msgstr "Unerlaubter Code-Bereich."
+
+#: lib/extend/ftxerr18.c:166
+msgid "Invalid displacement."
+msgstr "Unerlaubte Deplazierung."
+
+#: lib/extend/ftxerr18.c:168
+msgid "Endless loop encountered while executing instructions."
+msgstr ""
+"Unendliche Schleife entdeckt beim Ausführen \n"
+"der Anleitungen (instructions)."
+
+#: lib/extend/ftxerr18.c:173
+msgid "Nested frame access."
+msgstr "Verschachtelter Rahmen-Zugriff."
+
+#: lib/extend/ftxerr18.c:175
+msgid "Invalid cache list."
+msgstr "Ungütlige Cache-Liste."
+
+#: lib/extend/ftxerr18.c:177
+msgid "Could not find context."
+msgstr "Der Zusammenhang (context) konnte nicht gefunden werden."
+
+#: lib/extend/ftxerr18.c:179
+msgid "Unlisted object."
+msgstr "Objekt ist nicht aufgeführt."
+
+#: lib/extend/ftxerr18.c:184
+msgid "Raster pool overflow."
+msgstr "Überlauf des Raster-Pools."
+
+#: lib/extend/ftxerr18.c:186
+msgid "Raster: negative height encountered."
+msgstr "Raster: Negative Höhe gefunden."
+
+#: lib/extend/ftxerr18.c:188
+msgid "Raster: invalid value."
+msgstr "Raster: Ungültiger Wert."
+
+#: lib/extend/ftxerr18.c:190
+msgid "Raster not initialized."
+msgstr "Raster nicht initialisiert."
+
+#: lib/extend/ftxerr18.c:195
+msgid "Invalid kerning (kern) table format."
+msgstr "Ungültiges Format der `Kerning (kern)'-Tabelle."
+
+#: lib/extend/ftxerr18.c:197
+msgid "Invalid kerning (kern) table."
+msgstr "Ungültige `Kerning (kern)'-Tabelle."
+
+#: lib/extend/ftxerr18.c:199
+msgid "Invalid PostScript (post) table format."
+msgstr "Ungültiges Format der `PostScript (post)'-Tabelle."
+
+#: lib/extend/ftxerr18.c:201
+msgid "Invalid PostScript (post) table."
+msgstr "Ungültige `PostScript (post)'-Tabelle."
+
+#: lib/extend/ftxerr18.c:208
+msgid "Invalid Error Number."
+msgstr "Ungültige Fehler-Zahl."
+
+#: test/fterror.c:59
+msgid "Start of fterror.\n"
+msgstr "Beginn von fterror.\n"
+
+#: test/fterror.c:67
+msgid "End of fterror.\n"
+msgstr "Ende von fterror.\n"
+
+#: test/ftdump.c:145 test/ftlint.c:197
+msgid "Could not create glyph container.\n"
+msgstr "Konnte den Glyph-Container nicht erzeugen.\n"
+
+#: test/ftdump.c:152
+msgid " Could not create instance.\n"
+msgstr "Konnte die Instanz nicht erzeugen.\n"
+
+#: test/ftdump.c:158
+msgid "Could not create 2nd instance.\n"
+msgstr "Die zweite Instanz konnte nicht erzeugt werden.\n"
+
+#: test/ftdump.c:162
+msgid "Memory footprint statistics:\n"
+msgstr "Speicherabdruck-Statistik:\n"
+
+#. NOTE: In our current implementation, the face's execution
+#. context object is created lazily with the first
+#. instance.  However, all later instances share the
+#. the same context.
+#: test/ftdump.c:170
+msgid "face object"
+msgstr "Oberflächen-Objekt"
+
+#: test/ftdump.c:171
+msgid "glyph_object"
+msgstr "Glyph-Objekt"
+
+#: test/ftdump.c:172
+msgid "instance object"
+msgstr "Instanz-Objekt"
+
+#: test/ftdump.c:176
+msgid "exec. context object"
+msgstr "Ausführbarer Kontext-Objekt"
+
+#: test/ftdump.c:182
+msgid "total memory usage"
+msgstr "Gesamtverbrauch an Speicher"
+
+#: test/ftdump.c:259
+msgid "font name table entries\n"
+msgstr "Einträge in der Names-Tabelle der Schrift\n"
+
+#: test/ftdump.c:288
+msgid "character map encodings\n"
+msgstr "Zeichen-Kodierungs-Tabellen\n"
+
+#: test/ftdump.c:294 test/ftdump.c:435
+msgid "The file doesn't seem to have any encoding table.\n"
+msgstr "Diese Datei enthält anscheinend keine cmap-Tabelle.\n"
+
+#: test/ftdump.c:298 test/ftdump.c:439
+#, c-format
+msgid ""
+"There are %d encodings:\n"
+"\n"
+msgstr ""
+"Es gibt %d Kodierungen:\n"
+"\n"
+
+#: test/ftdump.c:303
+#, c-format
+msgid "encoding %2d: "
+msgstr "Kodierung %2d: "
+
+#: test/ftdump.c:330 test/ftdump.c:339 test/ftdump.c:402
+#, c-format
+msgid "Unknown %d"
+msgstr "Unbekannt %d"
+
+#: test/ftdump.c:409
+msgid "Unknown"
+msgstr "Unbekannt"
+
+#: test/ftdump.c:429
+msgid "ftxcmap test\n"
+msgstr ""
+
+#: test/ftdump.c:445
+#, fuzzy, c-format
+msgid "encoding %2d:\n"
+msgstr "Kodierung %2d:\n"
+
+#: test/ftdump.c:481
+msgid "ftdump: simple TrueType Dumper -- part of the FreeType project\n"
+msgstr "ftdump: Ein einfacher TrueType Dumper -- Teil des FreeType-Projekts\n"
+
+#: test/ftdump.c:484
+#, c-format
+msgid ""
+"Usage: %s fontname[.ttf|.ttc]\n"
+"\n"
+msgstr ""
+"Verwendung: %s fontname[.ttf|.ttc]\n"
+"\n"
+
+#: test/ftdump.c:515 test/ftlint.c:125
+#, c-format
+msgid "Error while initializing engine: %s\n"
+msgstr "Fehler beim Starten von FreeType: %s\n"
+
+#: test/ftdump.c:531
+#, c-format
+msgid "Error while opening %s.\n"
+msgstr "Fehler beim Öffnen von %s.\n"
+
+#: test/ftdump.c:532 test/ftlint.c:182 test/ftlint.c:199 test/ftlint.c:211
+#: test/ftlint.c:225
+#, c-format
+msgid "FreeType error message: %s\n"
+msgstr "FreeType Fehlermeldung: %s\n"
+
+#: test/ftlint.c:87
+msgid ""
+"ftlint: simple TrueType instruction tester -- part of the FreeType project\n"
+msgstr ""
+"ftlint: Ein einfacher TrueType Instruktionen-Tester -- Teil des "
+"FreeType-Projekts\n"
+
+#: test/ftlint.c:90
+#, c-format
+msgid "Usage: %s ppem fontname[.ttf|.ttc] [fontname2..]\n"
+msgstr ""
+"Verwendung: %s ppem fontname[.ttf|.ttc] [fontname2..]\n"
+"\n"
+
+#: test/ftlint.c:180
+msgid "Could not find or open file.\n"
+msgstr "Datei konnte nicht gefunden oder geöffnet werden.\n"
+
+#: test/ftlint.c:209
+msgid "Could not create instance.\n"
+msgstr "Konnte die Instanz nicht erzeugen.\n"
+
+#: test/ftlint.c:223
+#, c-format
+msgid "Could not set point size to %d.\n"
+msgstr "Konnte die point size nicht auf %d setzen.\n"
+
+#: test/ftlint.c:239
+#, c-format
+msgid "glyph %4u: %s\n"
+msgstr "Glyph %4u: %s\n"
+
+#: test/ftlint.c:252
+msgid "1 fail.\n"
+msgstr "1 mal gescheitert.\n"
+
+#: test/ftlint.c:254
+#, c-format
+msgid "%d fails.\n"
+msgstr "%d mal gescheitert.\n"
