@@ -62,6 +62,12 @@ static void r128DDUpdateState(GLcontext *ctx)
 	fprintf(stderr, "r128DDUpdateState(%p)\n", ctx);
     }
 
+    /* Need to do this here to detect texture fallbacks before
+     * setting triangle functions.
+     */
+    if (r128ctx->dirty & R128_UPDATE_TEXSTATE)
+	r128UpdateHWState(r128ctx);
+
     if (ctx->NewState & INTERESTED) {
 	r128ChooseRenderState(ctx);
 	r128ChooseRasterSetupFunc(ctx);
@@ -626,11 +632,11 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
     case GL_TEXTURE_1D:
     case GL_TEXTURE_2D:
+    case GL_TEXTURE_3D:
 	/* This is handled in r128UpdateTex[01]State() */
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
 	break;
 
-    case GL_TEXTURE_3D:
     case GL_TEXTURE_GEN_Q:
     case GL_TEXTURE_GEN_R:
     case GL_TEXTURE_GEN_S:

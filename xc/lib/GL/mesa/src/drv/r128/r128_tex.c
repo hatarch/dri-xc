@@ -1585,6 +1585,9 @@ void r128UpdateTextureState(r128ContextPtr r128ctx)
     r128ctx->CurrentTexObj[0] = NULL;
     r128ctx->CurrentTexObj[1] = NULL;
 
+    if (r128ctx->glCtx->Enabled & (TEXTURE0_3D|TEXTURE1_3D)) 
+       r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+
     /* Update the texture unit 0/1 state */
     r128UpdateTex0State(r128ctx);
     r128UpdateTex1State(r128ctx);

@@ -166,10 +166,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 16 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*2 + _y*pitch) = d
+    *(GLushort *)(buf + _x*2 + _y*pitch) = d;
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*2 + _y*pitch)
+    d = *(GLushort *)(buf + _x*2 + _y*pitch)
 
 #define TAG(x) r128##x##_16
 #include "depthtmp.h"
@@ -201,10 +201,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 24 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*3 + _y*pitch) = d
+    *(GLuint *)(buf + _x*3 + _y*pitch) = d
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*3 + _y*pitch)
+    d = *(GLuint *)(buf + _x*3 + _y*pitch)
 
 #define TAG(x) r128##x##_24
 #include "depthtmp.h"
@@ -237,10 +237,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 32 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*4 + _y*pitch) = d
+    *(GLuint *)(buf + _x*4 + _y*pitch) = d
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*4 + _y*pitch)
+    d = *(GLuint *)(buf + _x*4 + _y*pitch)
 
 #define TAG(x) r128##x##_32
 #include "depthtmp.h"
