@@ -28,6 +28,7 @@ in this Software without prior written authorization from The Open Group.
 
 #define NEED_EVENTS
 #include <X11/Xlibint.h>
+#include "ChkNotMaskEv.h"
 
 extern long const _Xevent_to_mask[];
 

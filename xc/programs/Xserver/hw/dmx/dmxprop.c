@@ -115,7 +115,7 @@ static int dmxPropertyCheckOtherServers(DMXScreenInfo *dmxScreen, Atom atom)
                                         tp.value, dmxScreen->name);
                     list = xrealloc(list, ++count * sizeof(*list));
                     list[count-1] = xalloc(tp.nitems + 1);
-                    strcpy(list[count-1], tp.value);
+                    strcpy(list[count-1], (char *)tp.value);
                 }
             }
         }

@@ -259,6 +259,7 @@ const char *dmxXInputEventName(int type)
     }
 }
 
+#if 0
 static struct {
     const char *name;
     dmxXIType  type;
@@ -283,6 +284,7 @@ static struct {
     { XI_FOOTMOUSE,   dmxXIFootmouse },
     { DMX_XI_UNKNOWN, dmxXIUnknown }
 };
+#endif
 #endif
 #endif
 

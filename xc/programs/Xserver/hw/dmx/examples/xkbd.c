@@ -40,14 +40,11 @@
 int main(int argc, char **argv)
 {
     Display              *display = NULL;
-    Window               window   = 0;
     int                  opcode;
     int                  event_base;
     int                  error_base;
     int                  major_version = 1;
     int                  minor_version = 0;
-    int                  count;
-    int                  i;
     XkbDescPtr           xkb;
 
     if (argc == 2) {

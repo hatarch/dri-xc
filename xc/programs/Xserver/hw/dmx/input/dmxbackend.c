@@ -132,14 +132,14 @@ static DMXScreenInfo *dmxBackendGetEvent(myPrivate *priv, XEvent *X)
     return NULL;
 }
 
-static DMXScreenInfo *dmxBackendPendingMotionEvent(myPrivate *priv)
+static DMXScreenInfo *dmxBackendPendingMotionEvent(myPrivate *priv, int save)
 {
     DMXScreenInfo *dmxScreen;
     XEvent        N;
 
     if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
                                         dmxBackendTestMotionEvent, &N))) {
-        XPutBackEvent(dmxScreen->display, &N);
+        if (save) XPutBackEvent(dmxScreen->display, &N);
         return dmxScreen;
     }
     return NULL;
@@ -177,6 +177,9 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
         priv->screen  = screen;
         dmxScreen     = &dmxScreens[priv->screen];
 
+        /* Discard all pre-switch events */
+        dmxSync(dmxScreen, True);
+        while (dmxBackendPendingMotionEvent(priv, False));
         if (dmxBackendSameDisplay(priv)) {
             priv->myScreen = priv->screen;
         } else {
@@ -237,7 +240,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                    priv->screen, priv->myScreen, priv->lastX, priv->lastY,
                    X.xmotion.time);
 #endif
-            if (dmxBackendPendingMotionEvent(priv)) continue;
+            if (dmxBackendPendingMotionEvent(priv, True)) continue;
             if (!(dmxScreen = dmxBackendFindWindow(priv, X.xmotion.window)))
                 dmxLog(dmxFatal,
                        "Event on non-existant window %lu\n", X.xmotion.window);

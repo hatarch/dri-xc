@@ -286,8 +286,16 @@ void kbdUSBDestroyPrivate(pointer priv)
 
 void kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
+#if 0
     GETPRIV;
+    struct time_val    tv;
+    struct input_event event;
 
+    gettimeofday(&tv, NULL);
+    event.time.tv_sec  = tv.tv_sec;
+    event.time.tv_usec = tv.tv_usec;
+    event.type         = EV_LED;
+#endif
 }
 
 Bool kbdUSBLegalModifier(unsigned int key, DevicePtr pDev)

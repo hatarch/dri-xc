@@ -62,6 +62,7 @@
 #include "XI.h"
 #include "XIproto.h"
 #include "exevents.h"
+#define EXTENSION_PROC_ARGS void *
 #include "extinit.h"
 #endif
 
