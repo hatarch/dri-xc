@@ -7,7 +7,7 @@
 #define LibraryCDebugFlags -O2
 #endif
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga ati glint
+#define XF86CardDrivers vga i810 mga ati glint
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -16,7 +16,7 @@
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
-#define HasGlide3 YES
+#define HasGlide3 NO
 
 #ifdef i386Architecture
 #define MesaUse3DNow YES
@@ -45,11 +45,11 @@
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */
-/* #define ProjectRoot /usr/X11R6-DRI */
+#define ProjectRoot /mnt/src/work/binary/
 
 /* Optionally turn this on to force the kernel modules to build */
-/* #define BuildXF86DRM YES */
 
+#define BuildXF86DRM NO
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
