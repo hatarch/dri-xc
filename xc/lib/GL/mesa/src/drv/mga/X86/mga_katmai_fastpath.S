@@ -182,7 +182,7 @@ LLBL( rvbt_v8sse_loop ):
     * FIXME: When we optimize this code, this function call will
     * be moved outside this tight loop...
     */
-   MOV_L( CONST( 96 ), EAX )
+   MOV_L( CONST( 24 ), EAX )
    PUSH_L( EAX )
    MOV_L( MMESA, EDI )
    PUSH_L( EDI )
@@ -244,7 +244,10 @@ LLBL( rvbt_v8sse_loop ):
    MOV_L( EAX, ELT_J0 )				/* len=3  uops=1  port=4,5 */
 
    ADD_L( CONST( 3 ), ECX )			/* len=6  uops=1  port=0,1 */
+#if 0
+   /* Not needed, as we ask for a new pointer each time... */
    ADD_L( CONST( 96 ), EDI )			/* len=6  uops=1  port=0,1 */
+#endif
 
    /* Check loop counter
     */
