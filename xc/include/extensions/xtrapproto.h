@@ -2,7 +2,6 @@
 
 #ifndef __XTRAPPROTO__
 #define __XTRAPPROTO__
-/* RCSID = $Header$" */
 
 /*****************************************************************************
 Copyright 1987, 1988, 1989, 1990, 1991 by Digital Equipment Corp., Maynard, MA
