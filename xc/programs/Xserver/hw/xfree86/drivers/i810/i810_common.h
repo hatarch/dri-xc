@@ -127,11 +127,14 @@
 
 #endif
 
+typedef enum _drmI810Initfunc {
+	I810_INIT_DMA = 0x01,
+	I810_CLEANUP_DMA = 0x02,
+	I810_INIT_DMA_1_4 = 0x03
+} drmI810Initfunc;
+
 typedef struct {
-   enum {
-      I810_INIT_DMA = 0x01,
-      I810_CLEANUP_DMA = 0x02
-   } func;
+   drmI810Initfunc func;
    unsigned int mmio_offset;
    unsigned int buffers_offset;
    int sarea_priv_offset;

@@ -79,6 +79,8 @@ static int i810_pitch_flags[] = {
    0
 };
 
+static unsigned int i810_drm_version = 0;
+
 Bool
 I810CleanupDma(ScrnInfoPtr pScrn)
 {
@@ -108,8 +110,6 @@ I810InitDma(ScrnInfoPtr pScrn)
 
    memset(&info, 0, sizeof(drmI810Init));
 
-   info.func = I810_INIT_DMA;
-
    info.ring_start = ring->mem.Start;
    info.ring_end = ring->mem.End;
    info.ring_size = ring->mem.Size;
@@ -126,6 +126,28 @@ I810InitDma(ScrnInfoPtr pScrn)
    info.h = pScrn->virtualY;
    info.pitch = pI810->auxPitch;
    info.pitch_bits = pI810->auxPitchBits;
+
+   /* We require DRM v1.2 or greater. Since DRM v1.2 broke compatibility
+    * we created a new v1.4 that supports a new init function. Eventually the
+    * old init function will go away. If you change the drm interface, make a
+    * new init type too so that we can detect the new client.
+    */
+   switch(i810_drm_version) {
+   case ((1<<16) | 0):
+   case ((1<<16) | 1):
+   case ((1<<16) | 2):
+   case ((1<<16) | 3):
+      /* Use OLD drm < 1.4 init */
+      info.func = I810_INIT_DMA;
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] Init PRE v1.4 interface.\n");
+      break;
+   default:
+   case ((1<<16) | 4):
+      /*  DRM version 1.3 or greater init */
+      info.func = I810_INIT_DMA_1_4;
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] Init v1.4 interface.\n");
+      break;
+   }
 
    if (drmCommandWrite(pI810->drmSubFD, DRM_I810_INIT,
 		       &info, sizeof(drmI810Init))) {
@@ -436,6 +458,8 @@ I810DRIScreenInit(ScreenPtr pScreen)
       /* Check the i810 DRM version */
       version = drmGetVersion(pI810->drmSubFD);
       if (version) {
+	i810_drm_version = (version->version_major<<16) |
+	                    version->version_minor;
 	 if (version->version_major != 1 || version->version_minor < 2) {
 	    /* incompatible drm version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
