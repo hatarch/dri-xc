@@ -816,10 +816,6 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     GLint texsize;
     void *uncompressedImage;
 
-    if (texImage->Width > 256 || texImage->Height > 256) {
-       printf("Large texture %d x %d\n", texImage->Width, texImage->Height);
-    }
-
     isCompressedFormat = texImage->IsCompressed;
     if (target != GL_TEXTURE_2D || texImage->Border > 0)
         return GL_FALSE;
@@ -953,7 +949,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
         TexusError = FXFALSE;
         if (TexusFatalError) {
             FREE(mml->data);
-            mml->data = (unsigned short *)0;
+            mml->data = NULL;
             TexusFatalError = FXFALSE;
             return(GL_FALSE);
         }
