@@ -9,7 +9,6 @@
 #include "mgalib.h"
 #include "mgadd.h"
 #include "mgastate.h"
-#include "mgadepth.h"
 #include "mgatex.h"
 #include "mgalog.h"
 #include "mgavb.h"
@@ -81,7 +80,7 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
    return 0;
 }
 
-static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
+drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 {
    int idx = 0;
    int size = 0;
@@ -573,7 +572,7 @@ void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
 }
 
 
- void mgaDDFlush( GLcontext *ctx )
+void mgaDDFlush( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
@@ -583,10 +582,7 @@ void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
    /* This may be called redundantly - dispatch_age may trail what
     * has actually been sent and processed by the hardware.
     */
-#if 0
-   if (GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue)
-#endif
-   {
+   if (1 || GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
       LOCK_HARDWARE( mmesa );
       if (0) fprintf(stderr, "mgaDDFlush %d %d\n", GET_DISPATCH_AGE( mmesa ),  mmesa->sarea->last_enqueue);
       mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );

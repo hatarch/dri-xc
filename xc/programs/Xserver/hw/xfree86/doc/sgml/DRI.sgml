@@ -2,15 +2,17 @@
 <!ENTITY % defs SYSTEM "defs.ent"> %defs;
 ]>
 
-<!-- Created: Mon Feb 28 13:00:00 2000 by brian@precisioninsight.com -->
+<!-- Created: Mon Feb 28 13:00:00 2000 by brianp@valinux.com -->
 <!-- Revised: Fri May 19 09:41:48 2000 by martin@valinux.com -->
+<!-- Revised: Sat Aug 19 14:00:00 2000 by brianp@valinux.com -->
 
   <article>
 
       <title>DRI User Guide
-      <author><htmlurl url="http://www.precisioninsight.com/"
-                       name="Precision Insight, Inc.">
-      <date>18 May 2000
+      <author>
+          <htmlurl url="http://www.valinux.com/"
+            name="VA Linux Systems, Inc."> Professional Services - Graphics.
+      <date>8 August 2000
 
     <ident>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.5 2000/06/17 00:03:17 martin Exp $
@@ -22,8 +24,7 @@
 <p>
       <sect1>Copyright
 <p>
-          <bf>Copyright &copy; 2000 by Precision Insight, Inc.,
-          Cedar Park, Texas.
+          <bf>Copyright &copy; 2000 by VA Linux Systems, Inc.
           All Rights Reserved.</bf>
 <p>
           <bf>Permission is granted to make and distribute verbatim copies 
@@ -50,7 +51,7 @@
 
     <sect>Introduction
 <p>
-        With XFree86 4.0 and Precision Insight's Direct Rendering Interface
+        With XFree86 4.0 and the Direct Rendering Interface
         (DRI), hardware accelerated 3D graphics can be considered a standard
         feature on Linux workstations.
         Support for other operating systems, such as FreeBSD, is underway.
@@ -69,6 +70,10 @@
         DRI download, compilation and installation instructions can be found
         at <htmlurl url="http://dri.sourceforge.net/DRIcompile.html"
            name="http://dri.sourceforge.net/DRIcompile.html">
+      <p>
+        Edits, corrections and updates to this document may be mailed
+        to brianp@valinux.com.
+
 
     <sect>Supported Hardware
 <p>
@@ -83,6 +88,7 @@
         <itemize>
           <item>3dfx:
             <itemize>
+              <item>Voodoo5 5500
               <item>Voodoo3 3500 TV
               <item>Voodoo3 3000 AGP
               <item>Voodoo3 3000 PCI
@@ -122,7 +128,7 @@
       <p>
         Support for the following hardware is underway:
 	<itemize>
-	  <item>3dfx Voodoo4 and Voodoo5 series
+	  <item>ATI Radeon
 	</itemize>
 
 
@@ -130,7 +136,7 @@
 <p>
         <itemize>
           <item>XFree86 4.0
-          <item>For the 3dfx Voodoo3 driver, Linux kernel 2.2.x (later
+          <item>For the 3dfx Voodoo3/5 drivers, Linux kernel 2.2.x (later
                 kernels will be supported in
                 the near future, and may be required for some chipsets)
           <item>For the Matrox G200/G400, Linux kernel 2.3.51, with AGP support
@@ -237,6 +243,16 @@
         </verb>
 
         <p>
+          Here's the Device section for a 3dfx Voodoo5 card:
+        <verb>
+	Section "Device"
+	    Identifier  "Voodoo5"
+	    VendorName  "3dfx"
+	    Driver      "tdfx"
+	EndSection
+        </verb>
+
+        <p>
           Here's the Device section for a Matrox G400 card:
         <verb>
 	Section "Device"
@@ -290,6 +306,20 @@
         <p>
           Replace <em>Voodoo3</em> with <em>Rage128</em> for ATI Rage 128.
         <p>
+          Voodoo5 supports hardware acceleration in 16bpp and 32bpp modes:
+        <verb>
+	Section "Screen"
+	    Identifier  "Screen 1"
+	    Device      "Voodoo5"
+	    Monitor     "High Res Monitor"
+	    DefaultDepth 24
+	    Subsection "Display"
+		Depth       24
+		Modes       "1280x1024" "1024x768" "800x600" "640x480"
+		ViewPort    0 0
+	    EndSubsection
+        EndSection
+        </verb>
           If there are errors in the XF86Config file, the X server will
           log errors to the file /var/log/XFree86.0.log
 
@@ -614,7 +644,13 @@
         This section presents hardware-specific information for normal
         use and troubleshooting.
 
-      <sect1>3dfx Voodoo3
+      <sect1>3dfx Voodoo3 and Voodoo5 Series
+<p>
+        <sect2>Dependencies
+<p>
+          The Voodoo3 and Voodoo5 drivers require special versions of
+          the 3dfx Glide library.
+          These can be downloaded from the DRI website.
 <p>
         <sect2>Configuration
 <p>
@@ -622,7 +658,7 @@
             <tt>tdfx</tt> device:
             <verb>
         Section "Device"
-            Identifier  "Voodoo3"
+            Identifier  "Voodoo3/5"
             VendorName  "3dfx"
             Driver      "tdfx"
         EndSection
@@ -631,7 +667,7 @@
             <verb>
 	Section "Screen"
 	    Identifier  "Screen 1"
-	    Device      "Voodoo3"
+	    Device      "Voodoo3/5"
 	    Monitor     "High Res Monitor"
 	    DefaultDepth 16
 	    Subsection "Display"
@@ -639,16 +675,25 @@
 		Modes       "1280x1024" "1024x768" "800x600" "640x480"
 		ViewPort    0 0
 	    EndSubsection
+	    Subsection "Display"
+		Depth       24
+		Modes       "1280x1024" "1024x768" "800x600" "640x480"
+		ViewPort    0 0
+	    EndSubsection
         EndSection
             </verb>
           <p>
-            The kernel module for the Voodoo3 is named <tt>tdfx.o</tt> and
+            The kernel module for the Voodoo3/5 is named <tt>tdfx.o</tt> and
 	    should be installed in /lib/modules/KERNEL-VERSION/misc/.
             It will be automatically loaded by the Xserver if needed.
           <p>
-	    The DRI 3D driver for the Voodoo3 should be in
+	    The DRI 3D driver for the Voodoo3/5 hould be in
 	    <tt>/usr/X11R6/lib/modules/dri/tdfx_dri.so</tt>.
             This will be automatically loaded by libGL.so.
+          <p>
+            Voodoo5 users will probably want to use a 32bpp 3D mode.
+            Simply change <tt>DefaultDepth</tt> to <tt>24</tt>.
+          <p>
 
         <sect2>Troubleshooting
 <p>
@@ -661,6 +706,10 @@
            <item>
               The <tt>/dev/3dfx</tt> device is not used for DRI; it's only for
               Glide on older 3dfx hardware.
+           <item>
+              Different versions of Glide are needed for Voodoo3 and Voodoo5.
+              See the DRI website's resources page to download the right
+              version of Glide.
           </itemize>
 
         <sect2>Performance
@@ -687,12 +736,15 @@
 <p>
           <itemize>
             <item>
-              Glide cannot be used directly; only OpenGL-based programs are
-              supported on the Voodoo3.
+              The Glide library cannot be used directly; it's only meant to
+              be used via the tdfx DRI driver.
             <item>
               SSystem has problems because of poorly set near and far
               clipping planes.
               The office.unc Performer model also suffers from this problem.
+            <item>
+              The lowest mipmap level is sometimes miscolored in trilinear-
+              sampled polygons.
           </itemize>
 
 
@@ -880,7 +932,7 @@
           developed or supported.
 
 
-    <sect>Limitations and Known Bugs
+    <sect>General Limitations and Known Bugs
 <p>
       <sect1>OpenGL
 <p>
@@ -888,7 +940,8 @@
           overlays, stereo, hardware-accelerated indirect rendering.
         <p>
           OpenGL-like functionality is provided with the Mesa library.
-          XFree86 4.0 uses a beta version Mesa 3.3.
+          XFree86 4.0.1 uses Mesa 3.3.
+          Subsequent releases of XFree86 will use newer versions of Mesa.
           When newer versions of Mesa are available, the 3D drivers can
           be updated without reinstalling XFree86 or libGL.so.
 
@@ -898,6 +951,12 @@
           are operational.
         <p>
           The new <tt/glXGetProcAddressARB/ function is fully supported.
+        <p>
+          GLXPixmap rendering is only supported for indirect rendering
+          contexts.  This is a common OpenGL limitation.  Attempting
+          to use a direct rendering context with a GLXPixmap will result
+          in an X protocol error.
+        <p>
 
       <sect1>Signal Handling
 <p>

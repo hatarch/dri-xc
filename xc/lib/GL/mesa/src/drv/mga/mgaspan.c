@@ -1,9 +1,9 @@
 #include "types.h"
 #include "mgadd.h"
 #include "mgalib.h"
-#include "mgadma.h"
 #include "mgalog.h"
 #include "mgaspan.h"
+#include "mgaioctl.h"
 
 #define DBG 0
 

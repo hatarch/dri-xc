@@ -170,7 +170,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
       depth = 1;
       for (accum = 0; accum <= 1; accum++) {
          for (stencil = 0; stencil <= 0; stencil++) { /* no stencil for now */
-            for (db=0; db<=1; db++) {
+            for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
                pConfigs[i].rgba = TRUE;
@@ -725,11 +725,13 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
 
       MgaLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
 
-      WAITFIFO(12);
+      WAITFIFO(11);
       OUTREG(MGAREG_MACCESS, pMga->MAccess);
       OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-      OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+      pMga->PlaneMask = ~0;
       OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+      pMga->BgColor = 0;
+      pMga->FgColor = 0;
       OUTREG(MGAREG_BCOL, pMga->BgColor);
       OUTREG(MGAREG_FCOL, pMga->FgColor);
       pMga->SrcOrg = 0;
