@@ -324,7 +324,16 @@ static MemRange *fxTMAddObj(fxMesaContext fxMesa,
   MemRange *range;
 
   startAddr=fxTMFindStartAddr(fxMesa, tmu, texmemsize);
-  if (startAddr<0) return 0;
+  if (startAddr<0) {
+    tfxTexInfo *ti=fxTMGetTexInfo(tObj);
+    GrTexInfo *info = &(ti->info);
+    fprintf(stderr, "  smallLodLog2 = %d\n", (int) info->smallLodLog2);
+    fprintf(stderr, "  largeLodLog2 = %d\n", (int) info->largeLodLog2);
+    fprintf(stderr, "  aspectRatioLog2 = %d\n", (int) info->aspectRatioLog2);
+    fprintf(stderr, "  format = 0x%x\n", (unsigned int) info->format);
+    fprintf(stderr, "  data = %p\n", info->data);
+    return 0;
+  }
   range=fxTMNewRangeNode(fxMesa, startAddr, startAddr+texmemsize);
   return range;
 }
