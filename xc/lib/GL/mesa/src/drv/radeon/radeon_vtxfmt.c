@@ -529,6 +529,9 @@ static GLuint choose_vertex_format( GLcontext *ctx )
        */
       if (ctx->Light.ColorMaterialEnabled) {
 	 req |= RADEON_CP_VC_FRMT_FPCOLOR;
+         if (ctx->Color.AlphaEnabled) {
+	    req |= RADEON_CP_VC_FRMT_FPALPHA;
+         }
       }
    }
    else {

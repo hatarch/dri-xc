@@ -418,6 +418,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_CODEGEN"))
       RADEON_DEBUG |= DEBUG_CODEGEN;
 
+   if (getenv("RADEON_DEBUG_VTXFMT"))
+      RADEON_DEBUG |= DEBUG_VFMT;
+
    if (getenv("RADEON_DEBUG_VERBOSE"))
       RADEON_DEBUG |= DEBUG_VERBOSE;
 
