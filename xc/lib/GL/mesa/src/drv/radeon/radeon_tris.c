@@ -169,39 +169,10 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
  *          Macros for t_dd_tritmp.h to draw basic primitives          *
  ***********************************************************************/
 
-#define TRI( a, b, c )				\
-do {						\
-   if (DO_FALLBACK)				\
-      rmesa->draw_tri( rmesa, a, b, c );	\
-   else						\
-      radeon_draw_triangle( rmesa, a, b, c );	\
-} while (0)
-
-#define QUAD( a, b, c, d )			\
-do {						\
-   if (DO_FALLBACK) {				\
-      rmesa->draw_tri( rmesa, a, b, d );	\
-      rmesa->draw_tri( rmesa, b, c, d );	\
-   } else 					\
-      radeon_draw_quad( rmesa, a, b, c, d );	\
-} while (0)
-
-#define LINE( v0, v1 )				\
-do {						\
-   if (DO_FALLBACK)				\
-      rmesa->draw_line( rmesa, v0, v1 );	\
-   else 					\
-      radeon_draw_line( rmesa, v0, v1 );	\
-} while (0)
-
-#define POINT( v0 )				\
-do {						\
-   if (DO_FALLBACK)				\
-      rmesa->draw_point( rmesa, v0 );		\
-   else 					\
-      radeon_draw_point( rmesa, v0 );		\
-} while (0)
-
+#define QUAD( a, b, c, d ) radeon_draw_quad( rmesa, a, b, c, d )
+#define TRI( a, b, c )     radeon_draw_triangle( rmesa, a, b, c )
+#define LINE( a, b )       radeon_draw_line( rmesa, a, b )
+#define POINT( a )         radeon_draw_point( rmesa, a )
 
 /***********************************************************************
  *              Build render functions from dd templates               *
@@ -209,8 +180,7 @@ do {						\
 
 #define RADEON_TWOSIDE_BIT	0x01
 #define RADEON_UNFILLED_BIT	0x02
-#define RADEON_FALLBACK_BIT	0x04
-#define RADEON_MAX_TRIFUNC	0x08
+#define RADEON_MAX_TRIFUNC	0x04
 
 
 static struct {
@@ -221,7 +191,7 @@ static struct {
 } rast_tab[RADEON_MAX_TRIFUNC];
 
 
-#define DO_FALLBACK (IND & RADEON_FALLBACK_BIT)
+#define DO_FALLBACK  0
 #define DO_OFFSET    0
 #define DO_UNFILLED (IND & RADEON_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & RADEON_TWOSIDE_BIT)
@@ -272,7 +242,6 @@ static struct {
 #define RASTERIZE(x) if (rmesa->hw_primitive != hw_prim[x]) \
                         radeonRasterPrimitive( ctx, hw_prim[x] )
 #define RENDER_PRIMITIVE rmesa->render_primitive
-#define IND RADEON_FALLBACK_BIT
 #define TAG(x) x
 #include "tnl_dd/t_dd_unfilled.h"
 #undef IND
@@ -299,23 +268,6 @@ static struct {
 #define TAG(x) x##_twoside_unfilled
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_FALLBACK_BIT)
-#define TAG(x) x##_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_TWOSIDE_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_twoside_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_unfilled_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_TWOSIDE_BIT|RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_twoside_unfilled_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
-
 
 static void init_rast_tab( void )
 {
@@ -323,60 +275,6 @@ static void init_rast_tab( void )
    init_twoside();
    init_unfilled();
    init_twoside_unfilled();
-   init_fallback();
-   init_twoside_fallback();
-   init_unfilled_fallback();
-   init_twoside_unfilled_fallback();
-}
-
-
-
-/***********************************************************************
- *                    Rasterization fallback helpers                   *
- ***********************************************************************/
-
-
-/* This code is hit only when a mix of accelerated and unaccelerated
- * primitives are being drawn, and only for the unaccelerated
- * primitives.
- */
-static void
-radeon_fallback_tri( radeonContextPtr rmesa,
-		     radeonVertex *v0,
-		     radeonVertex *v1,
-		     radeonVertex *v2 )
-{
-   GLcontext *ctx = rmesa->glCtx;
-   SWvertex v[3];
-   radeon_translate_vertex( ctx, v0, &v[0] );
-   radeon_translate_vertex( ctx, v1, &v[1] );
-   radeon_translate_vertex( ctx, v2, &v[2] );
-   _swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
-}
-
-
-static void
-radeon_fallback_line( radeonContextPtr rmesa,
-		    radeonVertex *v0,
-		    radeonVertex *v1 )
-{
-   GLcontext *ctx = rmesa->glCtx;
-   SWvertex v[2];
-   radeon_translate_vertex( ctx, v0, &v[0] );
-   radeon_translate_vertex( ctx, v1, &v[1] );
-   _swrast_Line( ctx, &v[0], &v[1] );
-}
-
-
-static void
-radeon_fallback_point( radeonContextPtr rmesa,
-		     radeonVertex *v0 )
-{
-   GLcontext *ctx = rmesa->glCtx;
-   SWvertex v[1];
-   radeon_translate_vertex( ctx, v0, &v[0] );
-   _swrast_Point( ctx, &v[0] );
-   printf("%s  sz %g\n", __FUNCTION__, v[0].pointSize);
 }
 
 
@@ -456,7 +354,8 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    GLuint vertsize = rmesa->vertex_size;
-   GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize, __FUNCTION__);
+   GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize,
+				   __FUNCTION__);
    GLubyte *radeonverts = (GLubyte *)rmesa->verts;
    const GLuint shift = rmesa->vertex_stride_shift;
    const GLuint *start = (const GLuint *)VERT(elts[0]);
@@ -481,10 +380,6 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 #define _RADEON_NEW_RENDER_STATE (_DD_NEW_TRI_LIGHT_TWOSIDE |		\
 			          _DD_NEW_TRI_UNFILLED)
 
-#define POINT_FALLBACK (0)
-#define LINE_FALLBACK (0)
-#define TRI_FALLBACK (0)
-#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)
 
 
@@ -494,26 +389,9 @@ static void radeonChooseRenderState(GLcontext *ctx)
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-
-   if (flags & (ANY_RASTER_FLAGS|ANY_FALLBACK_FLAGS)) {
-      rmesa->draw_point = radeon_draw_point;
-      rmesa->draw_line = radeon_draw_line;
-      rmesa->draw_tri = radeon_draw_triangle;
-
-      if (flags & ANY_RASTER_FLAGS) {
-	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
-	 if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
-      }
-
-      /* Hook in fallbacks for specific primitives.
-       */
-      if (flags & (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)) {
-	 if (flags & POINT_FALLBACK) rmesa->draw_point = radeon_fallback_point;
-	 if (flags & LINE_FALLBACK)  rmesa->draw_line = radeon_fallback_line;
-	 if (flags & TRI_FALLBACK)   rmesa->draw_tri = radeon_fallback_tri;
-	 index |= RADEON_FALLBACK_BIT;
-      }
-   }
+   
+   if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
+   if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
 
    if (index != rmesa->RenderIndex) {
       tnl->Driver.PointsFunc = rast_tab[index].points;
@@ -613,12 +491,6 @@ static void radeonResetLineStipple( GLcontext *ctx )
    /* Reset the hardware stipple counter.
     */
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
-
-#if 0
-   /* FIXME: Do we need to pass this on here as well?
-    */
-   _swsetup_ResetLineStipple( ctx );
-#endif
 }
 
 
@@ -650,6 +522,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
 	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
       }
@@ -662,6 +535,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
 	 tnl->Driver.RenderFinish = radeonRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices;
+	 tnl->Driver.ResetLineStipple = radeonResetLineStipple;
 	 rmesa->NewGLState |= (_RADEON_NEW_RENDER_STATE|
 			       _RADEON_NEW_VERTEX_STATE);
       }
