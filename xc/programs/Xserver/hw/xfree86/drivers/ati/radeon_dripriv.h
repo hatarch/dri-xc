@@ -38,6 +38,8 @@
 #define _RADEON_DRIPRIV_H_
 
 #include "GL/glxint.h"
+#include "xf86drm.h"
+#include "xf86drmRadeon.h"
 
 #define RADEON_MAX_DRAWABLES 256
 

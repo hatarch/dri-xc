@@ -648,6 +648,79 @@ DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv)
 }
 
 Bool
+DRICreateDummyContext(ScreenPtr pScreen, Bool need_create_context
+)
+{
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    __GLXscreenInfo *pGLXScreen = &__glXActiveScreens[pScreen->myNum];
+    __GLXvisualConfig *pGLXVis = pGLXScreen->pGlxVisual;
+    void **pVisualConfigPriv = pGLXScreen->pVisualPriv;
+    DRIContextPrivPtr pDRIContextPriv;
+    void *contextStore;
+    VisualPtr visual;
+    int visNum;
+    int _debug = 0;
+
+#if 0
+    visual = pScreen->visuals;
+    if(!visual) {
+       ErrorF("Visual is not set!\n");
+       return FALSE;
+    }
+    for (visNum = 0;
+	 visNum < pScreen->numVisuals;
+	 visNum++, visual++)
+       if (pGLXVis->vid == visual->vid)
+	   break;
+
+    if(visNum == pScreen->numVisuals) return FALSE;
+#endif
+    visual = NULL;
+
+    if (!(pDRIContextPriv = DRICreateContextPriv(pScreen, 
+				 &pDRIPriv->pSAREA->dummy_context, 0))) {
+	return FALSE;
+    }
+    ErrorF("%d\n", _debug++);
+
+    contextStore=DRIGetContextStore(pDRIContextPriv);
+    ErrorF("%d\n", _debug++);
+    if (pDRIPriv->pDriverInfo->CreateContext && need_create_context) {
+	if (!((*pDRIPriv->pDriverInfo->CreateContext)(pScreen, visual,
+		pDRIPriv->pSAREA->dummy_context, *pVisualConfigPriv,
+		(DRIContextType)(long)contextStore))) {
+	    DRIDestroyContextPriv(pDRIContextPriv);
+	    return FALSE;
+	}
+    }
+    ErrorF("%d\n", _debug++);
+
+    pDRIPriv->dummy_pDRIContextPriv = pDRIContextPriv;
+    ErrorF("%d\n", _debug++);
+
+    return TRUE;
+}
+
+void
+DRIDestroyDummyContext(ScreenPtr pScreen, Bool need_destroy_context
+)
+{
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    DRIContextPrivPtr pDRIContextPriv = pDRIPriv->dummy_pDRIContextPriv;
+    void *contextStore;
+
+    if(!pDRIContextPriv) return;
+    if (pDRIPriv->pDriverInfo->DestroyContext && need_destroy_context) {
+      contextStore=DRIGetContextStore(pDRIContextPriv);
+      (pDRIPriv->pDriverInfo->DestroyContext)(pDRIContextPriv->pScreen,
+		pDRIContextPriv->hwContext, (DRIContextType)(long)contextStore);
+    }
+
+    DRIDestroyContextPriv(pDRIPriv->dummy_pDRIContextPriv);
+    pDRIPriv->dummy_pDRIContextPriv = NULL;
+}
+
+Bool
 DRICreateContext(ScreenPtr pScreen, VisualPtr visual,
                  XID context, drmContextPtr pHWContext
 )

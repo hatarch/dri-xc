@@ -664,11 +664,17 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
     }
 
     if (!psp->dummyContextPriv.driScreenPriv) {
+#if 0
+	/* We no longer use this cause we have the shared dummyContext
+	 * in the SAREA.
+	 */
 	if (!XF86DRICreateContext(dpy, vis->screen, vis->visual,
 				  &psp->dummyContextPriv.contextID,
 				  &psp->dummyContextPriv.hHWContext)) {
 	    return NULL;
 	}
+#endif
+        psp->dummyContextPriv.hHWContext = psp->pSAREA->dummy_context;
 	psp->dummyContextPriv.driScreenPriv = psp;
 	psp->dummyContextPriv.mesaContext = NULL;
 	psp->dummyContextPriv.driDrawablePriv = NULL;

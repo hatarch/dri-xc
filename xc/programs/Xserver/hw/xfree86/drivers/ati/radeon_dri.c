@@ -272,7 +272,7 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
     }
 
     ctx_info->ctx_id = hwContext;
-
+    ErrorF("hwContext %d\n", hwContext);
     return TRUE;
 }
 
@@ -292,6 +292,7 @@ static void RADEONDestroyContext(ScreenPtr pScreen, drmContext hwContext,
 		   "[DRI] could not remove private sarea for ctx id (%d)\n",
 		   (int)hwContext);
     }
+    ErrorF("hwContext %d\n", hwContext);
 
 }
 
@@ -1375,6 +1376,10 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     /* Initialize the SAREA private data structure */
     pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
+
+    ErrorF("\n\n\n\n\n\nCalling Create Dummy Context\n");
+    DRICreateDummyContext(pScreen, FALSE);
+    ErrorF("\n\n\n\n\n\nReturning from Create Dummy Context\n");
     RADEONDRISAREAInit(pScreen, pSAREAPriv);
 
     pRADEONDRI                 = (RADEONDRIPtr)info->pDRIInfo->devPrivate;
@@ -1461,6 +1466,7 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     }
 
 				/* De-allocate all DRI resources */
+    DRIDestroyDummyContext(pScreen, FALSE);
     DRICloseScreen(pScreen);
 
 				/* De-allocate all DRI data structures */
