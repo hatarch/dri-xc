@@ -103,6 +103,24 @@ do {									\
 } while (0)
 #endif
 
+#if defined(USE_X86_ASM)
+#define COPY_VERTEX( vb, vertsize, v, n )				\
+do {									\
+   register const CARD32 *p __asm__( "esi" ) = (CARD32 *)v;		\
+   register int s __asm__( "ecx" ) = vertsize;				\
+   if ( vertsize > 7 ) {						\
+      *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );	\
+      __asm__ __volatile__( "movsl ; movsl ; movsl"			\
+			    : "=c" (s), "=D" (vb), "=S" (p)		\
+			    : "0" (s), "1" (vb), "2" (p) );		\
+   }									\
+   *vb++ = ((s - 1) << 16) |						\
+   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (s - 1) );		\
+   __asm__ __volatile__( "rep ; movsl"					\
+			 : "=%c" (s), "=D" (vb), "=S" (p)		\
+			 : "0" (s), "1" (vb), "2" (p) );		\
+} while (0)
+#else
 #define COPY_VERTEX( vb, vertsize, v, n )				\
 do {									\
    CARD32 *p = (CARD32 *)v;						\
@@ -116,12 +134,13 @@ do {									\
       s -= 3;								\
    }									\
    LE32_OUT( *vb++, ((s - 1) << 16) |					\
-	             ADRINDEX( MACH64_VERTEX_##n##_X_Y - (s - 1)*4 ) );	\
+	            (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (s - 1)) );	\
    while ( s-- ) {							\
       *vb++ = *p++;							\
    }									\
 } while (0)
-      
+#endif
+
 static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v0,
 				       mach64VertexPtr v1,
@@ -467,7 +486,8 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    assert( vb == vbchk );
 /*
    for (i = 0; i < vbsiz; i++)
-      fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));*/
+      fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
+   exit(0);*/
 #else
    GLuint vertsize = mmesa->vertex_size;
    GLint coloridx;
