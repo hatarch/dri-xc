@@ -164,7 +164,7 @@ extern int xf86SetSerialModemState(int fd, int state);
 extern int xf86GetSerialModemState(int fd);
 extern int xf86SerialModemSetBits(int fd, int bits);
 extern int xf86SerialModemClearBits(int fd, int bits);
-
+extern int xf86LoadKernelModule(const char *pathname);
 
 #if defined(__alpha__)
 /* entry points for Mmio memory access routines */
