@@ -2422,62 +2422,76 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     int           idx, j;
     unsigned char r, g, b;
 
-    /* If the second monitor is connected, we also 
-       need to deal with the secondary palette*/
-    if (info->IsSecondary) j = 1;
-    else j = 0;
-    
-    PAL_SELECT(j);
+#ifdef XF86DRI
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+#endif
 
-    if (info->CurrentLayout.depth == 15) {
-	/* 15bpp mode.  This sends 32 values. */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx].red;
-	    g   = colors[idx].green;
-	    b   = colors[idx].blue;
-	    RADEONWaitForFifo(pScrn, 32); /* delay */
-	    OUTPAL(idx * 8, r, g, b);
-	}
-    }
-    else if (info->CurrentLayout.depth == 16) {
-	/* 16bpp mode.  This sends 64 values. */
-				/* There are twice as many green values as
-				   there are values for red and blue.  So,
-				   we take each red and blue pair, and
-				   combine it with each of the two green
-				   values. */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx / 2].red;
-	    g   = colors[idx].green;
-	    b   = colors[idx / 2].blue;
-	    RADEONWaitForFifo(pScrn, 32); /* delay */
-	    OUTPAL(idx * 4, r, g, b);
+    if (info->accelOn) info->accel->Sync(pScrn);
 
-	    /* AH - Added to write extra green data - How come this isn't
-	     * needed on R128 ? We didn't load the extra green data in the
-	     * other routine */
-	    if (idx <= 31) {
+    if (info->FBDev) {
+	fbdevHWLoadPalette(pScrn, numColors, indices, colors, pVisual);
+    } else {
+	/* If the second monitor is connected, we also 
+	   need to deal with the secondary palette*/
+	if (info->IsSecondary) j = 1;
+	else j = 0;
+
+	PAL_SELECT(j);
+
+	if (info->CurrentLayout.depth == 15) {
+	    /* 15bpp mode.  This sends 32 values. */
+	    for (i = 0; i < numColors; i++) {
+		idx = indices[i];
 		r   = colors[idx].red;
-		g   = colors[(idx * 2) + 1].green;
+		g   = colors[idx].green;
 		b   = colors[idx].blue;
 		RADEONWaitForFifo(pScrn, 32); /* delay */
 		OUTPAL(idx * 8, r, g, b);
 	    }
 	}
-    }
-    else {
-	/* 8bpp mode.  This sends 256 values. */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx].red;
-	    b   = colors[idx].blue;
-	    g   = colors[idx].green;
-	    RADEONWaitForFifo(pScrn, 32); /* delay */
-	    OUTPAL(idx, r, g, b);
+	else if (info->CurrentLayout.depth == 16) {
+	    /* 16bpp mode.  This sends 64 values. */
+	    /* There are twice as many green values as
+	       there are values for red and blue.  So,
+	       we take each red and blue pair, and
+	       combine it with each of the two green
+	       values. */
+	    for (i = 0; i < numColors; i++) {
+		idx = indices[i];
+		r   = colors[idx / 2].red;
+		g   = colors[idx].green;
+		b   = colors[idx / 2].blue;
+		RADEONWaitForFifo(pScrn, 32); /* delay */
+		OUTPAL(idx * 4, r, g, b);
+
+		/* AH - Added to write extra green data - How come this isn't
+		 * needed on R128 ? We didn't load the extra green data in the
+		 * other routine */
+		if (idx <= 31) {
+		    r   = colors[idx].red;
+		    g   = colors[(idx * 2) + 1].green;
+		    b   = colors[idx].blue;
+		    RADEONWaitForFifo(pScrn, 32); /* delay */
+		    OUTPAL(idx * 8, r, g, b);
+		}
+	    }
+	}
+	else {
+	    /* 8bpp mode.  This sends 256 values. */
+	    for (i = 0; i < numColors; i++) {
+		idx = indices[i];
+		r   = colors[idx].red;
+		b   = colors[idx].blue;
+		g   = colors[idx].green;
+		RADEONWaitForFifo(pScrn, 32); /* delay */
+		OUTPAL(idx, r, g, b);
+	    }
 	}
     }
+
+#ifdef XF86DRI
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
 }
 
 static void
@@ -2515,6 +2529,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef XF86DRI
 				/* Turn off the CP for now. */
     info->CPInUse      = FALSE;
+    info->CPStarted    = FALSE;
 #endif
     pScrn->fbOffset    = 0;
     if(info->IsSecondary) pScrn->fbOffset = pScrn->videoRam * 1024;
@@ -2949,8 +2964,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* Colormap setup */
     if (!miCreateDefColormap(pScreen)) return FALSE;
     if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
-			     (info->FBDev ? fbdevHWLoadPalette :
-			     RADEONLoadPalette), NULL,
+			     RADEONLoadPalette, NULL,
 			     CMAP_PALETTED_TRUECOLOR
 			     | CMAP_RELOAD_ON_MODE_SWITCH
 #if 0 /* This option messes up text mode! (eich@suse.de) */
@@ -4371,7 +4385,6 @@ static Bool RADEONModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     RADEONInfoPtr info      = RADEONPTR(pScrn);
 
     if (!RADEONInit(pScrn, mode, &info->ModeReg)) return FALSE;
-				/* FIXME?  DRILock/DRIUnlock here? */
 
     pScrn->vtSema = TRUE;
     RADEONBlank(pScrn);
@@ -4406,7 +4419,14 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     Bool ret;
+#ifdef XF86DRI
+    Bool CPStarted = info->CPStarted;
 
+    if (CPStarted) {
+	DRILock(pScrn->pScreen, 0);
+	RADEONCP_STOP(pScrn, info);
+    }
+#endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
 
@@ -4424,8 +4444,17 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 	info->SwitchingMode = FALSE;
     }
 
-    RADEONWaitForFifo(pScrn, 1);
     OUTREG( RADEON_GEN_INT_CNTL, info->gen_int_cntl );
+
+    if (info->accelOn)
+	RADEONEngineRestore(pScrn);
+
+#ifdef XF86DRI
+    if (CPStarted) {
+	RADEONCP_START(pScrn, info);
+	DRIUnlock(pScrn->pScreen);
+    }
+#endif
 
     return ret;
 }
@@ -4485,28 +4514,40 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr   pScrn       = xf86Screens[scrnIndex];
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-    int           Base;
 
-    Base = y * info->CurrentLayout.displayWidth + x;
+#ifdef XF86DRI
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+#endif
 
-    switch (info->CurrentLayout.pixel_code) {
-    case 15:
-    case 16: Base *= 2; break;
-    case 24: Base *= 3; break;
-    case 32: Base *= 4; break;
+    if (info->accelOn) info->accel->Sync(pScrn);
+
+    if (info->FBDev) {
+	fbdevHWAdjustFrame(scrnIndex, x, y, flags);
+    } else {
+	unsigned char *RADEONMMIO = info->MMIO;
+	int           Base = y * info->CurrentLayout.displayWidth + x;
+
+	switch (info->CurrentLayout.pixel_code) {
+	case 15:
+	case 16: Base *= 2; break;
+	case 24: Base *= 3; break;
+	case 32: Base *= 4; break;
+	}
+
+	Base &= ~7;                 /* 3 lower bits are always 0 */
+
+	if(info->IsSecondary)    
+	{
+	    Base += pScrn->fbOffset; 
+	    OUTREG(RADEON_CRTC2_OFFSET, Base);
+	}
+	else
+	    OUTREG(RADEON_CRTC_OFFSET, Base);
     }
 
-    Base &= ~7;                 /* 3 lower bits are always 0 */
-
-    if(info->IsSecondary)    
-    {
-        Base += pScrn->fbOffset; 
-        OUTREG(RADEON_CRTC2_OFFSET, Base);
-    }
-    else
-    OUTREG(RADEON_CRTC_OFFSET, Base);
-      
+#ifdef XF86DRI
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
 }
 
 /* Called when VT switching back to the X server.  Reinitialize the video
