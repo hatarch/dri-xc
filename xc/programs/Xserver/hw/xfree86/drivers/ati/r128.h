@@ -380,6 +380,9 @@ typedef struct {
 
     CARD32            aux_sc_cntl;
 
+    int               irq;
+    CARD32            gen_int_cntl;
+
     Bool              DMAForXv;
 #endif
 

@@ -403,6 +403,8 @@ typedef struct {
     int 		agpMode;
     int                 agpSize;
 
+    int                 irq;
+    CARD32              reg_ien;
 #endif
     XF86VideoAdaptorPtr adaptor;
     Bool		DualHeadEnabled;

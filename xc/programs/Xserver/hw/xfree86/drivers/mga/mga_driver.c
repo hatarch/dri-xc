@@ -3672,8 +3672,13 @@ MGAEnterVT(int scrnIndex, int flags)
     pMga = MGAPTR(pScrn);
 
 #ifdef XF86DRI
-    if (pMga->directRenderingEnabled)
+    if (pMga->directRenderingEnabled) {
+	if (pMga->irq) {
+	    /* Need to make sure interrupts are enabled */
+	    OUTREG(MGAREG_IEN, pMga->reg_ien);
+	}
         DRIUnlock(screenInfo.screens[scrnIndex]);
+    }
 #endif
 
     if (!MGAModeInit(pScrn, pScrn->currentMode))
