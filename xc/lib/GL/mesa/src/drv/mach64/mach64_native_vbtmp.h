@@ -45,8 +45,8 @@
  * already in this file.
  */
 
-#define VIEWPORT_X(x)   (GLint) ((s[0]  * (x) + s[12]) * 4.0)
-#define VIEWPORT_Y(y)   (GLint) ((s[5]  * (y) + s[13]) * 4.0)
+#define VIEWPORT_X(x)  ((GLint) ((s[0]  * (x) + s[12]) * 4.0))
+#define VIEWPORT_Y(y)  ((GLint) ((s[5]  * (y) + s[13]) * 4.0))
 #define VIEWPORT_Z(z) (((GLuint) (s[10] * (z) + s[14])) << 15)
 
 #ifndef LOCALVARS
@@ -265,7 +265,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 } else {
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	    LE32_OUT( p++, 0 );
+	    p++;
 #endif
 #if DO_XYZW
 	 }
@@ -297,12 +297,6 @@ static void TAG(emit)( GLcontext *ctx,
 			LE32_IN( p - 2 )/65536.0,
 			*(GLuint *)(p - 1) );
 	    }
-	 } else {
-#endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	    LE32_OUT( p, 0 );
-#endif
-#if DO_XYZW
 	 }
 	 coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
 #endif
@@ -406,7 +400,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 } else {
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	    LE32_OUT( p++, 0 );
+	    p++;
 #endif
 #if DO_XYZW
 	 }
@@ -438,12 +432,6 @@ static void TAG(emit)( GLcontext *ctx,
 			LE32_IN( p - 2 )/65536.0,
 			*(GLuint *)(p - 1) );
 	    }
-	 } else {
-#endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	    LE32_OUT( p, 0 );
-#endif
-#if DO_XYZW
 	 }
 #endif
 
@@ -500,7 +488,7 @@ static void TAG(interp)( GLcontext *ctx,
    const GLfloat *s = GET_VIEWPORT_MAT();
 
    CARD32 *dst = (CARD32 *)(ddverts + (edst << shift));
-   CARD32 *in  = (CARD32 *)(ddverts + (ein << shift));
+   CARD32 *in  = (CARD32 *)(ddverts + (ein  << shift));
    CARD32 *out = (CARD32 *)(ddverts + (eout << shift));
 
    (void)s;
@@ -658,12 +646,14 @@ static void TAG(interp)( GLcontext *ctx,
 	     (VIEWPORT_Y( dstclip[1] * w ) & 0xffff) );		/* VERTEX_?_Y */
 
    assert( dst + 1 == (CARD32 *)(ddverts + (edst << shift)) + mmesa->vertex_size );
+   assert( in  + 2 - (CARD32 *)(ddverts + (ein  << shift)) == mmesa->vertex_size );
+   assert( out + 2 - (CARD32 *)(ddverts + (eout << shift)) == mmesa->vertex_size );
 
    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
       fprintf( stderr, "%s: dst vert: %.2f %.2f %.2f %x\n",
 	       __FUNCTION__,
-	       (LE32_IN( dst ) >> 16)/4.0,
-	       (LE32_IN( dst ) & 0xffff)/4.0,
+	       (GLshort)(LE32_IN( dst ) >> 16)/4.0,
+	       (GLshort)(LE32_IN( dst ) & 0xffff)/4.0,
 	       LE32_IN( dst - 2 )/65536.0,
 	       *(GLuint *)(dst - 1) );
    }
