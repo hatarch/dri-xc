@@ -43,7 +43,7 @@
 #include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
-#include "mem.h"
+#include "imports.h"
 
 
 /* Destroy hardware state associated with texture `t'.

@@ -186,7 +186,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    }
 }
 
-static void mach64DDAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
+static void mach64DDAlphaFunc( GLcontext *ctx, GLenum func, GLfloat ref )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -665,13 +665,18 @@ static void mach64DepthRange( GLcontext *ctx,
  */
 
 static void mach64DDClearColor( GLcontext *ctx,
-				const GLchan color[4] )
+				const GLfloat color[4] )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLubyte c[4];
+   
+   CLAMPED_FLOAT_TO_UBYTE(c[0], color[0]);
+   CLAMPED_FLOAT_TO_UBYTE(c[1], color[1]);
+   CLAMPED_FLOAT_TO_UBYTE(c[2], color[2]);
+   CLAMPED_FLOAT_TO_UBYTE(c[3], color[3]);
 
    mmesa->ClearColor = mach64PackColor( mmesa->mach64Screen->cpp,
-					color[0], color[1], 
-					color[2], color[3] );
+					c[0], c[1], c[2], c[3] );
 }
 
 static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
@@ -719,55 +724,51 @@ void mach64SetCliprects( GLcontext *ctx, GLenum mode )
    mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 }
 
-static void mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void mach64DDDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    FLUSH_BATCH( mmesa );
 
-   if ( mmesa->DrawBuffer != mode ) {
-      mmesa->DrawBuffer = mode;
-
-      /* We change the ReadBuffer here as well because Mesa must read from
-       * the DrawBuffer when doing software fallback rendering.  Mesa will
-       * call swrast->Driver.SetReadBuffer() for glReadPixels() to set the
-       * correct app-visible ReadBuffer state, and then again afterwards
-       * to set the ReadBuffer = DrawBuffer again for software rendering.
-       */
-
-      switch ( mode ) {
-      case GL_FRONT_LEFT:
-	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->frontOffset;
-	 mmesa->drawPitch  = mmesa->readPitch = mmesa->mach64Screen->frontPitch;
-	 mach64SetCliprects( ctx, GL_FRONT_LEFT );
-	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
-	    fprintf(stderr,"SetDrawBuffer: GL_FRONT_LEFT\n");
-	 break;
-      case GL_BACK_LEFT:
-	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
-	 mmesa->drawPitch  = mmesa->readPitch = mmesa->mach64Screen->backPitch;
-	 mach64SetCliprects( ctx, GL_BACK_LEFT );
-	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
-	    fprintf(stderr,"SetDrawBuffer: GL_BACK_LEFT\n");
-	 break;
-      default:
-	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );
-	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
-	    fprintf(stderr,"SetDrawBuffer: fallback (mode=%d)\n",mode);
-	 break;
-      }
-
-      mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
-				    (mmesa->drawOffset >> 3));
-
-      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH;
-
+   /*
+    * _DrawDestMask is easier to cope with than <mode>.
+    */
+   switch ( ctx->Color._DrawDestMask ) {
+   case FRONT_LEFT_BIT:
+      FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      mach64SetCliprects( ctx, GL_FRONT_LEFT );
+      if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	 fprintf(stderr,"%s: FRONT_LEFT_BIT\n", __FUNCTION__);
+      break;
+   case BACK_LEFT_BIT:
+      FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      mach64SetCliprects( ctx, GL_BACK_LEFT );
+      if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	 fprintf(stderr,"%s: BACK_LEFT_BIT\n", __FUNCTION__);
+      break;
+   default:
+      /* GL_NONE or GL_FRONT_AND_BACK or stereo left&right, etc */
+      FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	 fprintf(stderr,"%s: fallback (mode=%d)\n", __FUNCTION__, mode);
+      break;
    }
 
+   /* We want to update the s/w rast state too so that mach64SetBuffer()
+    * gets called.
+    */
+   _swrast_DrawBuffer(ctx, mode);
+
+   mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
+				 (mmesa->drawOffset >> 3));
+
+   mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH;
 }
 
+static void mach64DDReadBuffer( GLcontext *ctx, GLenum mode )
+{
+   /* nothing, until we implement h/w glRead/CopyPixels or CopyTexImage */
+}
 
 /* =============================================================
  * State enable/disable
@@ -1065,11 +1066,9 @@ void mach64DDInitState( mach64ContextPtr mmesa )
    mmesa->Fallback = 0;
 
    if ( mmesa->glCtx->Visual.doubleBufferMode ) {
-      mmesa->DrawBuffer = GL_BACK_LEFT;
       mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
       mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->backPitch;
    } else {
-      mmesa->DrawBuffer = GL_FRONT_LEFT;
       mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->frontOffset;
       mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
    }
@@ -1169,7 +1168,8 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= mach64DDClearColor;
-   ctx->Driver.SetDrawBuffer		= mach64DDSetDrawBuffer;
+   ctx->Driver.DrawBuffer		= mach64DDDrawBuffer;
+   ctx->Driver.ReadBuffer		= mach64DDReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= mach64DDColorMask;

@@ -34,6 +34,8 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "mach64_sarea.h"
+
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */
    drmSize size;			/* Size of the DRM region */

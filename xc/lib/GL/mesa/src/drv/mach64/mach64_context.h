@@ -34,8 +34,6 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
-
 #include "dri_util.h"
 
 #include "xf86drm.h"
@@ -44,7 +42,6 @@
 #include "mtypes.h"
 #include "mm.h"
 
-#include "mach64_sarea.h"
 #include "mach64_reg.h"
 
 struct mach64_context;
@@ -260,7 +257,6 @@ struct mach64_context {
 
    /* Visual, drawable, cliprect and scissor information
     */
-   GLenum DrawBuffer;
    GLint drawOffset, drawPitch;
    GLint drawX, drawY;                  /* origin of drawable in draw buffer */
    GLint readOffset, readPitch;
@@ -273,8 +269,6 @@ struct mach64_context {
 
    /* Mirrors of some DRI state
     */
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*driContext;	/* DRI context */
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
@@ -308,8 +302,7 @@ struct mach64_context {
 #define MACH64_CONTEXT(ctx)		((mach64ContextPtr)(ctx->DriverCtx))
 
 
-extern GLboolean mach64CreateContext( Display *dpy,
-                                      const __GLcontextModes *glVisual,
+extern GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
 				      __DRIcontextPrivate *driContextPriv,
                                       void *sharedContextPrivate );
 

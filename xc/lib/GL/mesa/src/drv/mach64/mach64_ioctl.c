@@ -34,7 +34,7 @@
 #include "mach64_ioctl.h"
 #include "mach64_tex.h"
 
-#include "mem.h"
+#include "imports.h"
 #include "macros.h"
 
 #include "swrast/swrast.h"

@@ -65,11 +65,14 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
     * Since the hardware state depends on having the latest drawable
     * clip rects, all state checking must be done _after_ this call.
     */
-   DRI_VALIDATE_DRAWABLE_INFO( mmesa->display, sPriv, dPriv ); 
+   DRI_VALIDATE_DRAWABLE_INFO( sPriv, dPriv ); 
 
    if ( mmesa->lastStamp != dPriv->lastStamp ) {
       mmesa->lastStamp = dPriv->lastStamp;
-      mach64SetCliprects( mmesa->glCtx, mmesa->glCtx->Color.DriverDrawBuffer );
+      if (mmesa->glCtx->Color._DrawDestMask == BACK_LEFT_BIT)
+         mach64SetCliprects( mmesa->glCtx, GL_BACK_LEFT );
+      else
+         mach64SetCliprects( mmesa->glCtx, GL_FRONT_LEFT );
       mach64CalcViewport( mmesa->glCtx );
    }
 

@@ -35,7 +35,7 @@
 #include "mach64_vb.h"
 
 #include "context.h"
-#include "mem.h"
+#include "imports.h"
 
 /* Create the device specific screen private data struct.
  */
@@ -173,11 +173,10 @@ mach64CloseFullScreen( __DRIcontextPrivate *driContextPriv )
  * data.
  */
 static GLboolean
-mach64CreateBuffer( Display *dpy,
-                  __DRIscreenPrivate *driScrnPriv,
-                  __DRIdrawablePrivate *driDrawPriv,
-                  const __GLcontextModes *mesaVis,
-                  GLboolean isPixmap )
+mach64CreateBuffer( __DRIscreenPrivate *driScrnPriv,
+		    __DRIdrawablePrivate *driDrawPriv,
+		    const __GLcontextModes *mesaVis,
+		    GLboolean isPixmap )
 {
    if (isPixmap) {
       return GL_FALSE; /* not implemented */
@@ -203,24 +202,21 @@ mach64DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 
 /* Copy the back color buffer to the front color buffer */
 static void
-mach64SwapBuffers(Display *dpy, void *drawablePrivate)
+mach64SwapBuffers(__DRIdrawablePrivate *dPriv)
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       mach64ContextPtr mmesa;
       GLcontext *ctx;
       mmesa = (mach64ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = mmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
          mach64CopyBuffer( dPriv );
       }
    }
    else {
       /* XXX this shouldn't be an error but we can't handle it for now */
-      _mesa_problem(NULL, "mach64SwapBuffers: drawable has no context!\n");
+      _mesa_problem(NULL, "%s: drawable has no context!", __FUNCTION__);
    }
 }
 
@@ -232,15 +228,12 @@ mach64InitDriver( __DRIscreenPrivate *driScreen )
 {
    driScreen->private = (void *) mach64CreateScreen( driScreen );
 
-   /* Check the DRI version */
-   {
-      int major, minor, patch;
-      if ( XF86DRIQueryVersion( driScreen->display, &major, &minor, &patch ) ) {
-         if ( major != 4 || minor < 0 ) {
-            __driUtilMessage( "ATI DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
-            return GL_FALSE;
-         }
-      }
+   /* Check the DRI externsion version */
+   if ( driScreen->driMajor != 4 || driScreen->driMinor < 0 ) {
+      __driUtilMessage( "ATI DRI driver expected DRI version 4.0.x "
+                        "but got version %d.%d.%d",
+                        driScreen->driMajor, driScreen->driMinor, driScreen->driPatch );
+      return GL_FALSE;
    }
 
    /* Check that the DDX driver version is compatible */
@@ -266,13 +259,9 @@ mach64InitDriver( __DRIscreenPrivate *driScreen )
 }
 
 
-
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the
- * dispatcher.
- */
 void __driRegisterExtensions( void )
 {
+   /* See r200 driver for info */
 }
 
 

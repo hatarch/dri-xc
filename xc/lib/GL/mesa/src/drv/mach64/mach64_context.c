@@ -29,7 +29,18 @@
  *	José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
 
-#include <stdlib.h>
+#include "glheader.h"
+#include "context.h"
+#include "simple_list.h"
+#include "imports.h"
+#include "matrix.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "mach64_context.h"
 #include "mach64_ioctl.h"
@@ -40,18 +51,6 @@
 #include "mach64_tris.h"
 #include "mach64_vb.h"
 
-
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
 
 #ifndef MACH64_DEBUG
 int MACH64_DEBUG = (0
@@ -69,7 +68,7 @@ int MACH64_DEBUG = (0
 
 /* Create the device specific context.
   */
-GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
 			       __DRIcontextPrivate *driContextPriv,
                                void *sharedContextPrivate )
 {
@@ -127,7 +126,7 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((mach64ContextPtr) sharedContextPrivate)->glCtx;
    else 
       shareCtx = NULL;
-   mmesa->glCtx = _mesa_create_context(glVisual, shareCtx, mmesa, GL_TRUE);
+   mmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *)mmesa, GL_TRUE);
    if (!mmesa->glCtx) {
       FREE(mmesa);
       return GL_FALSE;
@@ -135,7 +134,6 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = mmesa;
    ctx = mmesa->glCtx;
 
-   mmesa->display = dpy;
    mmesa->driContext = driContextPriv;
    mmesa->driScreen = driScreen;
    mmesa->driDrawable = NULL;

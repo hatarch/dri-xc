@@ -29,17 +29,18 @@
  *	José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "texformat.h"
+
 #include "mach64_context.h"
 #include "mach64_ioctl.h"
 #include "mach64_state.h"
 #include "mach64_vb.h"
 #include "mach64_tris.h"
 #include "mach64_tex.h"
-
-#include "context.h"
-#include "macros.h"
-#include "mem.h"
-#include "texformat.h"
 
 static void mach64SetTexImages( mach64ContextPtr mmesa,
                               const struct gl_texture_object *tObj )
@@ -82,7 +83,7 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
       t->textureFormat = MACH64_DATATYPE_CI8;
       break;
    default:
-      _mesa_problem(mmesa->glCtx, "Bad texture format in mach64SetTexImages");
+      _mesa_problem(mmesa->glCtx, "Bad texture format in %s", __FUNCTION__);
    };
 
 #if 0
@@ -182,17 +183,12 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
    const struct gl_texture_object *tObj = texUnit->_Current;
    const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
-   GLuint enabled;
    GLuint s = mmesa->setup.scale_3d_cntl;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
 	       __FUNCTION__, ctx, unit );
    }
-
-   enabled = (ctx->Texture._ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
-   if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
-      return;
 
 /*                 REPLACE  MODULATE   DECAL              GL_BLEND
  *
@@ -369,11 +365,12 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
    assert(unit == 0 || unit == 1);  /* only two tex units */
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
-	       __FUNCTION__, ctx, unit, texUnit->_ReallyEnabled );
+      fprintf( stderr, "%s( %p, %d ) enabled=0x%x 0x%x\n",
+	       __FUNCTION__, ctx, unit, ctx->Texture.Unit[0]._ReallyEnabled,
+	       ctx->Texture.Unit[1]._ReallyEnabled);
    }
 
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+   if (texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT)) {
 
       assert(t);  /* should have driver tex data by now */
 
@@ -503,8 +500,9 @@ void mach64UpdateTextureState( GLcontext *ctx )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p ) en=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
+      fprintf( stderr, "%s( %p ) en=0x%x 0x%x\n",
+	       __FUNCTION__, ctx, ctx->Texture.Unit[0]._ReallyEnabled,
+	       ctx->Texture.Unit[1]._ReallyEnabled);
    }
 
    /* Clear any texturing fallbacks */
@@ -527,8 +525,10 @@ void mach64UpdateTextureState( GLcontext *ctx )
    mmesa->tmu_source[1] = 1;
    mmesa->multitex = 0;
 
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-       if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+   if (ctx->Texture._EnabledUnits & 0x2) {
+       /* unit 1 enabled */
+       if (ctx->Texture._EnabledUnits & 0x1) {
+	  /* units 0 and 1 enabled */
 	  mmesa->multitex = 1;
 	  mach64UpdateTextureUnit( ctx, 0 );
 	  mach64UpdateTextureEnv( ctx, 0 );
@@ -540,7 +540,8 @@ void mach64UpdateTextureState( GLcontext *ctx )
 	  mach64UpdateTextureUnit( ctx, 0 );
 	  mach64UpdateTextureEnv( ctx, 0 );
        }
-   } else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+   } else if (ctx->Texture._EnabledUnits & 0x1) {
+      /* only unit 0 enabled */ 
       mach64UpdateTextureUnit( ctx, 0 );
       mach64UpdateTextureEnv( ctx, 0 );
    }

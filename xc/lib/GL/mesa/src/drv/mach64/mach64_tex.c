@@ -43,7 +43,7 @@
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
-#include "mem.h"
+#include "imports.h"
 
 
 static void mach64SetTexWrap( mach64TexObjPtr t,
@@ -131,7 +131,7 @@ mach64AllocTexObj( struct gl_texture_object *texObj )
    mach64SetTexWrap( t, texObj->WrapS, texObj->WrapT );
    /*mach64SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );*/
    mach64SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   mach64SetTexBorderColor( t, texObj->BorderColor );
+   mach64SetTexBorderColor( t, texObj->_BorderChan );
 
    return t;
 }
@@ -229,7 +229,7 @@ mach64ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       return &_mesa_texformat_ci8;
 
    default:
-      _mesa_problem( ctx, "unexpected format in mach64ChooseTextureFormat" );
+      _mesa_problem( ctx, "unexpected format in %s", __FUNCTION__ );
       return NULL;
    }
 }
@@ -501,7 +501,7 @@ static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_BORDER_COLOR:
       if ( t->bound ) FLUSH_BATCH( mmesa );
-      mach64SetTexBorderColor( t, tObj->BorderColor );
+      mach64SetTexBorderColor( t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:

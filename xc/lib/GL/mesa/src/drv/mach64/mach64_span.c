@@ -188,25 +188,29 @@ do {									\
 #include "depthtmp.h"
 
 
-
-static void mach64DDSetReadBuffer( GLcontext *ctx,
-				   GLframebuffer *colorBuffer,
-				   GLenum mode )
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
+static void mach64DDSetBuffer( GLcontext *ctx,
+			       GLframebuffer *colorBuffer,
+			       GLuint bufferBit )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
-	 fprintf(stderr,"SetReadBuffer: GL_FRONT_LEFT\n");
-      mmesa->readOffset = mmesa->mach64Screen->frontOffset;
-      mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
+	 fprintf(stderr,"%s: FRONT_LEFT_BIT\n", __FUNCTION__);
+      mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->frontOffset;
+      mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
-	 fprintf(stderr,"SetReadBuffer: GL_BACK_LEFT\n");
-      mmesa->readOffset = mmesa->mach64Screen->backOffset;
-      mmesa->readPitch  = mmesa->mach64Screen->backPitch;
+	 fprintf(stderr,"%s: BACK_LEFT_BIT\n", __FUNCTION__);
+      mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
+      mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->backPitch;
       break;
    default:
       break;
@@ -219,7 +223,7 @@ void mach64DDInitSpanFuncs( GLcontext *ctx )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = mach64DDSetReadBuffer;
+   swdd->SetBuffer = mach64DDSetBuffer;
 
 
    switch ( mmesa->mach64Screen->cpp ) {

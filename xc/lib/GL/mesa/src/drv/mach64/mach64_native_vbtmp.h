@@ -78,7 +78,7 @@ static void TAG(emit)( GLcontext *ctx,
    GLuint spec_stride;
 #endif
 #if DO_FOG
-   GLfloat *fog;
+   GLfloat (*fog)[4];
    GLuint fog_stride;
 #endif
 #if DO_RGBA
@@ -129,8 +129,14 @@ static void TAG(emit)( GLcontext *ctx,
 #endif
 
 #if DO_FOG
-   fog = VB->FogCoordPtr->data;
-   fog_stride = VB->FogCoordPtr->stride;
+   if (VB->FogCoordPtr) {
+      fog = VB->FogCoordPtr->data;
+      fog_stride = VB->FogCoordPtr->stride;
+   } else {
+      static GLfloat tmp[4] = {0, 0, 0, 0};
+      fog = &tmp;
+      fog_stride = 0;
+   }
 #endif
 
 #if DO_RGBA
@@ -140,10 +146,17 @@ static void TAG(emit)( GLcontext *ctx,
    col_stride = VB->ColorPtr[0]->StrideB;
 #endif
 
-   coord = VB->ProjectedClipPtr->data;
-   coord_stride = VB->ProjectedClipPtr->stride;
+   coord = VB->NdcPtr->data;
+   coord_stride = VB->NdcPtr->stride;
 
-   if (VB->importable_data) {
+   if (VB->importable_data
+#if DO_SPEC 
+       || (!spec_stride)
+#endif
+#if DO_FOG
+       || (!fog_stride)
+#endif
+       ) {
       /* May have nonstandard strides:
        */
       if (start) {
@@ -157,7 +170,8 @@ static void TAG(emit)( GLcontext *ctx,
 	 STRIDE_4UB(spec, start * spec_stride);
 #endif
 #if DO_FOG
-	 STRIDE_F(fog, start * fog_stride);
+	 /*  STRIDE_F(fog, start * fog_stride); */
+	 fog =  (GLfloat (*)[4])((GLubyte *)fog + start * fog_stride);
 #endif
 #if DO_RGBA
 	 STRIDE_4UB(col, start * col_stride);
@@ -250,8 +264,9 @@ static void TAG(emit)( GLcontext *ctx,
 	 STRIDE_4UB(spec, spec_stride);
 #endif
 #if DO_FOG
-	 ((GLubyte *)p)[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
-	 STRIDE_F(fog, fog_stride);
+	 ((GLubyte *)p)[3] = fog[0][0] * 255.0;			/* VERTEX_?_SPEC_A */
+	 fog =  (GLfloat (*)[4])((GLubyte *)fog + fog_stride);
+	 /*  STRIDE_F(fog, fog_stride); */
 #endif
 	 p++;
 	    
@@ -384,7 +399,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 ((GLubyte *)p)[2] = spec[i][0];			/* VERTEX_?_SPEC_R */
 #endif
 #if DO_FOG
-	 ((GLubyte *)p)[3] = fog[i] * 255.0;			/* VERTEX_?_SPEC_A */
+	 ((GLubyte *)p)[3] = fog[i][0] * 255.0;			/* VERTEX_?_SPEC_A */
 #endif
 	 p++;
 	    
@@ -491,8 +506,8 @@ static void TAG(interp)( GLcontext *ctx,
    {
       GLfloat temp;
 #if DO_PTEX
-      GLfloat wout = VB->ProjectedClipPtr->data[eout][3];
-      GLfloat win = VB->ProjectedClipPtr->data[ein][3];
+      GLfloat wout = VB->NdcPtr->data[eout][3];
+      GLfloat win = VB->NdcPtr->data[ein][3];
       GLfloat qout = LE32_IN_FLOAT( out + 2 ) / wout;
       GLfloat qin = LE32_IN_FLOAT( in + 2 ) / win;
       GLfloat qdst, rqdst;
@@ -543,8 +558,8 @@ static void TAG(interp)( GLcontext *ctx,
    {
       GLfloat temp;
 #if DO_PTEX
-      GLfloat wout = VB->ProjectedClipPtr->data[eout][3];
-      GLfloat win = VB->ProjectedClipPtr->data[ein][3];
+      GLfloat wout = VB->NdcPtr->data[eout][3];
+      GLfloat win = VB->NdcPtr->data[ein][3];
       GLfloat qout = LE32_IN_FLOAT( out + 2 ) / wout;
       GLfloat qin = LE32_IN_FLOAT( in + 2 ) / win;
       GLfloat qdst, rqdst;
