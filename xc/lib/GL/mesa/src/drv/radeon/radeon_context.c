@@ -75,12 +75,6 @@ int RADEON_DEBUG = (0
 #endif
 
 
-/*
- * Current context pointer (remove someday, threadsafety)
- */
-static radeonContextPtr radeonCtx = NULL;
-
-
 
 /* Return the width and height of the current color buffer.
  */
@@ -230,6 +224,7 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
     ctx->Driver.Bitmap			= NULL;
 }
 
+
 /* Create the device specific context.
  */
 static GLboolean
@@ -342,6 +337,7 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
    return GL_TRUE;
 }
 
+
 /* Destroy the device specific context.
  */
 /* Destroy the Mesa and driver specific context data.
@@ -349,11 +345,16 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
 static void
 radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
-   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   GET_CURRENT_CONTEXT(ctx);
+   radeonContextPtr rmesa = (radeonContextPtr) driContextPriv->driverPrivate;
+   radeonContextPtr current = RADEON_CONTEXT(ctx);
 
-   if (rmesa == (void *)radeonCtx)
-      radeonCtx = NULL;
+   /* check if we're deleting the currently bound context */
+   if (rmesa == current) {
+      _mesa_make_current2(NULL, NULL, NULL);
+   }
 
+   /* Free radeon context resources */
    if ( rmesa ) {
       radeonTexObjPtr t, next_t;
       int i;
@@ -379,7 +380,6 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 }
 
 
-
 /* Initialize the driver specific screen private data.
  */
 static GLboolean
@@ -393,6 +393,7 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
 
    return GL_TRUE;
 }
+
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
@@ -409,6 +410,7 @@ radeonCreateWindowBuffer( Display *dpy,
 				    mesaVis->accumRedBits > 0,
 				    GL_FALSE  /* software alpha buffer? */ );
 }
+
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
@@ -445,19 +447,24 @@ radeonSwapBuffers(Display *dpy, void *drawablePrivate)
     * this needs to swap according to buffer, and NOT according to
     * context!
     */
-   if ( radeonCtx == NULL )
+   GET_CURRENT_CONTEXT(ctx);
+   radeonContextPtr radeonCtx = RADEON_CONTEXT(ctx);
+   if ( !radeonCtx )
       return;
+
+   /*printf("Begin %s\n", __FUNCTION__);*/
 
    /* Only swap buffers when a back buffer exists.
      */
    if ( radeonCtx->glCtx->Visual.doubleBufferMode ) {
       _mesa_swapbuffers( radeonCtx->glCtx );
       if ( !radeonCtx->doPageFlip ) {
-	 radeonSwapBuffer( radeonCtx );
+	 radeonSwapBuffer(radeonCtx, (__DRIdrawablePrivate *) drawablePrivate);
       } else {
 	 radeonPageFlip( radeonCtx );
       }
    }
+   /*printf("End %s\n", __FUNCTION__);*/
 }
 
 
@@ -469,36 +476,40 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
                    __DRIdrawablePrivate *driDrawPriv,
                    __DRIdrawablePrivate *driReadPriv )
 {
+   /*printf("Begin %s\n", __FUNCTION__);*/
    if ( driContextPriv ) {
-      if ( radeonCtx != (radeonContextPtr)driContextPriv->driverPrivate) {
-	 radeonCtx = (radeonContextPtr)driContextPriv->driverPrivate;
-	 radeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
-	 if (radeonCtx->texunit[0].texobj)
-	    radeonCtx->dirty |= RADEON_UPLOAD_TEX0;
-	 if (radeonCtx->texunit[1].texobj) 
-	    radeonCtx->dirty |= RADEON_UPLOAD_TEX1;
+      GET_CURRENT_CONTEXT(ctx);
+      radeonContextPtr oldRadeonCtx = ctx ? RADEON_CONTEXT(ctx) : NULL;
+      radeonContextPtr newRadeonCtx = (radeonContextPtr) driContextPriv->driverPrivate;
+
+      if ( newRadeonCtx != oldRadeonCtx ) {
+	 newRadeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if (newRadeonCtx->texunit[0].texobj)
+	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX0;
+	 if (newRadeonCtx->texunit[1].texobj) 
+	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX1;
       }
 
-      if ( radeonCtx->driDrawable != driDrawPriv ) {
-	 radeonCtx->driDrawable = driDrawPriv;
-	 radeonCtx->upload_cliprects = 1;
-	 radeonUpdateWindow( radeonCtx->glCtx );
-	 radeonUpdateViewportOffset( radeonCtx->glCtx );
+      if ( newRadeonCtx->driDrawable != driDrawPriv ) {
+	 newRadeonCtx->driDrawable = driDrawPriv;
+	 newRadeonCtx->upload_cliprects = 1;
+	 radeonUpdateWindow( newRadeonCtx->glCtx );
+	 radeonUpdateViewportOffset( newRadeonCtx->glCtx );
       }
 
-      _mesa_make_current2( radeonCtx->glCtx,
+      _mesa_make_current2( newRadeonCtx->glCtx,
 			   driDrawPriv->mesaBuffer,
 			   driReadPriv->mesaBuffer );
 
-      if ( !radeonCtx->glCtx->Viewport.Width ) {
-	 _mesa_set_viewport( radeonCtx->glCtx, 0, 0, 
+      if ( !newRadeonCtx->glCtx->Viewport.Width ) {
+	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0, 
 			     driDrawPriv->w, driDrawPriv->h );
       }
    } else {
       _mesa_make_current( 0, 0 );
-      radeonCtx = NULL;
    }
 
+   /*printf("End %s\n", __FUNCTION__);*/
    return GL_TRUE;
 }
 
@@ -520,7 +531,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* FIXME: Do we need to check this?
     */
-   if ( !radeonCtx->glCtx->Visual.doubleBufferMode )
+   if ( !rmesa->glCtx->Visual.doubleBufferMode )
       return GL_TRUE;
 
    LOCK_HARDWARE( rmesa );

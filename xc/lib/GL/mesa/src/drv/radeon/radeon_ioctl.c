@@ -476,7 +476,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 
 /* Copy the back color buffer to the front color buffer.
  */
-void radeonSwapBuffers( radeonContextPtr rmesa )
+void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
 {
    GLint nbox = rmesa->driDrawable->numClipRects;
    GLint i;

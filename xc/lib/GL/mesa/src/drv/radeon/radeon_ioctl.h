@@ -58,7 +58,7 @@ extern void radeonFireBlitLocked( radeonContextPtr rmesa,
 				  GLint offset, GLint pitch, GLint format,
 				  GLint x, GLint y,
 				  GLint width, GLint height );
-extern void radeonSwapBuffers( radeonContextPtr rmesa );
+extern void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable );
 extern void radeonPageFlip( radeonContextPtr rmesa );
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 extern void radeonPerformanceCounters( radeonContextPtr rmesa );
