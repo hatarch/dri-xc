@@ -418,6 +418,8 @@ TDFXProbe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
+  if (devSections)
+    xfree(devSections);
   if (numUsed<=0) return FALSE;
 
   if (flags & PROBE_DETECT)
@@ -658,7 +660,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   if (flags & PROBE_DETECT) {
     TDFXProbeDDC(pScrn, pTDFX->pEnt->index);
-    return FALSE;
+    return TRUE;
   }
   
   /* The vgahw module should be loaded here when needed */

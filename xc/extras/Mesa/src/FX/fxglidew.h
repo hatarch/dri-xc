@@ -378,10 +378,11 @@ typedef struct
 /*
  * Draw triangle
  */
+#define FX_grDrawTriangle_NoLock(a,b,c) grDrawTriangle(a,b,c)
 #define FX_grDrawTriangle(a,b,c)	\
   do {					\
     BEGIN_CLIP_LOOP();			\
-    grDrawTriangle(a,b,c);		\
+    FX_grDrawTriangle_NoLock(a,b,c);	\
     END_CLIP_LOOP();			\
   } while (0)
 
@@ -565,17 +566,19 @@ extern FX_GrContext_t FX_grSstWinOpen( FxU32                hWnd,
                                        int                  nAuxBuffers);
 
 
+#define FX_grDrawLine_NoLock(v1, v2) grDrawLine(v1, v2)
 #define FX_grDrawLine(v1, v2)	\
   do {				\
     BEGIN_CLIP_LOOP();		\
-    grDrawLine(v1, v2);		\
+    FX_grDrawLine_NoLock(v1, v2);\
     END_CLIP_LOOP();		\
   } while (0)
 
+#define FX_grDrawPoint_NoLock(p) grDrawPoint(p)
 #define FX_grDrawPoint(p)	\
   do {				\
     BEGIN_CLIP_LOOP();		\
-    grDrawPoint(p);		\
+    FX_grDrawPoint_NoLock(p);	\
     END_CLIP_LOOP();		\
   } while (0)
 

@@ -1,6 +1,6 @@
 
-#define DefaultGcc2i386Opt -O2
-#define LibraryCDebugFlags -O2
+#define DefaultGcc2i386Opt -g -O2
+#define LibraryCDebugFlags -g -O2
 #define BuildServersOnly YES
 #define XF86CardDrivers vga tdfx i810 mga r128 glint
 #define LinuxDistribution LinuxRedHat
@@ -13,6 +13,10 @@
 #define BuildXF86DRI YES
 #define HasGlide3 YES
 
+#ifdef i386Architecture
+#define MesaUse3DNow
+#endif
+
 /* To do profiling turn on this plus one of the builtin drivers*/
 /* #define ProfileLibGlx YES */
 
@@ -21,7 +25,7 @@
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
 /* #define GlxBuiltInR128 YES */
-/* #define DoLoadableServer NO */
+#define DoLoadableServer NO
 
 /* Optionally turn this on to change the place where you install the build */
 /* #define ProjectRoot /usr/XF86-main */
@@ -33,3 +37,4 @@
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
+

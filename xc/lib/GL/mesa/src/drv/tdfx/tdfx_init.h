@@ -163,6 +163,7 @@ extern int prevLockLine;
                 if (__ret) drmGetLock(fd,context,0);                   \
         } while(0)
 
+#if 0
 /* Lock the hardware using the global current context */
 #define LOCK_HARDWARE() \
   do { \
@@ -182,13 +183,26 @@ extern int prevLockLine;
     } \
     DEBUG_LOCK(); \
   } while (0)
+#else
+#define LOCK_HARDWARE() \
+  do { \
+    char __ret=0; \
+    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
+    DEBUG_CHECK_LOCK(); \
+    DRM_CAS(&sPriv->pSAREA->lock, dPriv->driContextPriv->hHWContext, \
+	    DRM_LOCK_HELD|dPriv->driContextPriv->hHWContext, __ret); \
+    if (__ret) XMesaUpdateState(GL_FALSE); \
+    DEBUG_LOCK(); \
+  } while (0)
+#endif
 
 /* Unlock the hardware using the global current context */
 #define UNLOCK_HARDWARE() \
   do { \
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    XMesaSetSAREA(); \
+    /* XMesaSetSAREA(); */ \
     DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,  \
 	       dPriv->driContextPriv->hHWContext); \
     DEBUG_RESET(); \
@@ -205,12 +219,12 @@ extern int prevLockLine;
 #define BEGIN_CLIP_LOOP()					\
   do {								\
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;		\
+    tdfxContextPrivate *gCCPriv =				\
+                    (tdfxContextPrivate *) gCC->driverPrivate;	\
     int _nc;							\
     LOCK_HARDWARE();						\
     _nc = dPriv->numClipRects;					\
     while (_nc--) {						\
-      tdfxContextPrivate *gCCPriv =				\
-                    (tdfxContextPrivate *) gCC->driverPrivate;	\
       if (gCCPriv->needClip) {					\
         gCCPriv->clipMinX=dPriv->pClipRects[_nc].x1;		\
         gCCPriv->clipMaxX=dPriv->pClipRects[_nc].x2;		\

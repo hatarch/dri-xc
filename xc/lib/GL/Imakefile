@@ -63,6 +63,20 @@ REQUIREDLIBS = SharedGLReqs
 		mesa/src/X86/3dnow_xform_raw4.o \
 		mesa/src/X86/vertex_3dnow.o
 #endif
+#ifdef MesaUseKatmai
+    ASM_OBJS += mesa/src/X86/katmai_norm.o \
+		mesa/src/X86/katmai_norm_raw.o \
+		mesa/src/X86/katmai_xform_masked1.o \
+		mesa/src/X86/katmai_xform_masked2.o \
+		mesa/src/X86/katmai_xform_masked3.o \
+		mesa/src/X86/katmai_xform_masked4.o \
+		mesa/src/X86/katmai_xform_raw1.o \
+		mesa/src/X86/katmai_xform_raw2.o \
+		mesa/src/X86/katmai_xform_raw3.o \
+		mesa/src/X86/katmai_xform_raw4.o \
+		mesa/src/X86/vertex_katmai.o
+#endif
+
 #endif
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o

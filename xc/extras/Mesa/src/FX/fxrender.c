@@ -533,43 +533,44 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
   do {							\
     GLuint e;						\
     for(e=start;e<=count;e++) {				\
-      FX_grDrawPoint((GrVertex *)gWin[elt[e]].f);	\
+      FX_grDrawPoint_NoLock((GrVertex *)gWin[elt[e]].f);\
     }							\
   } while (0)
 
 #define RENDER_LINE( i1, i )						\
   do {									\
     GLuint e1 = elt[i1], e = elt[i];					\
-    FX_grDrawLine((GrVertex *)gWin[e1].f, (GrVertex *)gWin[e].f);	\
+    FX_grDrawLine_NoLock((GrVertex *)gWin[e1].f, (GrVertex *)gWin[e].f);\
   } while (0)
 
 
 #define RENDER_TRI( i2, i1, i, pv, parity)		\
   do {							\
     GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-    if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
-    FX_grDrawTriangle((GrVertex *)gWin[e2].f,		\
-		 (GrVertex *)gWin[e1].f,		\
-		 (GrVertex *)gWin[e].f);		\
+    if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;} 	\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e2].f,	\
+		             (GrVertex *)gWin[e1].f,	\
+		             (GrVertex *)gWin[e].f);	\
   } while (0)
 
 
 #define RENDER_QUAD( i3, i2, i1, i, pv)				\
   do {								\
     GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];\
-    FX_grDrawTriangle((GrVertex *)gWin[e3].f,			\
-		 (GrVertex *)gWin[e2].f,			\
-		 (GrVertex *)gWin[e].f);			\
-    FX_grDrawTriangle((GrVertex *)gWin[e2].f,			\
-		 (GrVertex *)gWin[e1].f,			\
-		 (GrVertex *)gWin[e].f);			\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e3].f,		\
+		             (GrVertex *)gWin[e2].f,		\
+		             (GrVertex *)gWin[e].f);		\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e2].f,		\
+		             (GrVertex *)gWin[e1].f,		\
+		             (GrVertex *)gWin[e].f);		\
   } while (0)
 
 #define LOCAL_VARS				\
    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;	\
    const GLuint *elt = VB->EltPtr->data;
 
-#define INIT(x)  
+#define INIT(x)  BEGIN_CLIP_LOOP();
+#define POSTFIX  END_CLIP_LOOP();
 
 #define TAG(x) x##_fx_smooth_indirect
 #undef  RVB_COLOR

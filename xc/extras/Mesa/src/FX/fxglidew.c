@@ -450,8 +450,6 @@ FX_GrContext_t FX_grSstWinOpen( FxU32                hWnd,
    return i;
 }
 
-
-
 #else
 
 /*

@@ -349,10 +349,12 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
      ASM_SRCS = 
      ASM_OBJS = 
 #ifdef MesaUse3DNow
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
-#else
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM
+     3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
+#ifdef MesaUseKatmai
+     KATMAI_DEFS = -DUSE_KATMAI_ASM
+#endif
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM $(3DNOW_DEFS) $(KATMAI_DEFS)
 #endif
 
       DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS)

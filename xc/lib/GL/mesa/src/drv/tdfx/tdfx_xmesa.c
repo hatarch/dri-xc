@@ -263,9 +263,11 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
     }
 #endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
+#if 0
     do {
       result = FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
     } while (result > gCCPriv->maxPendingSwapBuffers);
+#endif
     gCCPriv->stats.swapBuffer++;
   }
 }
@@ -364,7 +366,11 @@ void XMesaUpdateState(int windowMoved)
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
   tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
   TDFXSAREAPriv *saPriv=(TDFXSAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
+  int stamp;
 
+  drmGetLock(sPriv->fd, dPriv->driContextPriv->hHWContext, 0);
+  stamp=dPriv->lastStamp;
+  XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);
   /* fprintf(stderr, "In FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
   if (saPriv->fifoOwner!=dPriv->driContextPriv->hHWContext) {
     grDRIImportFifo(saPriv->fifoPtr, saPriv->fifoRead);
@@ -383,7 +389,7 @@ void XMesaUpdateState(int windowMoved)
   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
     fxTMRestoreTextures_NoLock(gCCPriv);
   }
-  if (windowMoved)
+  if (*dPriv->pStamp!=stamp)
     XMesaWindowMoved();
 }
 
