@@ -30,32 +30,34 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winshadddnl.c,v 1.1 2001/04/05 20:13:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winshadddnl.c,v 1.5 2001/05/14 16:52:33 alanh Exp $ */
 
 #include "win.h"
 
-/* FIXME: Headers are broken, DEFINE_GUID doesn't work correctly,
-   so we have to redefine it here.
-*/
+/*
+ * FIXME: Headers are broken, DEFINE_GUID doesn't work correctly,
+ * so we have to redefine it here.
+ */
 #ifdef DEFINE_GUID
 #undef DEFINE_GUID
 #define DEFINE_GUID(n,l,w1,w2,b1,b2,b3,b4,b5,b6,b7,b8) GUID_EXT const GUID n GUID_SECT = {l,w1,w2,{b1,b2,b3,b4,b5,b6,b7,b8}}
 #endif /* DEFINE_GUID */
 
-/* FIXME: Headers are broken, IID_IDirectDraw4 has to be defined
-   here manually.  Should be handled by ddraw.h
-*/
+/*
+ * FIXME: Headers are broken, IID_IDirectDraw4 has to be defined
+ * here manually.  Should be handled by ddraw.h
+ */
 #ifndef IID_IDirectDraw4
 DEFINE_GUID( IID_IDirectDraw4, 0x9c59509a,0x39bd,0x11d1,0x8c,0x4a,0x00,0xc0,0x4f,0xd9,0x30,0xc5 );
 #endif /* IID_IDirectDraw4 */
 
 /*
-  Create a DirectDraw surface for the shadow framebuffer; also create
-  a primary surface object so we can blit to the display.
-
-  Install a DirectDraw clipper on our primary surface object
-  that clips our blits to the unobscured client area of our display window.
-*/
+ * Create a DirectDraw surface for the shadow framebuffer; also create
+ * a primary surface object so we can blit to the display.
+ * 
+ * Install a DirectDraw clipper on our primary surface object
+ * that clips our blits to the unobscured client area of our display window.
+ */
 Bool
 winAllocateFBShadowDDNL (ScreenPtr pScreen)
 {
@@ -67,17 +69,23 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
   char			*lpSurface = NULL;
   DDPIXELFORMAT		ddpfPrimary;
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - w %d h %d d %d\n",
 	  pScreenInfo->dwWidth, pScreenInfo->dwHeight, pScreenInfo->dwDepth);
+#endif
 
   /* Allocate memory for our shadow surface */
   lpSurface = xalloc (pScreenInfo->dwPaddedWidth * pScreenInfo->dwHeight);
   if (lpSurface == NULL)
-      FatalError ("winAllocateFBShadowDDNL () - Could not allocate bits\n");
-
-  /* Initialize the framebuffer memory so we don't get a 
-     strange display at startup
-  */
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not allocate bits\n");
+      return FALSE;
+    }
+  
+  /*
+   * Initialize the framebuffer memory so we don't get a 
+   * strange display at startup
+   */
   ZeroMemory (lpSurface, pScreenInfo->dwPaddedWidth * pScreenInfo->dwHeight);
   
   /* Create a clipper */
@@ -85,36 +93,54 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
 				    &pScreenPriv->pddcPrimary,
 				    NULL);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Could not create clipper\n");
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not attach clipper\n");
+      return FALSE;
+    }
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Created a clipper\n");
+#endif
 
   /* Attach the clipper to our display window */
   ddrval = IDirectDrawClipper_SetHWnd (pScreenPriv->pddcPrimary,
 				       0,
 				       pScreenPriv->hwndScreen);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Clipper not attached "\
-		"to window\n");
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Clipper not attached "\
+	      "to window\n");
+      return FALSE;
+    }
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Attached clipper to window\n");
+#endif
 
   /* Create a DirectDraw object, store the address at lpdd */
   ddrval = DirectDrawCreate (NULL,
-			     (void**) &pScreenPriv->pdd,
+			     (LPDIRECTDRAW*) &pScreenPriv->pdd,
 			     NULL);
   if (ddrval != DD_OK)
-    FatalError ("winAllocateFBShadowDDNL () - Could not start DirectDraw\n");
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not start DirectDraw\n");
+      return FALSE;
+    }
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Created and initialized DD\n");
+#endif
 
   /* Get a DirectDraw4 interface pointer */
   ddrval = IDirectDraw_QueryInterface (pScreenPriv->pdd,
 				       &IID_IDirectDraw4,
 				       (LPVOID*) &pScreenPriv->pdd4);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Failed DD4 query: %08x\n",
-		ddrval);
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Failed DD4 query: %08x\n",
+	      ddrval);
+      return FALSE;
+    }
 
   /* Are we full screen? */
   /* FIXME: If we are full screen we don't need the clipper */
@@ -126,8 +152,11 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
 						DDSCL_EXCLUSIVE
 						| DDSCL_FULLSCREEN);
       if (FAILED (ddrval))
-	FatalError ("winAllocateFBShadowDDNL () - Could not set "\
-		    "cooperative level\n");
+	{
+	  ErrorF ("winAllocateFBShadowDDNL () - Could not set "\
+		  "cooperative level\n");
+	  return FALSE;
+	}
 
       /* Change the video mode to the mode requested */
       ddrval = IDirectDraw_SetDisplayMode (pScreenPriv->pdd,
@@ -135,8 +164,11 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
 					   pScreenInfo->dwHeight,
 					   pScreenInfo->dwDepth);
        if (FAILED (ddrval))
-	FatalError ("winAllocateFBShadowDDNL () - Could not set "\
-		    "full screen display mode\n");
+	 {
+	   ErrorF ("winAllocateFBShadowDDNL () - Could not set "\
+		   "full screen display mode\n");
+	   return FALSE;
+	 }
     }
   else
     {
@@ -145,8 +177,11 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
 						pScreenPriv->hwndScreen,
 						DDSCL_NORMAL);
       if (FAILED (ddrval))
-	FatalError ("winAllocateFBShadowDDNL () - Could not set "\
-		    "cooperative level\n");
+	{
+	  ErrorF ("winAllocateFBShadowDDNL () - Could not set "\
+		  "cooperative level\n");
+	  return FALSE;
+	}
     }
 
   /* Describe the primary surface */
@@ -157,48 +192,66 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
   
   /* Create the primary surface */
   ddrval = IDirectDraw_CreateSurface (pScreenPriv->pdd4,
-				      &ddsdPrimary,
+				      (LPDDSURFACEDESC)&ddsdPrimary,
+				      (LPDIRECTDRAWSURFACE*)
 				      &pScreenPriv->pddsPrimary4,
 				      NULL);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Could not create primary "\
-		"surface %08x\n", ddrval);
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not create primary "\
+	      "surface %08x\n", ddrval);
+      return FALSE;
+    }
   
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Created primary\n");
+#endif
 
+  /* Get primary surface's pixel format */
   ZeroMemory (&ddpfPrimary, sizeof (ddpfPrimary));
   ddpfPrimary.dwSize = sizeof (ddpfPrimary);
   ddrval = IDirectDrawSurface_GetPixelFormat (pScreenPriv->pddsPrimary4,
 					       &ddpfPrimary);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Could not get primary "\
-		"pixformat\n");
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not get primary "\
+	      "pixformat\n");
+      return FALSE;
+    }
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Primary masks: %08x %08x %08x "\
 	  "dwRGBBitCount: %d\n",
 	  ddpfPrimary.u2.dwRBitMask,
 	  ddpfPrimary.u3.dwGBitMask,
 	  ddpfPrimary.u4.dwBBitMask,
 	  ddpfPrimary.u.dwRGBBitCount);
+#endif
 
   /* Attach our clipper to our primary surface handle */
   ddrval = IDirectDrawSurface_SetClipper (pScreenPriv->pddsPrimary4,
 					   pScreenPriv->pddcPrimary);
   if (FAILED (ddrval))
-    FatalError ("winAllocateFBShadowDDNL () - Primary attach clipper "\
-		"failed\n");
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Primary attach clipper "\
+	      "failed\n");
+      return FALSE;
+    }
 
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Attached clipper to primary "\
 	  "surface\n");
+#endif
 
   /* Describe the shadow surface to be created */
-  /* NOTE: Do not use a DDSCAPS_VIDEOMEMORY surface,
-     as drawing, locking, and unlocking take forever
-     with video memory surfaces.  In addition,
-     video memory is a somewhat scarce resource,
-     so you shouldn't be allocating video memory when
-     you could use system memory instead.
-  */
+  /*
+   * NOTE: Do not use a DDSCAPS_VIDEOMEMORY surface,
+   * as drawing, locking, and unlocking take forever
+   * with video memory surfaces.  In addition,
+   * video memory is a somewhat scarce resource,
+   * so you shouldn't be allocating video memory when
+   * you have the option of using system memory instead.
+   */
   ZeroMemory (&ddsdShadow, sizeof (ddsdShadow));
   ddsdShadow.dwSize = sizeof (ddsdShadow);
   ddsdShadow.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
@@ -212,15 +265,21 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
   
   /* Create the shadow surface */
   ddrval = IDirectDraw_CreateSurface (pScreenPriv->pdd4,
-				      &ddsdShadow,
+				      (LPDDSURFACEDESC)&ddsdShadow,
+				      (LPDIRECTDRAWSURFACE*)
 				      &pScreenPriv->pddsShadow4,
 				      NULL);
   if (ddrval != DD_OK)
-    FatalError ("winAllocateFBShadowDDNL () - Could not create shadow "\
-		"surface %08x\n", ddrval);
+    {
+      ErrorF ("winAllocateFBShadowDDNL () - Could not create shadow "\
+	      "surface %08x\n", ddrval);
+      return FALSE;
+    }
   
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Created shadow pitch: %d\n",
 	  ddsdShadow.u.lPitch);
+#endif
 
   /* Grab the pitch, and memory pointer from the surface desc */
   pScreenInfo->dwStrideBytes = pScreenInfo->dwPaddedWidth;
@@ -234,18 +293,20 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen)
   pScreenPriv->dwGreenMask = ddsdShadow.ddpfPixelFormat.u3.dwGBitMask;
   pScreenPriv->dwBlueMask = ddsdShadow.ddpfPixelFormat.u4.dwBBitMask;
   
+#if CYGDEBUG
   ErrorF ("winAllocateFBShadowDDNL () - Returning\n");
+#endif
 
   return TRUE;
 }
 
 /*
-  Transfer the damaged regions of the shadow framebuffer to the display.
-*/
+ * Transfer the damaged regions of the shadow framebuffer to the display.
+ */
 void
-winShadowUpdateProcDDNL (ScreenPtr pScreen, 
-			 PixmapPtr pShadow,
-			 RegionPtr damage)
+winShadowUpdateDDNL (ScreenPtr pScreen, 
+		     PixmapPtr pShadow,
+		     RegionPtr damage)
 {
   winScreenPriv(pScreen);
   winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
@@ -285,8 +346,6 @@ winShadowUpdateProcDDNL (ScreenPtr pScreen,
 				       &rcSrc,
 				       DDBLT_WAIT,
 				       NULL);
-      if (FAILED (ddrval))
-	FatalError ("winShadowUpateProcDDNL () - Blt failed\n");
       
       /* Get a pointer to the next box */
       ++pBox;
@@ -294,10 +353,10 @@ winShadowUpdateProcDDNL (ScreenPtr pScreen,
 }
 
 /*
-  Return a pointer to some part of the shadow framebuffer.
-
-  NOTE: I have not seen this function get called, yet.
-*/
+ * Return a pointer to some part of the shadow framebuffer.
+ * 
+ * NOTE: I have not seen this function get called, yet.
+ */
 void *
 winShadowSetWindowLinearDDNL (ScreenPtr	pScreen,
 			    CARD32	dwRow,
@@ -309,45 +368,47 @@ winShadowSetWindowLinearDDNL (ScreenPtr	pScreen,
   winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
 
   *pdwSize = pScreenInfo->dwPaddedWidth;
-  return (CARD8 *) pScreenInfo->pfb + dwRow * pScreenInfo->dwPaddedWidth
-    + dwOffset;
+  return (CARD8 *) pScreenInfo->pfb
+    + dwRow * pScreenInfo->dwPaddedWidth + dwOffset;
 }
 
 /*
-  Return a pointer to some part of the shadow framebuffer.
-  
-  NOTE: I have not seen this function get called, yet.
-  
-  We call winShadowSetWindowLinearDD because there could,
-  theoretically, be other framebuffer styles that
-  required a different calculation.
-*/
+ * Return a pointer to some part of the shadow framebuffer.
+ * 
+ * NOTE: I have not seen this function get called, yet.
+ *  
+ * We call winShadowSetWindowLinearDD because there could,
+ * theoretically, be other framebuffer styles that
+ * required a different calculation.
+ */
 void *
-winShadowWindowProcDDNL (ScreenPtr	pScreen,
-			 CARD32		row,
-			 CARD32		offset,
-			 int		mode,
-			 CARD32		*size)
+winShadowWindowDDNL (ScreenPtr	pScreen,
+		     CARD32	row,
+		     CARD32	offset,
+		     int	mode,
+		     CARD32	*size)
 {
   FatalError ("winShadowWindowProcDDNL () - Hmm... this function has never "\
-	      "been called.  Please send a message to "\
+	      "been called before.  Please send a message to "\
 	      "cygwin-xfree@cygwin.com if you get this message.\n");
   return winShadowSetWindowLinearDDNL (pScreen, row, offset, mode, size);
 }
 
 /*
-  Call the wrapped CloseScreen function.
-
-  Free our resources and private structures.
-*/
+ * Call the wrapped CloseScreen function.
+ *
+ * Free our resources and private structures.
+ */
 Bool
 winCloseScreenShadowDDNL (int nIndex, ScreenPtr pScreen)
 {
   winScreenPriv(pScreen);
   winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
   Bool			fReturn;
-  
+
+#if CYGDEBUG
   ErrorF ("winCloseScreenShadowDDNL () - Freeing screen resources\n");
+#endif
 
   /* Flag that the screen is closed */
   pScreenPriv->fClosed = TRUE;
@@ -412,12 +473,12 @@ winCloseScreenShadowDDNL (int nIndex, ScreenPtr pScreen)
 }
 
 /*
-  Tell mi what sort of visuals we need.
-
-  Generally we only need one visual, as our screen can only
-  handle one format at a time, I believe.  You may want
-  to verify that last sentence.
-*/
+ * Tell mi what sort of visuals we need.
+ *
+ * Generally we only need one visual, as our screen can only
+ * handle one format at a time, I believe.  You may want
+ * to verify that last sentence.
+ */
 Bool
 winInitVisualsShadowDDNL (ScreenPtr pScreen)
 {
@@ -437,7 +498,7 @@ winInitVisualsShadowDDNL (ScreenPtr pScreen)
     pScreenPriv->dwBitsPerRGB = dwGreenBits;
   else
     pScreenPriv->dwBitsPerRGB = dwBlueBits;
-  
+
   ErrorF ("winInitVisualsShadowDDNL () - Masks %08x %08x %08x RGB %d d %d\n",
 	  pScreenPriv->dwRedMask,
 	  pScreenPriv->dwGreenMask,
@@ -460,14 +521,17 @@ winInitVisualsShadowDDNL (ScreenPtr pScreen)
 				     pScreenPriv->dwGreenMask,
 				     pScreenPriv->dwBlueMask))
 	{
-	  FatalError ("winInitVisualsShadowDDNL () - "\
-		      "miSetVisualTypesAndMasks failed\n");
+	  ErrorF ("winInitVisualsShadowDDNL () - "\
+		  "miSetVisualTypesAndMasks failed\n");
+	  return FALSE;
 	}
       break;
 
     case 8:
+#if CYGDEBUG
       ErrorF ("winInitVisualsShadowDDNL () - Calling "\
 	      "miSetVisualTypesAndMasks\n");
+#endif /* CYGDEBUG */
       if (!miSetVisualTypesAndMasks (pScreenInfo->dwDepth,
 				     PseudoColorMask,
 				     pScreenPriv->dwBitsPerRGB,
@@ -476,15 +540,15 @@ winInitVisualsShadowDDNL (ScreenPtr pScreen)
 				     pScreenPriv->dwGreenMask,
 				     pScreenPriv->dwBlueMask))
 	{
-	  FatalError ("winInitVisualsShadowDDNL () - "\
-		      "miSetVisualTypesAndMasks failed\n");
+	  ErrorF ("winInitVisualsShadowDDNL () - "\
+		  "miSetVisualTypesAndMasks failed\n");
+	  return FALSE;
 	}
-      ErrorF ("winInitVisualsShadowDDNL () - Returned from "\
-	      "miSetVisualTypesAndMasks\n");
       break;
 
     default:
-      break;
+      ErrorF ("winInitVisualsDDNL () - Unknown screen depth\n");
+      return FALSE;
     }
   
   /* Set DPI info */
@@ -514,7 +578,10 @@ winAdjustVideoModeShadowDDNL (ScreenPtr pScreen)
   /* We're in serious trouble if we can't get a DC */
   hdc = GetDC (NULL);
   if (hdc == NULL)
-    return FALSE;
+    {
+      ErrorF ("winAdjustVideoModeShadowDDNL () - GetDC () failed\n");
+      return FALSE;
+    }
 
   /* Query GDI for current display depth */
   dwDepth = GetDeviceCaps (hdc, BITSPIXEL);
@@ -531,11 +598,72 @@ winAdjustVideoModeShadowDDNL (ScreenPtr pScreen)
     }
   
   /* Release our DC */
-  ReleaseDC ((HDC) hdc, NULL);
+  ReleaseDC (NULL, hdc);
 
   return TRUE;
 }
 
+/* Blt exposed regions to the screen */
+Bool
+winBltExposedRegionsShadowDDNL (ScreenPtr pScreen)
+{
+  winScreenPriv(pScreen);
+  winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
+  RECT			rcClient, rcSrc;
+  HDC			hdcUpdate;
+  PAINTSTRUCT		ps;
+  HRESULT		ddrval = DD_OK;
+
+  /* BeginPaint gives us an hdc that clips to the invalidated region */
+  hdcUpdate = BeginPaint (pScreenPriv->hwndScreen, &ps);
+
+  /* Get client area in screen coords */
+  GetClientRect (pScreenPriv->hwndScreen, &rcClient);
+  MapWindowPoints (pScreenPriv->hwndScreen,
+		   HWND_DESKTOP,
+		   (LPPOINT)&rcClient, 2);
+	  
+  /* Source can be enter shadow surface, as Blt should clip */
+  rcSrc.left = 0;
+  rcSrc.top = 0;
+  rcSrc.right = pScreenInfo->dwWidth;
+  rcSrc.bottom = pScreenInfo->dwHeight;
+
+  /* Our Blt should be clipped to the invalidated region */
+  ddrval = IDirectDrawSurface_Blt (pScreenPriv->pddsPrimary4,
+				   &rcClient,
+				   pScreenPriv->pddsShadow4,
+				   &rcSrc,
+				   DDBLT_WAIT,
+				   NULL);
+
+  /* EndPaint frees the DC */
+  EndPaint (pScreenPriv->hwndScreen, &ps);
+
+  return TRUE;
+}
+
+Bool
+winActivateAppShadowDDNL (ScreenPtr pScreen)
+{
+  winScreenPriv(pScreen);
+
+  /*
+   * Do we have a surface?
+   * Are we active?
+   * Are we full screen?
+   */
+  if (pScreenPriv != NULL
+      && pScreenPriv->pddsPrimary4 != NULL
+      && pScreenPriv->fActive
+      )
+    {
+      /* Primary surface was lost, restore it */
+      IDirectDrawSurface_Restore (pScreenPriv->pddsPrimary4);
+    }
+
+  return TRUE;
+}
 
 /* Set pointers to our engine specific functions */
 Bool
@@ -546,8 +674,8 @@ winSetEngineFunctionsShadowDDNL (ScreenPtr pScreen)
   
   /* Set our pointers */
   pScreenPriv->pwinAllocateFB = winAllocateFBShadowDDNL;
-  pScreenPriv->pwinShadowUpdateProc = winShadowUpdateProcDDNL;
-  pScreenPriv->pwinShadowWindowProc = winShadowWindowProcDDNL;
+  pScreenPriv->pwinShadowUpdate = winShadowUpdateDDNL;
+  pScreenPriv->pwinShadowWindow = winShadowWindowDDNL;
   pScreenPriv->pwinCloseScreen = winCloseScreenShadowDDNL;
   pScreenPriv->pwinInitVisuals = winInitVisualsShadowDDNL;
   pScreenPriv->pwinAdjustVideoMode = winAdjustVideoModeShadowDDNL;
@@ -556,6 +684,10 @@ winSetEngineFunctionsShadowDDNL (ScreenPtr pScreen)
   else
     pScreenPriv->pwinCreateBoundingWindow = winCreateBoundingWindowWindowed;
   pScreenPriv->pwinFinishScreenInit = winFinishScreenInitFB;
+  pScreenPriv->pwinBltExposedRegions = winBltExposedRegionsShadowDDNL;
+  pScreenPriv->pwinActivateApp = winActivateAppShadowDDNL;
 
   return TRUE;
 }
+
+

@@ -27,7 +27,7 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/wingc.c,v 1.1 2001/04/05 20:13:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/wingc.c,v 1.2 2001/04/19 12:56:03 alanh Exp $ */
 
 #include "win.h"
 
@@ -299,7 +299,7 @@ winDestroyGCNativeGDI (GCPtr pGC)
 
 /* See Porting Layer Definition - p. 46 */
 void
-winChangeClipNativeGDI (GCPtr pGC, int nType, char *pValue, int nRects)
+winChangeClipNativeGDI (GCPtr pGC, int nType, pointer pValue, int nRects)
 {
 
 }

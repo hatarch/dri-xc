@@ -30,7 +30,7 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winscrinit.c,v 1.1 2001/04/05 20:13:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winscrinit.c,v 1.7 2001/05/14 16:52:33 alanh Exp $ */
 
 #include "win.h"
 
@@ -47,7 +47,9 @@ winCreateBoundingWindowFullScreen (ScreenPtr pScreen)
   HWND			*phwnd = &pScreenPriv->hwndScreen;
   WNDCLASS		wc;
 
+#if CYGDEBUG
   ErrorF ("winCreateBoundingWindowFullScreen ()\n");
+#endif
 
   /* Setup our window class */
   wc.style = CS_HREDRAW | CS_VREDRAW;
@@ -63,18 +65,18 @@ winCreateBoundingWindowFullScreen (ScreenPtr pScreen)
   RegisterClass (&wc);
 
   /* Create the window */
-  *phwnd = CreateWindowExA (WS_EX_TOPMOST,	// Extended styles
-			    WINDOW_CLASS,	// Class name
-			    WINDOW_TITLE,	// Window name
+  *phwnd = CreateWindowExA (WS_EX_TOPMOST,	/* Extended styles */
+			    WINDOW_CLASS,	/* Class name */
+			    WINDOW_TITLE,	/* Window name */
 			    WS_POPUP,
-			    0,			// Horizontal position
-			    0,			// Vertical position
-			    iWidth,		// Right edge
-			    iHeight,		// Bottom edge
-			    (HWND) NULL,	// No parent or owner window
-			    (HMENU) NULL,	// No menu
-			    GetModuleHandle (NULL),// Instance handle
-			    pScreenPriv);	// ScreenPrivates
+			    0,			/* Horizontal position */
+			    0,			/* Vertical position */
+			    iWidth,		/* Right edge */ 
+			    iHeight,		/* Bottom edge */
+			    (HWND) NULL,	/* No parent or owner window */
+			    (HMENU) NULL,	/* No menu */
+			    GetModuleHandle (NULL),/* Instance handle */
+			    pScreenPriv);	/* ScreenPrivates */
 
   /* Branch on the server engine */
   switch (pScreenInfo->dwEngine)
@@ -127,10 +129,11 @@ winCreateBoundingWindowWindowed (ScreenPtr pScreen)
   /* Get size of work area */
   SystemParametersInfo (SPI_GETWORKAREA, 0, &rcWorkArea, 0);
 
+#if CYGDEBUG
   ErrorF ("winCreateBoundingWindowWindowed () - WorkArea width %d height %d\n",
 	  rcWorkArea.right - rcWorkArea.left,
 	  rcWorkArea.bottom - rcWorkArea.top);
-  
+#endif
 
   /* Adjust the window width and height for border and title bars */
   iWidth += 2 * GetSystemMetrics (SM_CXFIXEDFRAME);
@@ -148,39 +151,42 @@ winCreateBoundingWindowWindowed (ScreenPtr pScreen)
   /* Trim window height to fit work area */
   if (iHeight >= (rcWorkArea.bottom - rcWorkArea.top))
     {
-      /* FIXME: Currently chopping 1 off the maximum height
-	 to allow hidden start bars to pop up when the mouse
-	 reaches the bottom of the screen.
-	 
-	 This only works if the start menu is at the bottom
-	 of the screen.
-      */
+      /*
+       * FIXME: Currently chopping 1 off the maximum height
+       * to allow hidden start bars to pop up when the mouse
+       * reaches the bottom of the screen.
+       * 
+       * This only works if the start menu is at the bottom
+       * of the screen.
+       */
       iHeight = rcWorkArea.bottom - rcWorkArea.top - 1;
       pScreenInfo->dwHeight = iHeight
 	- 2 * GetSystemMetrics (SM_CYFIXEDFRAME)
 	- GetSystemMetrics (SM_CYCAPTION);
     }
   
+#if CYGDEBUG
   ErrorF ("winCreateBoundingWindowWindowed () - Adjusted width: %d "\
 	  "height: %d\n",
 	  pScreenInfo->dwWidth, pScreenInfo->dwHeight);
+#endif
     
   /* Create the window */
-  *phwnd = CreateWindowExA (0,			// Extended styles
-			    WINDOW_CLASS,	// Class name
-			    WINDOW_TITLE,	// Window name
+  *phwnd = CreateWindowExA (0,			/* Extended styles */
+			    WINDOW_CLASS,	/* Class name */
+			    WINDOW_TITLE,	/* Window name */
 			    WS_OVERLAPPED
 			    | WS_CAPTION
 			    | WS_SYSMENU
-			    | WS_MINIMIZEBOX,	// Almost an OverlappedWindow
-			    0,			// Horizontal position
-			    0,			// Vertical position
-			    iWidth,		// Right edge
-			    iHeight,		// Bottom edge
-			    (HWND) NULL,	// No parent or owner window
-			    (HMENU) NULL,	// No menu
-			    GetModuleHandle (NULL),// Instance handle
-			    pScreenPriv);	// ScreenPrivates
+			    | WS_MINIMIZEBOX,	/* Almost an OverlappedWindow */
+			    0,			/* Horizontal position */
+			    0,			/* Vertical position */
+			    iWidth,		/* Right edge */
+			    iHeight,		/* Bottom edge */
+			    (HWND) NULL,	/* No parent or owner window */
+			    (HMENU) NULL,	/* No menu */
+			    GetModuleHandle (NULL),/* Instance handle */
+			    pScreenPriv);	/* ScreenPrivates */
 
   /* Get the client area coordinates */
   GetClientRect (*phwnd, &rcClient);
@@ -196,17 +202,13 @@ winCreateBoundingWindowWindowed (ScreenPtr pScreen)
   
   /* Attempt to bring our window to the top of the display */
   BringWindowToTop (*phwnd);
-  
-  ErrorF ("winCreateBoundingWindowWindowed () - Returning\n");
-
-  /* Hide that Windows cursor */
-  //ShowCursor (FALSE);
 }
 
-/* Determine what type of screen we are initializing
-   and call the appropriate procedure to intiailize
-   that type of screen.
-*/
+/*
+ * Determine what type of screen we are initializing
+ * and call the appropriate procedure to intiailize
+ * that type of screen.
+ */
 Bool
 winScreenInit (int index,
 	       ScreenPtr pScreen,
@@ -233,15 +235,24 @@ winScreenInit (int index,
 
   /* Determine which engine to use */
   if (!winSetEngine (pScreen))
-    return FALSE;
+    {
+      ErrorF ("winScreenInit () - winSetEngine () failed\n");
+      return FALSE;
+    }
 
   /* Adjust the video mode for our engine type */
   if (!(*pScreenPriv->pwinAdjustVideoMode) (pScreen))
-    return FALSE;
+    {
+      ErrorF ("winScreenInit () - winAdjustVideoMode () failed\n");
+      return FALSE;
+    }
 
   /* Call the engine dependent screen initialization procedure */
   if (!((*pScreenPriv->pwinFinishScreenInit) (index, pScreen, argc, argv)))
-    return FALSE;
+    {
+      ErrorF ("winScreenInit () - winFinishScreenInit () failed\n");
+      return FALSE;
+    }
 
   return TRUE;
 }
@@ -252,40 +263,17 @@ winFinishScreenInitFB (int index,
 		       ScreenPtr pScreen,
 		       int argc, char **argv)
 {
-  winScreenInfoPtr      pScreenInfo = &g_winScreens[index];
-  Bool                  fReturn = TRUE;
+  winScreenPriv(pScreen);
+  winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
+  Bool			fReturn = TRUE;
   char			*pbits = NULL;
-  winPrivScreenPtr	pScreenPriv;
-
-  //#if 0
-  /* Allocate privates for this screen */
-  winAllocatePrivates (pScreen);
-
-  /* Get a pointer to the privates structure that was allocated */
-  pScreenPriv = winGetScreenPriv (pScreen);
-
-  /* Save a pointer to this screen in the screen info structure */
-  pScreenInfo->pScreen = pScreen;
-
-  /* Save a pointer to the screen info in the screen privates structure */
-  /* This allows us to get back to the screen info from a sceen pointer */
-  pScreenPriv->pScreenInfo = pScreenInfo;
-  
-  /* Detect which engines are supported */
-  winDetectSupportedEngines (pScreen);
-
-  /* Determine which engine to use */
-  if (!winSetEngine (pScreen))
-    return FALSE;
-
-  /* Adjust the video mode for our engine type */
-  if (!(*pScreenPriv->pwinAdjustVideoMode) (pScreen))
-    return FALSE;
-  //#endif
 
   /* Initial display parameters */
   pScreenInfo->dwBPP = winBitsPerPixel (pScreenInfo->dwDepth);
-  ErrorF ("winScreenInit () - dwBPP: %d\n", pScreenInfo->dwBPP);
+
+#if CYGDEBUG
+  ErrorF ("winFinishScreenInitFB () - dwBPP: %d\n", pScreenInfo->dwBPP);
+#endif
 
   /* Create display window */
   (*pScreenPriv->pwinCreateBoundingWindow) (pScreen);
@@ -301,7 +289,7 @@ winFinishScreenInitFB (int index,
   fReturn = (*pScreenPriv->pwinAllocateFB) (pScreen);
   if (!fReturn)
     {
-      ErrorF ("winScreenInit () - Could not allocate framebuffer\n");
+      ErrorF ("winFinishScreenInitFB () - Could not allocate framebuffer\n");
       return FALSE;
     }
 
@@ -309,20 +297,15 @@ winFinishScreenInitFB (int index,
   fReturn = (*pScreenPriv->pwinInitVisuals) (pScreen);
   if (!fReturn)
     {
-      ErrorF ("winScreenInit () - winInitVisuals failed\n");
+      ErrorF ("winFinishScreenInitFB () - winInitVisuals failed\n");
       return FALSE;
     }
-  ErrorF ("winScreenInit () - Returned from winInitVisuals ()\n");
-
-#if 0
-  /* Tell the server that we are enabled */
-  pScreenPriv->fEnabled = TRUE;
-#endif
 
   /* Setup a local variable to point to the framebuffer */
   pbits = pScreenInfo->pfb;
   
-  ErrorF ("winScreenInit () - Calling fbScreenInit ()\n");
+  /* Apparently we need this for the render extension */
+  miSetPixmapDepths ();
 
   /* Initialize the fb code */
   if (!fbScreenInit (pScreen,
@@ -332,9 +315,9 @@ winFinishScreenInitFB (int index,
 		     pScreenInfo->dwStride,
 		     pScreenInfo->dwBPP))
     {
+      ErrorF ("winFinishScreenInitFB () - fbScreenInit failed\n");
       return FALSE;
     }
-  ErrorF ("winScreenInit () - Returned from fbScreenInit ()\n");
 
   pScreen->GetWindowPixmap = winGetWindowPixmap;
   pScreen->SetWindowPixmap = winSetWindowPixmap;
@@ -344,12 +327,6 @@ winFinishScreenInitFB (int index,
   fbPictureInit (pScreen, NULL, 0);
 #endif
 
-#if 0
-  /* Wrap fb's CloseScreen with our CloseScreen */
-  pScreenPriv->CloseScreen = pScreen->CloseScreen;
-  pScreen->CloseScreen = pScreenPriv->pwinCloseScreen;
-#endif
-
   /* Setup the cursor routines */
   miDCInitialize (pScreen, &g_winPointerCursorFuncs);
 
@@ -357,45 +334,35 @@ winFinishScreenInitFB (int index,
   fReturn = fbCreateDefColormap (pScreen);
   if (!fReturn)
     {
-      ErrorF ("winScreenInit () - Could not create colormap\n");
+      ErrorF ("winFinishScreenInitFB () - Could not create colormap\n");
       return FALSE;
     }
-
-  /* Register our block and wakeup handlers; these procedures
-     process messages in our Windows message queue; specifically,
-     they process mouse and keyboard input.
-
-     These procedures will be wrapped by the shadow fb block
-     and wakeup handlers.
-  */
-#if 0
-  RegisterBlockAndWakeupHandlers (winBlockHandler,
-				  winWakeupHandler,
-				  (pointer) pScreen);
-#endif
-  pScreen->BlockHandler = winBlockHandler;
-  pScreen->WakeupHandler = winWakeupHandler;
-  pScreen->blockData = pScreen;
-  pScreen->wakeupData = pScreen;
 
   /* Initialize the shadow framebuffer layer */
   if (pScreenInfo->dwEngine == WIN_SERVER_SHADOW_GDI
       || pScreenInfo->dwEngine == WIN_SERVER_SHADOW_DD
       || pScreenInfo->dwEngine == WIN_SERVER_SHADOW_DDNL)
     {
-      ErrorF ("winScreenInit () - Calling shadowInit ()\n");
       shadowInit (pScreen,
-		  pScreenPriv->pwinShadowUpdateProc,
-		  pScreenPriv->pwinShadowWindowProc);
-      ErrorF ("winScreenInit () - Returned from shadowInit ()\n");
+		  pScreenPriv->pwinShadowUpdate,
+		  pScreenPriv->pwinShadowWindow);
     }
+
+  /*
+   * Register our block and wakeup handlers; these procedures
+   * process messages in our Windows message queue; specifically,
+   * they process mouse and keyboard input.
+   */
+  RegisterBlockAndWakeupHandlers (winBlockHandler,
+				  winWakeupHandler,
+				  pScreen);
 
   /* Wrap either fb's or shadow's CloseScreen with our CloseScreen */
   pScreenPriv->CloseScreen = pScreen->CloseScreen;
   pScreen->CloseScreen = pScreenPriv->pwinCloseScreen;
 
   /* See Porting Layer Definition - p. 33 */
-  /* SaveScreen () has something to do with sceen savers */
+  /* SaveScreen () has something to do with screen savers */
   /* Our SaveScreen () does nothing */
   pScreen->SaveScreen = winSaveScreen;
 
@@ -405,9 +372,10 @@ winFinishScreenInitFB (int index,
   return fReturn;
 }
 
-/* Detect engines supported by current Windows version
-   DirectDraw version and hardware
-*/
+/*
+ * Detect engines supported by current Windows version
+ * DirectDraw version and hardware
+ */
 Bool
 winDetectSupportedEngines (ScreenPtr pScreen)
 {
@@ -514,10 +482,11 @@ winDetectSupportedEngines (ScreenPtr pScreen)
   return TRUE;
 }
 
-/* Set the engine type, depending on the engines
-   supported for this screen, and whether the user
-   suggested an engine type
-*/
+/*
+ * Set the engine type, depending on the engines
+ * supported for this screen, and whether the user
+ * suggested an engine type
+ */
 Bool
 winSetEngine (ScreenPtr pScreen)
 {
@@ -592,7 +561,6 @@ winSetEngine (ScreenPtr pScreen)
 Bool
 winSaveScreen (ScreenPtr pScreen, int on)
 {
-  ErrorF ("winSaveScreen ()\n");
   return TRUE;
 }
 
@@ -624,14 +592,17 @@ winFinishScreenInitNativeGDI (int index,
   char                  *pbits = NULL;
   VisualPtr		pVisuals = NULL;
   DepthPtr		pDepths = NULL;
-  VisualID		rootVisual;
-  int			nVisuals, nDepths, nRootDepth = 0;
+  VisualID		rootVisual = 0;
+  int			nVisuals = 0, nDepths = 0, nRootDepth = 0;
   winPrivScreenPtr	pScreenPriv = NULL;
   
-  fprintf (stderr, "winScreenInit ()\n");
+  ErrorF ("winScreenInit ()\n");
 
   if (!winAllocatePrivates (pScreen))
-    return FALSE;
+    {
+      ErrorF ("winFinishScreenInitNativeGDI () winAllocatePrivates failed\n");
+      return FALSE;
+    }
 
   /* Get a pointer to the privates structure that was allocated */
   pScreenPriv = winGetScreenPriv (pScreen);
@@ -774,9 +745,10 @@ winFinishScreenInitNativeGDI (int index,
   pScreen->MarkUnrealizedWindow = miMarkUnrealizedWindow;
 
   /* GC Handling Routines */
-  /* All other GC handling routines are pointed to through
-     pScreen->gcfuncs
-  */
+  /*
+   * All other GC handling routines are pointed to through
+   * pScreen->gcfuncs
+   */
   /* See Porting Layer Definition pp. 43-46 */
   pScreen->CreateGC = winCreateGCNativeGDI;
 
@@ -817,7 +789,7 @@ winFinishScreenInitNativeGDI (int index,
 
   miPointerSetNewScreen (pScreenInfo->dwScreen, 0, 0);
 
-  fprintf (stderr, "winScreenInit () - calling miDCInitialize()\n");
+  ErrorF ("winScreenInit () - calling miDCInitialize()\n");
   if (!miDCInitialize (pScreen, &g_winPointerCursorFuncs))
     {
       ErrorF ("winScreenInit () - miDCInitialize failed\n");
@@ -831,8 +803,10 @@ winFinishScreenInitNativeGDI (int index,
   ErrorF ("winScreenInit () - calling winCreateDefColormap()\n");
   fReturn = winCreateDefColormapNativeGDI (pScreen);
 
+#ifdef RENDER
   ErrorF ("winScreenInit () - calling miPictureInit()\n");
   miPictureInit (pScreen, formats, nformats);
+#endif
   
   if (fReturn)
     {

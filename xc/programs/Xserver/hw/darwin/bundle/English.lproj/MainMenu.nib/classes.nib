@@ -7,13 +7,17 @@
             SUPERCLASS = NSObject; 
         }, 
         {
-            ACTIONS = {close = id; saveChanges = id; setKey = id; }; 
+            ACTIONS = {close = id; pickFile = id; saveChanges = id; setKey = id; }; 
             CLASS = Preferences; 
             LANGUAGE = ObjC; 
             OUTLETS = {
                 displayNumber = id; 
+                dockSwitchButton = id; 
                 fakeButton = id; 
                 keyField = id; 
+                keymapFileField = id; 
+                loadKeymapFileButton = id; 
+                pickKeymapFileButton = id; 
                 splashStartupHelpButton = id; 
                 startupHelpButton = id; 
                 systemBeepButton = id; 
@@ -28,10 +32,10 @@
             SUPERCLASS = NSApplication; 
         }, 
         {
-            ACTIONS = {applicationWillResignActive = id; closeHelpAndShow = id; }; 
+            ACTIONS = {applicationWillResignActive = id; closeHelpAndShow = id; showAction = id; }; 
             CLASS = Xserver; 
             LANGUAGE = ObjC; 
-            OUTLETS = {helpWindow = id; startupHelpButton = id; }; 
+            OUTLETS = {helpWindow = id; startupHelpButton = id; switchWindow = id; }; 
             SUPERCLASS = NSObject; 
         }
     ); 

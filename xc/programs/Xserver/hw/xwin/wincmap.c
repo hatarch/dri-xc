@@ -30,7 +30,7 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/wincmap.c,v 1.1 2001/04/05 20:13:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/wincmap.c,v 1.4 2001/05/14 16:52:33 alanh Exp $ */
 
 #include "win.h"
 
@@ -38,11 +38,12 @@
 int
 winListInstalledColormapsNativeGDI (ScreenPtr pScreen, Colormap *pmaps)
 {
-  /* By the time we are processing requests, we can guarantee that there
+  /* 
+   * By the time we are processing requests, we can guarantee that there
    * is always a colormap installed
    */
   
-  fprintf (stderr, "\nwinListInstalledColormaps ()\n");
+  ErrorF ("\nwinListInstalledColormaps ()\n");
   return miListInstalledColormaps (pScreen, pmaps);
 }
 
@@ -51,7 +52,7 @@ winListInstalledColormapsNativeGDI (ScreenPtr pScreen, Colormap *pmaps)
 void
 winInstallColormapNativeGDI (ColormapPtr pmap)
 {
-  fprintf (stderr, "\nwinInstallColormap ()\n");
+  ErrorF ("\nwinInstallColormap ()\n");
   miInstallColormap (pmap);
 }
 
@@ -59,7 +60,7 @@ winInstallColormapNativeGDI (ColormapPtr pmap)
 void
 winUninstallColormapNativeGDI (ColormapPtr pmap)
 {
-  fprintf (stderr, "\nwinUninstallColormap ()\n");
+  ErrorF ("\nwinUninstallColormap ()\n");
   miUninstallColormap (pmap);
 }
 
@@ -67,8 +68,10 @@ winUninstallColormapNativeGDI (ColormapPtr pmap)
 void
 winStoreColorsNativeGDI (ColormapPtr pmap, int ndef, xColorItem *pdefs)
 {
-  fprintf (stderr, "winStoreColors ()\n");
-  //miStoreColors (pmap, ndef, pdefs);
+  ErrorF ("winStoreColors ()\n");
+#if 0
+  miStoreColors (pmap, ndef, pdefs);
+#endif
 }
 
 /* See Porting Layer Definition - p. 30 */
@@ -78,7 +81,7 @@ winResolveColorNativeGDI (unsigned short *pred,
 			  unsigned short *pblue,
 			  VisualPtr	pVisual)
 {
-  fprintf (stderr, "\nwinResolveColor ()\n");
+  ErrorF ("\nwinResolveColor ()\n");
   miResolveColor (pred, pgreen, pblue, pVisual);
 }
 
@@ -87,76 +90,84 @@ winResolveColorNativeGDI (unsigned short *pred,
 Bool
 winInitializeColormapNativeGDI (ColormapPtr pmap)
 {
-  fprintf (stderr, "\nwinInitializeColormap ()\n");
+  ErrorF ("\nwinInitializeColormap ()\n");
+#if 0
   return miInitializeColormap (pmap);
+#endif
+  return TRUE;
 }
 
 int
 winExpandDirectColorsNativeGDI (ColormapPtr pmap, int ndef,
 				xColorItem *indefs, xColorItem *outdefs)
 {
-  fprintf (stderr, "\nwinExpandDirectColors ()\n");
+  ErrorF ("\nwinExpandDirectColors ()\n");
   return miExpandDirectColors (pmap, ndef, indefs, outdefs);
 }
 
 Bool
 winCreateDefColormapNativeGDI (ScreenPtr pScreen)
 {
+  winScreenPriv(pScreen);
+  Bool			fReturn = TRUE;
   VisualPtr		pVisual;
   ColormapPtr		pcmap = NULL;
-  HBITMAP		hbmp;
-  HDC			hdc = GetDC (NULL);
-  BITMAPINFO		*pbmi = xalloc (sizeof (BITMAPINFOHEADER)
-					 + 256 * sizeof (RGBQUAD));
   int			i;
   Pixel			pixel;
   unsigned short	nRed, nGreen, nBlue;
-
-  ErrorF ("winCreateDefColormap () - sizeof (*pbmi): %d\n",
-	  sizeof (*pbmi));
+  UINT			uiSystemPaletteEntries;
+  PALETTEENTRY		*ppeColors = NULL;
 
   /* Find the root visual */
   for (pVisual = pScreen->visuals;
        pVisual->vid != pScreen->rootVisual;
        pVisual++);
 
-  hbmp = CreateCompatibleBitmap (hdc, 1, 1);
+  /*
+   *  AllocNone for Dynamic visual classes,
+   *  AllocAll for non-Dynamic visual classes.
+   */
 
-  /* Allocate a colormap */
+  /* Allocate an X colormap, owned by client 0 */
   if (CreateColormap(pScreen->defColormap, pScreen, pVisual, &pcmap,
 		     AllocNone, 0) != Success)
-    return FALSE;
+    {
+      ErrorF ("winCreateDefColormapNativeGDI () - CreateColormap failed\n");
+      return FALSE;
+    }
   if (pcmap == NULL)
     {
-      FatalError ("winCreateDefColormap () - Colormap could not be created\n");
+      ErrorF ("winCreateDefColormap () - Colormap could not be created\n");
+      return FALSE;
     }
-
   ErrorF ("winCreateDefColormap () - Created a colormap\n");
 
-  /* Intialize memory of bitmap info header */
-  ZeroMemory (pbmi, sizeof (*pbmi));
-  pbmi->bmiHeader.biSize = sizeof (BITMAPINFOHEADER);
+  /* Get the number of entries in the system palette */
+  uiSystemPaletteEntries = GetSystemPaletteEntries (pScreenPriv->hdcScreen,
+						    0, 0, NULL);
+  ErrorF ("winCreateDefColormap () - uiSystemPaletteEntries %d\n",
+	  uiSystemPaletteEntries);
+  
+  /* Allocate palette entries structure */
+  ppeColors = xalloc (uiSystemPaletteEntries * sizeof (PALETTEENTRY));
+  
+  /* Get system palette entries */
+  GetSystemPaletteEntries (pScreenPriv->hdcScreen,
+			   0, uiSystemPaletteEntries, ppeColors);
 
-  /* Get the screen bitmap format and colormap */
-  GetDIBits (hdc, hbmp,
-	     0, 0,
-	     NULL,
-	     pbmi,
-	     DIB_RGB_COLORS);
-
-  ErrorF ("winCreateDefColormap () - Got screen colormap %d %d\n",
-	  pbmi->bmiHeader.biClrUsed, pbmi->bmiHeader.biClrImportant);
-
-  /* Allocate an X colormap entry for each of Windows' colormap entries */
-  for (i = 0; i < 8; ++i)
+  /* Allocate an X colormap entry for every system palette entry */
+  for (i = 0; i < uiSystemPaletteEntries; ++i)
     {
       pixel = i;
 
-      nRed = pbmi->bmiColors[i].rgbRed;
-      nGreen = pbmi->bmiColors[i].rgbGreen;
-      nBlue = pbmi->bmiColors[i].rgbBlue;
+      /* Extract the color values for current palette entry */
+      nRed = ppeColors[i].peRed << 8;
+      nGreen = ppeColors[i].peGreen << 8;
+      nBlue = ppeColors[i].peBlue << 8;
 
-      ErrorF ("winCreateDefColormap () - Allocating a color: %d; %d %d %d\n",
+#if 0
+      ErrorF ("winCreateDefColormap () - Allocating a color: %d; "\
+	      "%d %d %d ",
 	      pixel, nRed, nGreen, nBlue);
       if (AllocColor (pcmap,
 		      &nRed,
@@ -165,29 +176,48 @@ winCreateDefColormapNativeGDI (ScreenPtr pScreen)
 		      &pixel,
 		      0) != Success)
 	break;
+#endif
+
+      pcmap->red[i].co.local.red = nRed;
+      pcmap->red[i].co.local.green = nGreen;
+      pcmap->red[i].co.local.blue = nBlue;
     }
 
-  /* Free memory */
-  ReleaseDC (NULL, hdc);
-  DeleteObject (hbmp);
-  xfree (pbmi);
+  if (uiSystemPaletteEntries == 0)
+    {
+      fbInitializeColormap (pcmap);
+    }
+  else
+    {
+      /* Set the black and white pixel indices */
+      pScreen->whitePixel = uiSystemPaletteEntries - 1;
+      pScreen->blackPixel = 0;
+    }
 
-  ErrorF ("winCreateDefColormap () - Returning\n");
+  /* Free colormap */
+  free (ppeColors);
 
-  return TRUE;
+  /* Install the created colormap */
+  (*pScreen->InstallColormap)(pcmap);
+
+  return fReturn;
 }
 
 void
 winClearVisualTypes (void)
 {
-  fprintf (stderr, "\nwinClearVisualTypes ()\n");
+#if CYGDEBUG
+  ErrorF ("winClearVisualTypes ()\n");
+#endif
   miClearVisualTypes ();
 }
 
 Bool
 winSetVisualTypesNativeGDI (int nDepth, int nVisuals, int nBitsPerRGB)
 {
-  fprintf (stderr, "\nwinSetVisualTypes ()\n");
+#if CYGDEBUG
+  ErrorF ("winSetVisualTypes ()\n");
+#endif
   return miSetVisualTypes (nDepth, nVisuals, nBitsPerRGB, -1);
 }
 
@@ -204,8 +234,11 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
 
   /* Exit if we could not allocate a bitmapinfo structure */
   if (pbmi == NULL)
-    FatalError ("winInitVisuals () - Could not allocate a "\
-		"bitmapinfo structure\n");
+    {
+      ErrorF ("winInitVisuals () - Could not allocate a "\
+	      "bitmapinfo structure\n");
+      return FALSE;
+    }
 
   /* Create a bitmap compatible with the primary display */
   hbmp = CreateCompatibleBitmap (hdc, 1, 1);
@@ -214,21 +247,24 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
   pbmi->bmiHeader.biSize = sizeof (BITMAPINFOHEADER);
   
   /* Call GetDIBits for the first time; doesn't do much */
-  /* NOTE: This doesn't actually return the bits, because our
-     data pointer is NULL; therefore, we don't have to free
-     memory later.
-  */
+  /*
+   * NOTE: This doesn't actually return the bits, because our
+   * data pointer is NULL; therefore, we don't have to free
+   * memory later.
+   */
   GetDIBits (hdc, hbmp,
 	     0, 0,
 	     NULL,
 	     pbmi,
 	     0);
 
+#if CYGDEBUG
   ErrorF ("winInitVisuals () - 1st comp %08x rm %08x gm %08x bm %08x\n",
 	  pbmi->bmiHeader.biCompression,
 	  pbmih->bV4RedMask,
 	  pbmih->bV4GreenMask,
 	  pbmih->bV4BlueMask);
+#endif
 
   /* Call GetDIBits again if the masks were zero and the color depth > 8 bpp */
   if ((pScreenInfo->dwDepth > 8)
@@ -243,11 +279,13 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
 		 0);
     }
 
+#if CYGDEBUG
   ErrorF ("winInitVisuals () - 2nd comp %08x rm %08x gm %08x bm %08x\n",
 	  pbmi->bmiHeader.biCompression,
 	  pbmih->bV4RedMask,
 	  pbmih->bV4GreenMask,
 	  pbmih->bV4BlueMask);
+#endif
 
   /* Set default masks if masks could not be detected */
   switch (pScreenInfo->dwDepth)
@@ -285,11 +323,13 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
       break;
     }
 
+#if CYGDEBUG
   ErrorF ("winInitVisuals () - 3rd comp %08x rm %08x gm %08x bm %08x\n",
 	  pbmi->bmiHeader.biCompression,
 	  pbmih->bV4RedMask,
 	  pbmih->bV4GreenMask,
 	  pbmih->bV4BlueMask);
+#endif
 
   /* Copy the bitmasks into the screen privates, for later use */
   pScreenPriv->dwRedMask = pbmih->bV4RedMask;
@@ -354,7 +394,8 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
 				     pScreenPriv->dwGreenMask,
 				     pScreenPriv->dwBlueMask))
 	{
-	  FatalError ("winInitVisuals () - miSetVisualTypesAndMasks failed\n");
+	  ErrorF ("winInitVisuals () - miSetVisualTypesAndMasks failed\n");
+	  return FALSE;
 	}
       break;
 
@@ -368,9 +409,12 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
 				     pScreenPriv->dwGreenMask,
 				     pScreenPriv->dwBlueMask))
 	{
-	  FatalError ("winInitVisuals () - miSetVisualTypesAndMasks failed\n");
+	  ErrorF ("winInitVisuals () - miSetVisualTypesAndMasks failed\n");
+	  return FALSE;
 	}
+#if CYGDEBUG
       ErrorF ("winInitVisuals () - Returned from miSetVisualTypesAndMasks\n");
+#endif
       break;
 
     default:
@@ -380,7 +424,9 @@ winInitVisualsNativeGDI (ScreenPtr pScreen)
   /* Free memory */
   xfree (pbmi);
 
+#if CYGDEBUG
   ErrorF ("winInitVisuals () - Returning\n");
+#endif
 
   return TRUE;
 }
