@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_swtcl.h"
 #include "radeon_tcl.h"
 #include "radeon_vtxfmt.h"
+#include "radeon_maos.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -168,6 +169,7 @@ static void radeonInitExtensions( GLcontext *ctx )
 
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
@@ -540,6 +542,12 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       radeonDestroySwtcl( rmesa->glCtx );
+
+      radeonReleaseArrays( rmesa->glCtx, ~0 );
+      if (rmesa->dma.current.buf)
+	 radeonReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+
+      RADEON_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("RADEON_NO_VTXFMT"))

@@ -197,6 +197,7 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
    fprintf(stderr, "(%x) ", format);
 
    switch (format) {
+#if HAVE_TINY_VERTICES
    case TINY_VERTEX_FORMAT:
       fprintf(stderr, "xyz %.4f,%.4f,%.4f rgba %x:%x:%x:%x\n",
 	      v->v.x, v->v.y, v->v.z,
@@ -205,6 +206,8 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	      v->tv.color.blue,
 	      v->tv.color.alpha);
       break;
+#endif
+#if HAVE_NOTEX_VERTICES
    case NOTEX_VERTEX_FORMAT:
       fprintf(stderr, "xyzw %.4f,%.4f,%.4f,%.4f rgba %x:%x:%x:%x spec %x:%x:%x:%x\n",
 	      v->v.x, v->v.y, v->v.z, v->v.w,
@@ -217,7 +220,8 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	      v->v.specular.blue,
 	      v->v.specular.alpha);
       break;
-      
+#endif
+#if HAVE_TEX0_VERTICES
    case TEX0_VERTEX_FORMAT:
       fprintf(stderr, "xyzw %.4f,%.4f,%.4f,%.4f rgba %x:%x:%x:%x st %.4f,%.4f\n",
 	      v->v.x, v->v.y, v->v.z, v->v.w,
@@ -228,7 +232,8 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	      v->v.u0,
 	      v->v.v0);
       break;
-
+#endif
+#if HAVE_TEX1_VERTICES
    case TEX1_VERTEX_FORMAT:
       fprintf(stderr, "xyzw %.4f,%.4f,%.4f,%.4f rgba %x:%x:%x:%x st %.4f,%.4f st %.4f,%.4f\n",
 	      v->v.x, v->v.y, v->v.z, v->v.w,
@@ -241,7 +246,8 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	      v->v.u1,
 	      v->v.u2);
       break;
-
+#endif
+#if HAVE_PTEX_VERTICES
    case PROJ_TEX1_VERTEX_FORMAT:
       fprintf(stderr, "xyzw %.4f,%.4f,%.4f,%.4f rgba %x:%x:%x:%x stq %.4f,%.4f,%.4f stq %.4f,%.4f,%.4f\n",
 	      v->v.x, v->v.y, v->v.z, v->v.w,
@@ -256,7 +262,7 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	      v->pv.v1,
 	      v->pv.q1);
       break;
-      
+#endif      
    default:
       fprintf(stderr, "???\n");
       break;

@@ -1756,11 +1756,11 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
     while ( 1 ) {
 	do {
 	    ret = drmDMA( info->drmFD, &dma );
-	    if ( ret && ret != -EBUSY ) {
+	    if ( ret && ret != -EAGAIN ) {
 		xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
 			    "%s: CP GetBuffer %d\n", __FUNCTION__, ret );
 	    }
-	} while ( ( ret == -EBUSY ) && ( i++ < RADEON_TIMEOUT ) );
+	} while ( ( ret == -EAGAIN ) && ( i++ < RADEON_TIMEOUT ) );
 
 	if ( ret == 0 ) {
 	    buf = &info->buffers->list[indx];

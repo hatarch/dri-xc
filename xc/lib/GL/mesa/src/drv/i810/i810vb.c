@@ -102,6 +102,7 @@ static struct {
 #define DO_PTEX (IND & I810_PTEX_BIT)
 
 #define VERTEX i810Vertex
+#define VERTEX_COLOR i810_color_t
 #define GET_VIEWPORT_MAT() I810_CONTEXT(ctx)->ViewportMatrix.m
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() I810_CONTEXT(ctx)->Setup[I810_CTXREG_VF]

@@ -647,7 +647,7 @@ r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
 
    } else {
       if (R200_DEBUG & DEBUG_DRI)
-	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, NULL);
+	 fprintf(stderr, "%s ctx is null\n", __FUNCTION__);
       _mesa_make_current( 0, 0 );
    }
 

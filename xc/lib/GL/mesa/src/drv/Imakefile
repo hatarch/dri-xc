@@ -5,7 +5,7 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.19 2001/03/23 20:56:33 dawe
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-SUBDIRS = common r200 radeon
+SUBDIRS = common DriDrivers
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))

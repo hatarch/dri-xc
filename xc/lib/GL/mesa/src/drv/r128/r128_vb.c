@@ -103,6 +103,7 @@ static struct {
 #define DO_PTEX (IND & R128_PTEX_BIT)
 
 #define VERTEX r128Vertex
+#define VERTEX_COLOR r128_color_t
 #define LOCALVARS r128ContextPtr rmesa = R128_CONTEXT(ctx);
 #define GET_VIEWPORT_MAT() rmesa->hw_viewport
 #define GET_TEXSOURCE(n)  rmesa->tmu_source[n]

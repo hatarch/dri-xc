@@ -25,7 +25,7 @@
 #else
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
-#define DriDrivers tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
+#define DriDrivers r200 tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
 
 #endif
 
@@ -61,6 +61,7 @@
  * Warning: trailing blanks will cause build failures.
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
+#define ProjectRoot /home/XF4/xc-r200
 
 /* Optionally turn this on to force the kernel modules to build */
 #define BuildXF86DRM YES

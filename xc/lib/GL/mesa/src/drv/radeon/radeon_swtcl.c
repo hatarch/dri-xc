@@ -130,6 +130,7 @@ static struct {
 #define DO_PTEX (IND & RADEON_PTEX_BIT)
 
 #define VERTEX radeonVertex
+#define VERTEX_COLOR radeon_color_t
 #define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() RADEON_CONTEXT(ctx)->swtcl.vertex_format

@@ -557,8 +557,8 @@ void r128WriteDepthSpanLocked( r128ContextPtr rmesa,
 
       d.func = DRM_R128_WRITE_SPAN;
       d.n = n;
-      d.x = &x;
-      d.y = &y;
+      d.x = (int*)&x;
+      d.y = (int*)&y;
       d.buffer = (unsigned int *)depth;
       d.mask = (unsigned char *)mask;
 
@@ -580,8 +580,8 @@ void r128WriteDepthSpanLocked( r128ContextPtr rmesa,
 
          d.func = DRM_R128_WRITE_SPAN;
          d.n = n;
-         d.x = &x;
-         d.y = &y;
+         d.x = (int*)&x;
+         d.y = (int*)&y;
          d.buffer = (unsigned int *)depth;
          d.mask = (unsigned char *)mask;
 
@@ -620,8 +620,8 @@ void r128WriteDepthPixelsLocked( r128ContextPtr rmesa, GLuint n,
 
       d.func = DRM_R128_WRITE_PIXELS;
       d.n = n;
-      d.x = &x;
-      d.y = &y;
+      d.x = (int*)&x;
+      d.y = (int*)&y;
       d.buffer = (unsigned int *)depth;
       d.mask = (unsigned char *)mask;
 
@@ -642,8 +642,8 @@ void r128WriteDepthPixelsLocked( r128ContextPtr rmesa, GLuint n,
 
          d.func = DRM_R128_WRITE_PIXELS;
          d.n = n;
-         d.x = &x;
-         d.y = &y;
+         d.x = (int*)&x;
+         d.y = (int*)&y;
          d.buffer = (unsigned int *)depth;
          d.mask = (unsigned char *)mask;
 
@@ -680,8 +680,8 @@ void r128ReadDepthSpanLocked( r128ContextPtr rmesa,
 
       d.func = DRM_R128_READ_SPAN;
       d.n = n;
-      d.x = &x;
-      d.y = &y;
+      d.x = (int*)&x;
+      d.y = (int*)&y;
       d.buffer = NULL;
       d.mask = NULL;
 
@@ -702,8 +702,8 @@ void r128ReadDepthSpanLocked( r128ContextPtr rmesa,
 
          d.func = DRM_R128_READ_SPAN;
          d.n = n;
-         d.x = &x;
-         d.y = &y;
+         d.x = (int*)&x;
+         d.y = (int*)&y;
          d.buffer = NULL;
          d.mask = NULL;
 
@@ -740,8 +740,8 @@ void r128ReadDepthPixelsLocked( r128ContextPtr rmesa, GLuint n,
 
       d.func = DRM_R128_READ_PIXELS;
       d.n = n;
-      d.x = &x;
-      d.y = &y;
+      d.x = (int*)&x;
+      d.y = (int*)&y;
       d.buffer = NULL;
       d.mask = NULL;
 
@@ -762,8 +762,8 @@ void r128ReadDepthPixelsLocked( r128ContextPtr rmesa, GLuint n,
 
          d.func = DRM_R128_READ_PIXELS;
          d.n = n;
-         d.x = &x;
-         d.y = &y;
+         d.x = (int*)&x;
+         d.y = (int*)&y;
          d.buffer = NULL;
          d.mask = NULL;
 

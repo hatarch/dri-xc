@@ -141,6 +141,7 @@ static int se_vtx_fmt_1[] = {
 #define DO_PTEX (IND & R200_PTEX_BIT)
 
 #define VERTEX r200Vertex
+#define VERTEX_COLOR r200_color_t
 #define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() R200_CONTEXT(ctx)->swtcl.vertex_format
@@ -847,6 +848,10 @@ static struct {
 #define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V(v0->ub4[5], v1->ub4[5])
 #define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = v[idx]->ui[5]
 #define VERT_RESTORE_SPEC( idx ) if (havespec) v[idx]->ui[5] = spec[idx]
+
+#undef LOCAL_VARS
+#undef TAG
+#undef INIT
 
 #define LOCAL_VARS(n)							\
    r200ContextPtr rmesa = R200_CONTEXT(ctx);			\

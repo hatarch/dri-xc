@@ -79,6 +79,7 @@ static struct {
 #define DO_PTEX (IND & GAMMA_PTEX_BIT)
 			       
 #define VERTEX gammaVertex
+#define VERTEX_COLOR gamma_color_t
 #define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() GAMMA_CONTEXT(ctx)->vertex_format

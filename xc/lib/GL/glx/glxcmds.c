@@ -1018,6 +1018,7 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 	else
 	    score += AuxScore(auxBuffers, val);
 	if (transparentPixel) {
+	    __GLX_GCONF(GLX_TRANSPARENT_TYPE_EXT);
 	    if (transparentPixelValue != val)
 		continue;
 	    if (transparentPixelValue == GLX_TRANSPARENT_TYPE_EXT) {

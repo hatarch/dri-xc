@@ -116,6 +116,7 @@ static struct {
 #define DO_PTEX (IND & I830_PTEX_BIT)
 
 #define VERTEX i830Vertex
+#define VERTEX_COLOR i830_color_t
 #define GET_VIEWPORT_MAT() I830_CONTEXT(ctx)->ViewportMatrix.m
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() I830_CONTEXT(ctx)->vertex_format

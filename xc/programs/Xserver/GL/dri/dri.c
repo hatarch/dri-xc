@@ -426,27 +426,27 @@ DRICloseScreen(ScreenPtr pScreen)
         pDRIInfo = pDRIPriv->pDriverInfo;
 
 	/* Unwrap DRI Functions */
-	if (pDRIPriv->wrap.ValidateTree) {
+	if (pDRIInfo->wrap.ValidateTree) {
     	    pScreen->ValidateTree           = pDRIPriv->wrap.ValidateTree;
     	    pDRIPriv->wrap.ValidateTree     = NULL;
        	}
-	if (pDRIPriv->wrap.PostValidateTree) {
+	if (pDRIInfo->wrap.PostValidateTree) {
 	    pScreen->PostValidateTree       = pDRIPriv->wrap.PostValidateTree;
 	    pDRIPriv->wrap.PostValidateTree = NULL;
 	}
-	if (pDRIPriv->wrap.WindowExposures) {
+	if (pDRIInfo->wrap.WindowExposures) {
 	    pScreen->WindowExposures        = pDRIPriv->wrap.WindowExposures;
 	    pDRIPriv->wrap.WindowExposures  = NULL;
 	}
-	if (pDRIPriv->wrap.CopyWindow) {
+	if (pDRIInfo->wrap.CopyWindow) {
 	    pScreen->CopyWindow             = pDRIPriv->wrap.CopyWindow;
 	    pDRIPriv->wrap.CopyWindow       = NULL;
 	}
-	if (pDRIPriv->wrap.ClipNotify) {
+	if (pDRIInfo->wrap.ClipNotify) {
 	    pScreen->ClipNotify             = pDRIPriv->wrap.ClipNotify;
 	    pDRIPriv->wrap.ClipNotify       = NULL;
 	}
-	if (pDRIPriv->wrap.AdjustFrame) {
+	if (pDRIInfo->wrap.AdjustFrame) {
 	    ScrnInfoPtr pScrn               = xf86Screens[pScreen->myNum];
 	    pScrn->AdjustFrame              = pDRIPriv->wrap.AdjustFrame;
 	    pDRIPriv->wrap.AdjustFrame      = NULL;

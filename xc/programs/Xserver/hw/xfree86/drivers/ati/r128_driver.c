@@ -3413,6 +3413,15 @@ Bool R128EnterVT(int scrnIndex, int flags)
 
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
+    /* This seems to fix that !@#$ irritating switch to VT and back X-freeze
+     * that has been plaguing some DRI users.  It seems that bus mastering
+     * is turned off on the video card when one switches to a VT and this
+     * needs to be reactivated when we get back, else things just stop. :)
+     * Based on Radeon driver fix by Charl P. Botha <http://cpbotha.net/>
+     * Mike A. Harris <mharris@redhat.com>
+     */
+	xf86EnablePciBusMaster(info->PciInfo, TRUE);
+
 	R128CCE_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
