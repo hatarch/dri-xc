@@ -42,8 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_state.h"
 #include "radeon_span.h"
 #include "radeon_tex.h"
-#include "radeon_tris.h"
-#include "radeon_vb.h"
+#include "radeon_swtcl.h"
 #include "radeon_tcl.h"
 #include "radeon_vtxfmt.h"
 
@@ -141,7 +140,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 #endif
 #endif
 
-      if ( rmesa->dri.drmMinor < 3 ) {
+      if ( rmesa->dri.drmMinor < RADEON_DRM_CURRENT ) {
 	 strncat( buffer, " DRM-COMPAT", 11 );
       }
 	 
@@ -280,7 +279,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
-   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < 3) 
+   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < RADEON_DRM_CURRENT) 
       rmesa->dri.drmMinor = 1;
    else
       rmesa->dri.drmMinor = sPriv->drmMinor;
@@ -290,7 +289,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 				       radeonScreen->sarea_priv_offset);
 
 
-   rmesa->dma.area_start = rmesa->radeonScreen->buffers->list[0].address;
+   rmesa->dma.buf0_start = rmesa->radeonScreen->buffers->list[0].address;
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
@@ -300,7 +299,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->texture.numHeaps = radeonScreen->numTexHeaps;
    make_empty_list( &rmesa->texture.swapped );
 
-   rmesa->RenderIndex = ~0;
+   rmesa->swtcl.RenderIndex = ~0;
    rmesa->lost_context = 1;
 
    /* KW: Set the maximum texture size small enough that we can
@@ -386,15 +385,14 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _math_matrix_set_identity( &rmesa->TexGenMatrix[1] );
    _math_matrix_set_identity( &rmesa->tmpmat );
 
-   radeonInitVB( ctx );
    radeonInitExtensions( ctx );
    radeonInitDriverFuncs( ctx );
    radeonInitIoctlFuncs( ctx );
    radeonInitStateFuncs( ctx );
    radeonInitSpanFuncs( ctx );
    radeonInitTextureFuncs( ctx );
-   radeonInitTriFuncs( ctx );
    radeonInitState( rmesa );
+   radeonInitSwtcl( ctx );
 
    
 
@@ -450,7 +448,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       if (strstr(debug, "code")) 
          RADEON_DEBUG |= DEBUG_CODEGEN;
 
-      if (strstr(debug, "vfmt")) 
+      if (strstr(debug, "vfmt") || strstr(debug, "vtxf")) 
          RADEON_DEBUG |= DEBUG_VFMT;
 
       if (strstr(debug, "verb")) 
@@ -462,12 +460,14 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    if (getenv("RADEON_NO_TCL") || 
        rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY ||
-       rmesa->dri.drmMinor < 3) {
+       rmesa->dri.drmMinor < RADEON_DRM_CURRENT) {
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
    else {
-      radeonInitVtxfmt( ctx );
+      if (!getenv("RADEON_NO_VTXFMT"))
+	 radeonInitVtxfmt( ctx );
+
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
 
@@ -520,10 +520,11 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _ac_DestroyContext( rmesa->glCtx );
       _swrast_DestroyContext( rmesa->glCtx );
 
-      radeonFreeVB( rmesa->glCtx );
+      radeonDestroySwtcl( rmesa->glCtx );
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
-         radeonDestroyVtxfmt( rmesa->glCtx );
+	 if (!getenv("RADEON_NO_VTXFMT"))
+	    radeonDestroyVtxfmt( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;

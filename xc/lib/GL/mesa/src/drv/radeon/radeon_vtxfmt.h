@@ -137,6 +137,7 @@ struct _vb {
    GLint vertex_size;
    GLint initial_counter;
    GLint nrverts;
+   GLuint vertex_format;
 
    GLuint installed_vertex_format;
    GLuint installed_color_3f_sz;

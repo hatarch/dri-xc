@@ -46,21 +46,41 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"
 
+extern void radeonEmitState( radeonContextPtr rmesa );
+extern void radeonEmitVertexAOS( radeonContextPtr rmesa,
+				 GLuint vertex_size,
+				 GLuint offset );
 
-extern void radeonEmitArrayPrim( radeonContextPtr rmesa,
-				 GLuint bufidx,
-				 GLuint prim,
-				 GLuint start, 
-				 GLuint finish, 
-				 GLuint numverts );
+extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
+				GLuint vertex_format,
+				GLuint primitive,
+				GLuint vertex_nr );
 
-extern void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char * );
+extern void radeonFlushElts( radeonContextPtr rmesa );
+
+extern GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
+					   GLuint vertex_format,
+					   GLuint primitive,
+					   GLuint min_nr );
+
+extern void radeonEmitAOS( radeonContextPtr rmesa,
+			   GLuint nr,
+			   GLint *aos_data);
+
+
 extern void radeonFlushCmdBuf( radeonContextPtr rmesa, const char * );
 extern void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa );
 
 extern void radeonAllocDmaRegion( radeonContextPtr rmesa,
 				  struct radeon_dma_region *region,
-				  int bytes, int alignment );
+				  int bytes, 
+				  int alignment );
+
+extern void radeonAllocDmaRegionVerts( radeonContextPtr rmesa,
+				       struct radeon_dma_region *region,
+				       int numverts,
+				       int vertsize, 
+				       int alignment );
 
 extern void radeonReleaseDmaRegion( radeonContextPtr rmesa,
 				    struct radeon_dma_region *region,
@@ -73,6 +93,7 @@ extern void radeonFinish( GLcontext *ctx );
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 extern void radeonInitIoctlFuncs( GLcontext *ctx );
 extern void radeonFlushCmdBuf_compat( radeonContextPtr rmesa );
+extern void radeonGetAllParams( radeonContextPtr rmesa );
 
 
 /* ================================================================
@@ -83,8 +104,8 @@ extern void radeonFlushCmdBuf_compat( radeonContextPtr rmesa );
  */
 #define RADEON_NEWPRIM( rmesa )			\
 do {						\
-   if ( rmesa->dma.low != rmesa->dma.last_prim )	\
-      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );	\
+   if ( rmesa->dma.flush )			\
+      rmesa->dma.flush( rmesa );	\
 } while (0)
 
 /* Can accomodate several state changes and primitive changes without
@@ -92,8 +113,6 @@ do {						\
  */
 #define RADEON_STATECHANGE( rmesa, ATOM )			\
 do {								\
-   if (RADEON_DEBUG & DEBUG_STATE)				\
-      fprintf(stderr, "STATECHANGE in %s\n", __FUNCTION__); 	\
    RADEON_NEWPRIM( rmesa );					\
    move_to_head( &(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
 } while (0)
@@ -102,15 +121,12 @@ do {								\
    memcpy( rmesa->hw.ATOM.lastcmd, rmesa->hw.ATOM.cmd,	\
 	   rmesa->hw.ATOM.cmd_size * 4)
 
-static __inline int RADEON_DB_STATECHANGE( radeonContextPtr rmesa,
-					   struct radeon_state_atom *atom )
+static __inline int RADEON_DB_STATECHANGE( 
+   radeonContextPtr rmesa,
+   struct radeon_state_atom *atom )
 {
-   
    if (memcmp(atom->cmd, atom->lastcmd, atom->cmd_size*4)) {
       int *tmp;
-
-      /* They differ.  Fire state & dependent state
-       */
       RADEON_NEWPRIM( rmesa );
       move_to_head( &(rmesa->hw.dirty), atom );
       tmp = atom->cmd; 
@@ -121,17 +137,15 @@ static __inline int RADEON_DB_STATECHANGE( radeonContextPtr rmesa,
    else
       return 0;
 }
-      
-	 
 
 
 /* Fire the buffered vertices no matter what.
  */
-#define RADEON_FIREVERTICES( rmesa )					\
-do {									\
-   if ( rmesa->store.cmd_used || rmesa->dma.low != rmesa->dma.last_prim ) { \
-      radeonFlush( rmesa->glCtx );					\
-   }									\
+#define RADEON_FIREVERTICES( rmesa )			\
+do {							\
+   if ( rmesa->store.cmd_used || rmesa->dma.flush ) {	\
+      radeonFlush( rmesa->glCtx );			\
+   }							\
 } while (0)
 
 /* Alloc space in the command buffer
@@ -145,23 +159,6 @@ static __inline char *radeonAllocCmdBuf( radeonContextPtr rmesa,
    {
       char *head = rmesa->store.cmd_buf + rmesa->store.cmd_used;
       rmesa->store.cmd_used += bytes;
-      return head;
-   }
-}
-
-/* Alloc space in the current dma region.
- */
-static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa,
-					 int bytes, const char *where )
-{
-
-   if ( rmesa->dma.low + bytes > rmesa->dma.high ) {
-      radeonRefillCurrentDmaRegion( rmesa );
-   }
-
-   {
-      GLubyte *head = rmesa->dma.address + rmesa->dma.low;
-      rmesa->dma.low += bytes;
       return head;
    }
 }

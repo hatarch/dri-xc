@@ -54,6 +54,7 @@ typedef struct {
 #define RADEON_CHIPSET_RADEON   1
 #define RADEON_CHIPSET_MOBILITY 2
 
+#define RADEON_DRM_CURRENT 3	       /* Current drm minor version */
 
 typedef struct {
 

@@ -1,7 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+Copyright 2002 ATI Technologies Inc., Ontario, Canada, and
                      Tungsten Graphics Inc., Cedar Park, Texas.
 
 All Rights Reserved.
@@ -427,7 +427,7 @@ static struct dynfn *lookup( struct dynfn *l, int key )
 #define CHOOSE(FN, FNTYPE, MASK, ACTIVE, ARGS1, ARGS2 )			\
 static void choose_##FN ARGS1						\
 {									\
-   int key = vb.rmesa->vertex_format & (MASK|ACTIVE);			\
+   int key = vb.vertex_format & (MASK|ACTIVE);			\
    struct dynfn *dfn = lookup( &vb.dfn_cache.FN, key );			\
 									\
    if (dfn == 0)							\
@@ -459,14 +459,14 @@ static void choose_##FN ARGS1						\
 #define CHOOSE_COLOR(FN, FNTYPE, NR, MASK, ACTIVE, ARGS1, ARGS2 )	\
 static void choose_##FN ARGS1						\
 {									\
-   int key = vb.rmesa->vertex_format & (MASK|ACTIVE);			\
+   int key = vb.vertex_format & (MASK|ACTIVE);			\
    struct dynfn *dfn;							\
    GLcontext *ctx = vb.context;						\
 									\
-   if (vb.rmesa->vertex_format & ACTIVE_PKCOLOR) {			\
+   if (vb.vertex_format & ACTIVE_PKCOLOR) {			\
       ctx->Exec->FN = radeon_##FN##_ub;					\
    }									\
-   else if ((vb.rmesa->vertex_format &					\
+   else if ((vb.vertex_format &					\
             (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
 									\
       if (vb.installed_color_3f_sz != NR) {				\
@@ -515,7 +515,7 @@ static void choose_##FN ARGS1						\
 #define ACTIVE_ST_ALL (RADEON_CP_VC_FRMT_ST1|RADEON_CP_VC_FRMT_ST0)
 
 /* Each codegen function should be able to be fully specified by a
- * subsetted version of rmesa->vertex_format.
+ * subsetted version of vb.vertex_format.
  */
 #define MASK_NORM    (ACTIVE_XYZW)
 #define MASK_COLOR   (MASK_NORM|ACTIVE_NORM)

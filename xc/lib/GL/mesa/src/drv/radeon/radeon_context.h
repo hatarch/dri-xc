@@ -56,7 +56,7 @@ typedef struct radeon_context *radeonContextPtr;
 #include "mm.h"
 
 /* Flags for software fallback cases */
-/* See correponding strings in radeon_tris.c */
+/* See correponding strings in radeon_swtcl.c */
 #define RADEON_FALLBACK_TEXTURE		0x0001
 #define RADEON_FALLBACK_DRAW_BUFFER	0x0002
 #define RADEON_FALLBACK_STENCIL		0x0004
@@ -310,9 +310,7 @@ struct radeon_state_atom {
 #define GRD_STATE_SIZE             5
 
 /* position changes frequently when lighting in modelpos - separate
- * out to new state item?  others?  lit_common lit_other
- *
- * regi
+ * out to new state item?  
  */
 #define LIT_CMD_0                  0
 #define LIT_AMBIENT_RED            1
@@ -417,11 +415,9 @@ struct radeon_hw_state {
    struct radeon_state_atom lit[8]; /* includes vec, scl commands */
    struct radeon_state_atom ucp[6];
    struct radeon_state_atom eye; /* eye pos */
-   struct radeon_state_atom e2c; /* eye to clip matrix */
    struct radeon_state_atom grd; /* guard band clipping */
    struct radeon_state_atom fog; 
    struct radeon_state_atom glt; 
-   struct radeon_state_atom shn; /* shininess, dupl mat */
 };
 
 struct radeon_state {
@@ -457,23 +453,23 @@ struct radeon_dma_buffer {
  */
 struct radeon_dma_region {
    struct radeon_dma_buffer *buf;
-   char *start;
-   int start_offset;
+   char *address;		/* == buf->address */
+   int start, end, ptr;		/* offsets from start of buf */
+   int numverts;		/* ???  */
 };
 
 
 struct radeon_dma {
    /* Active dma region.  Allocations for vertices and retained
-    * regions come from here.
+    * regions come from here.  Also used for emitting random vertices,
+    * these may be flushed by calling flush_current();
     */
    struct radeon_dma_region current;
-   GLubyte *address;
-   GLuint low, high, last_prim;
-   GLuint offset;
-   GLuint num_verts;
-   GLuint nr_released_bufs;
    
-   char *area_start;		/* start of buf[0], for index calculations */
+   void (*flush)( radeonContextPtr );
+
+   char *buf0_start;		/* start of buf[0], for index calcs */
+   GLuint nr_released_bufs;	/* flush after so many buffers released */
 
    /* Dma regions retained for vertex arrays and indexed vertices:
     */
@@ -497,6 +493,7 @@ struct radeon_dri_mirror {
    drmLock *hwLock;
    int fd;
    int drmMinor;
+   int agp_buffer_offset;
 };
 
 
@@ -507,6 +504,41 @@ struct radeon_store {
    GLuint primnr;
    char cmd_buf[RADEON_CMD_BUF_SZ];
    int cmd_used;   
+   int elts_start;
+};
+
+
+/* radeon_tcl.c
+ */
+struct radeon_tcl_info {
+   GLuint vertex_format;
+   GLuint minimal_vertex_format;
+   GLint last_offset;
+   GLuint hw_primitive;
+   GLuint vertex_size;
+   void (*vertex_emit)( GLcontext *, GLuint, GLuint, void * );
+};
+
+
+/* radeon_swtcl.c
+ */
+struct radeon_swtcl_info {
+   GLuint SetupIndex;
+   GLuint SetupNewInputs;
+   GLuint RenderIndex;
+   GLuint vertex_size;
+   GLuint vertex_stride_shift;
+   GLuint vertex_format;
+   char *verts;
+
+   /* Fallback rasterization functions
+    */
+   radeon_point_func draw_point;
+   radeon_line_func draw_line;
+   radeon_tri_func draw_tri;
+
+   GLuint hw_primitive;
+   GLenum render_primitive;
 };
 
 
@@ -524,24 +556,13 @@ struct radeon_context {
     */
    struct radeon_texture texture;
 
-   /* Fallback rasterization functions
-    */
-   radeon_point_func draw_point;
-   radeon_line_func draw_line;
-   radeon_tri_func draw_tri;
 
    /* Rasterization and vertex state:
     */
-   GLuint NewGLState;
+   GLuint TclFallback;
    GLuint Fallback;
-   GLuint SetupIndex;
-   GLuint SetupNewInputs;
-   GLuint RenderIndex;
+   GLuint NewGLState;
 
-   GLuint vertex_size;
-   GLuint vertex_stride_shift;
-   GLuint vertex_format;
-   char *verts;
    
    /* Temporaries for translating away float colors:
     */
@@ -551,11 +572,7 @@ struct radeon_context {
    /* Vertex buffers
     */
    struct radeon_dma dma;
-
    struct radeon_store store;
-
-   GLuint hw_primitive;
-   GLenum render_primitive;
 
    /* Page flipping
     */
@@ -568,28 +585,31 @@ struct radeon_context {
    XF86DRIClipRectPtr pClipRects;
    GLuint lastStamp;
    GLboolean lost_context;
+   radeonScreenPtr radeonScreen;	/* Screen private DRI data */
+   RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
 
    /* TCL stuff
     */
-   GLuint TclFallback;
-   GLuint tcl_vertex_format;
-   void (*tcl_vertex_emit)( GLcontext *, GLuint, GLuint, void * );
    GLmatrix TexGenMatrix[RADEON_MAX_TEXTURE_UNITS];
    GLboolean recheck_texgen[RADEON_MAX_TEXTURE_UNITS];
    GLboolean TexGenNeedNormals[RADEON_MAX_TEXTURE_UNITS];
-
    GLuint TexMatEnabled;
    GLuint TexGenEnabled;
-
    GLmatrix tmpmat;
    GLuint last_ReallyEnabled;
+
+   /* radeon_tcl.c
+    */
+   struct radeon_tcl_info tcl;
+
+   /* radeon_swtcl.c
+    */
+   struct radeon_swtcl_info swtcl;
 
    /* Mirrors of some DRI state
     */
    struct radeon_dri_mirror dri;
 
-   radeonScreenPtr radeonScreen;	/* Screen private DRI data */
-   RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
  
    /* Performance counters
     */

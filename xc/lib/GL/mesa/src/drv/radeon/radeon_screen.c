@@ -51,7 +51,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PCI_CHIP_RADEON_QY	0x5159
 #define PCI_CHIP_RADEON_QZ	0x515A
 
-#define PCI_CHIP_RADEON_LW	0x4C57 
+#define PCI_CHIP_RADEON_LW	0x4C57 /* mobility 7 - has tcl */
+
 #define PCI_CHIP_RADEON_LY	0x4C59
 #define PCI_CHIP_RADEON_LZ	0x4C5A
 
@@ -105,8 +106,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
-   if ( sPriv->drmMinor == 1 ||
-	sPriv->drmMinor == 2 ||
+   if ( sPriv->drmMinor < RADEON_DRM_CURRENT ||
         getenv("RADEON_COMPAT")) {
 	   fprintf( stderr, "Radeon DRI driver:\n\t"
 		    "Compatibility mode for DRM driver version %d.%d.%d\n\t"
@@ -180,9 +180,9 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    case PCI_CHIP_RADEON_QY:
    case PCI_CHIP_RADEON_QZ:
    case PCI_CHIP_RV200_QW:
+   case PCI_CHIP_RADEON_LW:
       radeonScreen->chipset = RADEON_CHIPSET_RADEON;
       break;
-   case PCI_CHIP_RADEON_LW:
    case PCI_CHIP_RADEON_LY:
    case PCI_CHIP_RADEON_LZ:
       radeonScreen->chipset = RADEON_CHIPSET_MOBILITY;

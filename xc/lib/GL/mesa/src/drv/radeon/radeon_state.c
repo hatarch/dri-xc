@@ -33,8 +33,7 @@
 #include "radeon_state.h"
 #include "radeon_tcl.h"
 #include "radeon_tex.h"
-#include "radeon_tris.h"
-#include "radeon_vb.h"
+#include "radeon_swtcl.h"
 #include "radeon_vtxfmt.h"
 
 #include "mem.h"
@@ -960,9 +959,10 @@ static void update_light( GLcontext *ctx )
       else
 	 tmp |= RADEON_LIGHT_IN_MODELSPACE;
       
-      /* Leave this test disabled: (unexplained q3 lockup)
+      /* Leave this test disabled: (unexplained q3 lockup) (even with
+         new packets)
       if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) 
-       */
+      */
       {
 	 RADEON_STATECHANGE( rmesa, tcl );
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = tmp;
@@ -2028,6 +2028,34 @@ static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
    radeonInvalidateVtxfmt( ctx );
 }
 
+static void radeonWrapRunPipeline( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
+   if (0)
+      fprintf(stderr, "%s, newstate: %x\n", __FUNCTION__, rmesa->NewGLState);
+
+   /* Validate state:
+    */
+   if (rmesa->NewGLState)
+      radeonValidateState( ctx );
+
+   if (tnl->vb.Material) {
+      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_TRUE );
+   }
+
+   /* Run the pipeline.
+    */ 
+   _tnl_run_pipeline( ctx );
+
+   if (tnl->vb.Material) {
+      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_FALSE );
+      radeonUpdateMaterial( ctx ); /* not needed any more? */
+   }
+}
+
+
 
 /* =============================================================
  * State initialization
@@ -2123,10 +2151,7 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.stencil.hwBuffer = ( ctx->Visual.stencilBits > 0 &&
 				     ctx->Visual.depthBits == 24 );
 
-   rmesa->RenderIndex = ~0;
    rmesa->Fallback = 0;
-   rmesa->render_primitive = GL_TRIANGLES;
-   rmesa->hw_primitive = RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST;
 
    if ( ctx->Visual.doubleBufferMode ) {
       rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
@@ -2172,7 +2197,6 @@ void radeonInitState( radeonContextPtr rmesa )
    ALLOC_STATE( fog, FOG_STATE_SIZE, "FOG/fog", 1 );
    ALLOC_STATE( glt, GLT_STATE_SIZE, "GLT/light-global", 1 );
    ALLOC_STATE( eye, EYE_STATE_SIZE, "EYE/eye-vector", 1 );
-   ALLOC_STATE( e2c, MAT_STATE_SIZE, "E2C/proj-matrix", 1 );
    ALLOC_STATE( mat[0], MAT_STATE_SIZE, "MAT/modelproject", 1 );
    ALLOC_STATE( mat[1], MAT_STATE_SIZE, "MAT/modelview", 1 );
    ALLOC_STATE( mat[2], MAT_STATE_SIZE, "MAT/it-modelview", 1 );
@@ -2222,8 +2246,6 @@ void radeonInitState( radeonContextPtr rmesa )
       cmdvec( RADEON_VS_GLOBAL_AMBIENT_ADDR, 1, 4 );
    rmesa->hw.eye.cmd[EYE_CMD_0] = 
       cmdvec( RADEON_VS_EYE_VECTOR_ADDR, 1, 4 );
-   rmesa->hw.e2c.cmd[MAT_CMD_0] = 
-      cmdvec( RADEON_VS_MATRIX_EYE2CLIP_ADDR, 1, 16 );
 
    for (i = 0 ; i < 5; i++) {
       rmesa->hw.mat[i].cmd[MAT_CMD_0] = 
@@ -2558,4 +2580,5 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.CopyConvolutionFilter2D	= _swrast_CopyConvolutionFilter2D;
 
    TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange = radeonUpdateMaterial;
+   TNL_CONTEXT(ctx)->Driver.RunPipeline = radeonWrapRunPipeline;
 }

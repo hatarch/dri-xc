@@ -38,8 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 #include "radeon_tex.h"
 #include "radeon_tcl.h"
-#include "radeon_tris.h"
-#include "radeon_vb.h"
+#include "radeon_swtcl.h"
 
 #include "mmath.h"
 #include "mtypes.h"
@@ -221,14 +220,17 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   radeonAllocDmaRegionVerts( rmesa, 
+			      &rmesa->dma.indexed_verts, 
+			      count - start,
+			      rmesa->tcl.vertex_size * 4, 
+			      4);
 
-   radeonAllocDmaRegion( rmesa, 
-			 &rmesa->dma.indexed_verts, 
-			 (count-start) * rmesa->vertex_size * 4, 
-			 64);
-
-   rmesa->tcl_vertex_emit( ctx, start, count, 
+   rmesa->tcl.vertex_emit( ctx, start, count, 
+			   rmesa->dma.indexed_verts.address + 
 			   rmesa->dma.indexed_verts.start );
+
+   rmesa->tcl.last_offset = -1;
 }
 
 
@@ -293,13 +295,11 @@ void radeonTclPrimitive( GLcontext *ctx,
    GLuint se_cntl;
    GLuint newprim = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
 
-   if (newprim == rmesa->hw_primitive && discreet_prim[hw_prim&0xf]) {
-/*        fprintf(stderr, "continue last prim?\n"); */
-      return;
+   if (newprim != rmesa->tcl.hw_primitive ||
+       !discreet_prim[hw_prim&0xf]) {
+      RADEON_NEWPRIM( rmesa );
+      rmesa->tcl.hw_primitive = newprim;
    }
-
-   RADEON_NEWPRIM( rmesa );
-   rmesa->hw_primitive = newprim;
 
    se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
    se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
@@ -313,6 +313,9 @@ void radeonTclPrimitive( GLcontext *ctx,
       RADEON_STATECHANGE( rmesa, set );
       rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
+
+/*     if (!is_empty_list( &rmesa->hw.dirty )) */
+/*        radeonEmitState( rmesa ); */
 }
 
 
@@ -320,65 +323,107 @@ void radeonTclPrimitive( GLcontext *ctx,
 
 #define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
+
 #define ELT_INIT(prim, hw_prim) \
    radeonTclPrimitive( ctx, prim, hw_prim | RADEON_CP_VC_CNTL_PRIM_WALK_IND )
+
+
 #define NEW_PRIMITIVE()  RADEON_NEWPRIM( rmesa )
 #define NEW_BUFFER()  radeonRefillCurrentDmaRegion( rmesa )
+
+/* Don't really know how many elts will fit in what's left of cmdbuf,
+ * as there is state to emit, etc:
+ */
 #define GET_CURRENT_VB_MAX_ELTS() \
-  (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
+  ((RADEON_CMD_BUF_SZ - (rmesa->store.cmd_used + 16)) / 2)
+
 #define GET_SUBSEQUENT_VB_MAX_ELTS() \
-  ((RADEON_BUFFER_SIZE - 20) / 2)
+  ((RADEON_CMD_BUF_SZ - 16) / 2)
 
-#define RESET_STIPPLE() RADEON_STATECHANGE( rmesa, lin )
-
-#define AUTO_STIPPLE( mode )  do {			\
-   RADEON_STATECHANGE( rmesa, lin );			\
-   if (mode) 						\
-      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] |= 	\
-	 RADEON_LINE_PATTERN_AUTO_RESET;		\
-   else							\
-      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] &= 	\
-	 ~RADEON_LINE_PATTERN_AUTO_RESET;		\
+#define RESET_STIPPLE() do {			\
+   RADEON_STATECHANGE( rmesa, lin );		\
+   radeonEmitState( rmesa );			\
 } while (0)
 
-#define ALLOC_ELTS_NEW_PRIMITIVE(nr) do {			\
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr) * 2,	\
-					 __FUNCTION__);		\
-   dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);		\
+#define AUTO_STIPPLE( mode )  do {		\
+   RADEON_STATECHANGE( rmesa, lin );		\
+   if (mode)					\
+      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] |=	\
+	 RADEON_LINE_PATTERN_AUTO_RESET;	\
+   else						\
+      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] &=	\
+	 ~RADEON_LINE_PATTERN_AUTO_RESET;	\
+   radeonEmitState( rmesa );			\
 } while (0)
 
-#define ALLOC_ELTS(nr) do {					\
-   if (rmesa->dma.low == rmesa->dma.last_prim) {		\
-      ALLOC_ELTS_NEW_PRIMITIVE( nr );				\
-   } else {							\
-      dest = (GLushort *)radeonAllocDmaLow( rmesa, (nr) * 2,	\
-					    __FUNCTION__);	\
-   }								\
-} while (0)
+
+static void set_array_offset( radeonContextPtr rmesa, int offset )
+{
+      radeonEmitVertexAOS( rmesa,
+			   rmesa->tcl.vertex_size,
+			   (rmesa->dri.agp_buffer_offset +
+			    rmesa->dma.indexed_verts.buf->buf->idx * 
+			    RADEON_BUFFER_SIZE +
+			    rmesa->dma.indexed_verts.start +
+			    offset * rmesa->tcl.vertex_size * 4));
+}
+
+/* How do you extend an existing primitive?
+ */
+#define ALLOC_ELTS(nr)							\
+do {									\
+   if (rmesa->dma.flush == radeonFlushElts &&				\
+       rmesa->store.cmd_used + nr*2 < RADEON_CMD_BUF_SZ) {		\
+									\
+      dest = (GLushort *)(rmesa->store.cmd_buf + rmesa->store.cmd_used);	\
+      rmesa->store.cmd_used += nr*2;					\
+   }									\
+   else {								\
+      if (rmesa->dma.flush)						\
+	 rmesa->dma.flush( rmesa );					\
+									\
+      set_array_offset( rmesa, 0 );					\
+      dest = radeonAllocEltsOpenEnded( rmesa, 				\
+				       rmesa->tcl.vertex_format, 	\
+				       rmesa->tcl.hw_primitive, 	\
+				       nr );				\
+   }									\
+} while (0) 
+
 
 
 /* TODO: Try to extend existing primitive if both are identical,
  * discreet and there are no intervening state changes.  (Somewhat
  * duplicates changes to DrawArrays code)
  */
-#define EMIT_PRIM(ctx, prim, hwprim, start, count)			\
-do {									\
-   int bufstart = rmesa->dma.indexed_verts.start_offset;		\
-   radeonTclPrimitive( ctx, prim, hwprim );				\
-   radeonEmitArrayPrim( rmesa,						\
-			rmesa->dma.indexed_verts.buf->buf->idx,		\
-			rmesa->hw_primitive,				\
-			bufstart + (start) * rmesa->vertex_size * 4,	\
-			bufstart + (count) * rmesa->vertex_size * 4,	\
-			(count)-(start) );				\
-} while (0)
+static void EMIT_PRIM( GLcontext *ctx, 
+		       GLenum prim, 
+		       GLuint hwprim, 
+		       GLuint start, 
+		       GLuint count)	
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   radeonTclPrimitive( ctx, prim, hwprim );
+
+   
+   set_array_offset( rmesa, start );
+   
+   /* Why couldn't this packet have taken an offset param?
+    */
+   radeonEmitVbufPrim( rmesa,
+		       rmesa->tcl.vertex_format,
+		       rmesa->tcl.hw_primitive,
+		       count - start );
+}
+
+
 
 /* Try & join small primitives
  */
 #define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
-    rmesa->hw_primitive == (PRIM|				\
+    rmesa->tcl.hw_primitive == (PRIM|				\
 			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
 			    RADEON_CP_VC_CNTL_TCL_ENABLE)))
 
@@ -404,7 +449,7 @@ static void check_vector_sizes( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLuint req = rmesa->tcl_vertex_format;
+   GLuint req = rmesa->tcl.minimal_vertex_format;
    GLuint vtx = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT];
    
    vtx &= ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1);
@@ -430,14 +475,14 @@ static void check_vector_sizes( GLcontext *ctx )
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
    }
 
-   if (req != rmesa->vertex_format) {
+   if (req != rmesa->tcl.vertex_format) {
       int i;
 
       for (i = 0 ; i < RADEON_TCL_MAX_SETUP ; i++) 
 	 if ((setup_tab[i].vertex_format & req) == req) 
 	    break;
 
-      if (setup_tab[i].vertex_format != rmesa->vertex_format) {
+      if (setup_tab[i].vertex_format != rmesa->tcl.vertex_format) {
 	 if (RADEON_DEBUG & DEBUG_VERTS)
 	    fprintf(stderr, "%s: vfmt upgraded from %x to %x\n",
 		    __FUNCTION__, req,
@@ -448,10 +493,15 @@ static void check_vector_sizes( GLcontext *ctx )
 	 if (rmesa->dma.indexed_verts.buf)
 	    RELEASE_ELT_VERTS();
 
-	 rmesa->tcl_vertex_format = setup_tab[i].vertex_format;
-	 rmesa->vertex_format = setup_tab[i].vertex_format;
-	 rmesa->vertex_size = setup_tab[i].vertex_size;
-	 rmesa->tcl_vertex_emit = setup_tab[i].emit;
+	 
+	 rmesa->tcl.minimal_vertex_format = setup_tab[i].vertex_format;
+	 rmesa->tcl.vertex_format = setup_tab[i].vertex_format;
+	 rmesa->tcl.vertex_size = setup_tab[i].vertex_size;
+	 rmesa->tcl.vertex_emit = setup_tab[i].emit;
+
+/*  	 radeonSetVertexFormat( rmesa, setup_tab[i].vertex_format, */
+/*  				setup_tab[i].vertex_size ); */
+
       }
    }
 }
@@ -479,8 +529,6 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    if (VB->Count == 0)
       return GL_FALSE;
 
-   /* Do this in check, ie. only for certain statechanges:
-    */
    check_vector_sizes( ctx );
 
    if (!rmesa->dma.indexed_verts.buf)
@@ -511,7 +559,8 @@ static void radeon_check_tcl_render( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint inputs = VERT_OBJ;
-   GLuint req = 0;
+   GLuint req = RADEON_CP_VC_FRMT_Z;
+   
 
    if (ctx->RenderMode == GL_RENDER) {
       /* Make all this event-driven:
@@ -559,7 +608,7 @@ static void radeon_check_tcl_render( GLcontext *ctx,
 	 }
       }
 
-      RADEON_CONTEXT(ctx)->tcl_vertex_format = req;
+      rmesa->tcl.minimal_vertex_format = req;
       stage->inputs = inputs;
       stage->active = 1;
    }
@@ -616,6 +665,12 @@ const struct gl_pipeline_stage _radeon_tcl_stage =
 };
 
 
+
+/**********************************************************************/
+/*                 Validate state at pipeline start                   */
+/**********************************************************************/
+
+
 /*-----------------------------------------------------------------------
  * Manage TCL fallbacks
  */
@@ -628,8 +683,7 @@ static void transition_to_swtnl( GLcontext *ctx )
    GLuint se_cntl;
 
    RADEON_NEWPRIM( rmesa );
-   rmesa->vertex_format = 0;
-/*   rmesa->tcl_vertex_format = 0; */
+   rmesa->swtcl.vertex_format = 0;
 
    radeonChooseVertexState( ctx );
    radeonChooseRenderState( ctx );
@@ -669,9 +723,12 @@ static void transition_to_hwtnl( GLcontext *ctx )
 
    tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
 
-   RADEON_NEWPRIM( rmesa );
-   rmesa->vertex_format = 0;
-/*   rmesa->tcl_vertex_format = 0; */
+   if ( rmesa->dma.flush )			
+      rmesa->dma.flush( rmesa );	
+
+   rmesa->dma.flush = 0;
+   rmesa->swtcl.vertex_format = 0;
+   
 
    if (rmesa->dma.indexed_verts.buf) 
       RELEASE_ELT_VERTS();

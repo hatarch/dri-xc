@@ -33,29 +33,26 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#ifndef RADEONVB_INC
-#define RADEONVB_INC
+#ifndef __RADEON_TRIS_H__
+#define __RADEON_TRIS_H__
 
 #include "mtypes.h"
 #include "swrast/swrast.h"
 #include "radeon_context.h"
 
-#define _RADEON_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |	\
-                                  _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-                                  _DD_NEW_TRI_UNFILLED |	\
-			          _NEW_TEXTURE |		\
-			          _NEW_FOG)
+extern void radeonInitSwtcl( GLcontext *ctx );
+extern void radeonDestroySwtcl( GLcontext *ctx );
+
+extern void radeonChooseRenderState( GLcontext *ctx );
+extern void radeonChooseVertexState( GLcontext *ctx );
 
 extern void radeonCheckTexSizes( GLcontext *ctx );
-extern void radeonChooseVertexState( GLcontext *ctx );
 
 extern void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 				 GLuint newinputs );
 
 extern void radeonPrintSetupFlags(char *msg, GLuint flags );
 
-extern void radeonInitVB( GLcontext *ctx );
-extern void radeonFreeVB( GLcontext *ctx );
 
 extern void radeon_emit_contiguous_verts( GLcontext *ctx,
 					  GLuint start,
@@ -73,5 +70,7 @@ extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
 
 extern void radeon_import_float_colors( GLcontext *ctx );
 extern void radeon_import_float_spec_colors( GLcontext *ctx );
+
+
 
 #endif
