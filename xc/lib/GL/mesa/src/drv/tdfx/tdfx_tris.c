@@ -122,11 +122,11 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    if (fxMesa->vertexFormat == TDFX_LAYOUT_TINY) {
-      dst->win[0] = src->tv.x;
-      dst->win[1] = src->tv.y;
+      dst->win[0] = src->tv.x - fxMesa->x_offset;
+      dst->win[1] = fxMesa->screen_height - fxMesa->y_offset - src->tv.y;
       dst->win[2] = src->tv.z;
       dst->win[3] = 1.0;
-      
+
       dst->color[0] = src->tv.color.red;
       dst->color[1] = src->tv.color.green;
       dst->color[2] = src->tv.color.blue;
@@ -135,11 +135,11 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
    else {
       GLfloat w = 1.0 / src->v.rhw;
 
-      dst->win[0] = src->v.x;
-      dst->win[1] = src->v.y;
+      dst->win[0] = src->v.x - fxMesa->x_offset;
+      dst->win[1] = fxMesa->screen_height - fxMesa->y_offset - src->v.y;
       dst->win[2] = src->v.z;
       dst->win[3] = src->v.rhw;
-      
+
       dst->color[0] = src->v.color.red;
       dst->color[1] = src->v.color.green;
       dst->color[2] = src->v.color.blue;
