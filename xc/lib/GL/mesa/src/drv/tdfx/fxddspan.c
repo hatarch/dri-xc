@@ -1331,7 +1331,7 @@ GetFbParams(fxMesaContext fxMesa,
 #define PUT_WRAPPED_FB_DATA(ReadParamsp, type, x, y, value)                \
     (GET_WRAPPED_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
 
-void
+static void
 fxDDWriteDepthSpan(GLcontext * ctx,
                    GLuint n, GLint x, GLint y, const GLdepth depth[],
                    const GLubyte mask[])
@@ -1473,7 +1473,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
     }
 }
 
-void
+static void
 fxDDReadDepthSpan(GLcontext * ctx,
                   GLuint n, GLint x, GLint y, GLdepth depth[])
 {
@@ -1543,7 +1543,8 @@ fxDDReadDepthSpan(GLcontext * ctx,
     }
 }
 
-void
+
+static void
 fxDDWriteDepthPixels(GLcontext * ctx,
                      GLuint n, const GLint x[], const GLint y[],
                      const GLdepth depth[], const GLubyte mask[])
@@ -1610,7 +1611,7 @@ fxDDWriteDepthPixels(GLcontext * ctx,
 }
 
 
-void
+static void
 fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
                     const GLint x[], const GLint y[], GLdepth depth[])
 {
@@ -1890,6 +1891,11 @@ fxSetupDDSpanPointers(GLcontext * ctx)
         ctx->Driver.WriteStencilPixels = write_stencil_pixels;
         ctx->Driver.ReadStencilPixels = read_stencil_pixels;
     }
+
+    ctx->Driver.WriteDepthSpan = fxDDWriteDepthSpan;
+    ctx->Driver.WriteDepthPixels = fxDDWriteDepthPixels;
+    ctx->Driver.ReadDepthSpan = fxDDReadDepthSpan;
+    ctx->Driver.ReadDepthPixels = fxDDReadDepthPixels;
 
     ctx->Driver.WriteCI8Span = NULL;
     ctx->Driver.WriteCI32Span = NULL;

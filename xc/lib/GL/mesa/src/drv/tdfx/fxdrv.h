@@ -1,52 +1,90 @@
+/**************************************************************************
+
+Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sub license, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 /*
- * Mesa 3-D graphics library
- * Version:  3.3
- *
- * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included
- * in all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
- * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
- * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
- * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
- *
- *
- * Original Mesa / 3Dfx device driver (C) 1999 David Bucciarelli, by the
- * terms stated above.
- *
- * Thank you for your contribution, David!
- *
- * Please make note of the above copyright/license statement.  If you
- * contributed code or bug fixes to this code under the previous (GNU
- * Library) license and object to the new license, your code will be
- * removed at your request.  Please see the Mesa docs/COPYRIGHT file
- * for more information.
- *
- * Additional Mesa/3Dfx driver developers:
+ * Authors:
  *   Daryll Strauss <daryll@precisioninsight.com>
- *   Keith Whitwell <keith@precisioninsight.com>
  *
- * See fxapi.h for more revision/author details.
  */
 
+#ifndef _FXDRV_H_
+#define _FXDRV_H_
 
-#ifndef FXDRV_H
-#define FXDRV_H
+#ifdef GLX_DIRECT_RENDERING
 
-/* If you comment out this define, a variable takes its place, letting
- * you turn debugging on/off from the debugger.
- */
+#include <sys/time.h>
+#include <glide.h>
+#include "dri_tmm.h"
+#include "dri_mesaint.h"
+#include "dri_mesa.h"
+#include "dri_xmesaapi.h"
+
+
+typedef struct
+{
+    drmHandle handle;
+    drmSize size;
+    drmAddress map;
+}
+tdfxRegion, *tdfxRegionPtr;
+
+typedef struct
+{
+    tdfxRegion regs;
+    int deviceID;
+    int width;
+    int height;
+    int mem;
+    int cpp;
+    int stride;
+    int fifoOffset;
+    int fifoSize;
+    int fbOffset;
+    int backOffset;
+    int depthOffset;
+    int textureOffset;
+    int textureSize;
+    __DRIscreenPrivate *driScrnPriv;
+}
+tdfxScreenPrivate;
+
+typedef struct
+{
+    volatile int fifoPtr;
+    volatile int fifoRead;
+    volatile int fifoOwner;
+    volatile int ctxOwner;
+    volatile int texOwner;
+}
+TDFXSAREAPriv;
+
+
+/******/
+
 
 #ifdef XFree86Server
 #include "GL/xf86glx.h"
@@ -102,19 +140,6 @@ extern void fx_sanity_triangle(GrVertex *, GrVertex *, GrVertex *);
 #define T1COORD  GR_VERTEX_TOW_TMU1_OFFSET
 
 
-#if FX_USE_PARGB
-
-#define CLIP_XCOORD 0           /* normal place */
-#define CLIP_YCOROD 1           /* normal place */
-#define CLIP_ZCOORD 2           /* normal place */
-#define CLIP_WCOORD 3           /* normal place */
-#define CLIP_GCOORD 4           /* GR_VERTEX_PARGB_OFFSET */
-#define CLIP_BCOORD 5           /* GR_VERTEX_SOW_TMU0_OFFSET */
-#define CLIP_RCOORD 6           /* GR_VERTEX_TOW_TMU0_OFFSET */
-#define CLIP_ACOORD 7           /* GR_VERTEX_OOW_TMU0_OFFSET */
-
-#else
-
 #define CLIP_XCOORD 0           /* normal place */
 #define CLIP_YCOROD 1           /* normal place */
 #define CLIP_ZCOORD 2           /* GR_VERTEX_Z_OFFSET */
@@ -124,8 +149,6 @@ extern void fx_sanity_triangle(GrVertex *, GrVertex *, GrVertex *);
 #define CLIP_RCOORD 6           /* GR_VERTEX_OOZ_OFFSET */
 #define CLIP_ACOORD 7           /* normal place */
 
-
-#endif
 
 /* Should have size == 16 * sizeof(float).
  */
@@ -138,16 +161,6 @@ typedef struct
 fxVertex;
 
 
-
-
-#if defined(FXMESA_USE_ARGB)
-#define FXCOLOR4( c ) (      \
-  ( ((unsigned int)(c[3]))<<24 ) | \
-  ( ((unsigned int)(c[0]))<<16 ) | \
-  ( ((unsigned int)(c[1]))<<8 )  | \
-  (  (unsigned int)(c[2])) )
-
-#else
 #ifdef __i386__
 #define FXCOLOR4( c )  (* (int *)c)
 #else
@@ -156,7 +169,6 @@ fxVertex;
   ( ((unsigned int)(c[2]))<<16 ) | \
   ( ((unsigned int)(c[1]))<<8 )  | \
   (  (unsigned int)(c[0])) )
-#endif
 #endif
 
 
@@ -180,12 +192,6 @@ fxVertex;
   gWin[(x)].v.a=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[3]);	\
 }
 
-#if FX_USE_PARGB
-#define GOURAUD2(v, c) {			\
-  GLubyte *col = c;  				\
-  v->argb=MESACOLOR2PARGB(col);			\
-}
-#else
 #define GOURAUD2(v, c) {			\
   GLubyte *col = c;  				\
   v->r=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[0]);	\
@@ -193,7 +199,6 @@ fxVertex;
   v->b=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[2]);	\
   v->a=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[3]);	\
 }
-#endif
 
 
 /* Mergable items first
@@ -416,15 +421,6 @@ struct tfxMesaVertexBuffer
 #define FX_CONTEXT(ctx) ((fxMesaContext)((ctx)->DriverCtx))
 #define FX_TEXTURE_DATA(t) fxTMGetTexInfo((t)->Current)
 
-#if defined(XFree86Server) || defined(GLX_DIRECT_RENDERING)
-#include "tdfx_init.h"
-#else
-#define DRI_FX_CONTEXT
-#define BEGIN_BOARD_LOCK()
-#define END_BOARD_LOCK()
-#define BEGIN_CLIP_LOOP()
-#define END_CLIP_LOOP()
-#endif
 
 
 /* These lookup table are used to extract RGB values in [0,255] from
@@ -557,6 +553,10 @@ extern void fxDDCvaInit(void);
 extern void fxDDTrifuncInit(void);
 extern void fxDDFastPathInit(void);
 
+extern GrStencil_t fxConvertGLStencilOp(GLenum op);
+
+extern void fxDDRenderInitGlide3(GLcontext * ctx);
+
 extern void fxDDChooseRenderState(GLcontext * ctx);
 
 extern void fxRenderClippedLine(struct vertex_buffer *VB,
@@ -577,7 +577,6 @@ extern render_func **fxDDChooseRenderVBTables(GLcontext *);
 extern void fxDDRenderInit(GLcontext *);
 extern void fxDDClipInit(void);
 
-extern void fxUpdateDDSpanPointers(GLcontext *);
 extern void fxSetupDDSpanPointers(GLcontext *);
 
 extern void fxPrintTextureData(tfxTexInfo * ti);
@@ -640,8 +639,6 @@ extern void fxDDOptimizePrecalcPipeline(GLcontext * ctx,
 extern void fxDDRenderElementsDirect(struct vertex_buffer *VB);
 extern void fxDDRenderVBIndirectDirect(struct vertex_buffer *VB);
 
-extern void fxDDInitExtensions(GLcontext * ctx);
-
 #define fxTMGetTexInfo(o) ((tfxTexInfo*)((o)->DriverData))
 extern void fxTMInit(fxMesaContext ctx);
 extern void fxTMClose(fxMesaContext ctx);
@@ -667,20 +664,6 @@ extern GLboolean fxDDColorMask(GLcontext * ctx,
                                GLboolean r, GLboolean g,
                                GLboolean b, GLboolean a);
 
-extern void fxDDWriteDepthSpan(GLcontext * ctx, GLuint n, GLint x, GLint y,
-                               const GLdepth depth[], const GLubyte mask[]);
-
-extern void fxDDReadDepthSpan(GLcontext * ctx, GLuint n, GLint x, GLint y,
-                              GLdepth depth[]);
-
-extern void fxDDWriteDepthPixels(GLcontext * ctx, GLuint n,
-                                 const GLint x[], const GLint y[],
-                                 const GLdepth depth[], const GLubyte mask[]);
-
-extern void fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
-                                const GLint x[], const GLint y[],
-                                GLdepth depth[]);
-
 extern void fxDDFastPath(struct vertex_buffer *VB);
 
 extern void fxDDShadeModel(GLcontext * ctx, GLenum mode);
@@ -701,4 +684,121 @@ extern void fxTMMoveInTM_NoLock(fxMesaContext fxMesa,
                                 struct gl_texture_object *tObj, GLint where);
 extern void fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder);
 
-#endif
+
+
+extern GLboolean tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv);
+extern void tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv);
+extern GLboolean tdfxInitHW(__DRIdrawablePrivate * driDrawPrivate,
+                            fxMesaContext cPriv);
+
+extern void fxCloseHardware(void);
+
+extern void XMesaUpdateState(void);
+
+
+/* This is the private interface between Glide and DRI */
+extern void grDRIOpen(char *pFB, char *pRegs, int deviceID,
+                      int width, int height,
+                      int mem, int cpp, int stride,
+                      int fifoOffset, int fifoSize,
+                      int fbOffset, int backOffset, int depthOffset,
+                      int textureOffset, int textureSize,
+                      volatile int *fifoPtr, volatile int *fifoRead);
+extern void grDRIPosition(int x, int y, int w, int h,
+                          int numClip, XF86DRIClipRectPtr pClip);
+extern void grDRILostContext(void);
+extern void grDRIImportFifo(int fifoPtr, int fifoRead);
+extern void grDRIInvalidateAll(void);
+extern void grDRIResetSAREA(void);
+extern void grDRIBufferSwap(FxU32 swapInterval);
+
+extern __DRIcontextPrivate *gCC;
+
+
+/* You can turn this on to find locking conflicts.
+#define DEBUG_LOCKING 
+*/
+
+#ifdef DEBUG_LOCKING
+extern char *prevLockFile;
+extern int prevLockLine;
+#define DEBUG_LOCK() \
+  do { \
+    prevLockFile=(__FILE__); \
+    prevLockLine=(__LINE__); \
+  } while (0)
+#define DEBUG_RESET() \
+  do { \
+    prevLockFile=0; \
+    prevLockLine=0; \
+  } while (0)
+#define DEBUG_CHECK_LOCK() \
+  do { \
+    if (prevLockFile) { \
+      fprintf(stderr, "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n", \
+	prevLockFile, prevLockLine, __FILE__, __LINE__); \
+      exit(1); \
+    } \
+  } while (0)
+#else
+#define DEBUG_LOCK()
+#define DEBUG_RESET()
+#define DEBUG_CHECK_LOCK()
+#endif /* DEBUG_LOCKING */
+
+
+/* !!! We may want to separate locks from locks with validation.
+   This could be used to improve performance for those things
+   commands that do not do any drawing !!! */
+
+#define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
+	do {                                                           \
+		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
+                if (__ret) drmGetLock(fd,context,0);                   \
+        } while(0)
+
+#define LOCK_HARDWARE() XMesaUpdateState()
+
+/* Unlock the hardware using the global current context */
+#define UNLOCK_HARDWARE() \
+  do { \
+    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
+    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,  \
+	       dPriv->driContextPriv->hHWContext); \
+    DEBUG_RESET(); \
+  } while (0)
+
+#define BEGIN_BOARD_LOCK() LOCK_HARDWARE()
+#define END_BOARD_LOCK() UNLOCK_HARDWARE()
+
+/*
+  This pair of macros makes a loop over the drawing operations
+  so it is not self contained and doesn't have the nice single 
+  statement semantics of most macros
+*/
+#define BEGIN_CLIP_LOOP()					\
+  do {								\
+    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;		\
+    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;	\
+    int _nc;							\
+    LOCK_HARDWARE();						\
+    _nc = dPriv->numClipRects;					\
+    while (_nc--) {						\
+      if (gCCPriv->needClip) {					\
+        gCCPriv->clipMinX=dPriv->pClipRects[_nc].x1;		\
+        gCCPriv->clipMaxX=dPriv->pClipRects[_nc].x2;		\
+        gCCPriv->clipMinY=dPriv->pClipRects[_nc].y1;		\
+        gCCPriv->clipMaxY=dPriv->pClipRects[_nc].y2;		\
+        fxSetScissorValues(gCCPriv->glCtx);			\
+      }
+
+#define END_CLIP_LOOP()		\
+    }				\
+    UNLOCK_HARDWARE();		\
+  } while (0)
+
+
+#endif /* GLX_DIRECT_RENDERING */
+
+#endif /* _FXDRV_H_ */

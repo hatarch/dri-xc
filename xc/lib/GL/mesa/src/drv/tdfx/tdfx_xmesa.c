@@ -35,7 +35,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <X11/Xlibint.h>
 #include <glide.h>
-#include "tdfx_init.h"
+#include "fxdrv.h"
 #include "context.h"
 #include "matrix.h"
 #include "mmath.h"
@@ -103,6 +103,7 @@ XMesaInitDriver(__DRIscreenPrivate * sPriv)
     return GL_TRUE;
 }
 
+
 void
 XMesaResetDriver(__DRIscreenPrivate * sPriv)
 {
@@ -110,6 +111,7 @@ XMesaResetDriver(__DRIscreenPrivate * sPriv)
     Xfree(sPriv->private);
     sPriv->private = NULL;
 }
+
 
 GLvisual *
 XMesaCreateVisual(Display * dpy,
@@ -182,6 +184,7 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
     return GL_TRUE;
 }
 
+
 void
 XMesaDestroyContext(__DRIcontextPrivate * driContextPriv)
 {
@@ -203,10 +206,12 @@ XMesaCreateWindowBuffer(Display * dpy,
                         __DRIdrawablePrivate * driDrawPriv,
                         GLvisual * mesaVis)
 {
-    return gl_create_framebuffer(mesaVis, GL_FALSE, /* software depth buffer? */
+    return gl_create_framebuffer(mesaVis,
+                                 GL_FALSE, /* software depth buffer? */
                                  mesaVis->StencilBits > 0,
-                                 mesaVis->AccumRedBits > 0, GL_FALSE /* software alpha channel? */
-        );
+                                 mesaVis->AccumRedBits > 0,
+                                 GL_FALSE /* software alpha channel? */
+                                 );
 }
 
 
@@ -220,7 +225,8 @@ XMesaCreatePixmapBuffer(Display * dpy,
     /* Different drivers may have different combinations of hardware and
      * software ancillary buffers.
      */
-    return gl_create_framebuffer(mesaVis, GL_FALSE, /* software depth buffer? */
+    return gl_create_framebuffer(mesaVis,
+                                 GL_FALSE, /* software depth buffer? */
                                  mesaVis->StencilBits > 0,
                                  mesaVis->AccumRedBits > 0,
                                  mesaVis->AlphaBits > 0);
@@ -275,6 +281,7 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
     }
 }
 
+
 GLboolean
 XMesaUnbindContext(__DRIcontextPrivate * driContextPriv)
 {
@@ -284,6 +291,50 @@ XMesaUnbindContext(__DRIcontextPrivate * driContextPriv)
     }
     return GL_TRUE;
 }
+
+
+static void
+XMesaWindowMoved(void)
+{
+    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
+    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;
+    GLcontext *ctx = gCCPriv->glCtx;
+
+    grDRIPosition(dPriv->x, dPriv->y, dPriv->w, dPriv->h,
+                  dPriv->numClipRects, dPriv->pClipRects);
+    gCCPriv->numClipRects = dPriv->numClipRects;
+    gCCPriv->pClipRects = dPriv->pClipRects;
+    if (dPriv->x != gCCPriv->x_offset || dPriv->y != gCCPriv->y_offset ||
+        dPriv->w != gCCPriv->width || dPriv->h != gCCPriv->height) {
+        gCCPriv->x_offset = dPriv->x;
+        gCCPriv->y_offset = dPriv->y;
+        gCCPriv->width = dPriv->w;
+        gCCPriv->height = dPriv->h;
+        gCCPriv->y_delta =
+            gCCPriv->screen_height - gCCPriv->y_offset - gCCPriv->height;
+    }
+    gCCPriv->needClip = 1;
+    switch (dPriv->numClipRects) {
+    case 0:
+        gCCPriv->clipMinX = dPriv->x;
+        gCCPriv->clipMaxX = dPriv->x + dPriv->w;
+        gCCPriv->clipMinY = dPriv->y;
+        gCCPriv->clipMaxY = dPriv->y + dPriv->h;
+        fxSetScissorValues(ctx);
+        gCCPriv->needClip = 0;
+        break;
+    case 1:
+        gCCPriv->clipMinX = dPriv->pClipRects[0].x1;
+        gCCPriv->clipMaxX = dPriv->pClipRects[0].x2;
+        gCCPriv->clipMinY = dPriv->pClipRects[0].y1;
+        gCCPriv->clipMaxY = dPriv->pClipRects[0].y2;
+        fxSetScissorValues(ctx);
+        gCCPriv->needClip = 0;
+        break;
+    default:
+    }
+}
+
 
 GLboolean
 XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
@@ -325,48 +376,6 @@ XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
     return GL_TRUE;
 }
 
-
-void
-XMesaWindowMoved(void)
-{
-    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
-    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;
-    GLcontext *ctx = gCCPriv->glCtx;
-
-    grDRIPosition(dPriv->x, dPriv->y, dPriv->w, dPriv->h,
-                  dPriv->numClipRects, dPriv->pClipRects);
-    gCCPriv->numClipRects = dPriv->numClipRects;
-    gCCPriv->pClipRects = dPriv->pClipRects;
-    if (dPriv->x != gCCPriv->x_offset || dPriv->y != gCCPriv->y_offset ||
-        dPriv->w != gCCPriv->width || dPriv->h != gCCPriv->height) {
-        gCCPriv->x_offset = dPriv->x;
-        gCCPriv->y_offset = dPriv->y;
-        gCCPriv->width = dPriv->w;
-        gCCPriv->height = dPriv->h;
-        gCCPriv->y_delta =
-            gCCPriv->screen_height - gCCPriv->y_offset - gCCPriv->height;
-    }
-    gCCPriv->needClip = 1;
-    switch (dPriv->numClipRects) {
-    case 0:
-        gCCPriv->clipMinX = dPriv->x;
-        gCCPriv->clipMaxX = dPriv->x + dPriv->w;
-        gCCPriv->clipMinY = dPriv->y;
-        gCCPriv->clipMaxY = dPriv->y + dPriv->h;
-        fxSetScissorValues(ctx);
-        gCCPriv->needClip = 0;
-        break;
-    case 1:
-        gCCPriv->clipMinX = dPriv->pClipRects[0].x1;
-        gCCPriv->clipMaxX = dPriv->pClipRects[0].x2;
-        gCCPriv->clipMinY = dPriv->pClipRects[0].y1;
-        gCCPriv->clipMaxY = dPriv->pClipRects[0].y2;
-        fxSetScissorValues(ctx);
-        gCCPriv->needClip = 0;
-        break;
-    default:
-    }
-}
 
 /* This is called from within the LOCK_HARDWARE routine */
 void
@@ -414,7 +423,11 @@ XMesaUpdateState(void)
     DEBUG_LOCK();
 }
 
-void
+
+/*
+ * XXX is this used by anyone?
+ */
+static void
 XMesaSetSAREA(void)
 {
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;

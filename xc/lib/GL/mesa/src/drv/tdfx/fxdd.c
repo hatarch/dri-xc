@@ -1017,6 +1017,64 @@ fxDDGetString(GLcontext * ctx, GLenum name)
 }
 
 
+#if 0
+/* Example extension function */
+static void
+fxFooBarEXT(GLint i)
+{
+    printf("You called glFooBarEXT(%d)\n", i);
+}
+#endif
+
+
+
+/*
+ * Enable/Disable the extensions for this context.
+ */
+static void
+fxDDInitExtensions(GLcontext * ctx)
+{
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+
+    gl_extensions_disable(ctx, "GL_EXT_blend_logic_op");
+    gl_extensions_disable(ctx, "GL_EXT_blend_minmax");
+    gl_extensions_disable(ctx, "GL_EXT_blend_subtract");
+    gl_extensions_disable(ctx, "GL_EXT_blend_color");
+
+    gl_extensions_add(ctx, DEFAULT_ON, "3DFX_set_global_palette", 0);
+
+    if (!fxMesa->haveTwoTMUs)
+        gl_extensions_disable(ctx, "GL_EXT_texture_env_add");
+
+    if (!fxMesa->emulateTwoTMUs)
+        gl_extensions_disable(ctx, "GL_ARB_multitexture");
+
+
+    /* Example of hooking in an extension function.
+     * For DRI-based drivers, also see __driRegisterExtensions in the
+     * tdfx_xmesa.c file.
+     */
+#if 0
+    {
+        void **dispatchTable = (void **) ctx->Exec;
+        const int _gloffset_FooBarEXT = 555; /* just an example number! */
+        const int tabSize = _glapi_get_dispatch_table_size();
+        assert(_gloffset_FooBarEXT < tabSize);
+        dispatchTable[_gloffset_FooBarEXT] = (void *) fxFooBarEXT;
+        /* XXX You would also need to hook into the display list dispatch
+         * table.  Really, the implementation of extensions might as well
+         * be in the core of Mesa since core Mesa and the device driver
+         * is one big shared lib.
+         */
+    }
+#endif
+}
+
+
+
+/*
+ * Initialize the state in an fxMesaContext struct.
+ */
 int
 fxDDInitFxMesaContext(fxMesaContext fxMesa)
 {
@@ -1032,7 +1090,6 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
         grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
         /* call dlclose()? */
     }
-
 
     FX_setupGrVertexLayout();
 
@@ -1074,7 +1131,6 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     fxTMInit(fxMesa);
 
     /* FX units setup */
-
     fxMesa->unitsState.alphaTestEnabled = GL_FALSE;
     fxMesa->unitsState.alphaTestFunc = GR_CMP_ALWAYS;
     fxMesa->unitsState.alphaTestRefValue = 0;
@@ -1119,9 +1175,7 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     if (fxMesa->glVis->DepthBits > 0)
         FX_grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
 
-#if (!FXMESA_USE_ARGB)
-    FX_grLfbWriteColorFormat(GR_COLORFORMAT_ABGR); /* Not every Glide has this */
-#endif
+    FX_grLfbWriteColorFormat(GR_COLORFORMAT_ABGR);
 
     fxMesa->textureAlign = FX_grGetInteger(FX_TEXTURE_ALIGN);
     fxMesa->glCtx->Const.MaxTextureLevels = 9;
@@ -1163,60 +1217,12 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     fxMesa->new_state = NEW_ALL;
     fxMesa->glCtx->Driver.RenderStart = fxSetupFXUnits;
 
+    fxInitPixelTables(fxMesa, GL_FALSE); /* Load tables of pixel colors */
+
     /* Run the config file */
     gl_context_initialize(fxMesa->glCtx);
 
     return 1;
-}
-
-
-#if 0
-/* Example extension function */
-static void
-fxFooBarEXT(GLint i)
-{
-    printf("You called glFooBarEXT(%d)\n", i);
-}
-#endif
-
-
-void
-fxDDInitExtensions(GLcontext * ctx)
-{
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-
-    gl_extensions_disable(ctx, "GL_EXT_blend_logic_op");
-    gl_extensions_disable(ctx, "GL_EXT_blend_minmax");
-    gl_extensions_disable(ctx, "GL_EXT_blend_subtract");
-    gl_extensions_disable(ctx, "GL_EXT_blend_color");
-
-    gl_extensions_add(ctx, DEFAULT_ON, "3DFX_set_global_palette", 0);
-
-    if (!fxMesa->haveTwoTMUs)
-        gl_extensions_disable(ctx, "GL_EXT_texture_env_add");
-
-    if (!fxMesa->emulateTwoTMUs)
-        gl_extensions_disable(ctx, "GL_ARB_multitexture");
-
-
-    /* Example of hooking in an extension function.
-     * For DRI-based drivers, also see __driRegisterExtensions in the
-     * tdfx_xmesa.c file.
-     */
-#if 0
-    {
-        void **dispatchTable = (void **) ctx->Exec;
-        const int _gloffset_FooBarEXT = 555; /* just an example number! */
-        const int tabSize = _glapi_get_dispatch_table_size();
-        assert(_gloffset_FooBarEXT < tabSize);
-        dispatchTable[_gloffset_FooBarEXT] = (void *) fxFooBarEXT;
-        /* XXX You would also need to hook into the display list dispatch
-         * table.  Really, the implementation of extensions might as well
-         * be in the core of Mesa since core Mesa and the device driver
-         * is one big shared lib.
-         */
-    }
-#endif
 }
 
 
@@ -1403,11 +1409,6 @@ fxSetupDDPointers(GLcontext * ctx)
     ctx->Driver.GetString = fxDDGetString;
     ctx->Driver.NearFar = fxDDSetNearFar;
     ctx->Driver.GetParameteri = fxDDGetParameteri;
-
-    ctx->Driver.WriteDepthSpan = fxDDWriteDepthSpan;
-    ctx->Driver.WriteDepthPixels = fxDDWriteDepthPixels;
-    ctx->Driver.ReadDepthSpan = fxDDReadDepthSpan;
-    ctx->Driver.ReadDepthPixels = fxDDReadDepthPixels;
 
     if (ctx->Visual->RedBits == 8 &&
         ctx->Visual->GreenBits == 8 &&

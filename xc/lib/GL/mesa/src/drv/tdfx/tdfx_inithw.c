@@ -33,8 +33,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "tdfx_init.h"
 #include <glide.h>
+#include "fxdrv.h"
+
 
 GLboolean
 tdfxInitHW(__DRIdrawablePrivate * driDrawPriv, fxMesaContext fxMesa)
@@ -86,11 +87,9 @@ tdfxInitHW(__DRIdrawablePrivate * driDrawPriv, fxMesaContext fxMesa)
     if (!fxMesa->glideContext || !fxDDInitFxMesaContext(fxMesa))
         return GL_FALSE;
 
-    fxInitPixelTables(fxMesa, GL_FALSE); /* Load tables of pixel colors */
-
     fxMesa->initDone = GL_TRUE;
-    return GL_TRUE;
 
+    return GL_TRUE;
 }
 
 #endif

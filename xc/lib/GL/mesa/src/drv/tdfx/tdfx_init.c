@@ -36,7 +36,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <X11/Xlibint.h>
 #include "xf86dri.h"
 #include "tdfx_dri.h"
-#include "tdfx_init.h"
+#include "fxdrv.h"
+
 
 #ifdef DEBUG_LOCKING
 char *prevLockFile = 0;
