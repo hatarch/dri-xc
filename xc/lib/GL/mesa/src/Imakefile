@@ -208,7 +208,8 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 
      ASM_SRCS = 
      ASM_OBJS = 
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM 
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM  
+# -DMESA_DEBUG
 # -DUSE_3DNOW_ASM
 
       DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS)

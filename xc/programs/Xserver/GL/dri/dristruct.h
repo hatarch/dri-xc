@@ -88,6 +88,13 @@ typedef struct _DRIScreenPrivRec
     void**		hiddenContextStore;    /* hidden X context          */
     void**		partial3DContextStore; /* parital 3D context        */
     DRIInfoPtr		pDriverInfo;
+    int                 nrWindows;
+
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    XF86DRIClipRectRec  private_buffer_rect; /* management of private buffers */
+#endif
+
+
     void		(*WakeupHandler)(int screenNum,
 					 pointer wakeupData,
 					 unsigned long result,

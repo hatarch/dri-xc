@@ -239,9 +239,18 @@ typedef struct {
     INT16	drawableWidth B16;
     INT16	drawableHeight B16;
     CARD32	numClipRects B32;
-    CARD32	pad6 B32;
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    INT16       auxX B16;
+    INT16       auxY B16;
+    CARD32      numAuxClipRects B32;
+#else
+    CARD32      pad6;
+    CARD32      pad7;		/* make them the same size... */
+#endif
 } xXF86DRIGetDrawableInfoReply;
-#define sz_xXF86DRIGetDrawableInfoReply	32
+
+#define sz_xXF86DRIGetDrawableInfoReply	36
+
 
 typedef struct _XF86DRIGetDeviceInfo {
     CARD8	reqType;		/* always DRIReqCode */

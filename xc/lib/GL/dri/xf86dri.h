@@ -179,6 +179,13 @@ Bool XF86DRIGetDrawableInfo(
     int*		/* H */,
     int*		/* numClipRects */,
     XF86DRIClipRectPtr*	/* pClipRects */
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    ,
+    int*		/* auxX */,
+    int*		/* auxY */,
+    int*		/* numAuxClipRects */,
+    XF86DRIClipRectPtr*	/* pAuxClipRects */    
+#endif
 #endif
 );
 

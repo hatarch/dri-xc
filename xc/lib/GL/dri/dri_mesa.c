@@ -286,14 +286,33 @@ void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
 	Xfree(pdp->pClipRects); 
     }
 
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    if (pdp->pAuxClipRects) {
+	Xfree(pdp->pAuxClipRects); 
+    }
+#endif
+
+
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
     if (!XF86DRIGetDrawableInfo(dpy, scrn, pdp->draw,
 				&pdp->index, &pdp->lastStamp,
 				&pdp->x, &pdp->y, &pdp->w, &pdp->h,
-				&pdp->numClipRects, &pdp->pClipRects)) {
+				&pdp->numClipRects, &pdp->pClipRects
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+				,
+				&pdp->auxX,
+				&pdp->auxY,
+				&pdp->numAuxClipRects,
+				&pdp->pAuxClipRects
+#endif
+                                )) {
 	pdp->numClipRects = 0;
 	pdp->pClipRects = NULL;
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+	pdp->numAuxClipRects = 0;
+	pdp->pAuxClipRects = 0;
+#endif
 	/* ERROR!!! */
     }
 

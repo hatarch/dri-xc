@@ -1965,6 +1965,7 @@ I810LeaveVT(int scrnIndex, int flags) {
    I810Ptr pI810 = I810PTR(pScrn);
 #endif
 
+
    if (I810_DEBUG & DEBUG_VERBOSE_DRI)
       ErrorF("\n\n\nLeave VT\n");
 

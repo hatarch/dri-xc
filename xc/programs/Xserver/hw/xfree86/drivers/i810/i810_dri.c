@@ -21,6 +21,7 @@
 #include "i810_dri.h"
 
 #include "xf86drm.h"
+#include "dristruct.h"
 
 
 static char I810KernelDriverName[] = "i810";
@@ -582,6 +583,9 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
    BoxPtr pbox = REGION_RECTS(prgn);
    int nbox = REGION_NUM_RECTS(prgn);
 
+   if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+      ErrorF( "I810DRIInitBuffers\n");
+
    I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
    while (nbox--) {
       I810SelectBuffer(pScrn, I810_FRONT);
@@ -613,10 +617,6 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
  * instead of destination. My origin is upside down so the ydir cases
  * are reversed. 
  *
- * KW: as SelectBuffer doesn't mean anything on i810, may have to hard
- * code the accel commands into this routine.  For the moment, do
- * nothing.
- *
  * KW: can you believe that this is called even when a 2d window moves?
  */
 static void
@@ -626,27 +626,23 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
    ScreenPtr pScreen = pParent->drawable.pScreen;
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    I810Ptr pI810 = I810PTR(pScrn);
-   int nbox;
-   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
-   DDXPointPtr pptTmp, pptNew1, pptNew2;
+   BoxPtr pboxTmp, pboxNext, pboxBase;
+   DDXPointPtr pptTmp, pptNew2;
    int xdir, ydir;
-   int dx, dy;
 
    int screenwidth = pScrn->virtualX;
    int screenheight = pScrn->virtualY;
 
-   DDXPointPtr pptSrc;
+   BoxPtr pbox = REGION_RECTS(prgnSrc);
+   int nbox = REGION_NUM_RECTS(prgnSrc);
 
-   pbox = REGION_RECTS(prgnSrc);
-   nbox = REGION_NUM_RECTS(prgnSrc);
-   pboxNew1 = 0;
-   pptNew1 = 0;
-   pboxNew2 = 0;
-   pboxNew2 = 0;
-   pptSrc = &ptOldOrg;
+   BoxPtr pboxNew1 = 0;
+   BoxPtr pboxNew2 = 0;
+   DDXPointPtr pptNew1 = 0;
+   DDXPointPtr pptSrc = &ptOldOrg;
 
-   dx = pParent->drawable.x - ptOldOrg.x;
-   dy = pParent->drawable.y - ptOldOrg.y;
+   int dx = pParent->drawable.x - ptOldOrg.x;
+   int dy = pParent->drawable.y - ptOldOrg.y;
 
    /* If the copy will overlap in Y, reverse the order */
    if (dy>0) {

@@ -220,14 +220,16 @@ static GLboolean i810DDSetBuffer(GLcontext *ctx, GLenum mode )
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset | 
 					      imesa->i810Screen->auxPitchBits);
       imesa->dirty |= I810_UPLOAD_BUFFERS;
+      i810XMesaSetFrontClipRects( imesa );
       return GL_TRUE;
    } 
    else if (mode == GL_BACK_LEFT) 
    {
-      imesa->drawOffset = imesa->i810Screen->fbOffset;
+      imesa->drawOffset = imesa->i810Screen->backOffset;
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset | 
 					      imesa->i810Screen->auxPitchBits);
       imesa->dirty |= I810_UPLOAD_BUFFERS;
+      i810XMesaSetBackClipRects( imesa );
       return GL_TRUE;
    }
 
@@ -493,15 +495,16 @@ static void i810DmaExecute( GLuint *code, int dwords, const char *where )
    }
 }
 
+
+
 void i810EmitScissorValues( i810ContextPtr imesa, int nr, int emit )
 {
-   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
-   int x1 = dPriv->pClipRects[nr].x1 - dPriv->x;
-   int y1 = dPriv->pClipRects[nr].y1 - dPriv->y;
-   int x2 = dPriv->pClipRects[nr].x2 - dPriv->x;
-   int y2 = dPriv->pClipRects[nr].y2 - dPriv->y;
+   int x1 = imesa->pClipRects[nr].x1 - imesa->drawX;
+   int y1 = imesa->pClipRects[nr].y1 - imesa->drawY;
+   int x2 = imesa->pClipRects[nr].x2 - imesa->drawX;
+   int y2 = imesa->pClipRects[nr].y2 - imesa->drawY;
 
-   if (I810_DEBUG&DEBUG_VERBOSE_API)
+/*     if (I810_DEBUG&DEBUG_VERBOSE_API) */
       fprintf(stderr, "i810EmitScissorValues %d,%d - %d,%d\n",
 	      x1,y1,x2,y2);
 
@@ -513,6 +516,40 @@ void i810EmitScissorValues( i810ContextPtr imesa, int nr, int emit )
 
    if (emit)
       i810DmaExecute( imesa->ClipSetup, I810_CLIP_SETUP_SIZE, "cliprect" );
+}
+
+void i810EmitDrawingRectangle( i810ContextPtr imesa )
+{
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
+
+   int x0 = imesa->drawX;
+   int y0 = imesa->drawY;
+   int x1 = x0 + dPriv->w;
+   int y1 = y0 + dPriv->h;
+
+
+   /* Coordinate origin of the window - may be offscreen.
+    */
+   imesa->BufferSetup[I810_DESTREG_DR4] = ((y0<<16) | 
+					   (((unsigned)x0)&0xFFFF));
+
+  
+   /* Clip to screen.
+    */
+   if (x0 < 0) x0 = 0;
+   if (y0 < 0) y0 = 0;
+   if (x1 > i810Screen->width-1) x1 = i810Screen->width-1;
+   if (y1 > i810Screen->height-1) y1 = i810Screen->height-1;
+
+
+   /* Onscreen drawing rectangle.
+    *
+    * TODO: clip again to GL scissor values.
+    */
+   imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
+   imesa->BufferSetup[I810_DESTREG_DR3] = ((y1<<16) | x1);
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
 }
 
 

@@ -37,6 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifndef _DRI_H_
 
+
 typedef int DRISyncType;
 
 #define DRI_NO_SYNC 0
@@ -169,6 +170,13 @@ Bool DRIGetDrawableInfo(
     int* H,
     int* numClipRects,
     XF86DRIClipRectPtr* pClipRects
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    ,
+    int* auxX,
+    int* auxY,
+    int* numAuxClipRects,
+    XF86DRIClipRectPtr* pAuxClipRects
+#endif
 );
 Bool DRIGetDeviceInfo(
     ScreenPtr pScreen,

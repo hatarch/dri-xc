@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/dri_glapi.c,v 1.1 1999/06/14 07:23:35 dawes Exp $ */
+/* $XFree86: xc#/lib/GL/glx/dri_glapi.c,v 1.1 1999/06/14 07:23:35 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.

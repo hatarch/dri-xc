@@ -389,6 +389,10 @@ ProcXF86DRIGetDrawableInfo(
     DrawablePtr pDrawable;
     int X, Y, W, H;
     XF86DRIClipRectPtr pClipRects;
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    XF86DRIClipRectPtr pAuxClipRects;
+    int auxX, auxY;
+#endif
 
     REQUEST(xXF86DRIGetDrawableInfoReq);
     REQUEST_SIZE_MATCH(xXF86DRIGetDrawableInfoReq);
@@ -412,7 +416,15 @@ ProcXF86DRIGetDrawableInfo(
 			     (int*)&W,
 			     (int*)&H,
 			     (int*)&rep.numClipRects,
-			     &pClipRects)) {
+			     &pClipRects
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+			     ,
+			     &auxX, 
+			     &auxY,
+			     (int*)&rep.numAuxClipRects,
+			     &pAuxClipRects
+#endif
+			     )) {
 	return BadValue;
     }
 
@@ -420,18 +432,37 @@ ProcXF86DRIGetDrawableInfo(
     rep.drawableY = Y;
     rep.drawableWidth = W;
     rep.drawableHeight = H;
+    rep.length = (SIZEOF(xXF86DRIGetDrawableInfoReply) - 
+		  SIZEOF(xGenericReply));
 
-    rep.length = 0;
-    if (rep.numClipRects) {
-	rep.length = (SIZEOF(xXF86DRIGetDrawableInfoReply) - 
-		      SIZEOF(xGenericReply) +
-		      sizeof(XF86DRIClipRectRec) * rep.numClipRects);
-    }
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    rep.auxX = auxX;
+    rep.auxY = auxY;
+        
+    if (rep.numAuxClipRects) 
+       rep.length += sizeof(XF86DRIClipRectRec) * rep.numAuxClipRects;    
+#endif
 
+    if (rep.numClipRects) 
+       rep.length += sizeof(XF86DRIClipRectRec) * rep.numClipRects;
+    
+  
     WriteToClient(client, sizeof(xXF86DRIGetDrawableInfoReply), (char *)&rep);
-    if (rep.length) {
-	WriteToClient(client, rep.length, (char *)pClipRects);
+
+    if (rep.numClipRects) {
+	WriteToClient(client,  
+		      sizeof(XF86DRIClipRectRec) * rep.numClipRects,
+		      (char *)pClipRects);
     }
+
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    if (rep.numAuxClipRects) {
+       WriteToClient(client, 
+		     sizeof(XF86DRIClipRectRec) * rep.numAuxClipRects,
+		     (char *)pAuxClipRects);
+    }
+#endif
+
     return (client->noClientException);
 }
 

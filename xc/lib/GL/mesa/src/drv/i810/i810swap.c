@@ -17,19 +17,18 @@
 /*
  * i810BackToFront
  *
- * Blit the visible rectangles from the back buffer to the screen
- * Can't really do this from a direct context - don't have the clip
- * info, and getting it would be a lot slower than just sending a
- * request to the server to do the blit there.
- *
- * drawable -- front buffer 
- * buf      -- back buffer
+ * Blit the visible rectangles from the back buffer to the screen.
+ * Respects the frontbuffer cliprects, and applies the offset
+ * necessary if the backbuffer is positioned elsewhere in the screen.
  */
 static int i810BackToFront( i810ContextPtr imesa ) 
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
 
+
+   /* Use the frontbuffer cliprects:
+    */
    XF86DRIClipRectPtr pbox = dPriv->pClipRects;
    int nbox = dPriv->numClipRects;
 
@@ -37,7 +36,13 @@ static int i810BackToFront( i810ContextPtr imesa )
    {
       int i;
       int pitch = i810Screen->auxPitch;
-      int ofs = i810Screen->backOffset; 
+
+      int dx = dPriv->auxX - dPriv->x;
+      int dy = dPriv->auxY - dPriv->y;
+      int ofs = ( i810Screen->backOffset + 
+		  dy * i810Screen->auxPitch +
+		  dx * i810Screen->cpp);
+
       unsigned int BR13 = ((i810Screen->fbStride) |
 			   (0xCC << 16));
 
@@ -74,8 +79,11 @@ static int i810BackToFront( i810ContextPtr imesa )
 
 /*
  * ClearBox
- * Add hardware commands to draw a filled box for the
- * debugging display.
+ *
+ * Add hardware commands to draw a filled box for the debugging
+ * display.  These are drawn into the current drawbuffer, so should
+ * work with both front and backbuffer rendering.  (However, it
+ * is only ever called on swapbuffer - ie backbuffer rendering).
  */
 static void ClearBox( i810ContextPtr imesa,
 		      int cx, int cy, int cw, int ch, 
@@ -84,7 +92,7 @@ static void ClearBox( i810ContextPtr imesa,
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
 
-   int _nc = dPriv->numClipRects;
+   int _nc = imesa->numClipRects;
       
    while (_nc--) {
       int x1 = cx + dPriv->x;
@@ -93,10 +101,10 @@ static void ClearBox( i810ContextPtr imesa,
       int y2 = y1 + ch;
 
       if (imesa->needClip) {
-	 int rx1 = dPriv->pClipRects[_nc].x1;
-	 int ry1 = dPriv->pClipRects[_nc].y1;
-	 int rx2 = dPriv->pClipRects[_nc].x2;
-	 int ry2 = dPriv->pClipRects[_nc].y2;
+	 int rx1 = imesa->pClipRects[_nc].x1;
+	 int ry1 = imesa->pClipRects[_nc].y1;
+	 int rx2 = imesa->pClipRects[_nc].x2;
+	 int ry2 = imesa->pClipRects[_nc].y2;
 
 
 	 if (x2 < rx1) continue;
@@ -111,7 +119,7 @@ static void ClearBox( i810ContextPtr imesa,
 
 
       {
-	 int start = (i810Screen->backOffset + 
+	 int start = (imesa->drawOffset + 
 		      y1 * i810Screen->auxPitch + 
 		      x1 * i810Screen->cpp);
 

@@ -17,94 +17,110 @@
 
 
 
-/*
- * i810Clear
- * perform hardware accelerated clearing of the color and/or depth
- * buffer.  Software may still clear stencil buffers.
- * If all==GL_TRUE, clear whole buffer, else just clear region defined
- * by x,y,width,height
+/* Clear the depthbuffer.  Always uses the auxillary cliprects and
+ * origin from 'dPriv'.
  */
-
-
-GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		      GLint cx, GLint cy, GLint cwidth, GLint cheight ) 
+static void i810_clear_depthbuffer( GLcontext *ctx, 
+				    GLboolean all,
+				    GLint cx, GLint cy, 
+				    GLint cwidth, GLint cheight ) 
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   GLushort c;
-   GLuint zval;
-   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   GLuint zval = (GLuint) (ctx->Depth.Clear * DEPTH_SCALE);
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
-   int _nc = dPriv->numClipRects;
-      
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
 
-   if (I810_DEBUG&DEBUG_VERBOSE_API)
-      fprintf(stderr, "i810Clear( %d, %d, %d, %d, %d )\n",
-	      (int)mask, (int)cx, (int)cy, (int)cwidth, (int)cheight );
-	
-   zval = (GLuint) (ctx->Depth.Clear * DEPTH_SCALE);
-   c = imesa->ClearColor;
+/*     int _nc = dPriv->numAuxClipRects; */
+/*     XF86DRIClipRectPtr box = dPriv->pAuxClipRects; */
 
-   /* flip top to bottom */
+   int _nc = imesa->numClipRects;
+   XF86DRIClipRectPtr box = imesa->pClipRects;
+
    cy = dPriv->h-cy-cheight;
-   cx += dPriv->x;
-   cy += dPriv->y;
-   
-
-   if (0) {
-      static GLushort ccol = 0;
-      if (!ccol) {
-	 srand((int)getpid());
-	 ccol = 1+(int) (65535.0*rand()/(RAND_MAX+1.0));
-      }
-      c = ccol;
-   }
-
-      
-   LOCK_HARDWARE(imesa);
-
-   if (1)
-   {
-      BEGIN_BATCH(2);   
-      OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
-      OUT_BATCH( 0 );
-      ADVANCE_BATCH();      
-   }
-
+   cx += dPriv->auxX;
+   cy += dPriv->auxY;
+         
    while (_nc--) {	 
-      GLint x = dPriv->pClipRects[_nc].x1;
-      GLint width = dPriv->pClipRects[_nc].x2 - x;
-      GLint y = dPriv->pClipRects[_nc].y1;
-      GLint height = dPriv->pClipRects[_nc].y2 - y;
+      GLint x = box[_nc].x1;
+      GLint y = box[_nc].y1;
+      GLint width = box[_nc].x2 - x;
+      GLint height = box[_nc].y2 - y;
 
-      /* Need to intersect cliprect with rectangle supplied by
-       * calling function.
-       */
       if (!all) {
-	 if ( x < cx ) width -= cx - x, x = cx; 
-	 if ( y < cy ) height -= cy - y, y = cy;
-	 if ( x + width > cx + cwidth ) width = cx + cwidth - x;
-	 if ( y + height > cy + cheight ) height = cy + cheight - y;
-
-	 if (I810_DEBUG&DEBUG_VERBOSE_2D) 
-	    fprintf(stderr, "clear clipped rect %d,%d %dx%d\n", 
-		    (int) x, (int) y, (int) width, (int) height);
-
-	 if (width <= 0 || height <= 0)
-	    continue;
-
+	 if (x < cx) width -= cx - x, x = cx; 
+	 if (y < cy) height -= cy - y, y = cy;
+	 if (x + width > cx + cwidth) width = cx + cwidth - x;
+	 if (y + height > cy + cheight) height = cy + cheight - y;
+	 if (width <= 0) continue;
+	 if (height <= 0) continue;
       }
-      else if (I810_DEBUG&DEBUG_VERBOSE_2D) 
-	 fprintf(stderr, "clear rect %d,%d %dx%d\n", 
+
+      if (I810_DEBUG&DEBUG_VERBOSE_2D)
+	 fprintf(stderr, "clear depth rect %d,%d %dx%d\n", 
+		 (int) x, (int) y, (int) width, (int) height);
+
+      {
+	 int start = (i810Screen->depthOffset + 
+		      y * i810Screen->auxPitch + 
+		      x * 2);
+	    
+	 BEGIN_BATCH(6);
+   
+	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
+	 OUT_BATCH( BR13_SOLID_PATTERN | 
+		    (0xF0 << 16) |
+		    i810Screen->auxPitch );
+	 OUT_BATCH( (height << 16) | (width * 2));
+	 OUT_BATCH( start );
+	 OUT_BATCH( zval );
+	 OUT_BATCH( 0 );
+
+	 ADVANCE_BATCH();   
+      }
+   }
+}
+
+
+/* Clear the current drawbuffer.  Checks 'imesa' to determine which set of
+ * cliprects and origin to use.
+ */
+static void i810_clear_colorbuffer( GLcontext *ctx, 
+				    GLboolean all,
+				    GLint cx, GLint cy, 
+				    GLint cwidth, GLint cheight ) 
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLushort c = imesa->ClearColor;
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+
+   int _nc = imesa->numClipRects;
+   XF86DRIClipRectPtr box = imesa->pClipRects;
+
+   cy = dPriv->h-cy-cheight;
+   cx += imesa->drawX;
+   cy += imesa->drawY;
+         
+   while (_nc--) {	 
+      GLint x = box[_nc].x1;
+      GLint y = box[_nc].y1;
+      GLint width = box[_nc].x2 - x;
+      GLint height = box[_nc].y2 - y;
+
+      if (!all) {
+	 if (x < cx) width -= cx - x, x = cx; 
+	 if (y < cy) height -= cy - y, y = cy;
+	 if (x + width > cx + cwidth) width = cx + cwidth - x;
+	 if (y + height > cy + cheight) height = cy + cheight - y;
+	 if (width <= 0) continue;
+	 if (height <= 0) continue;
+      }
+
+      if (I810_DEBUG&DEBUG_VERBOSE_2D)
+	 fprintf(stderr, "clear color rect %d,%d %dx%d\n", 
 		 (int) x, (int) y, (int) width, (int) height);
 
 
-      if (0) {
-	 fprintf(stderr, "clear whole 640x480 screen\n");
-	 x = 0; y = 0; width = 640; height = 480; _nc = 0;
-      }
-
-      /* color buffer */
-      if (mask & GL_COLOR_BUFFER_BIT) 
       {
 	 int start = (imesa->drawOffset +  
 		      y * i810Screen->auxPitch + 
@@ -123,46 +139,55 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 	 ADVANCE_BATCH();
       }
-
-      /* depth buffer */
-      if ( (mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask ) 
-      {
-	 int start = (i810Screen->depthOffset + 
-		      y * i810Screen->auxPitch + 
-		      x * 2);
-	    
-	 BEGIN_BATCH(6);
-   
-	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
-	 OUT_BATCH( BR13_SOLID_PATTERN | 
-		    (0xF0 << 16) |
-		    i810Screen->auxPitch );
-	 OUT_BATCH( (height << 16) | (width * 2));
-	 OUT_BATCH( start );
-	 OUT_BATCH( zval );
-	 OUT_BATCH( 0 );
-
-	 ADVANCE_BATCH();   
-	    
-      }
    }
+}
 
-   if (1)
+
+
+
+/*
+ * i810Clear
+ *
+ * Clear the color and/or depth buffers.  If 'all' is GL_TRUE, clear
+ * whole buffer, otherwise clear the region defined by the remaining
+ * parameters.  
+ */
+GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+		      GLint cx, GLint cy, GLint cwidth, GLint cheight ) 
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+
+   if (I810_DEBUG&DEBUG_VERBOSE_API)
+      fprintf(stderr, "i810Clear( %d, %d, %d, %d, %d )\n",
+	      (int)mask, (int)cx, (int)cy, (int)cwidth, (int)cheight );
+	
+   LOCK_HARDWARE(imesa);
+
    {
       BEGIN_BATCH(2);   
       OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
-      OUT_BATCH( 0 );		/* pad to quadword */
+      OUT_BATCH( 0 );
+      ADVANCE_BATCH();      
+   }
+
+   if (mask & GL_COLOR_BUFFER_BIT) {
+      i810_clear_colorbuffer( ctx, all, cx, cy, cwidth, cheight );
+      mask &= ~GL_COLOR_BUFFER_BIT;
+   }
+
+   if ( (mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask ) {
+      i810_clear_depthbuffer( ctx, all, cx, cy, cwidth, cheight );
+      mask &= ~GL_DEPTH_BUFFER_BIT;
+   }      
+
+   {
+      BEGIN_BATCH(2);   
+      OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
+      OUT_BATCH( 0 );
       ADVANCE_BATCH();      
    }
 
    UNLOCK_HARDWARE( imesa );
-      
-   mask &= ~GL_COLOR_BUFFER_BIT;
-
-   if (ctx->Depth.Mask)
-      mask &= ~GL_DEPTH_BUFFER_BIT;
-	    
    return mask;
 }
-
 

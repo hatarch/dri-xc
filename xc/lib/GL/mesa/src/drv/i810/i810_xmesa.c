@@ -367,47 +367,8 @@ void XMesaSwapBuffers(XMesaBuffer bogus)
    i810SwapBuffers(imesa);
 }
 
-
-static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
+static void i810InitClipRects( i810ContextPtr imesa )
 {
-   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
-   i810ScreenPrivate *i810Screen = imesa->i810Screen;
-   int x0, x1, y0, y1;
-
-   /* Single onscreen drawing rectangle, normally the window clipped
-    * to screen dimensions, but might also include the single scissor
-    * rect from GL:
-    */
-   x0 = dPriv->x;
-   y0 = dPriv->y;
-   x1 = x0 + dPriv->w;
-   y1 = y0 + dPriv->h;
-
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, "Emit (win moved) dpriv %d,%d %dx%d\n",
-	      dPriv->x, dPriv->y,
-	      dPriv->w, dPriv->h);
-
-   if (x0 < 0) x0 = 0;
-   if (y0 < 0) y0 = 0;
-   if (x1 > i810Screen->width-1) x1 = i810Screen->width-1;
-   if (y1 > i810Screen->height-1) y1 = i810Screen->height-1;
-
-   /* TODO: clip again to GL scissor values.
-    */
-   imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
-   imesa->BufferSetup[I810_DESTREG_DR3] = ((y1<<16) | x1);
-
-   /* Real origin of the window - may be offscreen
-    */
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, "origin %d,%d\n", dPriv->x, dPriv->y);
-
-   imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | 
-					   (((unsigned int)dPriv->x)&0xFFFF));
-
-   imesa->numClipRects = dPriv->numClipRects;
-
    switch (imesa->numClipRects) {
    case 0:
       imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
@@ -426,8 +387,77 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
       imesa->needClip=1;
       break;
    }
+}
 
-   imesa->dirty |= I810_UPLOAD_BUFFERS;
+
+
+void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
+{
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+
+   imesa->numClipRects = dPriv->numClipRects;
+   imesa->pClipRects = dPriv->pClipRects;
+   imesa->drawX = dPriv->x;
+   imesa->drawY = dPriv->y;
+
+   imesa->drawOffset = imesa->i810Screen->fbOffset;
+   i810EmitDrawingRectangle( imesa );
+   i810InitClipRects( imesa );
+}
+
+
+void i810XMesaSetBackClipRects( i810ContextPtr imesa )
+{
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   int i;
+
+   if (dPriv->numAuxClipRects == 0) 
+   {
+      fprintf(stderr, "FRONT_CLIPRECTS, %d rects\n", 
+	      dPriv->numClipRects);
+
+      imesa->numClipRects = dPriv->numClipRects;
+      imesa->pClipRects = dPriv->pClipRects;
+      imesa->drawX = dPriv->x;
+      imesa->drawY = dPriv->y;
+   } else {
+      fprintf(stderr, "AUX_RECTS, %d rects\n", 
+	      dPriv->numAuxClipRects);
+
+      imesa->numClipRects = dPriv->numAuxClipRects;
+      imesa->pClipRects = dPriv->pAuxClipRects;
+      imesa->drawX = dPriv->auxX;
+      imesa->drawY = dPriv->auxY;
+   }
+
+   imesa->drawOffset = imesa->i810Screen->backOffset;
+   i810EmitDrawingRectangle( imesa );
+   i810InitClipRects( imesa );
+
+   for (i = 0 ; i < imesa->numClipRects ; i++) 
+      fprintf(stderr, "cliprect %d: %d,%d - %d,%d\n",
+	      i,
+	      imesa->pClipRects[i].x1,
+	      imesa->pClipRects[i].y1,
+	      imesa->pClipRects[i].x2,
+	      imesa->pClipRects[i].y2);
+}
+
+
+static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
+{
+   switch (imesa->glCtx->Color.DriverDrawBuffer) {
+   case GL_FRONT_LEFT:
+      i810XMesaSetFrontClipRects( imesa );
+      break;
+   case GL_BACK_LEFT:
+      i810XMesaSetBackClipRects( imesa );
+      break;
+   default:
+      fprintf(stderr, "fallback buffer\n");
+      break;
+   }
+
 }
 
 
@@ -475,8 +505,6 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, ".");
 
-   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
-   
    i810glx.LpRing.synced = 0;
 
    if (I810_DEBUG & DEBUG_VERBOSE_API)
@@ -524,6 +552,8 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
 
    /* If the window moved, may need to set a new cliprect now.
     */
+   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
+   
    if (dPriv->lastStamp != stamp)
       i810XMesaWindowMoved( imesa );
 

@@ -105,6 +105,18 @@ struct __DRIdrawablePrivateRec {
     int numClipRects;
     XF86DRIClipRectPtr pClipRects;
 
+#ifndef DRI_NO_PRIVATE_BACKBUFFERS
+    /*
+    ** Information about the back and depthbuffer where different
+    ** from above.
+    */
+    int auxX;
+    int auxY;
+    int auxClipRectType;
+    int numAuxClipRects;
+    XF86DRIClipRectPtr pAuxClipRects;
+#endif
+
     /*
     ** Pointer to context to which this drawable is currently bound.
     */

@@ -59,17 +59,22 @@ typedef struct {
    int TexOwner;
 
    /* Keep the 2D context seperate from the active 3D state. ??
+    * Hide the 2d context altogether (the austin optimization)
     *
    CARD32 ServerState[MGA_X_SETUP_SIZE];
     */
 
-   /* 
+   /* Outstanding 3D state will be pushed into primary DMA by the
+    * kernel module whenever we fire a TT_VERTEX buffer. 
     */
    CARD32 ContextState[MGA_SETUP_SIZE];
    CARD32 Tex0State[MGA_TEX_SETUP_SIZE];
    CARD32 Tex1State[MGA_TEX_SETUP_SIZE];
    CARD32 WarpPipe;   
-   CARD32 NewState;
+
+   CARD32 BufferState[MGA_SETUP_SIZE];
+
+   CARD32 dirty;		/* bitmap */
 
    /* Pass upto 256 cliprects in a single ioctl.
     */

@@ -88,6 +88,11 @@ extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
 extern void i810XMesaUpdateState( i810ContextPtr imesa );
 extern void i810EmitHwStateLocked( i810ContextPtr imesa );
 extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
+extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
+
+extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
+extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
+
 
 
 /* The global driver context.  Infrequently accessed directly.

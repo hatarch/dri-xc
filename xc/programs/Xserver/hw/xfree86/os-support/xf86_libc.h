@@ -285,7 +285,6 @@ struct xf86stat {
 #define assert(a)		((void)0)
 #undef HUGE_VAL
 #define HUGE_VAL		xf86HUGE_VAL
-
 #define hypot(x,y)		xf86hypot(x,y)
 
 #define qsort(b, n, s, f)	xf86qsort(b, n, s, f)

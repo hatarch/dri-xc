@@ -124,10 +124,19 @@ struct i810_context_t {
     */
    GLframebuffer *glBuffer;
    
-   int drawOffset;
    GLuint Fallback;
    GLuint needClip;
-   GLuint numClipRects;
+
+   /* These refer to the current draw (front vs. back) buffer:
+    */
+   int drawOffset;		/* draw buffer address in agp space */
+   int drawX;			/* origin of drawable in draw buffer */
+   int drawY;
+   GLuint numClipRects;		/* cliprects for that buffer */
+   XF86DRIClipRectPtr pClipRects;
+
+
+   XF86DRIClipRectRec draw_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;

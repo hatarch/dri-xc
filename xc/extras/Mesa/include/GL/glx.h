@@ -220,7 +220,7 @@ extern int glXWaitVideoSyncSGI(int divisor, int remainder,
 
 
 /* GLX_ARB_get_proc_address */
-extern void (*glXGetProcAddressARB(const GLubyte *procName))();
+extern void (*glXGetProcAddressARB(const GLubyte *procName))( void );
 
 
 
