@@ -73,6 +73,9 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
     case 8:  /* 8bpp mode is not support */
     case 15: /* FIXME */
     case 24: /* FIXME */
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		"R128DRIScreenInit failed (Depth %d not supported).  "
+		"Disabling DRI.\n", info->CurrentLayout.pixel_code);
 	return FALSE;
 
 #define R128_USE_ACCUM   1
@@ -406,7 +409,7 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     CARD32 chunk;
 
     if (drmAgpAcquire(info->drmFD) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
+	xf86DrvMsg(pScreen->myNum, X_WARNING, "[agp] AGP not available\n");
 	return FALSE;
     }
 
@@ -985,16 +988,17 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 
     if (!info->IsPCI) {
 				/* Initialize AGP */
-	if (!R128DRIAgpInit(info, pScreen)) {
-   	    R128DRICloseScreen(pScreen);
-	    return FALSE;
-	}
-    } else {
+	if (!R128DRIAgpInit(info, pScreen))
+	    /* fall back to PCI mode */
+	    info->IsPCI = TRUE;
+    }
+
+    if (info->IsPCI) {
 				/* Initialize PCI */
-    	if (!R128DRIPciInit(info, pScreen)) {
+	if (!R128DRIPciInit(info, pScreen)) {
 	    R128DRICloseScreen(pScreen);
 	    return FALSE;
-        }
+	}
     }
 
 				/* DRIScreenInit doesn't add all the
