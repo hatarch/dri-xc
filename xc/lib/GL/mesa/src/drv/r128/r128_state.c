@@ -904,8 +904,8 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
 {
    R128SAREAPrivPtr sarea = rmesa->sarea;
    r128_context_regs_t *regs = &(rmesa->setup);
-   r128TexObjPtr t0 = rmesa->CurrentTexObj[0];
-   r128TexObjPtr t1 = rmesa->CurrentTexObj[1];
+   const r128TexObjPtr t0 = rmesa->CurrentTexObj[0];
+   const r128TexObjPtr t1 = rmesa->CurrentTexObj[1];
 
    if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       r128DDPrintDirty( "r128EmitHwStateLocked", rmesa->dirty );
