@@ -408,8 +408,8 @@ static int intersect_rect( XF86DRIClipRectPtr out,
    if (b->y1 > out->y1) out->y1 = b->y1;
    if (b->x2 < out->x2) out->x2 = b->x2;
    if (b->y2 < out->y2) out->y2 = b->y2;
-   if (out->x1 >= out->x2) return 0;
-   if (out->y1 >= out->y2) return 0;
+   if (out->x1 > out->x2) return 0;
+   if (out->y1 > out->y2) return 0;
    return 1;
 }
 
