@@ -34,7 +34,6 @@ LinkSourceFile(t_vb_cliptmp.h, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_fog.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_light.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_lighttmp.h, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_material.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_normals.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_points.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_vb_render.c, $(MESASRCDIR)/src/tnl)
@@ -59,7 +58,6 @@ LinkSourceFile(tnl.h, $(MESASRCDIR)/src/tnl)
 		t_pipeline.c \
 		t_vb_fog.c \
 		t_vb_light.c \
-		t_vb_material.c \
 		t_vb_normals.c \
 		t_vb_points.c \
 		t_vb_render.c \
@@ -82,7 +80,6 @@ LinkSourceFile(tnl.h, $(MESASRCDIR)/src/tnl)
 		t_pipeline.o \
 		t_vb_fog.o \
 		t_vb_light.o \
-		t_vb_material.o \
 		t_vb_normals.o \
 		t_vb_points.o \
 		t_vb_render.o \

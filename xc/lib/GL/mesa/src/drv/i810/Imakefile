@@ -163,7 +163,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_pb.c \
 		../../swrast/s_pixeltex.c \
 		../../swrast/s_points.c \
-		../../swrast/s_quads.c \
 		../../swrast/s_readpix.c \
 		../../swrast/s_scissor.c \
 		../../swrast/s_span.c \
@@ -194,7 +193,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../tnl/t_pipeline.c \
 		../../tnl/t_vb_fog.c \
 		../../tnl/t_vb_light.c \
-		../../tnl/t_vb_material.c \
 		../../tnl/t_vb_normals.c \
 		../../tnl/t_vb_points.c \
 		../../tnl/t_vb_render.c \
@@ -286,7 +284,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_pb.o \
 		../../swrast/s_pixeltex.o \
 		../../swrast/s_points.o \
-		../../swrast/s_quads.o \
 		../../swrast/s_readpix.o \
 		../../swrast/s_scissor.o \
 		../../swrast/s_span.o \
@@ -318,7 +315,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../tnl/t_pipeline.o \
 		../../tnl/t_vb_fog.o \
 		../../tnl/t_vb_light.o \
-		../../tnl/t_vb_material.o \
 		../../tnl/t_vb_normals.o \
 		../../tnl/t_vb_points.o \
 		../../tnl/t_vb_render.o \

@@ -52,8 +52,6 @@ LinkSourceFile(s_pixeltex.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_points.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_points.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_pointtemp.h, $(MESASRCDIR)/src/swrast)
-LinkSourceFile(s_quads.c, $(MESASRCDIR)/src/swrast)
-LinkSourceFile(s_quads.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_readpix.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_scissor.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_scissor.h, $(MESASRCDIR)/src/swrast)
@@ -105,7 +103,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_pb.c \
 		s_pixeltex.c \
 		s_points.c \
-		s_quads.c \
 		s_readpix.c \
 		s_scissor.c \
 		s_span.c \
@@ -135,7 +132,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_pb.o \
 		s_pixeltex.o \
 		s_points.o \
-		s_quads.o \
 		s_readpix.o \
 		s_scissor.o \
 		s_span.o \
