@@ -392,7 +392,7 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
 
     pGlint->PCIMode = FALSE;
 
-   return TRUE;
+    return TRUE;
 }
 
 static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
@@ -543,6 +543,10 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->createDummyCtx     = TRUE;
     pDRIInfo->createDummyCtxPriv = FALSE;
 
+    /* So DRICloseScreen does the right thing if we abort */
+    pGlint->buffers.map = 0;
+    pGlint->agp.handle = 0;
+
     if (!DRIScreenInit(pScreen, pDRIInfo, &(pGlint->drmSubFD))) {
 	DRIDestroyInfoRec(pGlint->pDRIInfo);
 	xfree(pGlintDRI);
@@ -553,12 +557,12 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     {
         drmVersionPtr version = drmGetVersion(pGlint->drmSubFD);
         if (version) {
-            if (version->version_major != 1 ||
+            if (version->version_major != 2 ||
                 version->version_minor < 0) {
                 /* incompatible drm version */
                 xf86DrvMsg(pScreen->myNum, X_ERROR,
                     "[dri] GLINTDRIScreenInit failed because of a version mismatch.\n"
-                    "[dri] gamma.o kernel module version is %d.%d.%d but version 1.0.x is needed.\n"
+                    "[dri] gamma.o kernel module version is %d.%d.%d but version 2.0.x is needed.\n"
                     "[dri] Disabling DRI.\n",
                     version->version_major,
                     version->version_minor,
@@ -650,87 +654,78 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 
     /* TRY AGP */
     if ( !GLINTDRIAgpInit( pScreen ) ) {
-    /* OUCH, NO AGP, TRY PCI */
-    pGlint->PCIMode = TRUE;
-    if (xf86ConfigDRI.bufs_count) {
-	int i;
-	int bufs;
+        /* OUCH, NO AGP, TRY PCI */
+        pGlint->PCIMode = TRUE;
+        if (xf86ConfigDRI.bufs_count) {
+	    int i;
+	    int bufs;
 	
-	for (i = 0; i < xf86ConfigDRI.bufs_count; i++) {
-	    if ((bufs = drmAddBufs(pGlint->drmSubFD,
+	    for (i = 0; i < xf86ConfigDRI.bufs_count; i++) {
+	    	if ((bufs = drmAddBufs(pGlint->drmSubFD,
 				   xf86ConfigDRI.bufs[i].count,
 				   xf86ConfigDRI.bufs[i].size,
 				   0,
 				   0 /* flags */)) <= 0) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+		    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
 			   "[drm] failure adding %d %d byte DMA buffers\n",
 			   xf86ConfigDRI.bufs[i].count,
 			   xf86ConfigDRI.bufs[i].size);
-	    } else {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+	    	} else {
+		    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
 			   "[drm] added %d %d byte DMA buffers\n",
 			   bufs, xf86ConfigDRI.bufs[i].size);
-		dmabufs += bufs;
+		    dmabufs += bufs;
+	    	}
 	    }
-	}
-    }
+    	}
 
-    if (dmabufs <= 0) {
-	int bufs;
+    	if (dmabufs <= 0) {
+	    int bufs;
 	
-	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+	    if ((bufs = drmAddBufs(pGlint->drmSubFD,
 			       GLINT_DRI_BUF_COUNT,
 			       GLINT_DRI_BUF_SIZE,
 			       0,
 			       0 /* flags */)) <= 0) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	    	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "[drm] failure adding %d %d byte DMA buffers\n",
 		       GLINT_DRI_BUF_COUNT,
 		       GLINT_DRI_BUF_SIZE);
-	    DRICloseScreen(pScreen);
-	    return FALSE;
-	}
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	    	DRICloseScreen(pScreen);
+	    	return FALSE;
+	    }
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[drm] added %d %d byte DMA buffers\n",
 		   bufs, GLINT_DRI_BUF_SIZE);
-    }
-
-    {
-	int bufs;
 	
-	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+	    if ((bufs = drmAddBufs(pGlint->drmSubFD,
 			       1,
 			       8192, /* 8K = 8MB physical memory */
 			       0,
 			       DRM_RESTRICTED /* flags */)) <= 0) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	    	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "[drm] 0x%x failure adding page table buffer\n",bufs);
+	    	DRICloseScreen(pScreen);
+	    	return FALSE;
+	    }
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] added 1 page table buffer\n");
+    	}
+
+    	if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] failure mapping DMA buffers\n");
 	    DRICloseScreen(pScreen);
 	    return FALSE;
-	}
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[drm] added 1 page table buffer\n");
-    }
-
-    /* tell the generic kernel driver how to handle Gamma DMA */
-
-    /* -->> If you mark the buffer queueing policy, you'd do it here. <<-- */
-    
-    if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[drm] failure mapping DMA buffers\n");
-	DRICloseScreen(pScreen);
-	return FALSE;
-    }
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
+    	}
+    	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
 	       pGlint->drmBufs);
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
+    	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
     } /* PCIMODE */
 
     xf86EnablePciBusMaster(pGlint->PciInfo, TRUE);
 
-    /* tell the generic kernel driver how to handle Gamma DMA */
     if (pGlint->irq <= 0) {
 	pGlint->irq = drmGetInterruptFromBusID(pGlint->drmSubFD,
 					       ((pciConfigPtr)pGlint->PciInfo
@@ -741,21 +736,6 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 						->thisCard)->funcnum);
     }
     
-#if 0
-   if ( (pGlint->irq <= 0) || 
-	      GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	   "[drm] cannot initialize dma with IRQ %d\n",
-	   pGlint->irq);
-	DRICloseScreen(pScreen);
-	return FALSE;
-    }
-
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] dma control initialized, using IRQ %d\n",
-	       pGlint->irq);
-#endif
-
     return TRUE;
 }
 
@@ -775,7 +755,9 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
 	drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
 	pGlint->agp.handle = 0;
 	drmAgpRelease( pGlint->drmSubFD );
-    } else {
+    }
+
+    if (pGlint->drmBufs) {
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[drm] unmapping %d buffers\n",
 		   pGlint->drmBufs->count);
@@ -783,6 +765,7 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
 	    xf86DrvMsg(pScreen->myNum, X_INFO, 
 		       "[drm] unable to unmap DMA buffers\n");
 	}
+
     }
 
     DRICloseScreen(pScreen);
@@ -936,15 +919,15 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 	       pGlint->irq);
 
     if (!pGlint->PCIMode) {
-    if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[drm] failure mapping DMA buffers\n");
-	DRICloseScreen(pScreen);
-	return FALSE;
-    }
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] buffers mapped with %p\n",
+    	if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
+		xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   	"[drm] failure mapping DMA buffers\n");
+		DRICloseScreen(pScreen);
+		return FALSE;
+    	}
+    	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] buffers mapped with %p\n",
 	       pGlint->drmBufs);
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] %d DMA buffers mapped\n",
+    	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
     }
 
