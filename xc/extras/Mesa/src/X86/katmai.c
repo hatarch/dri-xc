@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -30,13 +31,16 @@
 
 #include "glheader.h"
 #include "context.h"
-#include "types.h"
-#include "vertices.h"
-#include "xform.h"
+#include "mtypes.h"
 #include "katmai.h"
 
+#include "math/m_vertices.h"
+#include "math/m_xform.h"
+
+#include "tnl/t_context.h"
+
 #ifdef DEBUG
-#include "debug_xform.h"
+#include "math/m_debug_xform.h"
 #endif
 
 
@@ -131,6 +135,7 @@ extern void gl_katmai_transform_rescale_normals_no_rot_raw(NORM_ARGS);
 extern void gl_katmai_transform_points4_general_raw(XFORM_ARGS);
 extern void gl_katmai_transform_points4_general_masked(XFORM_ARGS);
 extern void gl_katmai_transform_points4_identity_masked(XFORM_ARGS);
+extern void gl_katmai_transform_points4_identity_raw(XFORM_ARGS);
 extern void gl_katmai_transform_points4_3d_no_rot_masked(XFORM_ARGS);
 extern void gl_katmai_transform_points4_3d_raw(XFORM_ARGS);
 extern void gl_katmai_transform_points4_3d_masked(XFORM_ARGS);
@@ -164,9 +169,9 @@ void gl_init_katmai_transform_asm( void )
    ASSIGN_XFORM_GROUP( katmai, 0, 2, raw );
    ASSIGN_XFORM_GROUP( katmai, 0, 3, raw );
 
-   ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 1, masked );
-   ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 2, masked );
-   ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 3, masked );
+/*     ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 1, masked ); */
+/*     ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 2, masked ); */
+/*     ASSIGN_XFORM_GROUP( katmai, CULL_MASK_ACTIVE, 3, masked ); */
 
 #if 1
    /* TODO: Finish these off.
@@ -182,15 +187,17 @@ void gl_init_katmai_transform_asm( void )
       gl_katmai_transform_points4_general_raw;
    gl_transform_tab[0][4][MATRIX_3D] =
       gl_katmai_transform_points4_3d_raw;
+   gl_transform_tab[0][4][MATRIX_IDENTITY] =
+      gl_katmai_transform_points4_identity_raw;
 
-   gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_GENERAL] =
-      gl_katmai_transform_points4_general_masked;
-   gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_IDENTITY] =
-      gl_katmai_transform_points4_identity_masked;
-   gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_3D_NO_ROT] =
-      gl_katmai_transform_points4_3d_no_rot_masked;
-   gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_3D] =
-      gl_katmai_transform_points4_3d_masked;
+/*     gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_GENERAL] = */
+/*        gl_katmai_transform_points4_general_masked; */
+/*     gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_IDENTITY] = */
+/*        gl_katmai_transform_points4_identity_masked; */
+/*     gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_3D_NO_ROT] = */
+/*        gl_katmai_transform_points4_3d_no_rot_masked; */
+/*     gl_transform_tab[CULL_MASK_ACTIVE][4][MATRIX_3D] = */
+/*        gl_katmai_transform_points4_3d_masked; */
 #else
    ASSIGN_NORM_GROUP( katmai, 0, raw );
 #endif
@@ -213,7 +220,7 @@ void gl_init_katmai_vertex_asm( void )
    gl_project_clipped_v16	= gl_katmai_project_clipped_vertices;
 #endif
 
-#if 0
+#ifdef DEBUG_NOT
    gl_test_all_vertex_functions( "SSE" );
 #endif
 #endif
