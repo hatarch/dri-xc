@@ -310,15 +310,6 @@ static Bool driUnbindContext(Display *dpy, int scrn,
     }
     pdp = (__DRIdrawablePrivate *)pdraw->private;
 
-				/* Don't leave fullscreen mode if the
-                                   drawable will be rebound in the next
-                                   step -- this avoids a protocol
-                                   request. */
-    if (!will_rebind && psp->fullscreen) {
-	psp->DriverAPI.CloseFullScreen(pcp);
-	XF86DRICloseFullScreen(dpy, scrn, draw);
-	psp->fullscreen = NULL;
-    }
 
     /* Let driver unbind drawable from context */
     (*psp->DriverAPI.UnbindContext)(pcp);
@@ -384,8 +375,6 @@ static Bool driBindContext2(Display *dpy, int scrn,
     __DRIdrawablePrivate *prp;
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp;
-    static Bool envchecked      = False;
-    static Bool checkfullscreen = False;
 
     /*
     ** Assume error checking is done properly in glXMakeCurrent before
@@ -478,8 +467,6 @@ static Bool driBindContext2(Display *dpy, int scrn,
     /*
     ** Now that we have a context associated with this drawable, we can
     ** initialize the drawable information if has not been done before.
-    ** Also, since we need it when LIBGL_DRI_FULLSCREEN, pick up any changes
-    ** that are outstanding.
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
@@ -489,74 +476,6 @@ static Bool driBindContext2(Display *dpy, int scrn,
 
     /* Call device-specific MakeCurrent */
     (*psp->DriverAPI.MakeCurrent)(pcp, pdp, prp);
-
-    /* Check for the potential to enter an automatic full-screen mode.
-       This may need to be moved up. */
-    if (!envchecked) {
-	checkfullscreen = driFeatureOn("LIBGL_DRI_AUTOFULLSCREEN");
-	envchecked = GL_TRUE;
-    }
-    if (checkfullscreen && pdp->numClipRects == 1) {
-	/* If there is valid information in the SAREA, we can use it to
-	avoid a protocol request.  The only time when the SAREA
-	information won't be valid will be initially, so in the worst
-	case, we'll make one protocol request that we could have
-	avoided. */
-	int try = 1;
-	int clw = pdp->pClipRects[0].x2 - pdp->pClipRects[0].x1;
-	int clh = pdp->pClipRects[0].y2 - pdp->pClipRects[0].y1;
-
-#if 0
-				/* Useful client-side debugging message */
-	fprintf(stderr,
-		"********************************************\n"
-		"********************************************\n"
-		"********************************************\n"
-		"%d @ %d,%d,%d,%d\n"
-		"frame %d,%d,%d,%d\n"
-		"win   %d,%d,%d,%d\n"
-		"fs = %p pdp = %p sarea = %d\n"
-		"********************************************\n"
-		"********************************************\n"
-		"********************************************\n",
-		pdp->numClipRects,
-		pdp->pClipRects[0].x1,
-		pdp->pClipRects[0].y1,
-		pdp->pClipRects[0].x2,
-		pdp->pClipRects[0].y2,
-		psp->pSAREA->frame.x,
-		psp->pSAREA->frame.y,
-		psp->pSAREA->frame.width,
-		psp->pSAREA->frame.height,
-		pdp->x, pdp->y, pdp->w, pdp->h,
-		psp->fullscreen, pdp, psp->pSAREA->frame.fullscreen);
-#endif
-
-
-	if (pdp->x != pdp->pClipRects[0].x1
-	    || pdp->y != pdp->pClipRects[0].y1
-	    || pdp->w != clw
-	    || pdp->h != clh) try = 0;
-
-	if (try && psp->pSAREA->frame.width && psp->pSAREA->frame.height) {
-	    if (pdp->x != psp->pSAREA->frame.x
-		|| pdp->y != psp->pSAREA->frame.y
-		|| pdp->w != psp->pSAREA->frame.width
-		|| pdp->h != psp->pSAREA->frame.height) try = 0;
-	}
-
-	if (try) {
-	    if (psp->fullscreen && !psp->pSAREA->frame.fullscreen) {
-				/* Server has closed fullscreen mode */
-		__driUtilMessage("server closed fullscreen mode\n");
-		psp->fullscreen = NULL;
-	    }
-	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
-		psp->fullscreen = pdp;
-		psp->DriverAPI.OpenFullScreen(pcp);
-	    }
-	}
-    }
 
     return GL_TRUE;
 }
@@ -891,18 +810,8 @@ static void driDestroyDrawable(Display *dpy, void *drawablePrivate)
 static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
 {
     __DRIcontextPrivate  *pcp   = (__DRIcontextPrivate *) contextPrivate;
-    __DRIscreenPrivate   *psp;
-    __DRIdrawablePrivate *pdp;
 
     if (pcp) {
-  	if ((pdp = pcp->driDrawablePriv)) {
- 	    /* Shut down fullscreen mode */
- 	    if ((psp = pdp->driScreenPriv) && psp->fullscreen) {
- 		psp->DriverAPI.CloseFullScreen(pcp);
- 		XF86DRICloseFullScreen(dpy, scrn, pdp->draw);
- 		psp->fullscreen = NULL;
- 	    }
-	}
 	(*pcp->driScreenPriv->DriverAPI.DestroyContext)(pcp);
 	__driGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
@@ -1101,7 +1010,6 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     if (!psp) {
 	return NULL;
     }
-    psp->fullscreen = NULL;
     psp->display = dpy;
     psp->myNum = scrn;
 
