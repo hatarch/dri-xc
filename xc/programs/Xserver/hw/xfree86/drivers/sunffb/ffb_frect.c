@@ -451,7 +451,7 @@ CreatorFillBoxSolid (DrawablePtr pDrawable, int nBox, BoxPtr pBox, unsigned long
 		CreatorBoxFillPage(pFfb, nBox, pBox);
 
 	pFfb->rp_active = 1;
-	FFBSync(pFfb, ffb);
+	FFBSync(pFfb, pFfb->regs);
 }
 
 static void

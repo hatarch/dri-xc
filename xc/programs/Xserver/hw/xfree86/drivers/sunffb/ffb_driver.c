@@ -818,7 +818,8 @@ FFBScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
 
 #ifdef XF86DRI
-    if (pFfb->ffb_type != afb_m3 && pFfb->ffb_type != afb_m6) {
+    if (pFfb->ffb_type != afb_m3 && pFfb->ffb_type != afb_m6 &&
+	pFfb->NoAccel == FALSE) {
 	    pFfb->dri_enabled = FFBDRIScreenInit(pScreen);
 	    if (pFfb->dri_enabled == TRUE)
 		    xf86Msg(X_INFO, "%s: DRM initialized\n",
@@ -912,7 +913,8 @@ FFBScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     /* Setup DGA support. */
-    FFB_InitDGA(pScreen);
+    if (!pFfb->NoAccel)
+	    FFB_InitDGA(pScreen);
 
 #ifdef XF86DRI
     if (pFfb->dri_enabled) {

@@ -119,7 +119,7 @@ FFBDRIInitVisualConfigs(ScreenPtr pScreen)
 	pConfigs->doubleBuffer = TRUE;
 	pConfigs->stereo = FALSE;
 	pConfigs->bufferSize = 32;
-	pConfigs->depthSize = 16;
+	pConfigs->depthSize = 28;
 	pConfigs->stencilSize = 0;
 	pConfigs->auxBuffers = 0;
 	pConfigs->level = 0;
@@ -214,19 +214,20 @@ FFBDRIScreenInit(ScreenPtr pScreen)
                  	"FFBDRIScreenInit failed (libdri.a too old)\n");
 		return FALSE;
         }
-     
+
         /* Check the DRI version */
         {
       		int major, minor, patch;
 		DRIQueryVersion(&major, &minor, &patch);
-		if (major != 3 || minor != 1 || patch < 0) {
-		xf86DrvMsg(pScreen->myNum, X_ERROR,
-                    "[drm] SISDRIScreenInit failed (DRI version = %d.%d.%d, "
-		    "expected 3.1.x).  Disabling DRI.\n",
-                    major, minor, patch);
-		return FALSE;
+		if (major != 4 || minor < 0) {
+			xf86DrvMsg(pScreen->myNum, X_ERROR,
+				   "[drm] SISDRIScreenInit failed (DRI version = %d.%d.%d, "
+				   "expected 4.0.x).  Disabling DRI.\n",
+				   major, minor, patch);
+			return FALSE;
+		}
 	}
-   }
+
 
 	pDRIInfo = DRICreateInfoRec();
 	if (pDRIInfo == NULL)

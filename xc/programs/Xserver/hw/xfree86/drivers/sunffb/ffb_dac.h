@@ -347,6 +347,8 @@ typedef struct ffb_dac_info {
 #define FFB_DAC_PAC2	0x00000002	/* Pacifica2 DAC, BT498		*/
 #define FFB_DAC_ICURCTL	0x00000004	/* Inverted CUR_CTRL bits	*/
 
+	unsigned int kernel_wid;
+
 	/* These registers need to be modified when changing DAC
 	 * timing state, so at init time we capture their values.
 	 */
