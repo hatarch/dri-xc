@@ -2014,7 +2014,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
    }
 #ifdef XvMCExtension
-   if (pI810->directRenderingEnabled) {
+   if ((pI810->directRenderingEnabled) && (pI810->numSurfaces)) {
       /* Initialize the hardware motion compensation code */
       I810InitMC(pScreen);
    }
