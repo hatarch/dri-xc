@@ -1029,13 +1029,13 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    COPY_VERTEX( vb, vertsize, v0, 1 );
    LE32_OUT( pxy, (( x + sz ) << 16) | (( y - sz ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v0, 2 );
-   LE32_OUT( pxy, (( x + sz ) << 16) | (( y + sz ) & 0xffff) );
+   LE32_OUT( pxy, (( x - sz ) << 16) | (( y + sz ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v0, 3 );
 
    LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
-   LE32_OUT( pxy, (( x - sz ) << 16) | (( y + sz ) & 0xffff) );
+   LE32_OUT( pxy, (( x + sz ) << 16) | (( y + sz ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v0, 1 );
    
    ooa = -ooa;
@@ -1606,6 +1606,7 @@ static void mach64RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
     */
    if (prim != GL_POLYGON)
       tnl->Driver.Render.PrimitiveNotify( ctx, prim );
+
 }
 
 static void mach64RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
