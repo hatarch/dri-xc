@@ -39,7 +39,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <stdint.h>
+#include <inttypes.h>
 #include "dri_util.h"
 #include "radeon_common.h"
 #include "texmem.h"

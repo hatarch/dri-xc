@@ -17,7 +17,7 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <stdint.h>
+#include <inttypes.h>
 #include <assert.h>
 #include <stdarg.h>
 #include <unistd.h>

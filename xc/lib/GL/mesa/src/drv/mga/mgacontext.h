@@ -29,7 +29,7 @@
 #ifndef MGALIB_INC
 #define MGALIB_INC
 
-#include <stdint.h>
+#include <inttypes.h>
 #include "dri_util.h"
 #include "mtypes.h"
 #include "xf86drm.h"
