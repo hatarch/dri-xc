@@ -814,7 +814,7 @@ GLint driQueryOptioni (const driOptionCache *cache, const char *name) {
     GLuint i = findOption (cache, name);
   /* make sure the option is defined and has the correct type */
     assert (cache->info[i].name != NULL);
-    assert (cache->info[i].type == DRI_INT);
+    assert (cache->info[i].type == DRI_INT || cache->info[i].type == DRI_ENUM);
     return cache->values[i]._int;
 }
 
