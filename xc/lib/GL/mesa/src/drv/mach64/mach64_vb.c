@@ -97,8 +97,8 @@ static struct {
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0
 #define HAVE_RGBA_COLOR     0
-#define HAVE_TINY_VERTICES  0
-#define HAVE_NOTEX_VERTICES 0
+#define HAVE_TINY_VERTICES  1
+#define HAVE_NOTEX_VERTICES 1
 #define HAVE_TEX0_VERTICES  1
 #define HAVE_TEX1_VERTICES  1
 #define HAVE_TEX2_VERTICES  0
@@ -317,7 +317,7 @@ static void init_setup_tab( void )
 
 void mach64PrintSetupFlags( char *msg, GLuint flags )
 {
-   fprintf( stderr, "%s: %d %s%s%s%s%s%s\n",
+   fprintf( stderr, "%s: %d %s%s%s%s%s%s%s\n",
 	    msg,
 	    (int)flags,
 	    (flags & MACH64_XYZW_BIT)	? " xyzw," : "",
@@ -325,7 +325,8 @@ void mach64PrintSetupFlags( char *msg, GLuint flags )
 	    (flags & MACH64_SPEC_BIT)	? " spec," : "",
 	    (flags & MACH64_FOG_BIT)	? " fog," : "",
 	    (flags & MACH64_TEX0_BIT)	? " tex-0," : "",
-	    (flags & MACH64_TEX1_BIT)	? " tex-1," : "" );
+	    (flags & MACH64_TEX1_BIT)	? " tex-1," : "",
+	    (flags & MACH64_PTEX_BIT)	? " ptex," : "");
 }
 
 
@@ -427,6 +428,12 @@ void mach64ChooseVertexState( GLcontext *ctx )
       tnl->Driver.Render.CopyPV = setup_tab[ind].copy_pv;
    }
 
+#if 0
+   if (MACH64_DEBUG & DEBUG_VERBOSE_MSG) {
+      mach64PrintSetupFlags( __FUNCTION__, ind );
+  }
+#endif
+
    if (setup_tab[ind].vertex_format != mmesa->vertex_format) {
       FLUSH_BATCH(mmesa);
       mmesa->vertex_format = setup_tab[ind].vertex_format;
@@ -436,7 +443,7 @@ void mach64ChooseVertexState( GLcontext *ctx )
 }
 
 
-
+#if 0
 void mach64_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint start,
 				 GLuint count )
@@ -446,7 +453,7 @@ void mach64_emit_contiguous_verts( GLcontext *ctx,
    GLuint *dest = mach64AllocDmaLow( mmesa, (count-start) * vertex_size);
    setup_tab[mmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
-
+#endif
 
 
 void mach64InitVB( GLcontext *ctx )

@@ -57,6 +57,7 @@ extern void mach64PrintSetupFlags(char *msg, GLuint flags );
 extern void mach64InitVB( GLcontext *ctx );
 extern void mach64FreeVB( GLcontext *ctx );
 
+#if 0
 extern void mach64_emit_contiguous_verts( GLcontext *ctx,
 					    GLuint start,
 					    GLuint count );
@@ -64,6 +65,7 @@ extern void mach64_emit_contiguous_verts( GLcontext *ctx,
 extern void mach64_emit_indexed_verts( GLcontext *ctx,
 					 GLuint start,
 					 GLuint count );
+#endif
 
 extern void mach64_translate_vertex( GLcontext *ctx,
 				       const mach64Vertex *src,
