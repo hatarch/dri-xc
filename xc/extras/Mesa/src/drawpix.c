@@ -429,7 +429,6 @@ simple_DrawPixels( GLcontext *ctx, GLint x, GLint y,
                   src += rowLength;
                   destY++;
                }
-               return GL_TRUE;
             }
             else if (ctx->Pixel.ZoomX==1.0F && ctx->Pixel.ZoomY==-1.0F) {
                /* upside-down */
@@ -443,7 +442,6 @@ simple_DrawPixels( GLcontext *ctx, GLint x, GLint y,
                                                NULL);
                   src += rowLength;
                }
-               return GL_TRUE;
             }
             else {
                /* with zooming */
@@ -456,8 +454,8 @@ simple_DrawPixels( GLcontext *ctx, GLint x, GLint y,
                   src += rowLength;
                   destY++;
                }
-               return GL_TRUE;
             }
+            return GL_TRUE;
          }
          else {
             /* write CI data to CI frame buffer */
@@ -687,7 +685,6 @@ draw_depth_pixels( GLcontext *ctx, GLint x, GLint y,
                gl_write_index_span(ctx, width, x, y, zspan, ispan, GL_BITMAP);
             }
          }
-
       }
    }
 }
@@ -735,6 +732,7 @@ draw_rgba_pixels( GLcontext *ctx, GLint x, GLint y,
    /*
     * General solution
     */
+
    {
       GLubyte rgba[MAX_WIDTH][4];
       GLint row;
@@ -807,10 +805,13 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
 
       ctx->OcclusionResult = GL_TRUE;
 
+      RENDER_START(ctx);
+
       /* see if device driver can do the drawpix */
       if (ctx->Driver.DrawPixels
           && (*ctx->Driver.DrawPixels)(ctx, x, y, width, height, format, type,
                                        &ctx->Unpack, pixels)) {
+         RENDER_FINISH(ctx);
          return;
       }
 
@@ -842,8 +843,8 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
 	    break;
 	 default:
 	    gl_error( ctx, GL_INVALID_ENUM, "glDrawPixels(format)" );
-            return;
       }
+      RENDER_FINISH(ctx);
    }
    else if (ctx->RenderMode==GL_FEEDBACK) {
       if (ctx->Current.RasterPosValid) {

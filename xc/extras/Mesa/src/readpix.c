@@ -705,6 +705,8 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
                                  format, type, &ctx->Pack, pixels))
       return;
 
+   RENDER_START(ctx);
+
    switch (format) {
       case GL_COLOR_INDEX:
          read_index_pixels(ctx, x, y, width, height, type, pixels, &ctx->Pack);
@@ -732,4 +734,6 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
       default:
 	 gl_error( ctx, GL_INVALID_ENUM, "glReadPixels(format)" );
    }
+
+   RENDER_FINISH(ctx);
 }

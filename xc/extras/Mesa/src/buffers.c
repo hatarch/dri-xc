@@ -287,6 +287,8 @@ _mesa_Clear( GLbitfield mask )
       }
 #endif
 
+      RENDER_START(ctx);
+
       /* do software clearing here */
       if (newMask) {
          if (newMask & ctx->Color.DrawDestMask)   clear_color_buffers(ctx);
@@ -301,6 +303,8 @@ _mesa_Clear( GLbitfield mask )
            && ctx->Color.ColorMask[ACOMP]) {
          _mesa_clear_alpha_buffers( ctx );
       }
+
+      RENDER_FINISH(ctx);
 
 #ifdef PROFILE
       ctx->ClearTime += gl_time() - t0;

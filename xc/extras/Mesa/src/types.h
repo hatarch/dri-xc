@@ -1963,6 +1963,10 @@ struct gl_context {
 
    /* Dither disable via MESA_NO_DITHER env var */
    GLboolean NoDither;
+
+#ifdef DEBUG
+   GLboolean Rendering;
+#endif
 };
 
 
@@ -2071,7 +2075,44 @@ do {								\
 
 #define Elements(x) sizeof(x)/sizeof(*(x))
 
+
+#ifdef DEBUG
+
+#define RENDER_START(CTX)			\
+   do {						\
+      assert(!(CTX)->Rendering);		\
+      (CTX)->Rendering = GL_TRUE;		\
+      if ((CTX)->Driver.RenderStart) {		\
+         (*(CTX)->Driver.RenderStart)(CTX);	\
+      }						\
+   } while (0)
+
+#define RENDER_FINISH(CTX)			\
+   do {						\
+      assert((CTX)->Rendering);			\
+      (CTX)->Rendering = GL_FALSE;		\
+      if ((CTX)->Driver.RenderFinish) {		\
+         (*(CTX)->Driver.RenderFinish)(CTX);	\
+      }						\
+   } while (0)
+
+#else
+
+#define RENDER_START(CTX)			\
+   do {						\
+      if ((CTX)->Driver.RenderStart) {		\
+         (*(CTX)->Driver.RenderStart)(CTX);	\
+      }						\
+   } while (0)
+
+#define RENDER_FINISH(CTX)			\
+   do {						\
+      if ((CTX)->Driver.RenderFinish) {		\
+         (*(CTX)->Driver.RenderFinish)(CTX);	\
+      }						\
+   } while (0)
+
 #endif
 
 
-
+#endif /* TYPES_H */

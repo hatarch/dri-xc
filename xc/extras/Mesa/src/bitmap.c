@@ -61,6 +61,8 @@ render_bitmap( GLcontext *ctx, GLint px, GLint py,
       return;  /* NULL bitmap is legal, a no-op */
    }
 
+   RENDER_START(ctx);
+
    /* Set bitmap drawing color */
    if (ctx->Visual->RGBAflag) {
       GLint r, g, b, a;
@@ -127,6 +129,8 @@ render_bitmap( GLcontext *ctx, GLint px, GLint py,
    }
 
    gl_flush_pb(ctx);
+
+   RENDER_FINISH(ctx);
 }
 
 
