@@ -738,7 +738,7 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.179 2002/01/16 18:36:00 dawes Exp 
  */
 
 /* 
- * The 3Dfx 3D DRI driver requires glide 3.
+ * Have glide 3?
  *
 #define HasGlide3 YES
  */
