@@ -1,5 +1,5 @@
 /*
- * GLX Hardware Device Driver for Matrox MGA G200/G400
+ * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -28,19 +28,13 @@
 #include "enums.h"
 #include "cva.h"
 #include "vertices.h"
-
 #include "mmath.h"
+
 #include "mgalib.h"
-#include "mgarender.h"
-#include "mgadd.h"
+#include "mgapipeline.h"
+#include "mgatris.h"
+#include "mgastate.h"
 #include "mgavb.h"
-#include "xsmesaP.h"
-
-#if defined(USE_MMX_ASM)
-#include "mmx.h"
-#endif
-
-#include "X86/common_x86asm.h"
 
 
 extern void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size );
@@ -53,6 +47,79 @@ struct mga_fast_tab {
 };
 
 
+
+
+#define POINT(x) mga_draw_point(mmesa, &ivert[x], psize)
+#define LINE(x,y) mga_draw_line(mmesa, &ivert[x], &ivert[y], lwidth)
+#define TRI(x,y,z) mga_draw_triangle(mmesa, &ivert[x], &ivert[y], &ivert[z])
+
+
+
+
+/* Direct, and no clipping required.  I haven't written the clip funcs
+ * yet, so this is only useful for the fast path.
+ */
+#define RENDER_POINTS( start, count )		\
+do {						\
+   GLuint e;					\
+   for(e=start;e<=count;e++)			\
+     POINT(elt[e]);				\
+} while (0)
+
+#define RENDER_LINE( i1, i )			\
+do {						\
+   GLuint e1 = elt[i1], e = elt[i];		\
+   LINE( e1, e );				\
+} while (0)
+
+
+#define RENDER_TRI( i2, i1, i, pv, parity)		\
+do {							\
+{  GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
+  if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
+  TRI(e2, e1, e);					\
+}} while (0)
+
+
+#define RENDER_QUAD( i3, i2, i1, i, pv)				\
+do {								\
+  GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
+  TRI(e3, e2, e);						\
+  TRI(e2, e1, e);						\
+} while (0)
+
+#define LOCAL_VARS					\
+   mgaVertexPtr ivert = MGA_DRIVER_DATA(VB)->verts;	\
+   const GLuint *elt = VB->EltPtr->data;		\
+   GLcontext *ctx = VB->ctx;				\
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
+   const GLfloat lwidth = ctx->Line.Width;		\
+   const GLfloat psize = ctx->Point.Size;		\
+   (void) lwidth; (void)psize; (void) ivert;
+
+
+#define TAG(x) x##_mga_smooth_indirect
+#include "render_tmp.h"
+
+
+
+static void mga_render_elements_direct( struct vertex_buffer *VB )
+{
+   GLcontext *ctx = VB->ctx;
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   GLenum prim = ctx->CVA.elt_mode;
+   GLuint nr = VB->EltPtr->count;
+   render_func func = render_tab_mga_smooth_indirect[prim];
+   GLuint p = 0;
+   
+   if (mmesa->new_state)
+      mgaDDUpdateHwState( ctx );
+
+   do {
+      func( VB, 0, nr, 0 );
+   } while (ctx->Driver.MultipassFunc &&
+	    ctx->Driver.MultipassFunc( VB, ++p ));
+}
 
 
 
@@ -150,11 +217,11 @@ if (mask & PLANE) {				\
 
 
 static __inline void mga_tri_clip( GLuint **p_elts,
-				   mgaVertex *verts,
-				   GLubyte *clipmask,
-				   GLuint *p_next_vert,
-				   GLubyte mask,
-				   mga_interp_func interp )
+				    mgaVertex *verts,
+				    GLubyte *clipmask,
+				    GLuint *p_next_vert,
+				    GLubyte mask,
+				    mga_interp_func interp )
 {
    GLuint *elts = *p_elts;
    GLuint next_vert = *p_next_vert;
@@ -217,8 +284,6 @@ static __inline void mga_line_clip( GLuint **p_elts,
 
 
 
-
-
 #define CLIP_POINT( e )				\
    if (mask[e])					\
       *out++ = e 
@@ -232,7 +297,7 @@ do {									\
    if (ormask) {							\
       out-=2;								\
       if (!(mask[e0] & mask[e1])) {					\
-	 mga_line_clip( &out, verts, mask, &next_vert, ormask, interp);	\
+	 mga_line_clip( &out, verts, mask, &next_vert, ormask, interp); \
       }									\
    }									\
 } while (0)
@@ -248,7 +313,7 @@ do {									\
    if (ormask) {							\
       out -= 3;								\
       if ( !(mask[e2] & mask[e1] & mask[e0])) {				\
-	 mga_tri_clip( &out, verts, mask, &next_vert, ormask, interp );	\
+	 mga_tri_clip( &out, verts, mask, &next_vert, ormask, interp ); \
       }									\
    }									\
 } while (0)
@@ -306,75 +371,19 @@ do {							\
 #include "render_tmp.h"
 
 
-#define LOCAL_VARS						\
-   mgaContextPtr mmesa = MGA_CONTEXT( VB->ctx );                \
-   GLuint next_vert = MGA_DRIVER_DATA(VB)->last_vert;		\
-   mgaVertex *verts = MGA_DRIVER_DATA(VB)->verts;		\
-   GLuint *out = MGA_DRIVER_DATA(VB)->clipped_elements.data +	\
-                 MGA_DRIVER_DATA(VB)->clipped_elements.count;	\
-   GLubyte *mask = VB->ClipMask;				\
-   mga_interp_func interp = mmesa->interp;			\
-   (void) interp; (void) verts;
-
-#define POSTFIX							\
-   MGA_DRIVER_DATA(VB)->clipped_elements.count =		\
-          out - MGA_DRIVER_DATA(VB)->clipped_elements.data;	\
-   MGA_DRIVER_DATA(VB)->last_vert = next_vert;		
-
-
-
-#define INIT(x)
-
-#define RENDER_POINTS(start, count)		\
-do {						\
-   GLuint i;					\
-   for (i = start ; i < count ; i++ )		\
-      CLIP_POINT( i );				\
-} while (0)
-
-#define RENDER_LINE(i1, i0)			\
-   CLIP_LINE(i1, i0)
-
-#define RENDER_TRI(i2, i1, i0, pv, parity)	\
-do {						\
-   GLuint e2 = i2, e1 = i1, e0 = i0;		\
-   if (parity) e2 = i1, e1 = i2;		\
-   CLIP_TRIANGLE( e2, e1, e0 );			\
-} while (0)
-
-#define RENDER_QUAD(i3, i2, i1, i0, pv )	\
-  CLIP_TRIANGLE(i3, i2, i0);			\
-  CLIP_TRIANGLE(i2, i1, i0)
-
-#define TAG(x) mga_clip_##x##_immediate
-#include "render_tmp.h"
-
-
-static int elt_factor[GL_POLYGON+1] = {
-   0,
-   0,
-   0,
-   0,
-   1,				/* tris */
-   2,
-   2,
-   1,				/* quads */
-   2,
-   2,
-};  
-
 
 static void mga_project_vertices( struct vertex_buffer *VB )
 {
    mgaVertexBufferPtr mgaVB = MGA_DRIVER_DATA(VB);
    GLcontext *ctx = VB->ctx;
-   GLfloat *m = MGA_CONTEXT(ctx)->map;
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLmatrix *mat = &ctx->Viewport.WindowMap;
+   GLfloat m[16];
 
    m[MAT_SX] =   mat->m[MAT_SX];
-   m[MAT_TX] =   mat->m[MAT_TX] - .5;
+   m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX - .5;
    m[MAT_SY] = (- mat->m[MAT_SY]);
-   m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->Height - .5;
+   m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->driDrawable->h + mmesa->drawY - .5;
    m[MAT_SZ] =   mat->m[MAT_SZ] * (1.0 / 0x10000);
    m[MAT_TZ] =   mat->m[MAT_TZ] * (1.0 / 0x10000);
 
@@ -388,13 +397,14 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
 {
    mgaVertexBufferPtr mgaVB = MGA_DRIVER_DATA(VB);
    GLcontext *ctx = VB->ctx;
-   GLfloat *m = MGA_CONTEXT(ctx)->map;
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLmatrix *mat = &ctx->Viewport.WindowMap;
+   GLfloat m[16];
 
    m[MAT_SX] =   mat->m[MAT_SX];
-   m[MAT_TX] =   mat->m[MAT_TX] - .5;
+   m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX - .5;
    m[MAT_SY] = (- mat->m[MAT_SY]);
-   m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->Height - .5;
+   m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->driDrawable->h + mmesa->drawY - .5;
    m[MAT_SZ] =   mat->m[MAT_SZ] * (1.0 / 0x10000);
    m[MAT_TZ] =   mat->m[MAT_TZ] * (1.0 / 0x10000);
 
@@ -427,24 +437,19 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
 #include "mgafasttmp.h"
 
 #define TYPE (MGA_TEX0_BIT)
-#define TAG(x) x##_TMU0
+#define TAG(x) x##_TEX0
 #include "mgafasttmp.h"
 
 #define TYPE (MGA_RGBA_BIT|MGA_TEX0_BIT)
-#define TAG(x) x##_RGBA_TMU0
+#define TAG(x) x##_RGBA_TEX0
 #include "mgafasttmp.h"
 
 #define TYPE (MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
-#define TAG(x) x##_RGBA_TMU0_TMU1
+#define TAG(x) x##_RGBA_TEX0_TEX1
 #include "mgafasttmp.h"
 
-/* This one *could* get away with sneaking tmu1 into the color and
- * specular slots, thus fitting inside a cache line.  Would be even
- * better if our warp code allowed us to send the smaller vertex to
- * the card.
- */
 #define TYPE (MGA_TEX0_BIT|MGA_TEX1_BIT)
-#define TAG(x) x##_TMU0_TMU1
+#define TAG(x) x##_TEX0_TEX1
 #include "mgafasttmp.h"
 
 
@@ -452,18 +457,18 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
  */
 static struct mga_fast_tab mgaFastTab[0x80];
 
-void mgaDDFastPathInit()
+void mgaDDFastPathInit( void )
 {
    mga_clip_render_init_elt();
-   mga_clip_render_init_immediate();
+   render_init_mga_smooth_indirect();
 
    mga_init_fastpath( &mgaFastTab[0] );
    mga_init_fastpath_RGBA( &mgaFastTab[MGA_RGBA_BIT] );
-   mga_init_fastpath_TMU0( &mgaFastTab[MGA_TEX0_BIT] );
-   mga_init_fastpath_RGBA_TMU0( &mgaFastTab[MGA_RGBA_BIT|MGA_TEX0_BIT] );
-   mga_init_fastpath_TMU0_TMU1( &mgaFastTab[MGA_TEX0_BIT|MGA_TEX1_BIT] );
-   mga_init_fastpath_RGBA_TMU0_TMU1( &mgaFastTab[MGA_RGBA_BIT|MGA_TEX0_BIT|
-						MGA_TEX1_BIT] );
+   mga_init_fastpath_TEX0( &mgaFastTab[MGA_TEX0_BIT] );
+   mga_init_fastpath_RGBA_TEX0( &mgaFastTab[MGA_RGBA_BIT|MGA_TEX0_BIT] );
+   mga_init_fastpath_TEX0_TEX1( &mgaFastTab[MGA_TEX0_BIT|MGA_TEX1_BIT] );
+   mga_init_fastpath_RGBA_TEX0_TEX1( &mgaFastTab[MGA_RGBA_BIT|MGA_TEX0_BIT|
+						  MGA_TEX1_BIT] );
 }
 
 #define VALID_SETUP (MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
@@ -493,7 +498,6 @@ void mgaDDFastPath( struct vertex_buffer *VB )
 
    if (VB->ClipOrMask) {
       if (!VB->ClipAndMask) {
-	 GLubyte tmp = VB->ClipOrMask;
 	 render_func *clip = mga_clip_render_tab_elt;
       
 	 mmesa->interp = tab->interp;
@@ -503,15 +507,18 @@ void mgaDDFastPath( struct vertex_buffer *VB )
 	 ctx->CVA.elt_mode = gl_reduce_prim[prim];
 	 VB->EltPtr = &(MGA_DRIVER_DATA(VB)->clipped_elements);
 
+	 LOCK_HARDWARE( mmesa );
 	 mga_project_clipped_vertices( VB );    /* clip->device space */
-
-	 VB->ClipOrMask = 0;
-	 mgaDDRenderElementsDirect( VB );        /* render using new list */
-	 VB->ClipOrMask = tmp;
+	 mga_render_elements_direct( VB );        /* render using new list */
+	 mgaFlushVerticesLocked( mmesa );
+	 UNLOCK_HARDWARE( mmesa );
       }
    } else {
+      LOCK_HARDWARE( mmesa );
       mga_project_vertices( VB );               /* clip->device space  */
-      mgaDDRenderElementsDirect( VB );           /* render using orig list */
+      mga_render_elements_direct( VB );           /* render using orig list */
+      mgaFlushVerticesLocked( mmesa );
+      UNLOCK_HARDWARE( mmesa );
    }
 
    /* This indicates that there is no cached data to reuse.  

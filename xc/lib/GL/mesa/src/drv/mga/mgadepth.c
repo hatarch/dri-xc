@@ -48,12 +48,15 @@
 /*
  * Return the address of the Z-buffer value for window coordinate (x,y):
  */
-#define Z_SETUP							\
-!  GLdepth *zbstart = (GLdepth *)mgaDB->ZBuffer->BufAddr;	\
-  GLint zbpitch = mgaDB->ZBuffer->Pitch;			\
-  GLint zbheight = mgaDB->ZBuffer->Height;
+#define Z_SETUP								\
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);				\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
+   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;			\
+   GLdepth *zbstart = (GLdepth *)(sPriv->pFB + mgaScreen->depthOffset);\
+   GLint zbpitch = mgaScreen->depthPitch
+
 #define Z_ADDRESS( X, Y )  \
-  (zbstart + zbpitch * (zbheight - (Y) - 1) + (X))
+  (zbstart + zbpitch * (Y) + (X))
 
 
 /**********************************************************************/
@@ -81,13 +84,13 @@ static GLuint mga_depth_test_span_generic( GLcontext* ctx,
 					   const GLdepth z[],
 					   GLubyte mask[] )
 {
-   Z_SETUP
+   Z_SETUP;
    GLdepth *zptr = Z_ADDRESS( x, y );
    GLubyte *m = mask;
    GLuint i;
    GLuint passed = 0;
 
-   BEGIN_BOARD_LOCK();
+   LOCK_HARDWARE(mmesa);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -296,7 +299,7 @@ static GLuint mga_depth_test_span_generic( GLcontext* ctx,
       default:
    }
 
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(mmesa);
 
    return passed;
 }
@@ -317,11 +320,11 @@ static void mga_depth_test_pixels_generic( GLcontext* ctx,
 					   const GLint x[], const GLint y[],
 					   const GLdepth z[], GLubyte mask[] )
 {
-   Z_SETUP
+   Z_SETUP;
    register GLdepth *zptr;
    register GLuint i;
 
-   BEGIN_BOARD_LOCK();
+   LOCK_HARDWARE(mmesa);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -546,7 +549,7 @@ static void mga_depth_test_pixels_generic( GLcontext* ctx,
       default:
     } 
 
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(mmesa);
 }
 
 
@@ -567,12 +570,12 @@ static void mga_read_depth_span_float( GLcontext* ctx,
 				       GLuint n, GLint x, GLint y, 
 				       GLfloat depth[] )
 {
-   Z_SETUP
+   Z_SETUP;
    GLdepth *zptr;
    GLfloat scale;
    GLuint i;
 
-   BEGIN_BOARD_LOCK();
+   LOCK_HARDWARE(mmesa);
 
    scale = 1.0F / DEPTH_SCALE;
 
@@ -588,7 +591,7 @@ static void mga_read_depth_span_float( GLcontext* ctx,
       }
    }
    
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(mmesa);
 }
 
 
@@ -604,10 +607,9 @@ static void mga_read_depth_span_int( GLcontext* ctx,
 				     GLuint n, GLint x, GLint y, 
 				     GLdepth depth[] )
 {
-   Z_SETUP
-      ;
+   Z_SETUP;
    
-   BEGIN_BOARD_LOCK();
+   LOCK_HARDWARE(mmesa);
       
    if (ctx->Buffer->Depth) {
       GLdepth *zptr = Z_ADDRESS( x, y );
@@ -620,7 +622,7 @@ static void mga_read_depth_span_int( GLcontext* ctx,
       }
    }
    
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(mmesa);
 }
 
 

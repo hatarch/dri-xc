@@ -1,10 +1,10 @@
 
-static inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
+static __inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
 				  GLuint e1, GLuint e2, GLuint pv )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint vertsize = mmmesa->vertsize;
-   mgaUI32 *wv = mgaAllocSecondaryBuffer(3 * vertsize);
+   GLuint vertsize = mmesa->vertsize;
+   mgaUI32 *wv = mgaAllocVertexDwords( mmesa, 3 * vertsize);
 
    struct vertex_buffer *VB = ctx->VB;
    mgaVertexPtr mgaVB = MGA_DRIVER_DATA(VB)->verts;
@@ -74,6 +74,7 @@ static inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
    mgaglx.c_triangles++;
 
    for (j = 0 ; j < 3 ; j++, wv += vertsize) {
+
       for (i = 0 ; i < vertsize ; i++)
 	 wv[i] = v[j]->ui[i];
 
@@ -101,6 +102,7 @@ static void TAG(quad)( GLcontext *ctx, GLuint v0,
 
 static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 {
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaVertexPtr mgaVB = MGA_DRIVER_DATA(ctx->VB)->verts;
    float width = ctx->Line.Width;
 
@@ -109,29 +111,30 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
       mgaVertex tmp1 = mgaVB[v1];
       *(int *)&tmp0.warp1.color = *(int *)&mgaVB[pv].warp1.color;
       *(int *)&tmp1.warp1.color = *(int *)&mgaVB[pv].warp1.color;
-      mga_draw_line( &tmp0, &tmp1, width );
+      mga_draw_line( mmesa, &tmp0, &tmp1, width );
    }
    else
-      mga_draw_line( &mgaVB[v0], &mgaVB[v1], width );
+      mga_draw_line( mmesa, &mgaVB[v0], &mgaVB[v1], width );
 }
 
 
 static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 {
-   int i;
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    struct vertex_buffer *VB = ctx->VB;
    mgaVertexPtr mgaVB = MGA_DRIVER_DATA(VB)->verts;
    GLfloat sz = ctx->Point.Size * .5;
+   int i;
 
    for(i=first;i<=last;i++) 
       if(VB->ClipMask[i]==0) 
-	 mga_draw_point( &mgaVB[i], sz );
+	 mga_draw_point( mmesa, &mgaVB[i], sz );
 }
 
 #endif
 
 
-static void TAG(init)()
+static void TAG(init)( void )
 {
    tri_tab[IND] = TAG(triangle);
    quad_tab[IND] = TAG(quad);

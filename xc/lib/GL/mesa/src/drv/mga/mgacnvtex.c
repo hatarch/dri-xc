@@ -27,7 +27,6 @@
  */
 
 
-#include "xsmesaP.h"
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -37,13 +36,6 @@
 #include "mgalib.h"
 #include "mgatex.h"
 
-#if defined(USE_MMX_ASM)
-#include "mmx.h"
-#endif
-
-#include "X86/common_x86asm.h"
-
-#include "glx_config.h"
 
 /*
  * mgaConvertTexture
@@ -59,7 +51,6 @@ void mgaConvertTexture( mgaUI32 *destPtr, int texelBytes,
 	mgaUI8		*src;
 	int stride;
 	
-	//mgaMsg( 0, "texture convert\n" );
 	/* FIXME: g400 luminance_alpha internal format */
 	switch (texelBytes) {
 	  case 1:

@@ -1,5 +1,5 @@
 /*
- * GLX Hardware Device Driver for Matrox MGA G200/G400
+ * DRI Hardware Device Driver for G200/G400
  * Copyright (C) 1999 Keith Whitwell
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -22,6 +22,8 @@
  *
  */
 
+
+
 /* The first part of setup is applied to all vertices, clipped or
  * unclipped.  This data will be used for clipping, and then all
  * vertices with a zero clipmask will be projected to device space.
@@ -31,15 +33,13 @@
  * performance factor, and that multiple loops mean multiple cache
  * misses....
  */
-void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
+static void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
 {
    GLcontext *ctx = VB->ctx;
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    const GLfloat * const m = ctx->ModelProjectMatrix.m;
    GLuint start = VB->CopyStart;
    GLuint count = VB->Count;
    GLuint i;
-
 
    gl_xform_points3_v16_general(MGA_DRIVER_DATA(VB)->verts[start].f,
 				m, 
@@ -62,16 +62,13 @@ void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
     * the pointers are valid addresses even when not enabled.
     */
    if (TYPE) {
-      GLuint t0 = mmesa->tmu_source[0];
-      GLuint t1 = mmesa->tmu_source[1];
-
       GLubyte *color = VB->ColorPtr->start;
-      GLfloat *tmu0_data = VB->TexCoordPtr[t0]->start;
-      GLfloat *tmu1_data = VB->TexCoordPtr[t1]->start;
+      GLfloat *tex0_data = VB->TexCoordPtr[0]->start;
+      GLfloat *tex1_data = VB->TexCoordPtr[1]->start;
 
       GLuint color_stride = VB->ColorPtr->stride;
-      GLuint tmu0_stride = VB->TexCoordPtr[t0]->stride;
-      GLuint tmu1_stride = VB->TexCoordPtr[t1]->stride;
+      GLuint tex0_stride = VB->TexCoordPtr[0]->stride;
+      GLuint tex1_stride = VB->TexCoordPtr[1]->stride;
 
       GLfloat *f = MGA_DRIVER_DATA(VB)->verts[start].f;
 
@@ -85,14 +82,14 @@ void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
 	    b[CLIP_UBYTE_A] = col[3];
 	 }
 	 if (TYPE & MGA_TEX0_BIT) {
-	    f[CLIP_S0] = tmu0_data[0];
-	    f[CLIP_T0] = tmu0_data[1];
-	    STRIDE_F(tmu0_data, tmu0_stride);
+	    f[CLIP_S0] = tex0_data[0];
+	    f[CLIP_T0] = tex0_data[1];
+	    STRIDE_F(tex0_data, tex0_stride);
 	 }
 	 if (TYPE & MGA_TEX1_BIT) {
-	    f[CLIP_S1] = tmu1_data[0];
-	    f[CLIP_T1] = tmu1_data[1];
-	    STRIDE_F(tmu1_data, tmu1_stride);
+	    f[CLIP_S1] = tex1_data[0];
+	    f[CLIP_T1] = tex1_data[1];
+	    STRIDE_F(tex1_data, tex1_stride);
 	 }
       }
    }
@@ -100,6 +97,7 @@ void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
    MGA_DRIVER_DATA(VB)->clipped_elements.count = start;
    MGA_DRIVER_DATA(VB)->last_vert = count;
 }
+
 
 /* Changed to just put the interp func instead of the whole clip
  * routine into the header.  Less code and better chance of doing some

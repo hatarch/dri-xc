@@ -35,7 +35,6 @@
 
 #include "mm.h"
 #include "mgalib.h"
-#include "mgaglx.h"
 #include "mgaclear.h"
 #include "mgadd.h"
 #include "mgadepth.h"
@@ -45,10 +44,10 @@
 #include "mgatex.h"
 #include "mgatris.h"
 #include "mgavb.h"
+#include "mgapipeline.h"
 #include "extensions.h"
 #include "vb.h"
 #include "dd.h"
-#include "mgapixel.h"
 
 
 
@@ -59,12 +58,13 @@
 
 static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 {
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    switch (name) {
    case GL_VENDOR:
       return "Utah GLX";
    case GL_RENDERER:
-      if (MGA_IS_G200()) return "GLX-MGA-G200";
-      if (MGA_IS_G400()) return "GLX-MGA-G400";
+      if (MGA_IS_G200(mmesa)) return "GLX-MGA-G200";
+      if (MGA_IS_G400(mmesa)) return "GLX-MGA-G400";
       return "GLX-MGA";
    default:
       return 0;
@@ -84,20 +84,25 @@ static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
 }
 
 
+static void mgaBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);  
+   
+/*     LOCK_HARDWARE( mmesa ); */
+   *width = mmesa->driDrawable->w;
+   *height = mmesa->driDrawable->h;
+/*     UNLOCK_HARDWARE( mmesa ); */
+}
+
 void mgaDDExtensionsInit( GLcontext *ctx )
 {
-   /* CVA only available for direct contexts.
-    */
-   if (__glx_is_server) 
-      gl_extensions_disable( ctx, "GL_EXT_compiled_vertex_array" );
-
    /* paletted_textures currently doesn't work, but we could fix them later */
-      gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-      gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
+   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
+   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
 
    /* Support multitexture only on the g400.
     */
-   if (!MGA_IS_G400()) 
+   if (!MGA_IS_G400(MGA_CONTEXT(ctx))) 
    {
       gl_extensions_disable( ctx, "GL_EXT_multitexture" );
       gl_extensions_disable( ctx, "GL_SGIS_multitexture" );
@@ -106,7 +111,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Turn on texenv_add for the G400.
     */
-   if (MGA_IS_G400())
+   if (MGA_IS_G400(MGA_CONTEXT(ctx)))
    {
       gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
    }
@@ -128,38 +133,14 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
 
 
-/*
- * mga_setup_DD_pointers
- * This is called at initialization time, and on each state change
- * after hardware acceleration has been disabled.
- */
-void mga_setup_DD_pointers( GLcontext *ctx ) {
 
-   mgaDDInitStatePointers(ctx);
-  
+
+void mgaDDInitDriverFuncs( GLcontext *ctx )
+{
+   ctx->Driver.GetBufferSize = mgaBufferSize;
    ctx->Driver.GetString = mgaDDGetString;
-   ctx->Driver.UpdateState = mgaDDUpdateState;
+   ctx->Driver.GetParameteri = mgaGetParameteri;
    ctx->Driver.RegisterVB = mgaDDRegisterVB;
    ctx->Driver.UnregisterVB = mgaDDUnregisterVB;
-   ctx->Driver.Clear = mgaClear;
-   ctx->Driver.GetParameteri = mgaGetParameteri;
-   ctx->Driver.TexEnv = mgaTexEnv;
-   ctx->Driver.TexImage = mgaTexImage;
-   ctx->Driver.TexSubImage = mgaTexSubImage;
-   ctx->Driver.BindTexture = mgaBindTexture;
-   ctx->Driver.DeleteTexture = mgaDeleteTexture;
-   ctx->Driver.TexParameter = mgaTexParameter;
-   ctx->Driver.UpdateTexturePalette = mgaUpdateTexturePalette;
-   ctx->Driver.IsTextureResident = mgaIsTextureResident;
-
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL|
-			       DD_TRI_LIGHT_TWOSIDE|
-			       DD_TRI_OFFSET);
-				      
-   mgaDDInitSpans( ctx );
-   mgaDDInitDepthFuncs( ctx );
-  
-   /* Also do the normal GL state-change checks.
-    */
-   mgaDDUpdateState( ctx );
+   ctx->Driver.BuildPrecalcPipeline = mgaDDBuildPrecalcPipeline;
 }

@@ -35,7 +35,6 @@
 #include "mgatris.h"
 #include "mgavb.h"
 #include "mgalog.h"
-#include "xsmesaP.h"
 
 
 static void mga_null_quad( GLcontext *ctx, GLuint v0,
@@ -65,7 +64,7 @@ static quad_func     quad_tab[0x20];
 static line_func     line_tab[0x20];  
 static points_func   points_tab[0x20];
 
-void mgaPrintRenderState( const char *msg, GLuint state )
+static void mgaPrintRenderState( const char *msg, GLuint state )
 {
    mgaMsg(1, "%s: (%x) %s%s%s%s%s%s\n",
 	   msg, state,

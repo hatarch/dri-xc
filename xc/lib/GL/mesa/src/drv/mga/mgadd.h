@@ -30,9 +30,7 @@
 
 #include "context.h"
 
-void mgaDDRegisterVB( struct vertex_buffer *VB );
-void mgaDDFastPath( struct vertex_buffer *VB );
-void mgaDDFastPathInit( void );
+void mgaDDInitDriverFuncs( GLcontext *ctx );
 void mgaDDExtensionsInit( GLcontext *ctx );
 
 #endif

@@ -16,7 +16,8 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/mga \
-		-I../../../include -I../.. -I../../X -I../common
+		-I../../../include -I../.. -I../../X -I../common \
+	        -I$(XF86OSSRC)/linux/drm/kernel
 #endif
 
 MESA_INCLUDES = -I. -I.. -I../../include
@@ -28,15 +29,15 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		-I/usr/include/glide
       DRISRCS = mgaclear.c mgacnvtex.c mgadd.c mgadepth.c	\
 		mgafastpath.c					\
-		mgaglx.c mgapipeline.c mgapixel.c mgarender.c	\
-		mgaspan.c mgastate.c mgaswap.c mgatex.c		\
-		mgatris.c mgavb.c mgawarp.c
+		mgapipeline.c	\
+		mgaspan.c mgastate.c mgatex.c		\
+		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c
 
       DRIOBJS = mgaclear.o mgacnvtex.o mgadd.o mgadepth.o	\
 		mgafastpath.o					\
-		mgaglx.o mgapipeline.o mgapixel.o mgarender.o	\
-		mgaspan.o mgastate.o mgaswap.o mgatex.o		\
-		mgatris.o mgavb.o mgawarp.o
+		mgapipeline.o	\
+		mgaspan.o mgastate.o mgatex.o		\
+		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o
 
 
 	 SRCS = $(DRISRCS) 

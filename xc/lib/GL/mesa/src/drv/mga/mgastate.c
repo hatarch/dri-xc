@@ -1,16 +1,13 @@
 
 #include <stdio.h>
 
-#include "xsmesaP.h"
 
 #include "types.h"
 #include "pb.h"
 #include "dd.h"
 
-#include "glx_log.h"
 #include "mm.h"
 #include "mgalib.h"
-#include "mgaglx.h"
 #include "mgadd.h"
 #include "mgastate.h"
 #include "mgadepth.h"
@@ -18,8 +15,8 @@
 #include "mgalog.h"
 #include "mgavb.h"
 #include "mgatris.h"
-
-
+#include "mgaregs.h"
+#include "mga_drm_public.h"
 
 static void mgaUpdateZMode(const GLcontext *ctx)
 {
@@ -55,10 +52,9 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       zmode |= DC_zmode_nozcmp | DC_atype_i;
    }
 
-   mmesa->Setup[MGA_SETUP_DWGCTL] &= DC_zmode_MASK & DC_atype_MASK;
-   mmesa->Setup[MGA_SETUP_DWGCTL] |= zmode;
-
-   mmesa->reg_dirty |= (1<<MGA_SETUP_DWGCTL);
+   mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_zmode_MASK & DC_atype_MASK;
+   mmesa->Setup[MGA_CTXREG_DWGCTL] |= zmode;
+   mmesa->dirty |= MGA_UPLOAD_CTX;
 }
 
 
@@ -126,15 +122,14 @@ static void mgaUpdateFogAttrib( GLcontext *ctx )
 				   (mgaUI8)(ctx->Fog.Color[1]*255.0F), 
 				   (mgaUI8)(ctx->Fog.Color[2]*255.0F));
 
-   if (color != mmesa->Setup[MGA_SETUP_FOGCOLOR]) {
-      mmesa->Setup[MGA_SETUP_FOGCOLOR] = color;
-      mmesa->reg_dirty |= (1<<MGA_SETUP_FOGCOLOR);
-   }
+   if (color != mmesa->Setup[MGA_CTXREG_FOGCOLOR]) 
+      mmesa->Setup[MGA_CTXREG_FOGCOLOR] = color;
 
-   mmesa->DB->Setup[MGA_SETUP_MACCESS] &= ~MA_fogen_enable;
+   mmesa->Setup[MGA_CTXREG_MACCESS] &= ~MA_fogen_enable;
    if (ctx->FogMode == FOG_FRAGMENT) 
-      mmesa->DB->Setup[MGA_SETUP_MACCESS] |= MA_fogen_enable;
-   mmesa->reg_dirty |= (1<<MGA_SETUP_MACCESS);
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_fogen_enable;
+
+   mmesa->dirty |= MGA_UPLOAD_CTX;
 }
 
 static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
@@ -152,14 +147,11 @@ static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 
 static void mgaUpdateAlphaMode(GLcontext *ctx)
 {
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			
-   i810ScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;	
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int a = 0;
 
    /* determine source of alpha for blending and testing */
-   if ( !ctx->Texture.Enabled || (mmesa->SoftwareFallback & FALLBACK_TEXTURE)) 
+   if ( !ctx->Texture.Enabled || (mmesa->Fallback & MGA_FALLBACK_TEXTURE)) 
       a |= AC_alphasel_diffused;
    else {
       switch (ctx->Texture.Unit[0].EnvMode) {
@@ -227,13 +219,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       case GL_ONE_MINUS_SRC_ALPHA:
 	 a |= AC_src_om_src_alpha; break;
       case GL_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (0) /*(mgaScreen->Attrib & MGA_PF_HASALPHA)*/
 	    a |= AC_src_dst_alpha;
 	 else
 	    a |= AC_src_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (0) /*(mgaScreen->Attrib & MGA_PF_HASALPHA)*/
 	    a |= AC_src_om_dst_alpha; 
 	 else 
 	    a |= AC_src_zero;
@@ -258,13 +250,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       case GL_ONE_MINUS_SRC_COLOR:
 	 a |= AC_dst_om_src_color; break;
       case GL_DST_ALPHA:
-	 if (mgaDB->Attrib & MGA_PF_HASALPHA)
+	 if (0) /*(mgaDB->Attrib & MGA_PF_HASALPHA)*/
 	    a |= AC_dst_dst_alpha;
 	 else
 	    a |= AC_dst_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (0) /*(mgaScreen->Attrib & MGA_PF_HASALPHA)*/
 	    a |= AC_dst_om_dst_alpha;
 	 else
 	    a |= AC_dst_zero;
@@ -275,13 +267,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       a |= AC_src_one|AC_dst_zero;
    }
 
-   mmesa->Setup[MGA_SETUP_ALPHACTRL] = (AC_amode_alpha_channel | 
+   mmesa->Setup[MGA_CTXREG_ALPHACTRL] = (AC_amode_alpha_channel | 
 					AC_astipple_disable | 
 					AC_aten_disable | 
 					AC_atmode_noacmp | 
 					a);
  
-   mmesa->reg_dirty |= 1<<MGA_SETUP_ALPHACTRL;
+   mmesa->dirty |= MGA_UPLOAD_CTX;
 }
 
 
@@ -292,14 +284,16 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 
 static void mgaUpdateClipping(const GLcontext *ctx)
 {
+#if 0
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	
    int x1,x2,y1,y2;
 
    if ( ctx->Scissor.Enabled) {
       x1 = ctx->Scissor.X;
       x2 = ctx->Scissor.X + ctx->Scissor.Width - 1;
-      y1 = mgaDB->Height - ctx->Scissor.Y - ctx->Scissor.Height;
-      y2 = mgaDB->Height - ctx->Scissor.Y - 1;
+      y1 = dPriv->Height - ctx->Scissor.Y - ctx->Scissor.Height;
+      y2 = dPriv->Height - ctx->Scissor.Y - 1;
    } else {
       x1 = 0;
       y1 = 0;
@@ -318,15 +312,14 @@ static void mgaUpdateClipping(const GLcontext *ctx)
    }
 
 
-   mmesa->Setup[MGA_SETUP_CXBNDRY] = (MGA_FIELD(CXB_cxright,x2) | 
+   mmesa->Setup[MGA_CTXREG_CXBNDRY] = (MGA_FIELD(CXB_cxright,x2) | 
 				      MGA_FIELD(CXB_cxleft,x1));
-   mmesa->Setup[MGA_SETUP_YTOP] = y1*mgaDB->Pitch;
-   mmesa->Setup[MGA_SETUP_YBOT] = y2*mgaDB->Pitch;
+   mmesa->Setup[MGA_CTXREG_YTOP] = y1*mgaDB->Pitch;
+   mmesa->Setup[MGA_CTXREG_YBOT] = y2*mgaDB->Pitch;
 
 
-   mmesa->reg_dirty |= ((1<<MGA_SETUP_CXBNDRY) |
-			 (1<<MGA_SETUP_YTOP) |
-			 (1<<MGA_SETUP_YBOT));
+   mmesa->dirty |= MGA_UPLOAD_CTX;
+#endif
 }
 
 
@@ -334,6 +327,68 @@ static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 			  GLsizei w, GLsizei h )
 {
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_CLIP;
+}
+
+
+/* ======================================================================
+ * New stuff for DRI state.
+ */
+
+static void mgaDDDither(GLcontext *ctx, GLboolean enable)
+{
+}
+
+
+static GLboolean mgaDDSetBuffer(GLcontext *ctx, GLenum mode )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   mmesa->Fallback &= ~MGA_FALLBACK_BUFFER;
+
+   if (mode == GL_FRONT_LEFT) 
+   {
+      mmesa->drawOffset = mmesa->mgaScreen->fbOffset;
+      mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->fbOffset;
+      mmesa->dirty |= MGA_UPLOAD_CTX;
+      mgaXMesaSetFrontClipRects( mmesa );
+      return GL_TRUE;
+   } 
+   else if (mode == GL_BACK_LEFT) 
+   {
+      mmesa->drawOffset = mmesa->mgaScreen->backOffset;
+      mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->backOffset;
+      mmesa->dirty |= MGA_UPLOAD_CTX;
+      mgaXMesaSetBackClipRects( mmesa );
+      return GL_TRUE;
+   }
+   else 
+   {
+      mmesa->Fallback |= MGA_FALLBACK_BUFFER;
+      return GL_FALSE;
+   }
+}
+
+
+
+static void mgaDDSetColor(GLcontext *ctx, 
+			   GLubyte r, GLubyte g,
+			   GLubyte b, GLubyte a )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   mmesa->MonoColor = mgaPackColor( mmesa->mgaScreen->fbFormat,
+				      r, g, b, a );
+}
+
+
+static void mgaDDClearColor(GLcontext *ctx, 
+			     GLubyte r, GLubyte g,
+			     GLubyte b, GLubyte a )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->fbFormat,
+				      r, g, b, a );
 }
 
 
@@ -346,7 +401,7 @@ static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 #define _CULL_POSITIVE (1<<11)
 
 
-void mgaUpdateCull( GLcontext *ctx )
+static void mgaUpdateCull( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint mode = _CULL_DISABLE;
@@ -364,20 +419,16 @@ void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
    }
 
-   mmesa->Setup[MGA_SETUP_WFLAG] = mode;
-   mmesa->reg_dirty |= (1<<MGA_SETUP_WFLAG);
+   mmesa->Setup[MGA_CTXREG_WFLAG] = mode;
+   mmesa->dirty |= MGA_UPLOAD_CTX;
 }
 
 
-static void mgaDDCullFace(GLcontext *ctx, GLenum mode)
+static void mgaDDCullFaceFrontFace(GLcontext *ctx, GLenum mode)
 {
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_CULL;
 }
 
-static void mgaDDFrontFace(GLcontext *ctx, GLenum mode)
-{
-   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_CULL;
-}
 
 
 
@@ -392,9 +443,7 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
 				GLboolean b, GLboolean a )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			
-   mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;	
+   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	
 
 
    GLuint mask = mgaPackColor(mgaScreen->Attrib,
@@ -411,13 +460,70 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
       break;
    }
 
-   if (mmesa->Setup[MGA_SETUP_PLNWT] != mask) {
-      mmesa->Setup[MGA_SETUP_PLNWT] = mask;      
+   if (mmesa->Setup[MGA_CTXREG_PLNWT] != mask) {
+      mmesa->Setup[MGA_CTXREG_PLNWT] = mask;      
       MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK; 
-      mmesa->Setup[MGA_SETUP__dirty] |= (1<<MGA_SETUP_PLNWT);
+      mmesa->dirty |= MGA_UPLOAD_CTX;
    }
 
    return 1;
+}
+
+/* =============================================================
+ */
+
+
+
+
+static void mgaDDPrintDirty( const char *msg, GLuint state )
+{
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s\n",	   
+	   msg,
+	   (unsigned int) state,
+	   (state & MGA_REQUIRE_QUIESCENT) ? "req-quiescent, " : "",
+	   (state & MGA_UPLOAD_TEX0IMAGE)  ? "upload-tex0-img, " : "",
+	   (state & MGA_UPLOAD_TEX1IMAGE)  ? "upload-tex1-img, " : "",
+	   (state & MGA_UPLOAD_CTX)        ? "upload-ctx, " : "",
+	   (state & MGA_UPLOAD_TEX0)       ? "upload-tex0, " : "",
+	   (state & MGA_UPLOAD_TEX1)       ? "upload-tex1, " : ""
+	   );
+}
+
+
+/* Push the state into the sarea and/or texture memory.
+ */
+void mgaEmitHwStateLocked( mgaContextPtr mmesa )
+{
+   if (MGA_DEBUG & MGA_DEBUG_VERBOSE_MSG)
+      mgaDDPrintDirty( "mgaEmitHwStateLocked", mmesa->dirty );
+
+   if ((mmesa->dirty & MGA_UPLOAD_TEX0IMAGE) && mmesa->CurrentTexObj[0])
+      mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[0]);
+   
+   if ((mmesa->dirty & MGA_UPLOAD_TEX1IMAGE) && mmesa->CurrentTexObj[1])
+      mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[1]);
+  
+   if (mmesa->dirty & MGA_UPLOAD_CTX) {
+      memcpy( mmesa->sarea->ContextState, 
+	      mmesa->Setup,
+	      sizeof(mmesa->Setup));
+
+      if (mmesa->CurrentTexObj[0])
+	 memcpy(mmesa->sarea->TexState[0],
+		mmesa->CurrentTexObj[0]->Setup,
+		sizeof(mmesa->sarea->TexState[0]));
+
+      if (mmesa->CurrentTexObj[1])
+	 memcpy(mmesa->sarea->TexState[1],
+		mmesa->CurrentTexObj[1]->Setup,
+		sizeof(mmesa->sarea->TexState[1]));
+   }
+
+   if (mmesa->dirty & MGA_UPLOAD_PIPE) 
+      mmesa->sarea->WarpPipe = mmesa->setupindex & MGA_WARP_T2GZSAF;
+      
+   mmesa->sarea->dirty |= mmesa->dirty;
+   mmesa->dirty = 0;
 }
 
 
@@ -463,21 +569,17 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 /* Just need to note that it has changed - the kernel will do the
  * upload the next time we fire a dma buffer.
  */
-void mgaWarpUpdateState( GLcontext *ctx )
+static void mgaWarpUpdateState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int index = mmesa->setupindex;
  
    index &= ~(MGA_WIN_BIT|MGA_TEX0_BIT|MGA_RGBA_BIT);
-   index |= (mgaglx.warp_residual_pipe & MGA_ALPHA_BIT);
-   mgaglx.warp_residual_pipe |= index;
+   index |= MGA_ALPHA_BIT;
 
-   if (mgaglx.warp_no_pipe_swaps)
-      index = MGA_WARP_TGZA;
-
-   if (index != mgaglx.warp_index)
+   if (index != mmesa->warp_pipe)
    {
-      mgaglx.warp_index = index;
+      mmesa->warp_pipe = index;
       mmesa->new_state |= MGA_NEW_WARP;
    }
 }
@@ -509,85 +611,51 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 
    if (new_state) 
    {
-      mgaMsg( 15, "mgaDDUpdateHwState\n" );
-      
       mmesa->new_state = 0;
-      mgaFlushVertexDma();
+
+      /* Emit any vertices for the current state.  This will also
+       * push the current state into the sarea.
+       */
+/*        mgaFlushVertices( mmesa ); */
 
       if (MESA_VERBOSE&VERBOSE_DRIVER)
 	 mgaDDPrintState("UpdateHwState", new_state);
 
-      
-      /* Trying to do this in every DMAADVANCE led to some hairy problems.
-       * Think 'MGA_DEBUG_NEARLY_ALWAYS_SYNC' as a good approximation...
-       */
-      if (MGA_DEBUG&MGA_DEBUG_ALWAYS_SYNC)
-	 if (dma_buffer->primaryDwords)
-	    mgaDmaFinish();
-
       if (new_state & MGA_NEW_DEPTH)
       {
-        mgaUpdateZMode(ctx);
-	mgaDDInitDepthFuncs(ctx);
+	 mgaUpdateZMode(ctx);
+	 mgaDDInitDepthFuncs(ctx);
       }
 
       if (new_state & MGA_NEW_ALPHA)
-        mgaUpdateAlphaMode(ctx);
+	 mgaUpdateAlphaMode(ctx);
 
       if (new_state & MGA_NEW_FOG)
-        mgaUpdateFogAttrib(ctx);
+	 mgaUpdateFogAttrib(ctx);
 
       if (new_state & MGA_NEW_CLIP)
-        mgaUpdateClipping(ctx);
+	 mgaUpdateClipping(ctx);
 
       if (new_state & (MGA_NEW_WARP|MGA_NEW_CULL))
 	 mgaUpdateCull(ctx);
 
       if (new_state & (MGA_NEW_WARP|MGA_NEW_TEXTURE))
-	  mgaUpdateTextureState(ctx);
+	 mgaUpdateTextureState(ctx);
 
-      if (new_state & MGA_NEW_CONTEXT)
-	 mmesa->reg_dirty = ~0;
-
-      if (mmesa->reg_dirty)
-	 mgaUpdateRegs( mmesa->reg_dirty );
-            
       mmesa->new_state = 0; /* tex uploads scribble newstate */
-      mgaglx.warp_serieStart = mgaAllocSecondaryBuffer(0);
    }
 }
 
 
 
-void mgaDDInitStatePointers(GLcontext *ctx)
-{
-   ctx->Driver.Enable = mgaDDEnable;
-   ctx->Driver.LightModelfv = mgaDDLightModelfv;
-   ctx->Driver.AlphaFunc = mgaDDAlphaFunc;
-   ctx->Driver.BlendEquation = mgaDDBlendEquation;
-   ctx->Driver.BlendFunc = mgaDDBlendFunc;
-   ctx->Driver.BlendFuncSeparate = mgaDDBlendFuncSeparate;
-   ctx->Driver.DepthFunc = mgaDDDepthFunc;
-   ctx->Driver.DepthMask = mgaDDDepthMask;
-   ctx->Driver.Fogfv = mgaDDFogfv;
-   ctx->Driver.Scissor = mgaDDScissor;
-   ctx->Driver.CullFace = mgaDDCullFace;
-   ctx->Driver.FrontFace = mgaDDFrontFace;
-   ctx->Driver.ShadeModel = mgaDDShadeModel;
-   ctx->Driver.ColorMask = mgaDDColorMask;
-   ctx->Driver.ReducedPrimitiveChange = mgaDDReducedPrimitiveChange;
-   ctx->Driver.RenderStart = mgaDDUpdateHwState; 
-   ctx->Driver.RenderFinish = 0; 
-}
+
 
 
 
 void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
-   mgaFlushVertexDma();
+   mgaFlushVertices( MGA_CONTEXT(ctx) );
    mgaUpdateCull(ctx);
-   mgaUpdateRegs(ctx);
-   mgaglx.warp_serieStart = mgaAllocSecondaryBuffer(0);
 }
 
 
@@ -600,11 +668,6 @@ void mgaDDUpdateState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaglx.c_setupPointers++;
-
-   /* Find a better way to do this.
-    */
-   if ( !mgaCanUseHardware(ctx) ) 
-      return;
    
    if (ctx->NewState & INTERESTED) {
       mgaDDChooseRenderState(ctx);  
@@ -617,10 +680,44 @@ void mgaDDUpdateState( GLcontext *ctx )
    if (MGA_CONTEXT(ctx)->new_state & MGA_NEW_TEXTURE)
       mgaDDUpdateHwState( ctx );
 
-   if (!mmesa->SoftwareFallback || mgaglx.noFallback) {
+   if (!mmesa->Fallback || mgaglx.noFallback) {
       ctx->Driver.PointsFunc=mmesa->PointsFunc;
       ctx->Driver.LineFunc=mmesa->LineFunc;
       ctx->Driver.TriangleFunc=mmesa->TriangleFunc;
       ctx->Driver.QuadFunc=mmesa->QuadFunc;
    }
 }
+
+
+void mgaDDInitStateFuncs( GLcontext *ctx )
+{
+   ctx->Driver.UpdateState = mgaDDUpdateState;
+   ctx->Driver.Enable = mgaDDEnable;
+   ctx->Driver.LightModelfv = mgaDDLightModelfv;
+   ctx->Driver.AlphaFunc = mgaDDAlphaFunc;
+   ctx->Driver.BlendEquation = mgaDDBlendEquation;
+   ctx->Driver.BlendFunc = mgaDDBlendFunc;
+   ctx->Driver.BlendFuncSeparate = mgaDDBlendFuncSeparate;
+   ctx->Driver.DepthFunc = mgaDDDepthFunc;
+   ctx->Driver.DepthMask = mgaDDDepthMask;
+   ctx->Driver.Fogfv = mgaDDFogfv;
+   ctx->Driver.Scissor = mgaDDScissor;
+   ctx->Driver.ShadeModel = mgaDDShadeModel;
+   ctx->Driver.CullFace = mgaDDCullFaceFrontFace;
+   ctx->Driver.FrontFace = mgaDDCullFaceFrontFace;
+   ctx->Driver.ColorMask = mgaDDColorMask;
+   ctx->Driver.ReducedPrimitiveChange = mgaDDReducedPrimitiveChange;
+   ctx->Driver.RenderStart = mgaDDUpdateHwState; 
+   ctx->Driver.RenderFinish = 0; 
+
+   ctx->Driver.SetBuffer = mgaDDSetBuffer;
+   ctx->Driver.Color = mgaDDSetColor;
+   ctx->Driver.ClearColor = mgaDDClearColor;
+   ctx->Driver.Dither = mgaDDDither;
+
+   ctx->Driver.Index = 0;
+   ctx->Driver.ClearIndex = 0;
+   ctx->Driver.IndexMask = 0;
+
+}
+

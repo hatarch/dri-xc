@@ -36,37 +36,9 @@
 #include "mgadma.h"
 #include "mgatex.h"
 #include "mgalog.h"
+#include "mgaregs.h"
 
-#include "glx_config.h"
-
-/*
-
-NOTES:
-
-Should we use 555 internal format instead of 565?  OpenGL doesn't
-specify a 565 internal format, but it does give a bit more precision
-at the expense of losing true greys.
-
-We don't update the mesa texture object internal formats on images yet.
-
-Single byte GL_LUMINANCE textures could be supported on G200 by having a driver
-level greyscale texture palette if we ever care.
-
-4 bit paletted textures could be supported if we ever care.
-
-If the G400 or future cards have significantly faster texturing from
-local memory, it would be possible to use dma memory as a secondary
-cache to allow texture swapping to be done with out-of-line secondary
-dma. (wouldn't work with PIO)
-
-An extension could be implemented for the mga textrans functionality.
-An extension could be implemented for the mga filter threshold functionality.
-Are all the texture environments and texture types handled correctly?
-G400 can support 2048 size textures if we code for it.
-G400 anisotropic filtering should be supported with an extension.
-G400 can support full mip levels instead of just 5 if we code for it.
-
-*/
+#include "simple_list.h"
 
 
 /*
@@ -74,60 +46,141 @@ G400 can support full mip levels instead of just 5 if we code for it.
  * Free all memory associated with a texture and NULL any pointers
  * to it.
  */
-static void mgaDestroyTexObj( mgaContextPtr ctx, mgaTextureObjectPtr t ) {
+static void mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t ) {
 	int	i;
-	mgaTextureObjectPtr	p,prev;
 
-	mgaMsg( 10,"mgaDestroyTexObj( %p )\n", t->tObj );
-	
- 	if ( !t ) {
-  		return;
-  	}
-  	
- 	if ( t->magic != MGA_TEXTURE_OBJECT_MAGIC ) {
- 		mgaError( "mgaDestroyTexObj: "
-			  "t->magic != MGA_TEXTURE_OBJECT_MAGIC\n" );
-		return;
-	}
-
+ 	if ( !t ) return;
+  	  	
 	/* free the texture memory */
-	mmFreeMem( t->memBlock );
+	mmFreeMem( t->MemBlock );
  
  	/* free mesa's link */   
 	t->tObj->DriverData = NULL;
 
 	/* see if it was the driver's current object */
 	for ( i = 0 ; i < 2 ; i++ ) {
-		if ( mgaglx.currentTextureObject[i] == t ) {
-			mgaMsg( 10, "mgaDestroyTexObj: destroyed current\n" );
-			mgaglx.currentTextureObject[i] = NULL;
+		if ( mmesa->CurrentTexObj[i] == t ) {
+			mmesa->CurrentTexObj[i] = NULL;
 		}  
 	}
-	if ( mgaglx.currentTexturePalette == t->Palette ) {
-		mgaglx.currentTexturePalette = NULL;
-	}
 	
-	/* remove from the driver texobj list */
-	p = mgaglx.TexObjList;
-	prev = NULL;
-	while( p ) {
-		if (p == t) {
-			if ( prev ) {
-				prev->next = t->next;
-			} else {
-				mgaglx.TexObjList = t->next;
-			}
-    			break;
-    		}
-		prev = p;
-		p = p->next;
+	remove_from_list(t);
+	free( t );
+}
+
+static void mgaSwapOutTexObj(mgaContextPtr mmesa, mgaTextureObjectPtr t)
+{
+	if (t->MemBlock) {
+		mmFreeMem(t->MemBlock);
+		t->MemBlock = 0;      
 	}
 
-	/* clear magic to catch any bad future references */
-	t->magic = 0;
-	
-	/* free the structure */
-	free( t );
+	t->dirty_images = ~0;
+	move_to_tail(&(mmesa->SwappedOut), t);
+}
+
+
+void mgaResetGlobalLRU( mgaContextPtr mmesa )
+{
+   mgaTexRegion *list = mmesa->sarea->texList;
+   int sz = 1 << mmesa->mgaScreen->logTextureGranularity;
+   int i;
+
+   /* (Re)initialize the global circular LRU list.  The last element
+    * in the array (MGA_NR_TEX_REGIONS) is the sentinal.  Keeping it
+    * at the end of the array allows it to be addressed rationally
+    * when looking up objects at a particular location in texture
+    * memory.  
+    */
+   for (i = 0 ; (i+1) * sz < mmesa->mgaScreen->textureSize ; i++) {
+      list[i].prev = i-1;
+      list[i].next = i+1;
+      list[i].age = 0;
+   }
+
+   i--;
+   list[0].prev = MGA_NR_TEX_REGIONS;
+   list[i].prev = i-1;
+   list[i].next = MGA_NR_TEX_REGIONS;
+   list[MGA_NR_TEX_REGIONS].prev = i;
+   list[MGA_NR_TEX_REGIONS].next = 0;
+   mmesa->sarea->texAge = 0;
+}
+
+
+static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t ) 
+{
+   int i;
+   int logsz = mmesa->mgaScreen->logTextureGranularity;
+   int start = t->MemBlock->ofs >> logsz;
+   int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
+   mgaTexRegion *list = mmesa->sarea->texList;
+   
+   mmesa->texAge = ++mmesa->sarea->texAge;
+
+   /* Update our local LRU
+    */
+   move_to_head( &(mmesa->TexObjList), t );
+
+   /* Update the global LRU
+    */
+   for (i = start ; i <= end ; i++) {
+
+      list[i].in_use = 1;
+      list[i].age = mmesa->texAge;
+
+      /* remove_from_list(i)
+       */
+      list[(unsigned)list[i].next].prev = list[i].prev;
+      list[(unsigned)list[i].prev].next = list[i].next;
+      
+      /* insert_at_head(list, i)
+       */
+      list[i].prev = MGA_NR_TEX_REGIONS;
+      list[i].next = list[MGA_NR_TEX_REGIONS].next;
+      list[(unsigned)list[MGA_NR_TEX_REGIONS].next].prev = i;
+      list[MGA_NR_TEX_REGIONS].next = i;
+   }
+}
+
+
+/* Called for every shared texture region which has increased in age
+ * since we last held the lock.
+ *
+ * Figures out which of our textures have been ejected by other clients,
+ * and pushes a placeholder texture onto the LRU list to represent 
+ * the other client's textures.  
+ */
+void mgaTexturesGone( mgaContextPtr mmesa,
+		       GLuint offset, 
+		       GLuint size,
+		       GLuint in_use ) 
+{
+   mgaTextureObjectPtr t, tmp;
+   
+   foreach_s ( t, tmp, &mmesa->TexObjList ) {
+
+      if (t->MemBlock->ofs >= offset + size ||
+	  t->MemBlock->ofs + t->MemBlock->size <= offset)
+	 continue;
+
+      /* It overlaps - kick it off.  Need to hold onto the currently bound
+       * objects, however.
+       */
+      if (t == mmesa->CurrentTexObj[0] || t == mmesa->CurrentTexObj[1]) 
+	 mgaSwapOutTexObj( mmesa, t );
+      else
+	 mgaDestroyTexObj( mmesa, t );
+   }
+
+   
+   if (in_use) {
+      t = (mgaTextureObjectPtr) calloc(1,sizeof(*t));
+      if (!t) return;
+
+      t->MemBlock = mmAllocMem( mmesa->texHeap, size, 0, offset);      
+      insert_at_head( &mmesa->TexObjList, t );
+   }
 }
 
 
@@ -137,16 +190,15 @@ static void mgaDestroyTexObj( mgaContextPtr ctx, mgaTextureObjectPtr t ) {
 static void mgaSetTexWrapping( mgaTextureObjectPtr t,
 			       GLenum sWrap, GLenum tWrap ) {
 	if (sWrap == GL_REPEAT) {
-		t->Setup[MGA_TEX_SETUP_CTL] &= ~TMC_clampu_enable;
+		t->Setup[MGA_TEXREG_CTL] &= ~TMC_clampu_enable;
 	} else {
-		t->Setup[MGA_TEX_SETUP_CTL] |= TMC_clampu_enable;
+		t->Setup[MGA_TEXREG_CTL] |= TMC_clampu_enable;
 	}
 	if (tWrap == GL_REPEAT) {
-		t->Setup[MGA_TEX_SETUP_CTL] &= ~TMC_clampv_enable;
+		t->Setup[MGA_TEXREG_CTL] &= ~TMC_clampv_enable;
 	} else {
-		t->Setup[MGA_TEX_SETUP_CTL] |= TMC_clampv_enable;
+		t->Setup[MGA_TEXREG_CTL] |= TMC_clampv_enable;
 	}
-	t->reg_dirty |= (1<<MGA_TEX_SETUP_CTL);
 }
 
 /*
@@ -155,27 +207,27 @@ static void mgaSetTexWrapping( mgaTextureObjectPtr t,
 static void mgaSetTexFilter(mgaTextureObjectPtr t, GLenum minf, GLenum magf) {
 	switch (minf) {
 	case GL_NEAREST:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_nrst);
 		break;
 	case GL_LINEAR:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_bilin);
 		break;
 	case GL_NEAREST_MIPMAP_NEAREST:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_mm1s);
 		break;
 	case GL_LINEAR_MIPMAP_NEAREST:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_mm4s);
 		break;
 	case GL_NEAREST_MIPMAP_LINEAR:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_mm2s);
 		break;
 	case GL_LINEAR_MIPMAP_LINEAR:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_minfilter_MASK, TF_minfilter_mm8s);
 		break;
 	default:
@@ -186,11 +238,11 @@ static void mgaSetTexFilter(mgaTextureObjectPtr t, GLenum minf, GLenum magf) {
 
 	switch (magf) {
 	case GL_NEAREST:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_magfilter_MASK,TF_magfilter_nrst);
 		break;
 	case GL_LINEAR:
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],
 		  TF_magfilter_MASK,TF_magfilter_bilin);
 		break;
 	default:
@@ -203,114 +255,45 @@ static void mgaSetTexFilter(mgaTextureObjectPtr t, GLenum minf, GLenum magf) {
 	if (magf == GL_LINEAR && (minf == GL_NEAREST_MIPMAP_NEAREST || 
                             minf == GL_NEAREST_MIPMAP_LINEAR)) {
 		/* c = 0.5 */
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],TF_fthres_MASK,
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],TF_fthres_MASK,
 		  0x20 << TF_fthres_SHIFT);
 	} else {
 		/* c = 0 */
-		MGA_SET_FIELD(t->Setup[MGA_TEX_SETUP_FILTER],TF_fthres_MASK,
+		MGA_SET_FIELD(t->Setup[MGA_TEXREG_FILTER],TF_fthres_MASK,
 		  0x10 << TF_fthres_SHIFT);
 	}
 
-	t->reg_dirty |= (1<<MGA_TEX_SETUP_FILTER);
 }
 
 /*
  * mgaSetTexBorderColor
  */
 static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4]) {
-	t->Setup[MGA_TEX_SETUP_BORDERCOL] = 
+	t->Setup[MGA_TEXREG_BORDERCOL] = 
 		MGAPACKCOLOR8888(color[0],color[1],color[2],color[3]);
 
-	t->reg_dirty |= (1<<MGA_TEX_SETUP_BORDERCOL);
 }
 
-/*
- * mgaDestroyOldestTexObj
- * Throw out a texture to try to make room for a new texture
- */
-static int mgaDestroyOldestTexObj( GLcontext *ctx ) {
-	mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-	mgaTextureObjectPtr t, oldest;
-	mgaUI32 old;
- 
-	mgaMsg(10,"  Swapping out texture.\n");
-	
- 	/* find the best texture to toss */
-	old = 0x7fffffff;
-	oldest = NULL;
-	for ( t = mgaglx.TexObjList; t ; t = t->next ) {
-		/* never swap out textures used by other multitexture units */
-		if ( t == mgaglx.currentTextureObject[0]
-		|| t == mgaglx.currentTextureObject[1] ) {
-			continue;
-		}
 
-		if ( t->age < old ) {
-			old = t->age;
-			oldest = t;
-		}
-	}
 
-	/* if the oldest texture was in use on the previous frame, then
-	we are in a texture thrashing state.  Note that we can't just
-	test for "in THIS frame", because textures from the same working
-	set may be used in different order, and it could register as not
-	thrashing.  The solution is to pick the MOST recently used texture
-	that isn't currently needed for multitexture.  This will allow the
-	other textures to stay resident for the next frame, rather than
-	swapping everything out in order. */
-	
-	if ( old >= mgaglx.swapBuffersCount - 1 ) {
-		/* newly created texture objects are always added to the
-		front of the list, so just find the first one that isn't
-		used for multitexture */
-	        mgaMsg( 10, "mgaDestroyOldestTexObj: thrashing\n" );
-		for ( t = mgaglx.TexObjList; t ; t = t->next ) {
-			/* never swap out textures used by other
-                           multitexture units */
-			if ( t == mgaglx.currentTextureObject[0] || 
-			     t == mgaglx.currentTextureObject[1] ) {
-				continue;
-			}
-			
-			break;
-		}
-		oldest = t;
 
-	} else {
-		mgaMsg( 10, "mgaDestroyOldestTexObj\n" );
-	}
-	
-	if ( !oldest ) {
-		/* This shouldn't happen unless the 2D resolution is
-		high enough that a single texture can't be allocated
-		in the remaining memory */
-		mgaError("  No Texture to swap out -> Out of Memory!\n"); 
-		mmDumpMemInfo( textureHeap ); 
-		return -1;
-	}
-
-	/* just destroy the texture, because it can always
-	be recreated directly from the mesa texture */
-	
-	mgaDestroyTexObj( mmesa, oldest );
-
-	return 0;
-}
 
 
 
 /*
  * mgaUploadSubImage
+ *
  * Perform an iload based update of a resident buffer.  This is used for
  * both initial loading of the entire image, and texSubImage updates.
+ *
+ * Performed with the hardware lock held.
  */
-static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,	     
+static void mgaUploadSubImage( mgaContextPtr mmesa,
+			       mgaTextureObjectPtr t,
+			       int level,	     
 			       int x, int y, int width, int height ) {
 	int		x2;
 	int		dwords;
-        mgaUI32		*dest, start;
-        int		cmd;
         int		dstorg;
 	struct gl_texture_image *image;
 	int		texelBytes, texelsPerDword, texelMaccess;
@@ -327,12 +310,14 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 	}
 	
 	/* find the proper destination offset for this level */
-   	dstorg = textureHeapPhysical + t->memBlock->ofs + t->offsets[level];
+   	dstorg = (mmesa->mgaScreen->textureOffset + t->MemBlock->ofs + 
+		  t->offsets[level]);
 
-    	/* turn on PCI/AGP if needed */
+    	/* turn on PCI/AGP if needed 
     	if ( textureHeapPhysical ) {
     		dstorg |= 1 | mgaglx.use_agp;
     	}
+	*/
 
 	texelBytes = t->texelBytes;	
 	switch( texelBytes ) {
@@ -348,6 +333,8 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 		texelsPerDword = 1;
 		texelMaccess = 2;
 		break;
+	default:
+		return;
 	}
 			
 		
@@ -376,21 +363,18 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 		x = (x + (texelsPerDword-1)) & ~(texelsPerDword-1);
 		width = x2 - x;
 	}
-	
-	/* flush any warp verts before we allocate secondary memory */
-	mgaFlushVertexDma();
     
 	/* we may not be able to upload the entire texture in one
 	   batch due to register limits or dma buffer limits.
 	   Recursively split it up. */
 	while ( 1 ) {
 		dwords = height * width / texelsPerDword;
-		if ( dwords <= dma_buffer->maxSecondaryDwords ) {
+		if ( dwords * 4 <= MGA_DMA_BUF_SZ ) {
 			break;
 		}
 		mgaMsg(10, "mgaUploadSubImage: recursively subdividing\n" );
 
-		mgaUploadSubImage( t, level, x, y, width, height >> 1 );
+		mgaUploadSubImage( mmesa, t, level, x, y, width, height >> 1 );
 		y += ( height >> 1 );
 		height -= ( height >> 1 );
 	}
@@ -401,59 +385,33 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 	/* bump the performance counter */
 	mgaglx.c_textureSwaps += ( dwords << 2 );
 	
-	/* allocate a secondary dma buffer for the texels and make sure that
-	 * the MGADMAGETPTR() won't cause an overflow, which would leave the
-	 * secondary allocation in the wrong buffer.
-	 * this may cause a flush if it doesn't fit in the current buffer 
-	 */
-	dest = mgaSecondaryBuffer( dwords );
 	
+#if 0
+
 	/* fill in the secondary buffer with properly converted texels
 	from the mesa buffer */
 	mgaConvertTexture( dest, texelBytes, image, x, y, width, height );
 		
 	/* send the secondary data */	
-	mgaFireTexUpload( dest, dwords );
-
-	mgaglx.warp_serieStart = mgaAllocSecondaryBuffer(0);
+	mgaSecondaryDma( TT_BLIT, dest, dwords );
+#endif
 
 }
 
 
 
-/* When they go, they're gone.  This will restore the textures which
- * would are about to be used, and fills the SAREA with our texture
- * state.  
- *
- * This is called with the lock held, and only occurs in drawing
- * routines - ie. after we have done our client-level state updates.
- */
-void mgaTexturesGone( GLcontext *ctx ) {
-	mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-	mgaTextureObjectPtr t;
-	int i, j;
-
-	for ( t = mgaglx.TexObjList; t ; t = t->next ) {
-		if (t != mgaglx.currentTextureObject[0] &&
-		    t != mgaglx.currentTextureObject[1])
-			mgaDestroyTexObj( mmesa, oldest );
-	}
-
-	
-	for (i = 0 ; i < 2 ; i++) {
-		t = mgaglx.currentTextureObject[i];
-		if (!t) continue;
-
-		mmesa->sarea.TexState[i] = t->Setup;
-		mmesa->sarea.NewState |= (MGASAREA_NEW_TEX0 << i);
-
-		for (j = 0; j <= MGA_TEX_MAXLEVELS ; j++) {
-			struct gl_texture_image *im = t->Image[j];
-			if (!im) break;
-			mgaUploadSubImage( t, j, 0, 0, im->Width, im->Height );
-		}
-	}	
+static void mgaUploadTexLevel( mgaContextPtr mmesa, 
+			       mgaTextureObjectPtr t,
+			       int l )
+{
+	mgaUploadSubImage( mmesa,
+			   t,
+			   l,
+			   0, 0,
+			   t->tObj->Image[l]->Width,
+			   t->tObj->Image[l]->Height);
 }
+
 
 
 /*
@@ -462,11 +420,10 @@ void mgaTexturesGone( GLcontext *ctx ) {
  * This will happen before drawing with a new texture, or drawing with a
  * texture after it was swapped out or teximaged again.
  */
-static void mgaCreateTexObj(mgaContextPtr ctx, struct gl_texture_object *tObj) 
+static void mgaCreateTexObj(mgaContextPtr mmesa, struct gl_texture_object *tObj) 
 {
 	mgaTextureObjectPtr		t;
 	int					i, ofs, size;
-	PMemBlock				mem;
 	struct gl_texture_image *image;
 	int					LastLevel;
 	int					s, s2;
@@ -522,7 +479,6 @@ static void mgaCreateTexObj(mgaContextPtr ctx, struct gl_texture_object *tObj)
 		case GL_COLOR_INDEX:
 			textureFormat = TMC_tformat_tw8;
 			t->texelBytes = 1;
-			t->UsePalette = 1;
 			break;
 		default:
 			mgaError( "mgaCreateTexObj: bad image->Format\n" );
@@ -562,84 +518,55 @@ static void mgaCreateTexObj(mgaContextPtr ctx, struct gl_texture_object *tObj)
 		size = levelWidth * levelHeight * t->texelBytes;
 		size = ( size + 31 ) & ~31;	/* 32 byte aligned */
 		ofs += size;
+		t->dirty_images |= (1<<i);
 	}
 	t->totalSize = ofs;
+	t->lastLevel = LastLevel;
 	
-	/* allocate a buffer for all levels, swapping out stuff if needed */
-        while ( ( mem = mmAllocMem( textureHeap, ofs, 6, 0 ) ) == 0 ) {
-        	if ( mgaDestroyOldestTexObj( ctx ) ) {
-        		/* can't hold this texture at all */
-			mgaMsg( 10,"mgaCreateTexObj: Couldn't alloc buffer\n" );
-        		free( t );
-        		return;
-        	}
-        }
-
-	/* dump the heap contents if loglevel is high enough */
-	if ( hwGetLogLevel() >= 15 ) {
-		mmDumpMemInfo( textureHeap );
-	}
 
 	/* fill in our mga texture object */
-	t->magic = MGA_TEXTURE_OBJECT_MAGIC;
 	t->tObj = tObj;
-	t->ctx = ctx;
-	t->next = mgaglx.TexObjList;
-	mgaglx.TexObjList = t;
+	t->ctx = mmesa;
+
 	
-	t->memBlock = mem;
+	insert_at_tail(&(mmesa->TexObjList), t);
+	
+	t->MemBlock = 0;
 
 	/* base image */	  
 	image = tObj->Image[ 0 ];
 
 	/* setup hardware register values */		
-	t->Setup[MGA_TEX_SETUP_CTL] = (TMC_takey_1 | 
+	t->Setup[MGA_TEXREG_CTL] = (TMC_takey_1 | 
 				       TMC_tamask_0 | 
 				       textureFormat );
 
 	if (image->WidthLog2 >= 3) {
-		t->Setup[MGA_TEX_SETUP_CTL] |= ((image->WidthLog2 - 3) << 
+		t->Setup[MGA_TEXREG_CTL] |= ((image->WidthLog2 - 3) << 
 						TMC_tpitch_SHIFT);
 	} else {
-		t->Setup[MGA_TEX_SETUP_CTL] |= (TMC_tpitchlin_enable | 
+		t->Setup[MGA_TEXREG_CTL] |= (TMC_tpitchlin_enable | 
 						(image->Width << 
 						 TMC_tpitchext_SHIFT));
 	}
 
 
-	t->Setup[MGA_TEX_SETUP_CTL2] = TMC_ckstransdis_enable;
+	t->Setup[MGA_TEXREG_CTL2] = TMC_ckstransdis_enable;
 
-	if ( ctx->gl_ctx->Light.Model.ColorControl == 
+	if ( mmesa->glCtx->Light.Model.ColorControl == 
 	     GL_SEPARATE_SPECULAR_COLOR ) 
 	{
-		t->Setup[MGA_TEX_SETUP_CTL2] |= TMC_specen_enable;
+		t->Setup[MGA_TEXREG_CTL2] |= TMC_specen_enable;
 	}
 	
-	t->Setup[MGA_TEX_SETUP_FILTER] = (TF_minfilter_nrst | 
+	t->Setup[MGA_TEXREG_FILTER] = (TF_minfilter_nrst | 
 					  TF_magfilter_nrst |
 					  TF_filteralpha_enable | 
 					  (0x10 << TF_fthres_SHIFT) | 
 					  (LastLevel << TF_mapnb_SHIFT));
 	
-
-	start = textureHeapPhysical + t->memBlock->ofs;
-	t->Setup[MGA_TEX_SETUP_ORG] = start;
-	t->Setup[MGA_TEX_SETUP_ORG1] = start + t->offsets[1];
-	t->Setup[MGA_TEX_SETUP_ORG2] = start + t->offsets[2];
-	t->Setup[MGA_TEX_SETUP_ORG3] = start + t->offsets[3];
-	t->Setup[MGA_TEX_SETUP_ORG4] = start + t->offsets[4];
-	
-
-
-  	/* turn on sysmem reads if we are using sysmem texturing */
-   	if ( textureHeapPhysical ) {
-		t->Setup[MGA_TEX_SETUP_ORG] |= (TO_texorgmap_sys | 
-						mgaglx.use_agp);
-	}
-	
-
 	/* warp texture registers */
-	if (MGA_IS_G200()) {
+	if (MGA_IS_G200(mmesa)) {
 		ofs = 28;
 	} else {
    		ofs = 11;
@@ -647,7 +574,7 @@ static void mgaCreateTexObj(mgaContextPtr ctx, struct gl_texture_object *tObj)
 
 	s = image->Width;
 	s2 = image->WidthLog2;
-	t->Setup[MGA_TEX_SETUP_WIDTH] = 
+	t->Setup[MGA_TEXREG_WIDTH] = 
 		MGA_FIELD(TW_twmask, s - 1) |
 		MGA_FIELD(TW_rfw,    (10 - s2 - 8) & 63 ) |
 		MGA_FIELD(TW_tw,     (s2 + ofs ) | 0x40 );
@@ -655,32 +582,74 @@ static void mgaCreateTexObj(mgaContextPtr ctx, struct gl_texture_object *tObj)
 	
 	s = image->Height;
 	s2 = image->HeightLog2;
-	t->Setup[MGA_TEX_SETUP_HEIGHT] = 
+	t->Setup[MGA_TEXREG_HEIGHT] = 
 		MGA_FIELD(TH_thmask, s - 1) |
 		MGA_FIELD(TH_rfh,    (10 - s2 - 8) & 63 ) | 
 		MGA_FIELD(TH_th,     (s2 + ofs ) | 0x40 );
 
-	t->reg_dirty = ~0;
 
 	/* set all the register values for filtering, border, etc */	
 	mgaSetTexWrapping( t, tObj->WrapS, tObj->WrapT );
 	mgaSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
 	mgaSetTexBorderColor( t, tObj->BorderColor );
 
-	/* create a texture palette if needed */
-	if ( image->Format == GL_COLOR_INDEX ) {
-		mgaUpdateTexturePalette( ctx->gl_ctx, tObj );
-	}
-
   	tObj->DriverData = t;
+}
 
-	/* load each texture level */
-	for ( i=0; i <= LastLevel ; i++ ) {
-		image = tObj->Image[ i ];
-		mgaUploadSubImage( t, i, 0, 0, image->Width, image->Height );
+
+
+int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
+{
+
+	int i;
+	int ofs;
+	mgaglx.c_textureSwaps++;
+
+	/* Do we need to eject LRU texture objects?
+	 */
+	if (!t->MemBlock) {
+		while (1)
+		{
+			t->MemBlock = mmAllocMem( mmesa->texHeap, t->totalSize, 12, 0 ); 
+			if (t->MemBlock)
+				break;
+
+			if (mmesa->TexObjList.prev == &(mmesa->TexObjList)) {
+				fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
+				mmDumpMemInfo( mmesa->texHeap );
+				return -1;
+			}
+
+			mgaDestroyTexObj( mmesa, mmesa->TexObjList.prev );
+		}
+ 
+		ofs = t->MemBlock->ofs;
+
+		t->Setup[MGA_TEXREG_ORG]  = ofs;
+		t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];
+		t->Setup[MGA_TEXREG_ORG2] = ofs + t->offsets[2];
+		t->Setup[MGA_TEXREG_ORG3] = ofs + t->offsets[3];
+		t->Setup[MGA_TEXREG_ORG4] = ofs + t->offsets[4];
+
+		mmesa->dirty |= MGA_UPLOAD_CTX;
 	}
-	
-	mgaMsg(10,"exiting mgaCreateTexObj\n");	
+
+	/* Let the world know we've used this memory recently.
+	 */
+	mgaUpdateTexLRU( mmesa, t );
+
+	if (t->dirty_images) {
+		if (MGA_DEBUG & MGA_DEBUG_VERBOSE_MSG)
+			fprintf(stderr, "*");
+
+		for (i = 0 ; i <= t->lastLevel ; i++)
+			if (t->dirty_images & (1<<i)) 
+				mgaUploadTexLevel( mmesa, t, i );
+	}
+
+
+	t->dirty_images = 0;
+	return 0;
 }
 
 /*
@@ -691,20 +660,9 @@ PUBLIC MGA FUNCTIONS
 ============================================================================
 */
 
-/*
- * mgaInitTextureSystem
- * Check for environment variable options
- */     
-void mgaInitTextureSystem( void ) {
-	if (glx_getint("mga_32bittextures") ) {
-		mgaMsg( 1, "enabling mga_32bittextures\n" );
-		mgaglx.default32BitTextures = 1;
-	}
-}
- 
 
 
-void mgaUpdateTextureEnvG200( GLcontext *ctx )
+static void mgaUpdateTextureEnvG200( GLcontext *ctx )
 {
 	struct gl_texture_object *tObj = ctx->Texture.Unit[0].Current;
 	mgaTextureObjectPtr t;
@@ -716,19 +674,19 @@ void mgaUpdateTextureEnvG200( GLcontext *ctx )
 
 	switch (ctx->Texture.Unit[0].EnvMode) {
 	case GL_REPLACE:
-		t->Setup[MGA_TEX_SETUP_CTL] &= ~TMC_tmodulate_enable;
-		t->Setup[MGA_TEX_SETUP_CTL2] &= ~TMC_decaldis_enable;
+		t->Setup[MGA_TEXREG_CTL] &= ~TMC_tmodulate_enable;
+		t->Setup[MGA_TEXREG_CTL2] &= ~TMC_decaldis_enable;
 		break;
 	case GL_MODULATE:
-		t->Setup[MGA_TEX_SETUP_CTL] |= TMC_tmodulate_enable;
-		t->Setup[MGA_TEX_SETUP_CTL2] &= ~TMC_decaldis_enable;
+		t->Setup[MGA_TEXREG_CTL] |= TMC_tmodulate_enable;
+		t->Setup[MGA_TEXREG_CTL2] &= ~TMC_decaldis_enable;
 		break;
 	case GL_DECAL:
-		t->Setup[MGA_TEX_SETUP_CTL] &= ~TMC_tmodulate_enable;
-		t->Setup[MGA_TEX_SETUP_CTL2] &= ~TMC_decaldis_enable;
+		t->Setup[MGA_TEXREG_CTL] &= ~TMC_tmodulate_enable;
+		t->Setup[MGA_TEXREG_CTL2] &= ~TMC_decaldis_enable;
 		break;
 	case GL_BLEND:
-		t->ctx->SoftwareFallback |= FALLBACK_TEXTURE;
+		t->ctx->Fallback |= MGA_FALLBACK_TEXTURE;
 		break;
 	default:
 	}
@@ -736,18 +694,16 @@ void mgaUpdateTextureEnvG200( GLcontext *ctx )
 
 /* I don't have the alpha values correct yet:
  */
-void mgaUpdateTextureStage( GLcontext *ctx, int unit )
+static void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 {
 	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-	mgaUI32 *reg = &mmesa->Setup[MGA_SETUP_TDUAL0 + unit];
+	mgaUI32 *reg = &mmesa->Setup[MGA_CTXREG_TDUAL0 + unit];
 	GLuint source = mmesa->tmu_source[unit];
 	struct gl_texture_object *tObj = ctx->Texture.Unit[source].Current;
 
-	mmesa->reg_dirty |= (1<<(MGA_SETUP_TDUAL0+unit));
-
 	*reg = 0;
 	if (unit == 1)
-		*reg = mmesa->Setup[MGA_SETUP_TDUAL0];
+		*reg = mmesa->Setup[MGA_CTXREG_TDUAL0];
 	
 	if ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) 
 		return;
@@ -808,7 +764,7 @@ void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 	case GL_BLEND:
 		/* Use a multipass mechanism to do this:
 		 */
-		mmesa->SoftwareFallback |= FALLBACK_TEXTURE;
+		mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
 		break;
 	default:
 	}
@@ -816,7 +772,7 @@ void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 
 
 
-void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
+static void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 	mgaTextureObjectPtr t;
 	struct gl_texture_object	*tObj;
 	GLuint enabled;
@@ -826,16 +782,14 @@ void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 	mgaMsg(15,"mgaUpdateTextureState %d\n", unit);
 	
 	/* disable texturing until it is known to be good */
-	mmesa->reg_dirty |= (1<<MGA_SETUP_DWGCTL);
-
-	mmesa->Setup[MGA_SETUP_DWGCTL] = 
-		(( mmesa->Setup[MGA_SETUP_DWGCTL] & DC_opcod_MASK ) | 
+	mmesa->Setup[MGA_CTXREG_DWGCTL] = 
+		(( mmesa->Setup[MGA_CTXREG_DWGCTL] & DC_opcod_MASK ) | 
 		 DC_opcod_trap);
 
 	enabled = (ctx->Texture.Enabled>>(source*4))&TEXTURE0_ANY;
 	if (enabled != TEXTURE0_2D) {
 		if (enabled)
-			mmesa->SoftwareFallback |= FALLBACK_TEXTURE;
+			mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
 		return;
 	}
 
@@ -850,59 +804,36 @@ void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 	if ( !tObj->DriverData ) {
 		/* clear the current pointer so that texture object can be
 		   swapped out if necessary to make room */
-		mgaglx.currentTextureObject[source] = NULL;
+		mmesa->CurrentTexObj[source] = NULL;
 		mgaCreateTexObj( mmesa, tObj );
 
 		if ( !tObj->DriverData ) {
 			mgaMsg( 5, "mgaUpdateTextureState: create failed\n" );
-			mmesa->SoftwareFallback |= FALLBACK_TEXTURE;
+			mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
 			return;		/* can't create a texture object */
 		}
 	}
 
 	/* we definately have a valid texture now */
-	mmesa->Setup[MGA_SETUP_DWGCTL] = 
-		(( mmesa->Setup[MGA_SETUP_DWGCTL] & DC_opcod_MASK ) | 
+	mmesa->Setup[MGA_CTXREG_DWGCTL] = 
+		(( mmesa->Setup[MGA_CTXREG_DWGCTL] & DC_opcod_MASK ) | 
 		 DC_opcod_texture_trap);
 
 	t = (mgaTextureObjectPtr)tObj->DriverData;
 
-	/* make the texture current if necessary */
-	mgaglx.currentTextureObject[unit] = t;
+	if (t->dirty_images) 
+		mmesa->dirty |= (MGA_UPLOAD_TEX0IMAGE << unit);
 
+	mmesa->CurrentTexObj[unit] = t;
 
-	t->Setup[MGA_TEX_SETUP_CTL2] &= ~TMC_dualtex_enable;
+	t->Setup[MGA_TEXREG_CTL2] &= ~TMC_dualtex_enable;
 	if (ctx->Texture.Enabled == (TEXTURE0_2D|TEXTURE1_2D))
-		t->Setup[MGA_TEX_SETUP_CTL2] |= TMC_dualtex_enable;
+		t->Setup[MGA_TEXREG_CTL2] |= TMC_dualtex_enable;
 
-	t->Setup[MGA_TEX_SETUP_CTL2] &= ~TMC_specen_enable;
+	t->Setup[MGA_TEXREG_CTL2] &= ~TMC_specen_enable;
 	if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
-		t->Setup[MGA_TEX_SETUP_CTL2] |= TMC_specen_enable;
-
-	
-	/* note the use on this frame to prevent texture thrashing */
-	if ( t->age != mgaglx.swapBuffersCount ) {
-		mgaglx.c_textureUtilization += t->totalSize;
-		t->age = mgaglx.swapBuffersCount;
-	}
-
-	/* perform the actual register writes */
-	if ( 1 ) 
-		mgaTexRegs( t, unit );		       
-	
-	/* update texture palette if needed */
-	if ( t->UsePalette ) {
-		if (ctx->Texture.SharedPalette) {
-			if ( mgaglx.currentTexturePalette != 
-			     mmesa->GlobalPalette ) {
-				mgaLoadTexturePalette( mmesa->GlobalPalette );
-			}
-		} else {
-			if ( mgaglx.currentTexturePalette != t->Palette ) {
-	    			mgaLoadTexturePalette( t->Palette );
-			}
-    		}
-	}		      
+		t->Setup[MGA_TEXREG_CTL2] |= TMC_specen_enable;
+       
 }
 
 
@@ -915,13 +846,13 @@ void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 void mgaUpdateTextureState( GLcontext *ctx )
 {
 	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-	mmesa->SoftwareFallback &= ~FALLBACK_TEXTURE;
+	mmesa->Fallback &= ~MGA_FALLBACK_TEXTURE;
 
-	if (MGA_IS_G400()) {
+	if (MGA_IS_G400(mmesa)) {
 		mgaUpdateTextureObject( ctx, 0 );		
 		mgaUpdateTextureStage( ctx, 0 );
 
-		mmesa->Setup[MGA_SETUP_TDUAL1] = mmesa->Setup[MGA_SETUP_TDUAL0];
+		mmesa->Setup[MGA_CTXREG_TDUAL1] = mmesa->Setup[MGA_CTXREG_TDUAL0];
 
 		if (mmesa->multitex) {
 			mgaUpdateTextureObject( ctx, 1 );	
@@ -931,6 +862,9 @@ void mgaUpdateTextureState( GLcontext *ctx )
 		mgaUpdateTextureObject( ctx, 0 );
 		mgaUpdateTextureEnvG200( ctx );
 	}
+
+	/* schedule the register writes */
+	mmesa->dirty |= MGA_UPLOAD_CTX;
 }
 
 
@@ -951,7 +885,7 @@ void mgaTexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param ) {
 
 	if (pname == GL_TEXTURE_ENV_MODE) {
 		/* force the texture state to be updated */
-		mgaglx.currentTextureObject[0] = NULL;  
+		MGA_CONTEXT(ctx)->CurrentTexObj[0] = 0;  
 		MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
 	}
 }
@@ -987,7 +921,9 @@ void mgaTexSubImage( GLcontext *ctx, GLenum target,
 		     GLint xoffset, GLint yoffset,
 		     GLsizei width, GLsizei height,
 		     GLint internalFormat,
-		     const struct gl_texture_image *image ) {
+		     const struct gl_texture_image *image ) 
+{
+	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 	mgaTextureObjectPtr t;
 
 	mgaMsg(10,"mgaTexSubImage() Size: %d,%d of %d,%d; Level %d\n",
@@ -995,15 +931,22 @@ void mgaTexSubImage( GLcontext *ctx, GLenum target,
 
 	t = (mgaTextureObjectPtr) tObj->DriverData;
 
-	/* if we don't have a hardware texture, it will be automatically
-	created with current state before it is used, so we don't have
-	to do anything now */
-	if ( !t || target != GL_TEXTURE_2D ) {
-		return;
+
+ 	/* just free the mga texture if it exists, it will be recreated at
+	mgaUpdateTextureState time. */  
+	t = (mgaTextureObjectPtr) tObj->DriverData;
+	if ( t ) {
+		/* if this is the current object, it will force an update */
+ 	 	mgaDestroyTexObj( mmesa, t );
+		mmesa->new_state |= MGA_NEW_TEXTURE;
 	}
 
+
+
+#if 0
 	/* the texture currently exists, so directly update it */
 	mgaUploadSubImage( t, level, xoffset, yoffset, width, height );
+#endif
 }
 
 /*
@@ -1046,7 +989,7 @@ void mgaTexParameter( GLcontext *ctx, GLenum target,
 		return;
 	}
 	/* force the texture state to be updated */
-	mgaglx.currentTextureObject[0] = NULL;  
+	MGA_CONTEXT(ctx)->CurrentTexObj[0] = NULL;  
 	MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
 }
 
@@ -1060,7 +1003,7 @@ void mgaBindTexture( GLcontext *ctx, GLenum target,
 		
 	/* force the texture state to be updated 
 	 */
-	mgaglx.currentTextureObject[ctx->Texture.CurrentUnit] = 0;  
+	MGA_CONTEXT(ctx)->CurrentTexObj[0] = NULL;  
 	MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
 }
 
@@ -1071,7 +1014,7 @@ void mgaDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj ) {
 
 	mgaMsg( 10, "mgaDeleteTexture( %p )\n", tObj );
 	
-	/* delete out driver data */
+	/* delete our driver data */
 	if ( tObj->DriverData ) {
 		mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 		mgaDestroyTexObj( mmesa,
@@ -1080,76 +1023,29 @@ void mgaDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj ) {
 	}
 }
 
-/*
- * mgaUpdateTexturePalette
- */      
-void mgaUpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj ) {
-	mgaTextureObjectPtr t;
-	mgaUI16 *dst;
-	mgaUI8  *src;
-	int i, size, next;
-	GLenum format;
-	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
-
-	mgaMsg( 10, "mgaUpdateTexturePalette( %p )\n", tObj );
-
-	if ( tObj ) {
-		/* private palette for a single texture */
-		mgaMsg(8,"mgaUpdateTexturePalette(): size %d\n", 
-		       tObj->PaletteSize);
-		t = (mgaTextureObjectPtr) tObj->DriverData;
-		if ( !t ) {
-			return;
-		}
-		size  = tObj->PaletteSize;
-		format= tObj->PaletteFormat;
-		dst   = t->Palette;
-		src   = (mgaUI8 *) tObj->Palette;
-	} else {
-	  	/* shared palette */
-		size  = ctx->Texture.PaletteSize;
-		format = ctx->Texture.PaletteFormat;
-		dst   = mmesa->GlobalPalette;
-		src   = (mgaUI8 *) ctx->Texture.Palette;
-		mgaMsg(8, "mgaUpdateTexturePalette(): "
-		       "size %d intFormat %x format %x\n",
-		       size, ctx->Texture.PaletteIntFormat, 
-		       ctx->Texture.PaletteFormat);
-	}
-	if ( size > 256 ) {
-		mgaError("mgaUpdateTexturePalette(): palette > 256 entries!\n");
-		return;
-	}
-
-	/* force the hardware texture palette to be updated before
-	 * drawing again if this is the current palette
-	 */
-	if ( mgaglx.currentTexturePalette == dst ) {
-		mgaglx.currentTexturePalette = NULL;
-		mmesa->new_state |= MGA_NEW_TEXTURE;
-	}
-  
-  	/* update our pre-combined version of the palette */
-	switch( format ) { 
-	case GL_RGB: next = 3; break;
-	case GL_RGBA:next = 4; break;
-	default : 
-		mgaError("mgaUpdateTexturePalette(): "
-			 "yet unsupported palette format %x\n");
-		next = 4;
-	}
-	
-	for (i=0; i < size; i++) {
-		*dst = MGAPACKCOLOR565(src[RCOMP],src[GCOMP],src[BCOMP]);
-		dst++;
-		src += next;
-	} 
-}
-
-
+/* Have to grab the lock to find out if anyone has kicked out our
+ * textures.
+ */
 GLboolean mgaIsTextureResident( GLcontext *ctx, struct gl_texture_object *t ) 
 {
-	return t->DriverData != 0;
+	mgaTextureObjectPtr mt;
+
+/*  	LOCK_HARDWARE; */
+	mt = (mgaTextureObjectPtr)t->DriverData;
+/*  	UNLOCK_HARDWARE; */
+
+	return mt && mt->MemBlock;
 }
 
+void mgaDDInitTextureFuncs( GLcontext *ctx )
+{
+   ctx->Driver.TexEnv = mgaTexEnv;
+   ctx->Driver.TexImage = mgaTexImage;
+   ctx->Driver.TexSubImage = mgaTexSubImage;
+   ctx->Driver.BindTexture = mgaBindTexture;
+   ctx->Driver.DeleteTexture = mgaDeleteTexture;
+   ctx->Driver.TexParameter = mgaTexParameter;
+   ctx->Driver.UpdateTexturePalette = 0;
+   ctx->Driver.IsTextureResident = mgaIsTextureResident;
+}

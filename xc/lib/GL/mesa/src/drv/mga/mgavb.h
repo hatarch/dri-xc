@@ -101,14 +101,15 @@ typedef struct mga_vertex_buffer_t *mgaVertexBufferPtr;
 #define MGA_DRIVER_DATA(vb) ((mgaVertexBufferPtr)((vb)->driver_data))
 
 
-#define MGA_SPEC_BIT       0x1
-#define MGA_FOG_BIT	   0x2
-#define MGA_ALPHA_BIT      0x4	/* GL_BLEND, used for warp selection only */
-#define MGA_TEX1_BIT       0x8
-#define MGA_TEX0_BIT       0x10	
+#define MGA_FOG_BIT	   MGA_F
+#define MGA_ALPHA_BIT      MGA_A
+#define MGA_SPEC_BIT       MGA_S
+#define MGA_TEX1_BIT       MGA_T2
+#define MGA_TEX0_BIT       0x10	    /* non-warp parameters */
 #define MGA_RGBA_BIT       0x20
 #define MGA_WIN_BIT        0x40
 
+struct gl_pipeline_stage;
 
 extern void mgaChooseRasterSetupFunc(GLcontext *ctx);
 extern void mgaPrintSetupFlags(char *msg, GLuint flags );
@@ -123,6 +124,9 @@ extern void mgaDDRegisterVB( struct vertex_buffer *VB );
 extern void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size );
 
 extern void mgaDDSetupInit( void );
+
+
+extern mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
 
 
 #endif

@@ -1,12 +1,11 @@
 /*  #include "mgapipeline.h" */
 
 #include <stdio.h>
-#include "xsmesaP.h"
 #include "mgavb.h"
 #include "mgadd.h"
 #include "mgalib.h"
 #include "mgatris.h"
-
+#include "mgapipeline.h"
 #include "fog.h"
 
 static struct gl_pipeline_stage mga_fast_stage = {
@@ -76,70 +75,6 @@ GLboolean mgaDDBuildPrecalcPipeline( GLcontext *ctx )
 			    VERT_TEX1_4|	\
 			    VERT_MATERIAL)
 
-#define ILLEGAL_ENABLES_IMM (TEXTURE0_3D|	\
-			     TEXTURE1_3D|	\
-			     ENABLE_TEXMAT0 |	\
-			     ENABLE_TEXMAT1 |	\
-			     ENABLE_TEXGEN0 |	\
-			     ENABLE_TEXGEN1 |	\
-			     ENABLE_USERCLIP |	\
-			     ENABLE_LIGHT |	\
-			     ENABLE_FOG)
-
-
-static struct gl_pipeline_stage mga_immediate_fast_stage = {
-   "MGA fast path (immediate mode)",
-   (PIPE_OP_VERT_XFORM|PIPE_OP_RAST_SETUP_0|
-    PIPE_OP_RAST_SETUP_1|PIPE_OP_RENDER),
-   PIPE_IMMEDIATE,
-   0, 0, 0, 
-   ILLEGAL_INPUTS_IMM, 
-   0, 0, 0, 0, 0,	
-   mgaDDImmediateFastPath
-};
-
-GLboolean mgaDDBuildImmediatePipeline( GLcontext *ctx )
-{   
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   struct gl_pipeline *pipe = &ctx->CVA.elt;
-   
-   if (ctx->CompileCVAFlag == 0 &&
-       (mmesa->renderindex&(MGA_TWOSIDE_BIT|MGA_FALLBACK_BIT)) == 0 && 
-       (ctx->Enabled & ILLEGAL_ENABLES_IMM) == 0 &&
-       (ctx->CVA.orflag & ILLEGAL_INPUTS_IMM) == 0)
-   {
-      pipe->stages[0] = &mga_immediate_fast_stage;
-      pipe->stages[1] = 0;
-      pipe->inputs = ctx->RenderFlags & VERT_DATA;
-      pipe->ops = pipe->stages[0]->ops;
-      pipe->copy_transformed_data = 0;
-      pipe->replay_copied_vertices = 1;
-      
-      if (MESA_VERBOSE&(VERBOSE_DRIVER|VERBOSE_PIPELINE))
-	 fprintf(stderr, "\n\n\nUsing immediate fast path\n");
-
-      return 1;
-   } 
-   else if (MESA_VERBOSE&(VERBOSE_DRIVER|VERBOSE_PIPELINE))
-   {
-      if (ctx->CompileCVAFlag)
-	 fprintf(stderr, "CVA enabled\n");
-
-      if (mmesa->renderindex)
-	 fprintf(stderr, "renderindex: %x\n", mmesa->renderindex);
-
-      if (ctx->Enabled & ILLEGAL_ENABLES_IMM)
-	 gl_print_enable_flags("illegal enables", 
-			       (ctx->Enabled & ILLEGAL_ENABLES_IMM));
-
-      if (ctx->CVA.orflag & ILLEGAL_INPUTS_IMM)
-	 gl_print_vert_flags("illegal inputs", 
-			     (ctx->CVA.orflag & ILLEGAL_INPUTS_IMM));
-   }
-
-   return 0;
-}
-
 
 static void mgaDDCheckRasterSetup( GLcontext *ctx, struct gl_pipeline_stage *d )
 {
@@ -166,26 +101,6 @@ GLuint mgaDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 
    for (i = o = 0 ; i < nr ; i++) {
       switch (in[i].ops) {
-#if 0
-	 /* No merge and render */
-      case PIPE_OP_RAST_SETUP_1|PIPE_OP_RENDER:
-	 out[o] = in[i];
-	 out[o].state_change = NEW_CLIENT_STATE;
-	 out[o].check = mgaDDCheckMergeAndRender;
-	 out[o].run = mgaDDMergeAndRender;	 
-	 o++;
-	 break;
-
-	 /* No specialized drawElts rendering */
-      case PIPE_OP_RENDER:
-	 out[o] = in[i];
-	 if (in[i].run == gl_render_elts) 
-  	    out[o].run = mgaDDRenderElements; 
-	 else if (in[i].run == gl_render_vb_indirect) 
-	    out[o].run = mgaDDRenderVBIndirect;
-	 o++;
-	 break;
-#endif
 
 	 /* Completely replace Mesa's fog processing to generate fog
 	  * coordinates instead of messing with colors.

@@ -49,20 +49,28 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgaspan.h"
 #include "mgadepth.h"
 #include "mgatris.h"
-#include "mgaswap.h"
+#include "mgapipeline.h"
 
 #include "xf86dri.h"
 #include "mga_dri.h"
-#include "mga_init.h"
+#include "mga_drm_public.h"
+#include "mga_xmesa.h"
 
-#ifdef DEBUG_LOCKING
-char *prevLockFile=0;
-int prevLockLine=0;
+
+
+
+
+#ifndef MGA_DEBUG
+int MGA_DEBUG = (0
+/*  		  | MGA_DEBUG_ALWAYS_SYNC */
+/*  		  | MGA_DEBUG_VERBOSE_MSG */
+		  );
 #endif
 
 
-XMesaContext        gCC     = 0;
-mgaContextPtr      mgaCtx = 0;
+static mgaContextPtr      mgaCtx = 0;
+
+mgaGlx_t	mgaglx;
 
 static int count_bits(unsigned int n)
 {
@@ -97,37 +105,53 @@ static int count_bits(unsigned int n)
  */
 
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
+GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
-   mgaScreenPrivate *gsp;
+   mgaScreenPrivate *mgaScreen;
+   MGADRIPtr         gDRIPriv = (MGADRIPtr)sPriv->pDevPriv;
 
    /* Allocate the private area */
-   gsp = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
-   if (!gsp) return GL_FALSE;
+   mgaScreen = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
+   if (!mgaScreen) return GL_FALSE;
 
-   gsp->driScrnPriv = driScrnPriv;
+   mgaScreen->sPriv = sPriv;
+   sPriv->private = (void *)mgaScreen;
 
-   driScrnPriv->private = (void *)gsp;
+   mgaScreen->chipset=gDRIPriv->chipset;
+   mgaScreen->width=gDRIPriv->width;
+   mgaScreen->height=gDRIPriv->height;
+   mgaScreen->mem=gDRIPriv->mem;
+   mgaScreen->cpp=gDRIPriv->cpp;
+   mgaScreen->frontPitch=gDRIPriv->frontPitch;
+   mgaScreen->frontOffset=gDRIPriv->frontOffset;
+   mgaScreen->backOffset=gDRIPriv->backOffset; 
+   mgaScreen->backPitch = gDRIPriv->backPitch;
+   mgaScreen->depthOffset=gDRIPriv->depthOffset;
+   mgaScreen->depthPitch = gDRIPriv->depthPitch;
+   mgaScreen->textureOffset=gDRIPriv->textureOffset;
+   mgaScreen->textureSize=gDRIPriv->textureSize;
+   mgaScreen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 
-   if (!mgaMapAllRegions(driScrnPriv)) {
-      Xfree(driScrnPriv->private);
-      return GL_FALSE;
-   }
+
+   mgaScreen->bufs = drmMapBufs(sPriv->fd);
+
 
    /* Other mgaglx stuff, too??
     */
-   mgaglx.warp_serieStart = 0;
-   mgaglx.warp_index = -1;	
+   memset(&mgaglx, 0, sizeof(mgaglx));
+
+   mgaDDFastPathInit();
+   mgaDDTrifuncInit();
+   mgaDDSetupInit();
 
    return GL_TRUE;
 }
 
 /* Accessed by dlsym from dri_mesa_init.c
  */
-void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
+void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-   mgaUnmapAllRegions(driScrnPriv); /* in mga_init.c */
-   Xfree(driScrnPriv->private);
+   Xfree(sPriv->private);
 }
 
 /* Accessed by dlsym from dri_mesa_init.c
@@ -198,10 +222,11 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    GLcontext *ctx;
    XMesaContext c;
    mgaContextPtr mmesa;
-   __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
-   mgaScreenPrivate *sPriv = (mgaScreenPrivate *)driScrnPriv->private;
+   __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
+   drm_mga_sarea_t *saPriv=(drm_mga_sarea_t*)(((char*)sPriv->pSAREA)+
+					      sizeof(XF86DRISAREARec));
    GLcontext *shareCtx = 0;
-   static int onetimeinit = 1;
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
    if (!c) {
@@ -228,32 +253,36 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    /* Dri stuff
     */
+   mmesa->display = v->display;
    mmesa->hHWContext = driContextPriv->hHWContext;
-   mmesa->mgaScrnPriv = sPriv;
+   mmesa->driFd = sPriv->fd;
+   mmesa->driHwLock = &sPriv->pSAREA->lock;
+
+   mmesa->mgaScreen = mgaScreen;
+   mmesa->driScreen = sPriv;
+   mmesa->sarea = saPriv;
+
    mmesa->glBuffer=gl_create_framebuffer(v->gl_visual);
 
-/*     mmesa->glVis=v->gl_visual; */
-/*     mmesa->screen_width=sPriv->width; */
-/*     mmesa->screen_height=sPriv->height; */
-/*     mmesa->haveAlphaBuffer=GL_FALSE;  */
-/*     mmesa->haveZBuffer=GL_TRUE; */
 
-
-   mmesa->haveDoubleBuffer=GL_TRUE; /* Bogus??? */
    mmesa->needClip=1;
+
+   mmesa->texHeap = mmInit( 0, mgaScreen->textureSize );
 
    /* Utah stuff
     */
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
-   mmesa->reg_dirty = ~0;
+   mmesa->dirty = ~0;
+
+   mmesa->warp_pipe = 0;
+
 
    make_empty_list(&mmesa->SwappedOut);
    make_empty_list(&mmesa->TexObjList);
    
-   mmesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
-   mmesa->CurrentTex0Obj = 0;
-   mmesa->CurrentTex1Obj = 0;
+   mmesa->CurrentTexObj[0] = 0;
+   mmesa->CurrentTexObj[1] = 0;
    
    mgaDDExtensionsInit( ctx );
 
@@ -262,6 +291,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDepthFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
+   mgaDDInitIoctlFuncs( ctx );
 
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
@@ -283,15 +313,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 	 mgaDDRegisterPipelineStages(ctx->PipelineStage,
 				      ctx->PipelineStage,
 				      ctx->NrPipelineStages);
-
-   mgaDDInitState( mmesa );
-
-   if (onetimeinit) {
-      mgaDDTrifuncInit();
-      mgaDDSetupInit();
-      onetimeinit = 0;
-   }
-
    return c;
 }
 
@@ -300,16 +321,16 @@ void XMesaDestroyContext(XMesaContext c)
    mgaContextPtr mmesa = (mgaContextPtr) c->private;
 
    if (mmesa) {
-      mgaTextureObjectPtr next_t, t;
+/*        mgaTextureObjectPtr next_t, t; */
 
       gl_destroy_context(mmesa->glCtx);
       gl_destroy_framebuffer(mmesa->glBuffer);
 
-      foreach_s (t, next_t, &(mmesa->TexObjList))
-	 mgaDestroyTexObj(mmesa, t);
+/*        foreach_s (t, next_t, &(mmesa->TexObjList)) */
+/*  	 mgaDestroyTexObj(mmesa, t); */
 
-      foreach_s (t, next_t, &(mmesa->SwappedOut))
-	 mgaDestroyTexObj(mmesa, t);
+/*        foreach_s (t, next_t, &(mmesa->SwappedOut)) */
+/*  	 mgaDestroyTexObj(mmesa, t); */
 
       Xfree(mmesa);
 
@@ -334,58 +355,69 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 {
 }
 
-void XMesaSwapBuffers(XMesaBuffer b)
+void XMesaSwapBuffers(XMesaBuffer bogus_value_do_not_use)
 {
-   XMesaContext xmc = b->xm_context;
-   mgaContextPtr mmesa = (mgaContextPtr) xmc->private;
-
+   mgaContextPtr mmesa = mgaCtx;    
    FLUSH_VB( mmesa->glCtx, "swap buffers" );
-
-   if (mmesa->haveDoubleBuffer) {
-      mgaSwapBuffers(mmesa);
-   } else {
-      fprintf(stderr, "No double buffer\n");
-   }
+   mgaSwapBuffers(mmesa);
 }
 
 
-static void mgaXMesaWindowMoved( XMesaContext xmc ) 
+
+
+
+void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
 {
-   mgaContextPtr mmesa = (mgaContextPtr) xmc->private;
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   GLcontext *ctx=mmesa->glCtx;
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
 
-/*     mmesa->numClipRects=dPriv->numClipRects; */
-/*     mmesa->pClipRects=dPriv->pClipRects; */
-/*     if (dPriv->x!=mmesa->x_offset || dPriv->y!=mmesa->y_offset || */
-/*         dPriv->w!=mmesa->width || dPriv->h!=mmesa->height) { */
-/*        mmesa->x_offset=dPriv->x; */
-/*        mmesa->y_offset=dPriv->y; */
-/*        mmesa->width=dPriv->w; */
-/*        mmesa->height=dPriv->h; */
-/*        mmesa->y_delta=mmesa->screen_height-mmesa->y_offset-mmesa->height; */
-/*     } */
+   mmesa->numClipRects = dPriv->numClipRects;
+   mmesa->pClipRects = dPriv->pClipRects;
+   mmesa->drawX = dPriv->x;
+   mmesa->drawY = dPriv->y;
 
-   switch (dPriv->numClipRects) {
-   case 0:
-      mmesa->clipMinX=dPriv->x;
-      mmesa->clipMaxX=dPriv->x+dPriv->w;
-      mmesa->clipMinY=dPriv->y;
-      mmesa->clipMaxY=dPriv->y+dPriv->h;
-      mgaEmitScissorValues(ctx);
-      mmesa->needClip=0;
+   mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+}
+
+
+void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
+{
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+
+   if (dPriv->numAuxClipRects == 0) 
+   {
+      mmesa->numClipRects = dPriv->numClipRects;
+      mmesa->pClipRects = dPriv->pClipRects;
+      mmesa->drawX = dPriv->x;
+      mmesa->drawY = dPriv->y;
+   } else {
+      mmesa->numClipRects = dPriv->numAuxClipRects;
+      mmesa->pClipRects = dPriv->pAuxClipRects;
+      mmesa->drawX = dPriv->auxX;
+      mmesa->drawY = dPriv->auxY;
+   }
+
+   mmesa->drawOffset = mmesa->mgaScreen->backOffset;
+}
+
+
+static void mgaXMesaWindowMoved( mgaContextPtr mmesa ) 
+{
+   /* Clear any contaminated CVA data.
+    */
+   mmesa->setupdone = 0;
+
+   switch (mmesa->glCtx->Color.DriverDrawBuffer) {
+   case GL_FRONT_LEFT:
+      mgaXMesaSetFrontClipRects( mmesa );
       break;
-   case 1:
-      mmesa->clipMinX=dPriv->pClipRects[0].x1;
-      mmesa->clipMaxX=dPriv->pClipRects[0].x2;
-      mmesa->clipMinY=dPriv->pClipRects[0].y1;
-      mmesa->clipMaxY=dPriv->pClipRects[0].y2;
-      mgaEmitScissorValues(ctx);
-      mmesa->needClip=0;
+   case GL_BACK_LEFT:
+      mgaXMesaSetBackClipRects( mmesa );
       break;
    default:
-      mmesa->needClip=1;
+      fprintf(stderr, "fallback buffer\n");
+      break;
    }
+
 }
 
 
@@ -398,119 +430,85 @@ static void mgaXMesaWindowMoved( XMesaContext xmc )
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
 
-   if (c==gCC) return GL_TRUE;
+   if (c->private==(void *)mgaCtx) return GL_TRUE;
 
    if (c) {
       __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
-      gCC     = c;
+
       mgaCtx = (mgaContextPtr)c->private;
 
-      fprintf(stderr, "Make current\n");
 
-      mgaXMesaWindowMoved( gCC );
       gl_make_current(mgaCtx->glCtx, mgaCtx->glBuffer);
 
-/*        FX_grGlideSetState((GrState*)mgaCtx->state); */
-/*        fxSetupDDPointers(mgaCtx->glCtx); */
-
-      mgaCtx->new_state |= MGA_NEW_CONTEXT;
-      mgaCtx->reg_dirty = ~0;
+      mgaXMesaWindowMoved( mgaCtx );
+      mgaCtx->driDrawable = dPriv;
+      mgaCtx->dirty = ~0;
 
       if (!mgaCtx->glCtx->Viewport.Width)
 	 gl_Viewport(mgaCtx->glCtx, 0, 0, dPriv->w, dPriv->h);
 
-
    } else {
       gl_make_current(0,0);
-      gCC     = NULL;
       mgaCtx = NULL;
    }
+
    return GL_TRUE;
 }
 
 
-void mgaXMesaUpdateState(XMesaContext xmc, int windowMoved) {
-   mgaContextPtr mmesa = (mgaContextPtr)xmc->private;
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   MGASAREAPriv *saPriv=(MGASAREAPriv*)(((char*)sPriv->pSAREA)+
-					  sizeof(XF86DRISAREARec));
+void mgaXMesaUpdateState( mgaContextPtr mmesa ) 
+{
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;
+   drm_mga_sarea_t *sarea = mmesa->sarea;
 
-   if (saPriv->ctxOwner!=dPriv->driContextPriv->hHWContext) {
-      mmesa->reg_dirty = ~0;
-      mmesa->new_state |= MGA_NEW_CONTEXT;	
+   int me = mmesa->hHWContext;
+   int stamp = dPriv->lastStamp; 
+
+   /* If the window moved, may need to set a new cliprect now.
+    *
+    * NOTE: This releases and regains the hw lock, so all state
+    * checking must be done *after* this call:
+    */
+   XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, sPriv, dPriv);		
+
+   if (sarea->ctxOwner != me) {
+      mmesa->dirty |= MGA_UPLOAD_CTX;
    }
 
-   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-      /* There is no managment of sharing texture space between
-       * contexts - if there are two contexts, they kick each others
-       * textures out as they become resident.
+   if (sarea->texAge != mmesa->texAge) {
+      int sz = 1 << (mmesa->mgaScreen->logTextureGranularity);
+      int idx, nr = 0;
+
+      /* Have to go right round from the back to ensure stuff ends up
+       * LRU in our local list...
        */
-      mgaTexturesGone(mmesa);
-      mmesa->new_state |= MGA_NEW_TEXTURE;
+      for (idx = sarea->texList[MGA_NR_TEX_REGIONS].prev ; 
+	   idx != MGA_NR_TEX_REGIONS && nr < MGA_NR_TEX_REGIONS ; 
+	   idx = sarea->texList[idx].prev, nr++)
+      {
+	 if (sarea->texList[idx].age > mmesa->texAge)
+	    mgaTexturesGone(mmesa, idx * sz, sz, 1);
+      }
+
+      if (nr == MGA_NR_TEX_REGIONS) {
+	 mgaTexturesGone(mmesa, 0, mmesa->mgaScreen->textureSize, 0);
+	 mgaResetGlobalLRU( mmesa );
+      }
+
+      mmesa->texAge = sarea->texAge;
+      mmesa->dirty |= MGA_UPLOAD_TEX0IMAGE | MGA_UPLOAD_TEX1IMAGE;
    }
 
-   if (windowMoved)
-      mgaXMesaWindowMoved( xmc );
+   if (dPriv->lastStamp != stamp) 
+      mgaXMesaWindowMoved( mmesa );
 
-   if (mmesa->new_state)
-      mgaDDUpdateHwState( mmesa->glCtx );
-}
-
-
-
-void mgaXMesaSetSAREA( XMesaContext xmc ) {
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   MGASAREAPriv *saPriv=(MGASAREAPriv*)(((char*)sPriv->pSAREA)+
-					  sizeof(XF86DRISAREARec));
-
-   saPriv->ctxOwner=dPriv->driContextPriv->hHWContext;
-   saPriv->texOwner=dPriv->driContextPriv->hHWContext;
+   sarea->ctxOwner=me;
 }
 
 
 
 
-GLboolean mgaMapAllRegions(__DRIscreenPrivate *driScrnPriv)
-{
-    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)driScrnPriv->private;
-    MGADRIPtr         gDRIPriv = (MGADRIPtr)driScrnPriv->pDevPriv;
-
-    mgaScreen->regs.handle=gDRIPriv->regs;
-    mgaScreen->regs.size=gDRIPriv->regsSize;
-    mgaScreen->deviceID=gDRIPriv->deviceID;
-    mgaScreen->width=gDRIPriv->width;
-    mgaScreen->height=gDRIPriv->height;
-    mgaScreen->mem=gDRIPriv->mem;
-    mgaScreen->cpp=gDRIPriv->cpp;
-
-    mgaScreen->fbStride=gDRIPriv->fbStride;
-    mgaScreen->fbOffset=gDRIPriv->fbOffset;
-
-    mgaScreen->backOffset=gDRIPriv->backOffset;
-    mgaScreen->backStride=gDRIPriv->backStride;
-
-    mgaScreen->depthOffset=gDRIPriv->depthOffset;
-    mgaScreen->depthStride=gDRIPriv->depthStride;
-
-    mgaScreen->textureOffset=gDRIPriv->textureOffset;
-    mgaScreen->textureSize=gDRIPriv->textureSize;
-    
-    if (drmMap(driScrnPriv->fd, mgaScreen->regs.handle, mgaScreen->regs.size, 
-	       &mgaScreen->regs.map)) {
-      return GL_FALSE;
-    }
-
-    return GL_TRUE;
-}
-
-void mgaUnmapAllRegions(__DRIscreenPrivate *driScrnPriv)
-{
-    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)driScrnPriv->private;
-
-    drmUnmap(mgaScreen->regs.map, mgaScreen->regs.size);
-}
 
 
 #endif

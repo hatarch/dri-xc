@@ -30,7 +30,7 @@
 #include "types.h"
 
 extern void mgaDDChooseRenderState(GLcontext *ctx);
-extern void mgaDDTrifuncInit();
+extern void mgaDDTrifuncInit( void );
 
 
 /* Todo: 
@@ -58,13 +58,13 @@ extern void mgaDDTrifuncInit();
 
 
 
-static inline void mga_draw_triangle( mgaContextPtr mmesa,
+static __inline void mga_draw_triangle( mgaContextPtr mmesa,
 				      mgaVertex *v0, 
 				      mgaVertex *v1, 
 				      mgaVertex *v2 )
 {
    mgaUI32 vertsize = mmesa->vertsize;
-   mgaUI32 *wv = mgaAllocSecondaryBuffer( 3 * vertsize );
+   mgaUI32 *wv = mgaAllocVertexDwords( mmesa, 3 * vertsize );
    int j;
 
    for (j = 0 ; j < vertsize ; j++) 
@@ -80,11 +80,11 @@ static inline void mga_draw_triangle( mgaContextPtr mmesa,
 }
 
 
-static inline void mga_draw_point( mgaContextPtr mmesa,
+static __inline void mga_draw_point( mgaContextPtr mmesa,
 				   mgaVertex *tmp, float sz )
 {
    mgaUI32 vertsize = mmesa->vertsize;
-   mgaUI32 *wv = mgaAllocSecondaryBuffer(6*vertsize);
+   mgaUI32 *wv = mgaAllocVertexDwords( mmesa, 6*vertsize);
    int j;
 
    *(float *)&wv[0] = tmp->warp1.x - sz;
@@ -124,13 +124,13 @@ static inline void mga_draw_point( mgaContextPtr mmesa,
 }
 
 
-static inline void mga_draw_line( mgaContextPtr mmesa,
+static __inline void mga_draw_line( mgaContextPtr mmesa,
 				  const mgaVertex *tmp0, 
 				  const mgaVertex *tmp1,
 				  float width )
 {
    mgaUI32 vertsize = mmesa->vertsize;
-   mgaUI32 *wv = mgaAllocSecondaryBuffer( 6 * vertsize );
+   mgaUI32 *wv = mgaAllocVertexDwords( mmesa, 6 * vertsize );
    float dx, dy, ix, iy;
    int j;
 

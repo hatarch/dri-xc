@@ -46,155 +46,76 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xmesaP.h"
 
 typedef struct {
-  drmHandle handle;
-  drmSize size;
-  drmAddress map;
-} mgaRegion, *mgaRegionPtr;
 
-typedef struct {
-   mgaRegion regs;
-
-   int deviceID;
+   int chipset;
    int width;
    int height;
    int mem;
 
    int cpp;			/* for front and back buffers */
 
-   int fbFormat;
+   int Attrib;
 
-   int fbOffset;
-   int fbStride;
+   int frontOffset;
+   int frontPitch;
    int backOffset;
-   int backStride;
+   int backPitch;
 
    int depthOffset;
-   int depthStride;
+   int depthPitch;
    int depthCpp;
 
    int textureOffset;
    int textureSize;
+   int logTextureGranularity;
 
-   __DRIscreenPrivate *driScrnPriv;
+   __DRIscreenPrivate *sPriv;
+   drmBufMapPtr  bufs;
 
 } mgaScreenPrivate;
 
-typedef struct {
-  volatile int ctxOwner;
-  volatile int texOwner;
-} MGASAREAPriv;
+
+#include "mgalib.h"
+
+extern void mgaXMesaUpdateState( mgaContextPtr mmesa );
+extern void mgaEmitHwStateLocked( mgaContextPtr mmesa );
+extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
+extern void mgaXMesaSetBackClipRects( mgaContextPtr mmesa );
+extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
 
 
 
-
-#include "mgacontext.h"
-
-extern GLboolean mgaMapAllRegions(__DRIscreenPrivate *driScrnPriv);
-extern void mgaUnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
-extern GLboolean mgaInitHW(XMesaContext c);
-
-extern void mgaXMesaUpdateState(XMesaContext c, int windowMoved);
-extern void mgaXMesaSetSAREA(XMesaContext c);
-
-extern XMesaContext gCC;	
-extern mgaContextPtr mgaCtx;
-
-/* 
-You can turn this on to find locking conflicts.
-#define DEBUG_LOCKING 
-*/
-
-#ifdef DEBUG_LOCKING
-extern char *prevLockFile;
-extern int prevLockLine;
-#define DEBUG_LOCK() \
-  do { \
-    prevLockFile=(__FILE__); \
-    prevLockLine=(__LINE__); \
-  } while (0)
-#define DEBUG_RESET() \
-  do { \
-    prevLockFile=0; \
-    prevLockLine=0; \
-  } while (0)
-#define DEBUG_CHECK_LOCK() \
-  do { \
-    if (prevLockFile) { \
-      fprintf(stderr, "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n", \
-	prevLockFile, prevLockLine, __FILE__, __LINE__); \
-      exit(1); \
-    } \
-  } while (0)
-#else
-#define DEBUG_LOCK()
-#define DEBUG_RESET()
-#define DEBUG_CHECK_LOCK()    
-#endif
-
-
-#define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
-	do {                                                           \
-		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
-                if (__ret) drmGetLock(fd,context,0);                   \
-        } while(0)
-
-/* Lock the hardware using the global current context */
-#define LOCK_HARDWARE()							\
-  do {									\
-    int stamp;								\
-    char __ret=0;							\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-    DEBUG_CHECK_LOCK();							\
-    DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock,		\
-		   dPriv->driContextPriv->hHWContext, __ret);		\
-    if (__ret) __ret=1;							\
-    stamp=dPriv->lastStamp;						\
-    XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
-    if (*(dPriv->pStamp)!=stamp) __ret=2;				\
-    if (__ret) mgaXMesaUpdateState(gCC, __ret==2);			\
-    DEBUG_LOCK();							\
+/* Lock the hardware and validate our state.  
+ */
+#define LOCK_HARDWARE( mmesa )				\
+  do {							\
+    char __ret=0;					\
+    DRM_CAS(mmesa->driHwLock, mmesa->hHWContext,	\
+	    (DRM_LOCK_HELD|mmesa->hHWContext), __ret);	\
+    if (__ret) {					\
+        drmGetLock(mmesa->driFd, mmesa->hHWContext, 0);	\
+        mgaXMesaUpdateState( mmesa );			\
+    }							\
   } while (0)
 
-/* Unlock the hardware using the global current context */
-#define UNLOCK_HARDWARE()						\
-  do {									\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-    mgaXMesaSetSAREA(gCC);						\
-    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
-	       dPriv->driContextPriv->hHWContext);			\
-    DEBUG_RESET();							\
-  } while (0)
 
-#define BEGIN_BOARD_LOCK() LOCK_HARDWARE()
-#define END_BOARD_LOCK() UNLOCK_HARDWARE()
+/* Unlock the hardware using the global current context 
+ */
+#define UNLOCK_HARDWARE(mmesa)					\
+    DRM_UNLOCK(mmesa->driFd, mmesa->driHwLock, mmesa->hHWContext);	
 
-extern void mgaEmitScissorValues( GLcontext *ctx );
 
-/*
-  This pair of macros makes a loop over the drawing operations
-  so it is not self contained and doesn't have the nice single 
-  statement semantics of most macros
-*/
-#define BEGIN_CLIP_LOOP()	\
-  do {				\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
-    int _nc = dPriv->numClipRects; \
-    /*  LOCK_HARDWARE(); */ \
-    while (_nc--) { \
-      if (mgaCtx->needClip) { \
-        mgaCtx->clipMinX=dPriv->pClipRects[_nc].x1; \
-        mgaCtx->clipMaxX=dPriv->pClipRects[_nc].x2; \
-        mgaCtx->clipMinY=dPriv->pClipRects[_nc].y1; \
-        mgaCtx->clipMaxY=dPriv->pClipRects[_nc].y2; \
-        mgaEmitScissorValues(mgaCtx->glCtx); \
-      }
+/* Freshen our snapshot of the drawables
+ */
+#define REFRESH_DRAWABLE_INFO( mmesa )		\
+do {						\
+   LOCK_HARDWARE( mmesa );			\
+   UNLOCK_HARDWARE( mmesa );			\
+} while (0)
 
-#define END_CLIP_LOOP() \
-    } \
-    /*  UNLOCK_HARDWARE(); */ \
-  } while (0)
+
+#define GET_DRAWABLE_LOCK( mmesa ) while(0)
+#define RELEASE_DRAWABLE_LOCK( mmesa ) while(0)
 
 #endif
 #endif

@@ -29,7 +29,6 @@
 #include "mgalog.h"
 #include "stages.h"
 
-#include "os.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -86,8 +85,8 @@
       GLfloat *win = VB->Win.data[i];				\
       v->warp2.rhw =               win[3];			\
       v->warp2.z = (1.0/0x10000) * win[2];			\
-      v->warp2.x =                 win[0] - 0.5F;		\
-      v->warp2.y =          -      win[1] + mgaHeightFloat; 
+      v->warp2.x =                 win[0] + xoffset;		\
+      v->warp2.y =          -      win[1] + yoffset; 
 
 #define NOP
 
@@ -97,13 +96,14 @@
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,spec,fog)		\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );                            \
+   mgaContextPtr mmesa = MGA_CONTEXT( VB->ctx );                        \
    mgaVertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   GLfloat mgaHeightFloat = mgaDB->Height - 0.5;			\
+   GLfloat xoffset = 0.5 + mmesa->drawX;		\
+   GLfloat yoffset = mmesa->driDrawable->h - 0.5 + mmesa->drawY;	\
    int i;								\
-   (void) mgaHeightFloat;						\
+   (void) xoffset; (void) yoffset;					\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
@@ -145,11 +145,13 @@ SETUPFUNC(rs_wt0t1,	COORD,NOP,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wft0,	COORD,NOP,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wft0t1,	COORD,NOP,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wg,	COORD,COL,NOP,NOP,NOP,NOP,NOP)
+SETUPFUNC(rs_wgs,	COORD,COL,NOP,NOP,NOP,SPC,NOP)
 SETUPFUNC(rs_wgt0,	COORD,COL,TEX0,NOP,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wgt0t1,	COORD,COL,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wgst0,	COORD,COL,TEX0,NOP,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_wgst0t1,	COORD,COL,TEX0,TEX1,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_wgf,	COORD,COL,NOP,NOP,NOP,NOP,FOG)
+SETUPFUNC(rs_wgfs,	COORD,COL,NOP,NOP,NOP,SPC,FOG)
 SETUPFUNC(rs_wgft0,	COORD,COL,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wgft0t1,	COORD,COL,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wgfst0,	COORD,COL,TEX0,NOP,TEX0_4,SPC,FOG)
@@ -161,11 +163,13 @@ SETUPFUNC(rs_f,		NOP,NOP,NOP,NOP,NOP,NOP,FOG)
 SETUPFUNC(rs_ft0,	NOP,NOP,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_ft0t1,	NOP,NOP,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_g,		NOP,COL,NOP,NOP,NOP,NOP,NOP)
+SETUPFUNC(rs_gs,	NOP,COL,NOP,NOP,NOP,SPC,NOP)
 SETUPFUNC(rs_gt0,	NOP,COL,TEX0,NOP,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_gt0t1,	NOP,COL,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_gst0,	NOP,COL,TEX0,NOP,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_gst0t1,	NOP,COL,TEX0,TEX1,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_gf,	NOP,COL,NOP,NOP,NOP,NOP,FOG)
+SETUPFUNC(rs_gfs,	NOP,COL,NOP,NOP,NOP,SPC,FOG)
 SETUPFUNC(rs_gft0,	NOP,COL,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_gft0t1,	NOP,COL,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_gfst0,	NOP,COL,TEX0,NOP,TEX0_4,SPC,FOG)
@@ -194,11 +198,13 @@ void mgaDDSetupInit( void )
    setup_func[MGA_WIN_BIT|MGA_FOG_BIT|MGA_TEX0_BIT] = rs_wft0;
    setup_func[MGA_WIN_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_wft0t1;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT] = rs_wg;
+   setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT] = rs_wgs;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT] = rs_wgt0;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_wgt0t1;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT] = rs_wgst0;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_wgst0t1;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT] = rs_wgf;
+   setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT] = rs_wgfs;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT] = rs_wgft0;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_wgft0t1;
    setup_func[MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT] = rs_wgfst0;
@@ -211,11 +217,13 @@ void mgaDDSetupInit( void )
    setup_func[MGA_FOG_BIT|MGA_TEX0_BIT] = rs_ft0;
    setup_func[MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_ft0t1;
    setup_func[MGA_RGBA_BIT] = rs_g;
+   setup_func[MGA_RGBA_BIT|MGA_SPEC_BIT] = rs_gs;
    setup_func[MGA_RGBA_BIT|MGA_TEX0_BIT] = rs_gt0;
    setup_func[MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_gt0t1;
    setup_func[MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT] = rs_gst0;
    setup_func[MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_gst0t1;
    setup_func[MGA_RGBA_BIT|MGA_FOG_BIT] = rs_gf;
+   setup_func[MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT] = rs_gfs;
    setup_func[MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT] = rs_gft0;
    setup_func[MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT] = rs_gft0t1;
    setup_func[MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT] = rs_gfst0;
@@ -228,7 +236,7 @@ void mgaPrintSetupFlags(char *msg, GLuint flags )
 {
    fprintf(stderr, "%s: %d %s%s%s%s%s%s%s\n",
 	   msg,
-	   flags,
+	   (int)flags,
 	   (flags & MGA_WIN_BIT)      ? " xyzw," : "", 
 	   (flags & MGA_RGBA_BIT)     ? " rgba," : "",
 	   (flags & MGA_SPEC_BIT)     ? " spec," : "",
@@ -243,55 +251,58 @@ void mgaPrintSetupFlags(char *msg, GLuint flags )
 
 void mgaChooseRasterSetupFunc(GLcontext *ctx)
 {
-  mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-  int funcindex = (MGA_WIN_BIT | MGA_RGBA_BIT);
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   int funcindex = (MGA_WIN_BIT | MGA_RGBA_BIT);
 
-  mmesa->vertsize = 8;
-  mmesa->tmu_source[0] = 0;
-  mmesa->tmu_source[1] = 1;
-  mmesa->tex_dest[0] = MGA_TEX0_BIT;
-  mmesa->tex_dest[1] = MGA_TEX1_BIT;
-  mmesa->multitex = 0;
+   mmesa->vertsize = 8;
+   mmesa->tmu_source[0] = 0;
+   mmesa->tmu_source[1] = 1;
+   mmesa->tex_dest[0] = MGA_TEX0_BIT;
+   mmesa->tex_dest[1] = MGA_TEX1_BIT;
+   mmesa->multitex = 0;
 
-  if (ctx->Texture.Enabled & 0xf) {
+   if (ctx->Texture.Enabled & 0xf) {
       if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	 funcindex &= ~MGA_RGBA_BIT;
 
-     funcindex |= MGA_TEX0_BIT;
-  }
+      funcindex |= MGA_TEX0_BIT;
+   }
 
-  if (ctx->Texture.Enabled & 0xf0) {     
-     if (ctx->Texture.Enabled & 0xf) {
-	mmesa->multitex = 1;
-	mmesa->vertsize = 10;
-	funcindex |= MGA_TEX1_BIT;
-     } else {
-	/* Just a funny way of doing single texturing 
-	 */
-	mmesa->tmu_source[0] = 1;
-	mmesa->tex_dest[1] = MGA_TEX0_BIT;
+   if (ctx->Texture.Enabled & 0xf0) {     
+      if (ctx->Texture.Enabled & 0xf) {
+	 mmesa->multitex = 1;
+	 mmesa->vertsize = 10;
+	 funcindex |= MGA_TEX1_BIT;
+      } else {
+	 /* Just a funny way of doing single texturing 
+	  */
+	 mmesa->tmu_source[0] = 1;
+	 mmesa->tex_dest[1] = MGA_TEX0_BIT;
 
-	if (ctx->Texture.Unit[1].EnvMode == GL_REPLACE)
-	   funcindex &= ~MGA_RGBA_BIT;
+	 if (ctx->Texture.Unit[1].EnvMode == GL_REPLACE)
+	    funcindex &= ~MGA_RGBA_BIT;
 
-	funcindex |= MGA_TEX0_BIT;
-     }
-  }
+	 funcindex |= MGA_TEX0_BIT;
+      }
+   }
 
-  if (ctx->Color.BlendEnabled)
-     funcindex |= MGA_ALPHA_BIT;
+   if (ctx->Color.BlendEnabled)
+      funcindex |= MGA_ALPHA_BIT;
 
-  if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
-     funcindex |= MGA_SPEC_BIT;
+   if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
+      funcindex |= MGA_SPEC_BIT;
 
-  if (ctx->Fog.Enabled)
-     funcindex |= MGA_FOG_BIT;
+   if (ctx->Fog.Enabled)
+      funcindex |= MGA_FOG_BIT;
 
-  if (0)
-     mgaPrintSetupFlags("xsmesa: full setup function", funcindex); 
+   if (0)
+      mgaPrintSetupFlags("xsmesa: full setup function", funcindex); 
 
-  mmesa->setupindex = funcindex;
-  ctx->Driver.RasterSetup = setup_func[funcindex & ~MGA_ALPHA_BIT];
+   mmesa->setupindex = funcindex;
+
+   /* Called by mesa's clip functons:
+    */
+   ctx->Driver.RasterSetup = setup_func[funcindex & ~MGA_ALPHA_BIT];
 }
 
 
@@ -361,6 +372,11 @@ void mgaDDPartialRasterSetup( struct vertex_buffer *VB )
 void mgaDDDoRasterSetup( struct vertex_buffer *VB )
 {
    GLcontext *ctx = VB->ctx;
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+
+   /* Can't lock, won't lock
+    */
+   REFRESH_DRAWABLE_INFO( mmesa );
 
    if (VB->Type == VB_CVA_PRECALC) 
       mgaDDPartialRasterSetup( VB );
@@ -368,6 +384,11 @@ void mgaDDDoRasterSetup( struct vertex_buffer *VB )
       ctx->Driver.RasterSetup( VB, VB->CopyStart, VB->Count );
 }
 
+static void FatalError( char *s )
+{
+   fprintf(stderr, s);
+   exit(1);
+}
 
 
 
@@ -453,4 +474,20 @@ void mgaDDUnregisterVB( struct vertex_buffer *VB )
       free(mvb);
       VB->driver_data = 0;
    }      
+}
+
+
+mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
+{
+   int bytes = dwords * 4;
+   mgaUI32 *head;
+
+   if (mmesa->dma_buffer->used + bytes > mmesa->dma_buffer->total)
+      mgaFlushVertices( mmesa );
+
+   head = (mgaUI32 *)((char *)mmesa->dma_buffer->address + 
+		      mmesa->dma_buffer->used);
+
+   mmesa->dma_buffer->used += bytes;
+   return head;
 }

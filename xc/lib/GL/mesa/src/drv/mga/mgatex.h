@@ -22,54 +22,34 @@
  *
  *
  *    John Carmack <johnc@idsoftware.com>
+ *    Keith Whitwell <keithw@precisioninsight.com>
  */
 
 #ifndef MGATEX_INC
 #define MGATEX_INC
 
+#include "mga_drm_public.h"
 #include "types.h"
-
 #include "mgacommon.h"
 #include "mm.h"
 
-#define MGA_TEXTURE_OBJECT_MAGIC 0x9a0b3fd2
 
 #define MGA_TEX_MAXLEVELS 5
 
 
-#define MGA_TEX_BORDERCOL   0
-#define MGA_TEX_CTL         1
-#define MGA_TEX_CTL2        2
-#define MGA_TEX_FILTER      3
-#define MGA_TEX_HEIGHT      4
-#define MGA_TEX_WIDTH       5
-#define MGA_TEX_ORG         6
-#define MGA_TEX_ORG1        7
-#define MGA_TEX_ORG2        8
-#define MGA_TEX_ORG3        9
-#define MGA_TEX_ORG4        10
-#define MGA_TEX_SETUP_SIZE  11
-
-
 typedef struct mga_texture_object_s {
-	mgaUI32	magic;
-	struct mga_texture_object_s *next;	/* driver global chain of textures */
-	struct gl_texture_object *tObj;		/* mesa texture */
+	struct mga_texture_object_s *next;	
+	struct mga_texture_object_s *prev;	
+	struct gl_texture_object *tObj;
 	mgaContextPtr ctx;
-	
-	PMemBlock	memBlock;				/* buffer for all miplevels */
-	mgaUI32		offsets[MGA_TEX_MAXLEVELS];	/* byte offsets from memblock */
-	mgaUI32		totalSize;				/* for adding to c_textureUtilization */
-	
+	PMemBlock	MemBlock;               
+	mgaUI32		offsets[MGA_TEX_MAXLEVELS];
+        int             lastLevel;
+        mgaUI32         dirty_images;
+	mgaUI32		totalSize;		
 	int		texelBytes;
-	
-	mgaUI32 	age;   				/* set to mgaglx.swapBufferCount when bound */
-	mgaUI16 	Palette[256];
-	int 		UsePalette;
-	
-	/* hardware register values */
-        mgaUI32         texSetup[MGA_TEX_SETUP_SIZE];
-
+	mgaUI32 	age;   			
+        mgaUI32         Setup[MGA_TEX_SETUP_SIZE];
 } mgaTextureObject_t;
 
 typedef mgaTextureObject_t *mgaTextureObjectPtr;
@@ -80,8 +60,10 @@ void mgaInitTextureSystem( void );
 /* called when a context is being destroyed */
 void mgaDestroyContextTextures( mgaContextPtr ctx );
 
-/* called before a primitive is rendered to make sure the texture
-state is properly setup and all needed textures are resident */
+/* Called before a primitive is rendered to make sure the texture
+ * state is properly setup.  Texture residence is checked later
+ * when we grab the lock.
+ */
 void mgaUpdateTextureState( GLcontext *ctx );
 
 
@@ -115,13 +97,23 @@ void mgaUpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj );
 GLboolean mgaIsTextureResident( GLcontext *ctx, struct gl_texture_object *t );
 
 void mgaConvertTexture( mgaUI32 *destPtr, int texelBytes,
-			  struct gl_texture_image *image,
-			  int x, int y, int width, int height );
+			struct gl_texture_image *image,
+			int x, int y, int width, int height );
 
-#if defined(USE_MMX_ASM)
-void mgaConvertTexture_mmx( mgaUI32 *destPtr, int texelBytes,
-			  struct gl_texture_image *image,
-			  int x, int y, int width, int height );
-#endif /* USE_MMX_ASM */
+
+
+int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t );
+
+
+
+
+void mgaResetGlobalLRU( mgaContextPtr mmesa );
+void mgaTexturesGone( mgaContextPtr mmesa, GLuint offset, 
+		      GLuint size, GLuint in_use );
+
+void mgaDDInitTextureFuncs( GLcontext *ctx );
+
+
+
 
 #endif

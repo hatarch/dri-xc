@@ -28,25 +28,34 @@
 #ifndef MGALIB_INC
 #define MGALIB_INC
 
-#include <stdio.h>
+#include <X11/Xlibint.h>
+#include "dri_tmm.h"
+#include "dri_mesaint.h"
+#include "dri_mesa.h"
+#include "xmesaP.h"
 
 #include "types.h"
 
 #include "mgacommon.h"
 #include "mm.h"
 #include "mgalog.h"
-#include "mgadma.h"
+#include "mgaioctl.h"
 #include "mgatex.h"
 #include "mgavb.h"
 
-
-
+#include "mga_drm_public.h"
+#include "mga_xmesa.h"
 
 
 #define MGA_SET_FIELD(reg,mask,val)  reg = ((reg) & (mask)) | ((val) & ~(mask))
 #define MGA_FIELD(field,val) (((val) << (field ## _SHIFT)) & ~(field ## _MASK))
 #define MGA_GET_FIELD(field, val) ((val & ~(field ## _MASK)) >> (field ## _SHIFT))
 
+#define MGA_CHIP_MGAG200 0
+#define MGA_CHIP_MGAG400 1
+
+#define MGA_IS_G200(mmesa) (mmesa->mgaScreen->chipset == MGA_CHIP_MGAG200)
+#define MGA_IS_G400(mmesa) (mmesa->mgaScreen->chipset == MGA_CHIP_MGAG400)
 
 
 /* SoftwareFallback 
@@ -54,8 +63,8 @@
  *    - 1D and 3D textures
  *    - incomplete textures
  */
-#define FALLBACK_TEXTURE   1
-
+#define MGA_FALLBACK_TEXTURE   0x1
+#define MGA_FALLBACK_BUFFER    0x2
 
 
 /* For mgaCtx->new_state.
@@ -77,24 +86,6 @@ typedef void (*mga_interp_func)( GLfloat t,
 				 const GLfloat *out );
 				 
 
-/* mga_buffer_t.Setup */
-#define MGA_SETUP_PITCH    0
-#define MGA_SETUP_CXBNDRY  1
-#define MGA_SETUP_YTOP     2
-#define MGA_SETUP_YBOT     3
-#define MGA_SETUP_DSTORG   4
-#define MGA_SETUP_MACCESS  5
-#define MGA_SETUP_PLNWT    6
-#define MGA_SETUP_ZORG     7
-#define MGA_SETUP_DWGCTL    8
-#define MGA_SETUP_ALPHACTRL 9
-#define MGA_SETUP_FOGCOLOR  10
-#define MGA_SETUP_TDUAL0    11
-#define MGA_SETUP_TDUAL1    12
-#define MGA_SETUP_WFLAG     13
-#define MGA_SETUP_SIZE      14
-
-
 
 
 /* if type == MGA_COLORBUFFER */
@@ -107,13 +98,12 @@ typedef void (*mga_interp_func)( GLfloat t,
 #define MGA_PF_HASALPHA (8 << 4)
 
 struct mga_context_t {
-   mgaUI32 magic;
 
    GLcontext *glCtx;
 
    /* Hardware state - moved from mgabuf.h
     */
-   mgaUI32 Setup[MGA_SETUP_SIZE];
+   mgaUI32 Setup[MGA_CTX_SETUP_SIZE];
 
    /* Variable sized vertices
     */
@@ -125,10 +115,18 @@ struct mga_context_t {
    mgaUI32 tmu_source[2];
    mgaUI32 tex_dest[2];
 
+
+
+   /* bookkeeping for textureing */
+   struct mga_texture_object_s TexObjList;
+   struct mga_texture_object_s SwappedOut;
+   struct mga_texture_object_s *CurrentTexObj[2];
+
+
    /* shared texture palette */
    mgaUI16	GlobalPalette[256];
   
-   int SoftwareFallback;  /* or'ed values of FALLBACK_* */
+   int Fallback;  /* or'ed values of FALLBACK_* */
 
    /* Support for CVA and the fast paths */
    unsigned int setupdone;
@@ -146,56 +144,62 @@ struct mga_context_t {
 
    /* Manage our own state */
    GLuint        new_state; 
-   GLuint        reg_dirty;
+   GLuint        dirty;
 
-/*     GLfloat       map[16]; */
+   GLubyte       clearcolor[4];
+   GLushort MonoColor;
+   GLushort ClearColor;
 
-   GLubyte clearcolor[4];
+   
+   /* DRI stuff
+    */
+   drmBufPtr  dma_buffer;
 
+   GLframebuffer *glBuffer;
+   memHeap_t *texHeap;
+
+   GLuint needClip;
+   GLuint warp_pipe;
+
+   /* These refer to the current draw (front vs. back) buffer:
+    */
+   int drawOffset;		/* draw buffer address in agp space */
+   int drawX;			/* origin of drawable in draw buffer */
+   int drawY;
+   GLuint numClipRects;		/* cliprects for that buffer */
+   XF86DRIClipRectPtr pClipRects;
+
+   int texAge;
+
+   XF86DRIClipRectRec draw_rect;
+
+   drmContext hHWContext;
+   drmLock *driHwLock;
+   int driFd;
+   Display *display;
+
+   __DRIdrawablePrivate *driDrawable;
+   __DRIscreenPrivate *driScreen;
+   mgaScreenPrivate *mgaScreen; 
+   drm_mga_sarea_t *sarea;
 };
 
 
-extern GLuint mgaDDRegisterPipelineStages( struct gl_pipeline_stage *out,
-					   const struct gl_pipeline_stage *in,
-					   GLuint nr );
 
-extern GLboolean mgaDDBuildPrecalcPipeline( GLcontext *ctx );
-
-extern mgaContextPtr mgaCtx;
 
 typedef struct {
 
 	/* dma stuff */
-	mgaUI32		dmaDriver;	
-        mgaUI32         dmaSize;
-        mgaUI32         dmaAdr;
-        mgaUI32         cmdSize;
-        mgaUI32         cardCmds;
         mgaUI32         systemTexture;
         mgaUI32         noSetupDma;
 
-        int             use_agp;
-
-        /* bookkeeping for textureing */
-        struct mga_texture_object_s *TexObjList;
-        struct mga_texture_object_s *currentTextureObject[2];
-
-        mgaUI16 	*currentTexturePalette;
         mgaUI32         default32BitTextures;
         mgaUI32         swapBuffersCount;
         
-	/* warp stuff */
-	mgaUI32	       *warp_serieStart;	
-        mgaUI32         warp_index;             /* current active pipe */
-        mgaUI32         warp_no_pipe_swaps;
-        mgaUI32         warp_residual_pipe;
-
 	/* options */
 	mgaUI32		nullprims;  /* skip all primitive generation */
-	mgaUI32		boxes;	    /* draw performance boxes */
 	mgaUI32		noFallback; /* don't fall back to software, do
                                        best-effort rendering */
-	mgaUI32		nosgram;    /* don't use block clears */
  	mgaUI32		skipDma;    /* don't send anything to the hardware */
  	
 	/* performance counters */	
@@ -206,15 +210,9 @@ typedef struct {
 	mgaUI32		c_points;
 	mgaUI32		c_lines;
 	mgaUI32		c_drawWaits;
-	mgaUI32		c_signals;
 	mgaUI32		c_dmaFlush;
 	mgaUI32		c_overflows;
-	
-	mgaUI32		hardwareWentIdle; /* cleared each swapbuffers,
-					     set if a
-					     waitfordmacompletion ever
-					     exited without having to
-					     wait */
+
 } mgaGlx_t;
 
 extern mgaGlx_t	mgaglx;
@@ -244,7 +242,8 @@ extern int MGA_DEBUG;
 
 #define MGA_DEBUG_ALWAYS_SYNC    0x1
 #define MGA_DEBUG_VERBOSE_MSG    0x2
-
+#define MGA_DEBUG_VERBOSE_LRU    0x4
+#define MGA_DEBUG_VERBOSE_DRI    0x8
 
 static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
 				       mgaUI8 r, mgaUI8 g, 
