@@ -423,6 +423,8 @@ typedef int xf86key_t;
 #define geteuid                 xf86geteuid
 #undef getegid
 #define getegid                 xf86getegid
+#undef getpid
+#define getpid                  xf86getpid
 #undef mknod
 #define mknod(a,b,c)            xf86mknod(a,b,c)
 #undef sleep
