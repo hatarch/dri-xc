@@ -71,8 +71,5 @@ typedef struct {
 
 } mach64ScreenPrivate;
 
-extern mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv );
-extern void mach64DestroyScreen( __DRIscreenPrivate *sPriv );
-
 #endif
 #endif /* __MACH64_SCREEN_H__ */

@@ -243,10 +243,18 @@ struct mach64_context {
 #define MACH64_CONTEXT(ctx)		((mach64ContextPtr)(ctx->DriverCtx))
 
 
-extern GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
-				      __DRIcontextPrivate *driContextPriv );
-extern void mach64DestroyContext( mach64ContextPtr mach64ctx );
+extern GLboolean mach64CreateContext( Display *dpy,
+                                      const __GLcontextModes *glVisual,
+				      __DRIcontextPrivate *driContextPriv,
+                                      void *sharedContextPrivate );
 
+extern void mach64DestroyContext( __DRIcontextPrivate * );
+
+extern GLboolean mach64MakeCurrent( __DRIcontextPrivate *driContextPriv,
+                                    __DRIdrawablePrivate *driDrawPriv,
+                                    __DRIdrawablePrivate *driReadPriv );
+
+extern GLboolean mach64UnbindContext( __DRIcontextPrivate *driContextPriv );
 
 /* ================================================================
  * Color support:

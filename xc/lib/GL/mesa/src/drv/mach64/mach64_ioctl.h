@@ -104,7 +104,7 @@ extern void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 				  GLint x, GLint y,
 				  GLint width, GLint height );
 
-extern void mach64SwapBuffers( mach64ContextPtr mmesa );
+extern void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv );
 
 #define mach64WaitForIdle( mmesa )		\
 do {						\

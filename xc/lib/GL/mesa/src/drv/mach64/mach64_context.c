@@ -32,17 +32,25 @@
 #include <stdlib.h>
 
 #include "mach64_context.h"
-#include "mach64_dd.h"
 #include "mach64_ioctl.h"
+#include "mach64_dd.h"
 #include "mach64_span.h"
 #include "mach64_state.h"
 #include "mach64_tex.h"
 #include "mach64_vb.h"
-#include "mach64_pipeline.h"
+
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "context.h"
-#include "mem.h"
 #include "simple_list.h"
+#include "mem.h"
+#include "matrix.h"
 
 #ifndef MACH64_DEBUG
 int MACH64_DEBUG = (0
@@ -56,39 +64,52 @@ int MACH64_DEBUG = (0
    );
 #endif
 
-/* Create the device specific context */
-GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
-			       __DRIcontextPrivate *driContextPriv )
+/* Create the device specific context.
+  */
+GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+			       __DRIcontextPrivate *driContextPriv,
+                               void *sharedContextPrivate )
 {
-   GLcontext *ctx;
-   mach64ContextPtr mmesa;
+   GLcontext *ctx, *shareCtx;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   mach64ContextPtr mmesa;
    mach64ScreenPrivate *mach64Screen = (mach64ScreenPrivate *)sPriv->private;
    int i;
 
+   /* Allocate the mach64 context */
    mmesa = (mach64ContextPtr) CALLOC( sizeof(*mmesa) );
-   if ( !mmesa ) return GL_FALSE;
+   if ( !mmesa ) 
+      return GL_FALSE;
 
-   ctx = driContextPriv->mesaContext;
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((mach64ContextPtr) sharedContextPrivate)->glCtx;
+   else 
+      shareCtx = NULL;
+   mmesa->glCtx = _mesa_create_context(glVisual, shareCtx, mmesa, GL_TRUE);
+   if (!mmesa->glCtx) {
+      FREE(mmesa);
+      return GL_FALSE;
+   }
+   driContextPriv->driverPrivate = mmesa;
+   ctx = mmesa->glCtx;
 
-   mmesa->glCtx = ctx;
    mmesa->display = dpy;
-
-   mmesa->mach64Screen = mach64Screen;
    mmesa->driContext = driContextPriv;
    mmesa->driScreen = sPriv;
    mmesa->driDrawable = NULL;
-
    mmesa->hHWContext = driContextPriv->hHWContext;
-   mmesa->driFd = sPriv->fd;
    mmesa->driHwLock = &sPriv->pSAREA->lock;
+   mmesa->driFd = sPriv->fd;
 
+   mmesa->mach64Screen = mach64Screen;
 
    mmesa->sarea = (ATISAREAPrivPtr)((char *)sPriv->pSAREA +
 				    sizeof(XF86DRISAREARec));
 
    mmesa->CurrentTexObj[0] = NULL;
    mmesa->CurrentTexObj[1] = NULL;
+   
    make_empty_list( &mmesa->SwappedOut );
    for ( i = 0 ; i < mach64Screen->numTextureHeaps ; i++ ) {
       make_empty_list( &mmesa->TexObjList[i] );
@@ -101,53 +122,37 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
 
-   ctx->DriverCtx = (void *)mmesa;
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
+
+   /* Install the customized pipeline:
+    */
+/*     _tnl_destroy_pipeline( ctx ); */
+/*     _tnl_install_pipeline( ctx, mach64_pipeline ); */
+
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    mach64DDInitExtensions( ctx );
-
    mach64DDInitDriverFuncs( ctx );
    mach64DDInitIoctlFuncs( ctx );
    mach64DDInitStateFuncs( ctx );
    mach64DDInitSpanFuncs( ctx );
    mach64DDInitTextureFuncs( ctx );
 
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
-			       DD_TRI_LIGHT_TWOSIDE |
-			       DD_TRI_OFFSET);
-
-   /* Ask Mesa to clip fog coordinates for us
-    */
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
    /* Reset Mesa's current 2D texture pointers to the driver's textures
     */
-   ctx->Shared->DefaultD[2][0].DriverData = NULL;
-   ctx->Shared->DefaultD[2][1].DriverData = NULL;
+/*   ctx->Shared->DefaultD[2][0].DriverData = NULL; */
+/*   ctx->Shared->DefaultD[2][1].DriverData = NULL; */
 
-   if ( mach64Screen->textureSize[0] < 1*1024*1024 ) {
-      ctx->Const.MaxTextureSize = 1 << 8;
-   } else if ( mach64Screen->textureSize[0] < 4*1024*1024 ) {
-      ctx->Const.MaxTextureSize = 1 << 9;
-   } else {
-      ctx->Const.MaxTextureSize = 1 << 10;
-   }
    ctx->Const.MaxTextureLevels = 1;
    ctx->Const.MaxTextureUnits = 2;
-
-   /* If Mesa has current a vertex buffer, make sure the driver's VB
-    * data is up to date.
-    */
-   if ( ctx->VB )
-      mach64DDRegisterVB( ctx->VB );
-
-   /* Register our pipeline stages.
-    */
-   if ( ctx->NrPipelineStages ) {
-      ctx->NrPipelineStages =
-	 mach64DDRegisterPipelineStages( ctx->PipelineStage,
-					 ctx->PipelineStage,
-					 ctx->NrPipelineStages );
-   }
 
    mach64DDInitState( mmesa );
 
@@ -158,9 +163,23 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
 
 /* Destroy the device specific context.
  */
-void mach64DestroyContext( mach64ContextPtr mmesa )
+void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
 {
+   mach64ContextPtr mmesa = (mach64ContextPtr) driContextPriv->driverPrivate;
+
+   assert(mmesa);  /* should never be null */
    if ( mmesa ) {
+      _swsetup_DestroyContext( mmesa->glCtx );
+      _tnl_DestroyContext( mmesa->glCtx );
+      _ac_DestroyContext( mmesa->glCtx );
+      _swrast_DestroyContext( mmesa->glCtx );
+
+      mach64FreeVB( mmesa->glCtx );
+
+      /* free the Mesa context */
+      mmesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(mmesa->glCtx);
+
       FREE( mmesa );
    }
 }

@@ -34,7 +34,9 @@
 #include "mach64_ioctl.h"
 
 #include "mem.h"
+#include "macros.h"
 
+#include "swrast/swrast.h"
 
 /* =============================================================
  * Hardware vertex buffer handling
@@ -100,11 +102,16 @@ static int mach64WaitForFrameCompletion( mach64ContextPtr mmesa )
 
 /* Copy the back color buffer to the front color buffer.
  */
-void mach64SwapBuffers( mach64ContextPtr mmesa )
+void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
-   GLint nbox = mmesa->numClipRects;
-   GLint i;
-   GLint ret;
+   mach64ContextPtr mmesa;
+   GLint nbox, i, ret;
+
+   assert(dPriv);
+   assert(dPriv->driContextPriv);
+   assert(dPriv->driContextPriv->driverPrivate);
+
+   mmesa = (mach64ContextPtr) dPriv->driContextPriv->driverPrivate;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "\n********************************\n" );
@@ -129,6 +136,8 @@ void mach64SwapBuffers( mach64ContextPtr mmesa )
    }
 #endif
 
+   nbox = dPriv->numClipRects;
+   
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS , nbox );
       XF86DRIClipRectPtr box = mmesa->pClipRects;
